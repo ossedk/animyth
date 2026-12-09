@@ -182,8 +182,8 @@
     homeLanes ??= [...lanes];
     lanes.splice(0, lanes.length, ...(Animyth.placeRules[place]?.lanes ?? homeLanes));
     const bend = typeof state !== 'undefined' && state?.place ? Animyth.placeRules[state.place] : null, plate = $('placeRule');
-    plate.hidden = !bend; plate.open = false;
-    if (bend) plate.innerHTML = `<summary>${icon(bend.icon)}<span>${bend.name}</span></summary><p>${bend.text}</p>`;
+    plate.hidden = !bend; plate.open = Boolean(bend);
+    if (bend) plate.innerHTML = `<summary>${icon(bend.icon)}<span>${bend.name}</span></summary><p><b>${t('placeRuleLabel')}</b> ${bend.text}</p>`;
   }
   let state = battle.createMatch(matchIndex, matchOptions());
   standInPlace();
@@ -479,7 +479,7 @@
     }
     const card = nameOf(event.id);
     const target = event.target ? nameOf(event.target) : null;
-    const side = t(event.side === 0 ? 'you' : 'keeper');
+    const side = event.side === 0 ? t('you') : $('botName').textContent;
     if (event.type === 'play') return t('sidePlayed', { side, card, lane: lanes[event.lane] });
     if (event.type === 'wake') return t('sideAwake', { side, card });
     switch (cards[event.id].ability?.id) {
@@ -522,6 +522,24 @@
       return `<section class="history-round"><h3>${t('roundLog', { round: record.round, score: roundSummary(record) })}</h3><p>${results}</p>
         ${record.events.map(event => `<p>${eventText(event)}</p>`).join('')}</section>`;
     }).join('');
+  }
+
+  // The whole battle, round by round, in the order things happened: what was played, who woke, which abilities fired,
+  // how each fight went, and how every lane was counted.
+  function renderLog() {
+    const foe = $('botName').textContent, total = [0, 0];
+    const rounds = state.history.map(record => {
+      total[0] += record.scored[0]; total[1] += record.scored[1];
+      const of = type => record.events.filter(event => event.type === type);
+      const mark = event => event.type === 'hit' ? '' : ` data-side="${event.side === 0 ? 'you' : 'bot'}"`;
+      const group = (label, sign, events) => events.length ? `<h4>${icon(sign)}${label}</h4><ul>${events.map(event => `<li${mark(event)}>${eventText(event)}</li>`).join('')}</ul>` : '';
+      const counted = record.lanes.map((lane, index) => lane.totals.some(Boolean) || lane.winner ? `<li data-side="${lane.winner === 1 ? 'you' : lane.winner === -1 ? 'bot' : ''}">${t('logLane', { lane: lanes[index], you: lane.totals[0], bot: lane.totals[1] })} · <b>${
+        lane.winner === 1 ? t('logLaneYou', { value: lane.value }) : lane.winner === -1 ? t('logLaneBot', { value: lane.value, name: foe }) : t('logLaneTie')}</b></li>` : '').join('');
+      return `<section class="log-round"><h3><span>${t('round', { round: record.round, count: state.rounds ?? battle.energyByRound.length })}</span><b>+${record.scored[0]} / +${record.scored[1]}</b></h3>
+        ${group(t('logPlays'), 'stack', of('play')) || `<p class="log-none">${t('logNone')}</p>`}${group(t('logWakes'), 'awaken', of('wake'))}${group(t('logAbilities'), 'spark', of('ability'))}${group(t('logFights'), 'sword', of('hit'))}
+        <h4>${icon('crown')}${t('logLanes')}</h4><ul>${counted}</ul><p class="log-total">${t('logTotal', { you: total[0], bot: total[1] })}</p></section>`;
+    });
+    $('logBody').innerHTML = rounds.length ? rounds.toReversed().join('') : `<p class="log-none">${t('logEmpty')}</p>`;
   }
 
   function render({ view, phase, score } = {}) {
@@ -921,11 +939,11 @@
     renderCoach(state);
     target?.focus({ preventScroll: true });
   });
-  $('openHistory').addEventListener('click', () => {
-    $('rulesDialog').close();
-    $('journal').open = true;
-    $('journal').querySelector('summary').focus();
-  });
+  const openLog = () => { $('rulesDialog').close(); renderLog(); $('logDialog').showModal(); };
+  $('openHistory').addEventListener('click', openLog);
+  $('openLog').addEventListener('click', openLog);
+  // The Awakener's face on the scoreboard is the way to their card; the separate button in the menu is gone.
+  document.querySelector('.scoreboard .team-you').addEventListener('click', () => $('openAwakener').click());
 
   async function commit() {
     if (resolving) return;
