@@ -299,7 +299,7 @@ const structures = {
 const dressing = {
   grove: { glow:0x9fe8b0, big:[1,1,1] },
   bastion: { glow:0x9fd4ff, big:[1.05,1.7,1.15], bridge:.56 },
-  lumen: { glow:0xffd27a, big:[.95,1.6,1.1], bridge:.6 },
+  lumen: { glow:0xffd27a, big:[.95,1.6,1.1], bridge:.5 },
   veil: { glow:0xd9a2ff, big:[.9,1.7,1.15], bridge:.8 },
   tide: { glow:0x7ff0e4, big:[.9,1.8,1.3], bridge:.66 },
 };
