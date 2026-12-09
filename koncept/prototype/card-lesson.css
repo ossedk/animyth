@@ -63,13 +63,47 @@
 .cl-dots { display: flex; gap: 8px; }
 .cl-dots i { width: 26px; height: 4px; border-radius: 2px; background: #ffffff2e; transition: background .3s ease; }
 .cl-dots i.on { background: #f0c27a; }
-.cl-go { min-height: 52px; padding: 0 34px; font-size: clamp(15px,2.2vh,18px); animation: cl-pop .4s cubic-bezier(.3,1.6,.5,1) both; }
+.card-lesson .cl-go { min-height: 52px; padding: 0 34px; font-size: clamp(15px,2.2vh,18px); animation: cl-pop .4s cubic-bezier(.3,1.6,.5,1) both; }
 .cl-go[hidden] { display: none; }
 /* A burst of light behind the right answer. */
 .card-lesson.cl-won::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 42%, #ffe6a855, #0000 55%); animation: cl-in .6s ease both; }
 
+/* ---- The pack lesson: rarity, edition, foil ---- */
+dialog > .card-lesson { z-index: 5; }
+.cl-row { display: flex; justify-content: center; align-items: flex-start; gap: clamp(8px,2.2vw,26px); width: 100%; }
+.cl-row[hidden], .cl-solo[hidden] { display: none; }
+.cl-tier { width: min(21.5vw, 30vh, 210px); display: grid; justify-items: center; gap: clamp(6px,1.2vh,12px); }
+.cl-tier em { font: 600 clamp(11px,1.9vh,16px)/1 var(--title, var(--display)); font-style: normal; letter-spacing: .12em; text-transform: uppercase; color: #8d8676; transition: color .3s ease, text-shadow .3s ease; }
+.cl-tier.cl-heard em { color: var(--rarity); text-shadow: 0 0 12px var(--rarity); }
+.cl-tier.cl-heard > .grand-card { filter: drop-shadow(0 0 16px color-mix(in srgb, var(--rarity) 70%, #0000)); }
+.cl-tier:not(.cl-heard) > .grand-card { filter: saturate(.55) brightness(.72); transition: filter .3s ease; }
+.cl-tier.cl-ring { animation: cl-ring .5s cubic-bezier(.3,1.5,.5,1); }
+@keyframes cl-ring { 30% { scale: 1.12; translate: 0 -4%; } }
+.cl-tier:nth-child(2).cl-ask { animation-delay: .2s; } .cl-tier:nth-child(3).cl-ask { animation-delay: .4s; } .cl-tier:nth-child(4).cl-ask { animation-delay: .6s; }
+.cl-solo { display: grid; justify-items: center; }
+.lesson-packs .cl-solo .cl-hero { animation: cl-arrive-up .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes cl-arrive-up { from { opacity: 0; translate: 0 12%; scale: .9; } }
+.lesson-packs .cl-solo .cl-stamped { animation: cl-thump .45s cubic-bezier(.3,1.4,.5,1); }
+@keyframes cl-thump { 0% { scale: .94; filter: brightness(1.8); } 100% { scale: 1; } }
+.cl-stamped .card-seal { animation: cl-seal .5s cubic-bezier(.3,1.7,.5,1) both; }
+@keyframes cl-seal { from { scale: 3.2; rotate: -30deg; opacity: 0; } }
+.cl-stamp { display: grid; grid-auto-flow: column; place-content: center; align-items: start; width: clamp(64px,10.5vh,88px); aspect-ratio: 1; border-radius: 50%; cursor: pointer; color: #3a2606; rotate: -10deg;
+  border: 3px solid #fff1c9; background: radial-gradient(circle at 35% 30%, #fff0bd, #e0a640 60%, #9a6416); box-shadow: 0 6px 18px #000a, 0 0 22px #ffcf6a88, inset 0 0 0 2px #b67a1e; animation: cl-bob 1.4s ease-in-out infinite; }
+.cl-stamp b { font: 700 clamp(28px,5vh,42px)/1 var(--display); } .cl-stamp i { font: 700 clamp(12px,2vh,17px)/1.3 var(--display); font-style: normal; }
+.cl-stamp.cl-pressed { animation: cl-press .32s ease-in forwards; }
+@keyframes cl-press { to { translate: 0 -160%; scale: .5; opacity: 0; } }
+.cl-shine { touch-action: none; }
+.cl-shine > .grand-card { pointer-events: none; }
+/* Until a finger arrives, the light drifts across by itself to show what will happen. */
+.cl-shine:not(.cl-held) > .grand-card { animation: cl-drift 2.6s ease-in-out infinite; }
+@property --tilt-x { syntax: '<number>'; inherits: true; initial-value: 0; }
+@keyframes cl-drift { 0%,100% { --tilt-x: -.8; } 50% { --tilt-x: .8; } }
+
 @media (max-width: 700px) {
   .cl-stage { --card: min(43vw, 30vh); gap: 4vw; }
+  .cl-words strong { font-size: clamp(20px,3.4vh,30px); }
+  .cl-row { display: grid; grid-template-columns: repeat(2, auto); gap: 10px 16px; }
+  .cl-tier { width: min(34vw, 21vh); }
   .card-lesson:not([data-step="power"]):not([data-step="health"]):not([data-step="quiz"]) .cl-stage { --card: min(62vw, 38vh); }
 }
 @media (prefers-reduced-motion: reduce) {

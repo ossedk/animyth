@@ -208,3 +208,5 @@ button.term:focus-visible { outline: 2px solid #fff3bb; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .tray-card, .term-card, .spot { animation: none !important; } .guide-scroll { scroll-behavior: auto; } }
 
 .atlas-picture { margin-top: 10px; font-size: 12px; } .atlas-picture .icon { width: 1em; height: 1em; }
+.guide-replay { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.guide-replay button { min-height: 40px; }

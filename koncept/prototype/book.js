@@ -339,6 +339,7 @@
       <div class="guide-scroll" id="guideScroll">
         <section id="guide-read" class="guide-read">
           <h3>How to read a card</h3>
+          <p class="guide-replay"><button type="button" class="quiet" data-lesson="play">Play the card lesson</button><button type="button" class="quiet" data-lesson="packs">Play rarity, edition and foil</button></p>
           <div class="guide-card" data-step="${callouts[guide.step][0]}">
             ${unbox.collectible(id, { finish: owned.finish ?? 'standard', edition: owned.edition ?? null, serial: owned.serial })}
             ${about.ability ? `<p class="guide-ability"><strong>${about.ability.name}</strong><span>${about.ability.timing}: ${about.ability.text}</span></p>` : ''}
@@ -442,6 +443,8 @@
     if (realm) { album.realm = realm.dataset.album; albumBar(); Animyth.ui.renderArchive(); return; }
     if (event.target.closest('[data-album-owned]')) { album.owned = !album.owned; albumBar(); Animyth.ui.renderArchive(); return; }
     if (event.target.closest('[data-guide-skip]')) { swapGuide = false; guideSwap(); return; }
+    const replay = event.target.closest('[data-lesson]');
+    if (replay) { Animyth.cardLesson?.[replay.dataset.lesson]?.(Animyth.campaign?.companion?.() ?? 'ombi', () => replay.focus({ preventScroll: true }), { label: 'Back to the guide', host: dialog }); return; }
     const jump = event.target.closest('[data-guide-jump]');
     if (jump) { event.preventDefault(); $(`guide-${jump.dataset.guideJump}`)?.scrollIntoView({ behavior: 'smooth' }); return; }
     const at = event.target.closest('[data-spot]');

@@ -181,6 +181,11 @@
         ? `<button type="button" class="primary kalyra-primary" data-unbox="summary">${text('seeCollection')}</button>`
         : `<button type="button" class="primary kalyra-primary" data-unbox="close">${session.doneLabel}</button>`;
     actions().querySelector('button').focus({ preventScroll: true });
+    // The first prize pack a trainer opens pauses once to show what rarity, the edition stamp and foil mean.
+    const lesson = Animyth.cardLesson;
+    if (lesson && !session.locked && !lesson.packsSeen()) {
+      setTimeout(() => { if (session && element.open) lesson.packs(Animyth.campaign?.companion?.() ?? 'ombi', () => actions().querySelector('button')?.focus({ preventScroll: true }), { host: element }); }, 900);
+    }
   }
 
   function summary() {
