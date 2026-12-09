@@ -30,7 +30,7 @@ for (const id of ['coalossus', 'mirrow', 'colossum']) fullRigs[id] = { ...fullRi
 const fullLegends = new Map();
 // Legends that stand on a real skeleton (shoulders, elbows, wrists, hips, knees, hocks, a spine, a neck, a tail),
 // rigged by the model service and moved here by hand-keyed motion instead of recorded clips.
-export const boneRigs = new Set(['vulkit','magmole','emberhorn','embermane','forgepup','tindertusk']);
+export const boneRigs = new Set(['auroram','briarback','cobbit','cragmaw','duskit','emberhorn','embermane','forgepup','magmole','mosshorn','petalynx','prismew','raylynx','thicketusk','thundrum','tidewhisk','tindertusk','voltik','vulkit']);
 const boneLegends = new Map();
 const wantFull = (() => {
   try { return new URLSearchParams(location.search).get('rig') ?? localStorage.getItem('animyth.rig') ?? 'full'; } catch { return 'full'; }
@@ -475,8 +475,16 @@ function boneRig(id, classic, heat, breath, threshold, skins) {
     const top = at(chain[0]), foot = at(chain.at(-1));
     return { chain, along: top.clone().sub(hipsAt).dot(fwd), side: Math.sign(foot.clone().sub(hipsAt).dot(right)) || 1, length: Math.max(.01, top.y - foot.y) };
   });
-  const middle = legs.reduce((sum, leg) => sum + leg.along, 0) / Math.max(1, legs.length);
-  for (const leg of legs) leg.front = leg.along > middle;
+  // The rig names its pairs: the pair set further forward is the front one, and left and right are measured within a pair,
+  // so a creature sculpted mid-stride or sitting back on its haunches is still read correctly.
+  const pairs = new Map();
+  for (const leg of legs) { const pair = leg.chain[0].name.match(/(\d+)_(?:Left|Right)_Limb/)[1]; pairs.set(pair, [...(pairs.get(pair) ?? []), leg]); }
+  const ordered = [...pairs.values()].sort((a, b) => b.reduce((sum, leg) => sum + leg.along, 0) / b.length - a.reduce((sum, leg) => sum + leg.along, 0) / a.length);
+  for (const [index, pair] of ordered.entries()) {
+    const across = leg => at(leg.chain.at(-1)).dot(right);
+    pair.sort((a, b) => across(a) - across(b));
+    for (const [place, leg] of pair.entries()) { leg.front = index === 0; leg.side = pair.length === 2 ? (place ? 1 : -1) : leg.side; }
+  }
   // Only a skeleton that makes sense is used: four legs with a joint to fold at, a spine and a neck.
   const sound = legs.length === 4 && legs.every(leg => leg.chain.length >= 3) && legs.filter(leg => leg.front).length === 2
     && legs.filter(leg => leg.side < 0).length === 2 && spine.length >= 2 && neck.length >= 1;
