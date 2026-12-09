@@ -235,8 +235,9 @@ body.intro-open .topbar { visibility: hidden; }
   .battle-live .turn-queue .icon:last-child { width: 11px; height: 11px; opacity: .7; }
 }
 
-/* Laptop widths: the scoreboard hangs below the top bar, where the name and menu buttons cannot cover it. */
-@media (min-width: 1060px) and (max-width: 1899px) and (min-height: 650px) {
+/* The scoreboard hangs below the top bar at every desktop width: it grows with the two names, so beside the
+   menu a long Awakener name would run under the buttons. */
+@media (min-width: 1060px) and (min-height: 650px) {
   .battle-live .scoreboard { top: 56px; }
 }
 
