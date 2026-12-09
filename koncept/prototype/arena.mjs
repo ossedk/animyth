@@ -32,7 +32,9 @@ const smooth = x => T.MathUtils.smootherstep(clamp(x), 0, 1);
 // The arena runs on its own clock so battles can be sped up and frozen for a few frames on impact.
 const realNow = () => performance.now() / 1000;
 let speed = 1.25, clock = realNow(), lastReal = clock, frozenUntil = 0, slowUntil = 0, slowFactor = 1;
+let manual = false;
 function now() {
+  if (manual) return clock;
   const real = realNow();
   if (real >= frozenUntil) clock += (real - lastReal) * speed * (real < slowUntil ? slowFactor : 1);
   lastReal = real;
@@ -1006,18 +1008,20 @@ function projectile(from, to, hue, seconds, { arc = .5, bend = 0, wobble = 0, si
 // A breath: a widening stream that keeps pouring until it lands.
 function breath(from, to, hue, echo, seconds) {
   if (reduce.matches) return;
-  const count = few(46);
+  const count = few(70);
   const grains = Array.from({ length: count }, () => ({ phase: Math.random(), side: (Math.random()-.5)*2, lift: (Math.random()-.5)*2 }));
   const across = v(to.z-from.z,0,-(to.x-from.x)).normalize();
   const attr = new T.BufferAttribute(new Float32Array(count*3),3);
   const geometry = new T.BufferGeometry().setAttribute('position',attr);
   const material = sparksMaterial.clone();
-  material.color.set(hue); material.size = .15;
+  material.color.set(hue); material.size = .22;
   const object = new T.Points(geometry,material);
   object.frustumCulled = false;
   scene.add(object);
-  energyRibbon(from,to,echo,.12,.07,seconds+.2,.12);
-  energyRibbon(from,to,hue,.05,.045,seconds+.12,-.14);
+  energyRibbon(from,to,echo,.12,.12,seconds+.25,.12);
+  energyRibbon(from,to,hue,.05,.08,seconds+.2,-.14);
+  energyRibbon(from,to,0xffffff,.08,.035,seconds+.15);
+  burst(from,hue,1.1,seconds+.2);
   progress({ duration: seconds+.25, render(p) {
     const front = Math.min(1,p*(seconds+.25)/seconds);
     grains.forEach((grain,i) => {
@@ -1075,7 +1079,7 @@ function groundRunner(from, to, hue, seconds, faction) {
 // How each legend fights. The body type and its attack profile choose the move, the realm chooses what it is made of,
 // and the legend's own name turns the angle, the side it comes from and its colour, so no two fight quite alike.
 const rangedKinds = new Set(['cast','volley','breath','erupt']);
-const meleeGap = { jab:1.02, dash:.88, ram:.78, sweep:.94, roll:.74, dive:.76, slam:.84, blink:.86, pounce:.8, core:.88 };
+const meleeGap = { jab:.9, dash:.86, ram:.78, sweep:.94, roll:.74, dive:.76, slam:.84, blink:.86, pounce:.8, core:.88 };
 const seedOf = (id,salt = '') => { let hash = 2166136261; for (const letter of id+salt) hash = Math.imul(hash^letter.charCodeAt(0),16777619); return (hash>>>0)/4294967296; };
 const styles = new Map();
 function fightStyle(id) {
@@ -1120,7 +1124,9 @@ function duelPlan(hit) {
     end = at+seconds;
     at += hitMoment(hit.ids[side])*seconds+.5;
   }
-  return { order, starts, length: end+.15 };
+  // When one of them is left standing over the other, the camera stays for its moment of triumph.
+  const triumph = hit.fallen[0] !== hit.fallen[1] && hit.ids.every(hasRig) ? .95 : 0;
+  return { order, starts, length: end+.15+triumph };
 }
 // What the blow itself looks like where it lands.
 function strikeMark(piece, enemy, style, weight) {
@@ -1475,7 +1481,9 @@ function applyRig(piece, point, mode, at, size = 1, direction = baseDirection(pi
     tilt = curious > .93 ? (curious-.93)*2.4 : 0;
   }
   piece.look = (piece.look ?? 0) + (look-(piece.look ?? 0))*.08;
-  rig.pose({ t: reduce.matches ? 0 : time-clockStart, action: mode, progress: at, recoil, charged: piece.unit.awake, facing: piece.side ? -1 : 1, look: piece.look, tilt });
+  const style = fightStyle(piece.id);
+  rig.pose({ t: reduce.matches ? 0 : time-clockStart, action: mode, progress: at, recoil, charged: piece.unit.awake, facing: piece.side ? -1 : 1, look: piece.look, tilt,
+    style: style.kind+(style.combo ? '+' : ''), hand: style.side, power: piece.hit?.power ?? .4 });
   piece.contact.position.copy(point).add(v(0,.016,0));
   piece.contact.scale.setScalar(size);
   piece.contact.material.opacity = .75 * (1 - Math.min(.60,leap*1.58));
@@ -1589,7 +1597,7 @@ function attack(piece,motion,p) {
   // Quick fighters land a light first touch, draw back half a step and then strike for real.
   if (style.combo && motion.close) {
     const first = smooth((p-.33)/.09), back = smooth((p-.43)/.06), second = smooth((p-.50)/.09);
-    drive = first*.93-back*.24+second*.31;
+    drive = first*.95-back*.15+second*.20;
   }
   const hold = Math.sin(clamp((p-hitAt)/.09)*Math.PI);
   const recover = smooth((p-hitAt-.09)/.30);
@@ -1660,7 +1668,7 @@ function attack(piece,motion,p) {
     burst(worldPoint(piece),style.hue,1.1,.25);
     motes(worldPoint(piece),style.echo,14,.6,{ spread:.5, rise:.6, gravity:-.4, size:.08 });
   });
-  trigger(motion,'touch',style.combo&&motion.close&&p>=.42,()=>{
+  trigger(motion,'touch',style.combo&&motion.close&&p>=.41,()=>{
     // The first touch of a two-beat attack: a flick, a flinch, no harm done yet.
     enemy.hit = { start: time, fallen: false, from: piece.home.clone(), soft: true };
     slash(worldPoint(enemy).lerp(worldPoint(piece),.25),style.echo,.9*style.grade,style.roll-1.2,.18,.5);
@@ -1719,6 +1727,7 @@ function attack(piece,motion,p) {
     if (move.lift > 2.5) { jolt(.35); scatterStone(enemy.home); }
     if (piece.rig) noise(style.heavy || style.kind === 'erupt' ? 'slam' : 'impact',id);
     if (enemy.rig && falls) noise('fall',enemy.id);
+    if (motion.hit.fallen[enemy.side] && !motion.hit.fallen[piece.side]) piece.cheer = time+(1-hitAt)*(motion.seconds ?? 1.5)+.12;
     impactUi(motion.hit,enemy.side,owes);
   });
 }
@@ -1781,7 +1790,10 @@ function updatePiece(piece) {
   } else if (rig) {
     const seen = piece.hit ? clamp((time-piece.hit.start)/.48) : 0;
     const down = piece.hit?.fallen ? smooth((time-piece.hit.start)/.47) : 0;
-    const action = piece.hit?.fallen ? 'fall' : seen > 0 && seen < 1 ? 'hit' : 'idle';
+    // Whoever has just felled its opponent gets a moment to be pleased about it.
+    const glad = piece.cheer && !piece.hit?.fallen && !piece.doomed && !reduce.matches ? (time-piece.cheer)/1.0 : -1;
+    const cheering = glad > 0 && glad < 1 && !(seen > 0 && seen < 1);
+    const action = piece.hit?.fallen ? 'fall' : seen > 0 && seen < 1 ? 'hit' : cheering ? 'cheer' : 'idle';
     // A defeated legend folds back into light instead of lying on the stone.
     const fade = action === 'fall' && !reduce.matches ? smooth((down-.45)/.55) : 0;
     if (fade > 0 && !piece.hit.released) {
@@ -1791,7 +1803,7 @@ function updatePiece(piece) {
       motes(heart,hue,34,1.25,{ spread:.55, rise:1.5, gravity:-.5 });
       motes(heart,0xffffff,12,.9,{ spread:.3, rise:2.1, gravity:-.8, size:.07 });
     }
-    applyRig(piece,piece.home,action,action === 'fall' ? down : seen,1-fade,undefined,fade*.5);
+    applyRig(piece,piece.home,action,action === 'fall' ? down : cheering ? glad : seen,1-fade,undefined,fade*.5+(cheering ? Math.abs(Math.sin(glad*Math.PI*2))*.2*(1-glad*.5) : 0));
   } else {
     contact.position.copy(piece.home).add(v(0,.013,0));
     contact.scale.setScalar(.77);
@@ -1902,7 +1914,7 @@ function processPhase(phase,score) {
         begin(piece,'attack',delay,enemy,hit);
         piece.motion.close = Boolean(duel);
         piece.motion.seconds = attackSeconds(piece.id,Boolean(duel));
-        piece.doomed = null;
+        piece.doomed = null; piece.cheer = null;
         // The last blow of the last duel of the last round gets the finishing-blow camera.
         piece.motion.finale = lastRound && Boolean(duel) && duel === duels.at(-1) && side === duel.plan.order.at(-1);
       }
@@ -2258,6 +2270,9 @@ function viewCamera() {
 
 function animate(timestamp) {
   frame = requestAnimationFrame(animate);
+  draw(timestamp);
+}
+function draw(timestamp) {
   // The world globe covers the whole screen while it is open; drawing the arena under it would only cost frames.
   if (!renderer || restored || document.hidden || document.body.classList.contains('world-open')) return;
   // Twenty slow frames in a row switch the lighter effects on for the rest of the session.
@@ -2387,6 +2402,32 @@ window.Animyth.arena = {
     return { seconds: duration(phase)/1000, plan: duelPlan(phase.events[0]), styles: [a,b].map(id => fightStyle(id).kind) };
   },
   style: id => fightStyle(id),
+  // Developer aid: a contact sheet of one duel, frame by frame, laid over the page until it is clicked.
+  async film(a,b,{ frames = 12, cols = 4, from = .3, to = null, crop = 1, ...options } = {}) {
+    const told = await this.rehearse(a,b,options);
+    const begin = now(), end = to ?? told.plan.length+.5;
+    const cell = [Math.round(width/cols),Math.round(height/cols)];
+    const sheet = document.createElement('canvas');
+    sheet.width = cell[0]*cols; sheet.height = cell[1]*Math.ceil(frames/cols);
+    const pen = sheet.getContext('2d');
+    manual = true;
+    try {
+      for (let index = 0; index < frames; index++) {
+        const at = from+(end-from)*index/(frames-1);
+        // A few passes per frame let the camera, which eases by real time, catch up with the jump.
+        for (let pass = 0; pass < 5; pass++) { clock = begin+at-(4-pass)*.004; lastCamera = realNow()-.1; draw(performance.now()); }
+        pen.drawImage(canvas,canvas.width*(1-crop)/2,canvas.height*(1-crop)*.62,canvas.width*crop,canvas.height*crop,(index%cols)*cell[0],Math.floor(index/cols)*cell[1],cell[0],cell[1]);
+        pen.fillStyle = '#fff'; pen.font = '14px sans-serif'; pen.fillText(at.toFixed(2),(index%cols)*cell[0]+6,Math.floor(index/cols)*cell[1]+16);
+      }
+    } finally { manual = false; lastReal = realNow(); }
+    document.getElementById('filmSheet')?.remove();
+    const shown = new Image();
+    shown.id = 'filmSheet'; shown.src = sheet.toDataURL('image/jpeg',.85);
+    shown.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:99999';
+    shown.onclick = () => shown.remove();
+    document.body.append(shown);
+    return told;
+  },
   setSpeed(value) { speed = 1.25 * value; },
   tier: () => lite ? 'light' : 'full',
   // Numbers for the performance budget: draw calls and triangles of the last frame.

@@ -156,6 +156,97 @@ const strikeSnap = p => {
   return snap*snap*(3-2*snap)*(1+.28*Math.sin(unit((p-.58)/.10)*Math.PI))*(1-ease((p-.68)/.26));
 };
 
+
+// Hand-keyed attack motions for the shared skeleton. Each move is a set of channels keyed over the length of the
+// attack; a key marked 's' snaps into its value the way a blow lands, the rest ease in and out. Contact is at .59.
+// Channels: y lift, bx pitch (nose down), by turn, hx/hy head, fa/fb striking and other forelimb (negative reaches
+// forward), fs forelimbs or wings out, hd hind legs, ty/tx tail, mn mantle, run a gallop, shake a tremble.
+const track = keys => p => {
+  if (p <= keys[0][0]) return keys[0][1]*(keys[0][0] ? p/keys[0][0] : 1);
+  for (let i = 1; i < keys.length; i++) if (p <= keys[i][0]) {
+    const [a,from] = keys[i-1], [b,to,how] = keys[i], t = (p-a)/(b-a);
+    return from+(to-from)*(how === 's' ? t*t*t : t*t*(3-2*t));
+  }
+  return keys.at(-1)[1]*(1-unit((p-keys.at(-1)[0])/Math.max(.001,1-keys.at(-1)[0])));
+};
+const channels = ['y','bx','by','hx','hy','fa','fb','fs','hd','ty','tx','mn','run','shake'];
+const move = sheet => Object.fromEntries(channels.map(name => [name,sheet[name] ? track(sheet[name]) : null]));
+const jab = {
+  y:[[.3,-.05],[.5,-.06],[.59,.02,'s'],[.72,0]], bx:[[.3,-.06],[.5,-.08],[.59,.22,'s'],[.66,.14],[.86,0]],
+  by:[[.3,.32],[.5,.36],[.59,-.42,'s'],[.68,-.30],[.9,0]], hx:[[.3,-.08],[.59,.12,'s'],[.82,0]], hy:[[.3,-.2],[.59,.2,'s'],[.86,0]],
+  fa:[[.3,.62],[.5,.7],[.59,-1.0,'s'],[.64,-.85],[.8,-.1]], fb:[[.3,-.25],[.59,.35,'s'],[.86,0]],
+  hd:[[.3,-.14],[.59,.2,'s'],[.86,0]], ty:[[.3,-.2],[.59,.4,'s'],[.9,0]],
+};
+const moves = {
+  core: move(jab), jab: move(jab),
+  // Two beats: the leading limb flicks out, the other one lands the blow.
+  'jab+': move({ ...jab,
+    by:[[.3,.3],[.42,-.32,'s'],[.5,-.1],[.59,.42,'s'],[.7,.3],[.9,0]],
+    fa:[[.2,.5],[.33,.62],[.42,-.9,'s'],[.48,-.2],[.59,.35],[.85,0]],
+    fb:[[.33,-.2],[.42,.3],[.5,.66],[.59,-1.0,'s'],[.66,-.8],[.86,0]] }),
+  dash: move({
+    y:[[.3,-.08],[.46,-.1],[.59,-.02],[.8,0]], bx:[[.3,.1],[.46,.3],[.59,.12,'s'],[.7,.2],[.9,0]],
+    by:[[.3,.25],[.5,.3],[.59,-.55,'s'],[.7,-.4],[.92,0]], hx:[[.46,-.2],[.59,.05],[.9,0]],
+    fa:[[.5,.5],[.59,-.9,'s'],[.7,-.5],[.9,0]], fb:[[.5,.3],[.59,-.6,'s'],[.9,0]], fs:[[.5,.35],[.59,-.15,'s'],[.86,0]],
+    hd:[[.3,-.2],[.59,.25,'s'],[.86,0]], ty:[[.46,-.3],[.59,.5,'s'],[.9,0]], run:[[.44,0],[.48,1],[.55,1],[.59,0]] }),
+  ram: move({
+    y:[[.2,-.06],[.34,-.13],[.5,-.09],[.59,-.02],[.66,.03],[.86,0]],
+    bx:[[.2,-.12],[.34,-.26],[.44,-.1],[.59,.38,'s'],[.64,.26],[.72,-.1],[.9,0]],
+    hx:[[.34,.3],[.5,.34],[.59,-.2,'s'],[.72,.15],[.9,0]], fa:[[.5,.2],[.59,-.4,'s'],[.8,0]], fb:[[.5,.2],[.59,-.4,'s'],[.8,0]],
+    hd:[[.34,-.3],[.59,.42,'s'],[.8,0]], tx:[[.34,.3],[.59,-.2],[.9,0]], run:[[.36,0],[.42,1],[.55,1],[.59,0]] }),
+  pounce: move({
+    y:[[.15,-.05],[.32,-.15],[.44,-.16],[.5,.04],[.59,-.06,'s'],[.7,-.1],[.9,0]],
+    bx:[[.32,-.3],[.44,-.34],[.52,-.42],[.59,.32,'s'],[.66,.2],[.9,0]], hx:[[.32,.2],[.52,.3],[.59,-.25,'s'],[.9,0]],
+    fa:[[.32,.3],[.44,.35],[.52,-1.0],[.59,-.35,'s'],[.66,.1],[.9,0]], fb:[[.32,.26],[.44,.3],[.52,-.9],[.59,-.3,'s'],[.66,.1],[.9,0]],
+    fs:[[.52,.3],[.59,-.1,'s'],[.9,0]], hd:[[.32,-.45],[.44,-.5],[.52,.7],[.59,.2],[.9,0]], tx:[[.32,-.3],[.52,.4],[.9,0]] }),
+  slam: move({
+    y:[[.3,.08],[.48,.12],[.59,-.14,'s'],[.68,-.1],[.9,0]], bx:[[.3,-.26],[.48,-.34],[.59,.3,'s'],[.68,.22],[.9,0]],
+    hx:[[.3,-.25],[.59,.3,'s'],[.9,0]], fa:[[.3,-1.0],[.48,-1.25],[.59,.5,'s'],[.68,.35],[.9,0]],
+    fb:[[.3,-1.0],[.48,-1.25],[.59,.5,'s'],[.68,.35],[.9,0]], fs:[[.3,.5],[.48,.7],[.59,-.3,'s'],[.9,0]],
+    hd:[[.3,-.1],[.59,.15],[.9,0]], mn:[[.48,.3],[.59,.5],[.9,0]] }),
+  sweep: move({
+    y:[[.3,-.05],[.59,.02],[.8,0]], bx:[[.3,.05],[.59,.15],[.9,0]], by:[[.3,.6],[.46,.7],[.59,-.5,'s'],[.7,-.3],[.9,0]],
+    hy:[[.3,-.4],[.59,.3],[.9,0]], fa:[[.3,.4],[.59,-.7,'s'],[.9,0]], fs:[[.3,.2],[.5,.7],[.59,.85,'s'],[.75,.3],[.9,0]],
+    ty:[[.3,-.5],[.59,.9,'s'],[.72,.5],[.92,0]], mn:[[.3,.1],[.59,.5],[.9,0]] }),
+  roll: move({
+    y:[[.3,-.08],[.6,-.08],[.85,0]], hx:[[.3,.5],[.6,.5],[.82,0]], fa:[[.3,.6],[.6,.6],[.85,0]], fb:[[.3,.6],[.6,.6],[.85,0]],
+    hd:[[.3,-.5],[.6,-.5],[.85,0]], tx:[[.3,.4],[.6,.4],[.85,0]] }),
+  blink: move({
+    y:[[.2,-.1],[.3,-.14],[.46,-.05],[.59,.02],[.8,0]], bx:[[.3,.3],[.46,.1],[.59,.2,'s'],[.8,0]],
+    by:[[.46,.5],[.59,-.55,'s'],[.7,-.4],[.84,0]], hx:[[.3,.35],[.46,0],[.59,.1],[.84,0]],
+    fa:[[.3,.3],[.46,.7],[.59,-1.0,'s'],[.66,-.8],[.82,0]], fs:[[.3,-.2],[.46,.4],[.59,-.2,'s'],[.84,0]],
+    ty:[[.46,-.4],[.59,.6,'s'],[.85,0]] }),
+  // Wings rise, fold for the stoop and flare open on the blow.
+  dive: move({
+    y:[[.3,.1],[.44,.14],[.59,-.08,'s'],[.7,0]], bx:[[.3,-.25],[.44,-.3],[.52,.3],[.59,.42,'s'],[.66,.12],[.8,-.1],[.95,0]],
+    hx:[[.44,-.15],[.52,.25],[.59,.1],[.9,0]], fs:[[.3,.7],[.44,.8],[.5,-.55],[.59,-.6],[.64,.7],[.8,.2],[.95,0]],
+    hd:[[.44,.2],[.59,-.6,'s'],[.76,0]], tx:[[.5,-.3],[.59,.2],[.9,0]] }),
+  // A throw lets go at .59 and holds its follow-through while the bolt flies.
+  cast: move({
+    y:[[.2,.03],[.42,.1],[.5,.12],[.59,-.03,'s'],[.76,-.02],[.95,0]], bx:[[.42,-.22],[.5,-.26],[.59,.3,'s'],[.76,.24],[.95,0]],
+    by:[[.42,.35],[.5,.4],[.59,-.35,'s'],[.76,-.25],[.95,0]], hx:[[.42,-.2],[.59,.15,'s'],[.76,.1],[.95,0]],
+    fa:[[.42,.55],[.5,.7],[.59,-1.05,'s'],[.76,-.9],[.95,0]], fb:[[.42,-.3],[.59,.3,'s'],[.76,.2],[.95,0]],
+    fs:[[.42,.5],[.5,.6],[.59,-.1,'s'],[.76,0]], mn:[[.42,.3],[.59,.5],[.95,0]], ty:[[.5,-.3],[.59,.4,'s'],[.95,0]] }),
+  volley: move({
+    y:[[.38,.1],[.66,.04],[.95,0]], bx:[[.42,-.15],[.59,.18,'s'],[.8,.14],[.95,0]],
+    by:[[.42,.3],[.59,-.3,'s'],[.624,.3,'s'],[.657,-.35,'s'],[.8,-.2],[.95,0]],
+    fa:[[.42,.6],[.59,-.95,'s'],[.62,-.3],[.657,-.95,'s'],[.8,-.6],[.95,0]], fb:[[.5,.5],[.624,-.95,'s'],[.66,-.3],[.8,0]],
+    fs:[[.42,.5],[.59,.1],[.624,.4],[.657,-.1],[.95,0]], ty:[[.5,-.2],[.657,.4],[.95,0]] }),
+  // The head rears back, comes down and holds while the breath pours out.
+  breath: move({
+    y:[[.2,.04],[.42,.1],[.5,.12],[.59,.02,'s'],[.85,.02]], bx:[[.42,-.3],[.5,-.36],[.59,.28,'s'],[.85,.24]],
+    hx:[[.42,-.45],[.5,-.5],[.59,.32,'s'],[.85,.26]], fa:[[.42,.3],[.59,-.3,'s'],[.85,-.25]], fb:[[.42,.3],[.59,-.3,'s'],[.85,-.25]],
+    fs:[[.42,.4],[.59,.6,'s'],[.85,.5]], tx:[[.42,.3],[.59,-.2],[.9,0]], mn:[[.42,.4],[.59,.6],[.85,.5]],
+    shake:[[.59,0],[.62,1],[.82,1],[.88,0]] }),
+  // Both limbs go up and are driven into the ground; the body holds there while the stone breaks.
+  erupt: move({
+    y:[[.2,.03],[.42,.09],[.5,.1],[.59,-.16,'s'],[.8,-.14]], bx:[[.42,-.2],[.5,-.24],[.59,.3,'s'],[.8,.26]],
+    hx:[[.42,-.2],[.59,.35,'s'],[.8,.3]], fa:[[.42,-.9],[.5,-1.05],[.59,.45,'s'],[.8,.4]], fb:[[.42,-.9],[.5,-1.05],[.59,.45,'s'],[.8,.4]],
+    fs:[[.42,.5],[.59,.15,'s'],[.9,0]], mn:[[.42,.3],[.59,.6],[.8,.4]], shake:[[.59,0],[.61,1],[.76,.6],[.82,0]] }),
+};
+// A blow lands in a tenth of the reaction and rings out over the rest.
+const struck = p => Math.min(1,p/.1)*Math.exp(-3.4*Math.max(0,p-.1))*(1-ease((p-.7)/.3));
+
 function modelJoint(model,name) {
   const joint = model.getObjectByName(name);
   if (!joint) throw new Error('Missing combat joint: ' + name);
@@ -408,46 +499,54 @@ function rosterRig(id,root,threshold,model,body,head,fore,hind,materials,heat) {
 
   return {
     root, threshold, scale,
-    pose({ t, action, progress:p, facing, recoil=0, charged, look=0, tilt=0 }) {
-      const wind = action === 'attack' ? windUp(p) : 0;
+    pose({ t, action, progress:p, facing, recoil=0, charged, look=0, tilt=0, style=null, hand=facing, power=.4 }) {
+      const keyed = action === 'attack' ? moves[style] ?? moves[profile] ?? moves.core : null;
+      const k = name => keyed?.[name]?.(p) ?? 0;
+      // The keyed move carries the whole attack; the old wind-up and snap only remain for the glow.
       const strike = action === 'attack' ? strikeSnap(p) : 0;
       const flare = action === 'wake' ? pulse(p,.57,.45) : 0;
       const step = action === 'enter' ? Math.sin(Math.PI*p) : 0;
       const arrival = step && entrance ? entrancePose(entrance,p,facing) : null;
       const fall = action === 'fall' ? p : 0;
-      const hit = action === 'hit' ? Math.sin(Math.PI*p) : recoil;
+      const stagger = fall ? Math.sin(Math.PI*Math.min(1,p*1.7)) : 0;
+      const hit = action === 'hit' ? struck(p)*(.75+.9*power) : recoil;
+      const cheer = action === 'cheer' ? Math.sin(Math.PI*p)**.6 : 0;
       const breath = Math.sin(t*2.7*pace);
-      heat.value = .29+flare*1.12+strike*.35+Number(charged)*.17;
+      const shake = k('shake')*Math.sin(p*190);
+      const run = k('run');
+      heat.value = .29+flare*1.12+strike*.35+Number(charged)*.17+cheer*.25;
       const bounce = hover ? (hover+breath*.033)*(1-fall) : Math.abs(Math.sin(p*22*pace))*step*.064;
-      body.position.y = restY+bounce+breath*.011-(arrival?.fold ?? 0)*.62-wind*(heavy ? .10 : .045)+flare*.12-fall*.38;
-      body.rotation.set(wind*(heavy ? -.24 : .095)+strike*(profile==='ram' ? .60 : profile==='dive' ? .4 : .20)
-        -flare*.14+hit*.16+(arrival?.fold ?? 0)*1.24,
-        facing*(wind*.20-strike*(sweeping ? .64 : .28))+(arrival?.turn ?? 0)*.41,
-        facing*(breath*.022+strike*(profile==='roll' ? .49 : .12))+fall*.76+(arrival?.rhythm ?? 0)*.12);
-      head.rotation.set(-wind*.12+strike*(profile==='ram' ? -.28 : .13)-flare*.19-(arrival?.head ?? 0),
-        Math.sin(t*1.41*pace)*.046+facing*(strike*.17-hit*.10)-(arrival?.turn ?? 0)*.34+look,hit*.12+tilt);
+      body.position.y = restY+bounce+breath*.011-(arrival?.fold ?? 0)*.62+k('y')+flare*.12-fall*.38-hit*.03
+        +run*Math.abs(Math.sin(p*58))*.035+shake*.006;
+      body.rotation.set(k('bx')-flare*.14-hit*.24-stagger*.3-cheer*.2+(arrival?.fold ?? 0)*1.24+shake*.012,
+        hand*k('by')+(arrival?.turn ?? 0)*.41+facing*hit*.12,
+        facing*(breath*.022+strike*(profile==='roll' ? .49 : 0))+fall*.76+(arrival?.rhythm ?? 0)*.12+hand*hit*.1);
+      head.rotation.set(k('hx')-flare*.19-hit*.34+fall*.5-cheer*.28-(arrival?.head ?? 0),
+        Math.sin(t*1.41*pace)*.046*(keyed ? 0 : 1)+hand*k('hy')-facing*hit*.14-(arrival?.turn ?? 0)*.34+look+shake*.05,hit*.16+tilt);
       for (let i=0;i<2;i++) {
         const side = i===0 ? -1 : 1;
         const gait = arrival ? arrival.rhythm*side : Math.sin(p*24*pace+i*Math.PI)*step;
-        const flap = Math.sin(t*5.7*pace+side*.4)*(hover ? .14 : .052);
+        const flap = Math.sin(t*5.7*pace+side*.4)*(hover ? .14 : .052)*(keyed ? .4 : 1);
         const opening = arrival?.open ?? 0;
+        const leads = (i===0) === (hand===1);
+        const arm = k(leads ? 'fa' : 'fb'), gallop = run*Math.sin(p*58+i*Math.PI)*.5;
         if (isWinged) {
           const spread = opening * (entrance?.motion === 'roll' ? -.59 : .34 + gait*.74);
-          fore[i].rotation.set(wind*.14-strike*.20-opening*.17,
-            side*(strike*.28+opening*.30),side*(flap+spread+wind*.26-strike*.45+flare*.46));
+          fore[i].rotation.set(arm*.25-opening*.17+fall*.2,
+            side*(opening*.30-arm*.12),side*(flap+spread+k('fs')-arm*.3+flare*.46+hit*.4+fall*.5+cheer*.8));
         } else {
           const lead = (i===0) === (facing===1) ? 1 : .40;
-          fore[i].rotation.set(-gait*.54-opening*.78*lead+wind*.43*lead-strike*.78*lead-flare*.37,
-            side*(strike*.22+opening*.26),side*(opening*.34+wind*.12+flare*.40));
+          fore[i].rotation.set(-gait*.54-opening*.78*lead+arm+gallop-flare*.37+fall*.4-cheer*1.1+hit*.25,
+            side*(opening*.26-arm*.14),side*(opening*.34+k('fs')*.6+flare*.40+hit*.32+fall*.45+cheer*.3));
           fore[i].rotation.x *= limb;   // short or thick legs swing less, or the skin stretches
         }
-        hind[i].rotation.set(gait*.38-wind*.16+strike*.13,0,side*(.04+flare*.12));
+        hind[i].rotation.set(gait*.38+k('hd')-gallop*.8-fall*.3+hit*.12,0,side*(.04+flare*.12+fall*.2));
       }
-      if (mantle) mantle.rotation.set(breath*.055+strike*.31+(arrival?.open ?? 0)*.28,
-        wind*.24-strike*.32+(arrival?.turn ?? 0)*.61,flare*.18);
+      if (mantle) mantle.rotation.set(breath*.055+k('mn')+hit*.25+(arrival?.open ?? 0)*.28,
+        hand*k('by')*-.5+(arrival?.turn ?? 0)*.61,flare*.18);
       for (const [i,joint] of tail.entries()) {
-        joint.rotation.y = Math.sin(t*3.24*pace-i*.61)*.10+facing*strike*.29+(arrival?.rhythm ?? 0)*.36*(i+1)/3;
-        joint.rotation.x = breath*.043+flare*.14-strike*.065;
+        joint.rotation.y = Math.sin(t*(3.24+cheer*9)*pace-i*.61)*(.10+cheer*.2)+hand*k('ty')*(.5+i*.25)+shake*.1+(arrival?.rhythm ?? 0)*.36*(i+1)/3;
+        joint.rotation.x = breath*.043+flare*.14+k('tx')+hit*.2-fall*.3;
       }
       for (const material of artMaterials) material.emissiveIntensity = .015+flare*.15+strike*.033+Number(charged)*.026;
     },
