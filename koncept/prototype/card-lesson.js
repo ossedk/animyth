@@ -50,10 +50,12 @@
     root.className = `card-lesson lesson-${name}`;
     root.setAttribute('aria-label', title0);
     root.innerHTML = `
+      <div class="cl-scene" aria-hidden="true">${Array.from({ length: 14 }, (_, at) => `<i style="--x:${(at * 37 + 11) % 100}%;--d:${8 + (at * 5) % 9}s;--w:${2 + at % 3}px;--o:${-(at * 1.7).toFixed(1)}s"></i>`).join('')}</div>
       <button type="button" class="cl-skip">Skip</button>
       ${stage}
       <div class="cl-tray" hidden></div>
-      <div class="cl-words" aria-live="polite"><strong></strong><span></span></div>
+      <div class="cl-caption"><img class="cl-guide" src="assets/voices/ani.webp" alt="">
+        <div class="cl-words" aria-live="polite"><strong></strong><span></span></div></div>
       <div class="cl-dots" aria-hidden="true">${'<i></i>'.repeat(dots)}</div>
       <button type="button" class="cl-go primary" hidden>${label}</button>`;
     host.append(root);
@@ -96,16 +98,33 @@
       root.classList.add('leaving');
       setTimeout(() => { root.remove(); document.body.classList.remove('lesson-open'); after?.(); }, calm() ? 0 : 420);
     }
+    // Focus rings are for the keyboard; a finger or mouse on a card should not draw one.
+    root.addEventListener('keydown', event => { if (event.key === 'Tab') root.dataset.keys = '1'; });
+    root.addEventListener('pointerdown', () => { delete root.dataset.keys; });
     $('.cl-skip').addEventListener('click', finish);
     $('.cl-go').addEventListener('click', finish);
     const ready = () => { $('.cl-go').hidden = false; $('.cl-go').focus({ preventScroll: true }); };
     return { root, $, state, cue, say, step, tap, ready, tray: $('.cl-tray') };
   }
 
-  // Hearts above a card, and one blow: the attacker lunges, the target shakes, and as many hearts as the blow's
-  // Power fly off. hero is the card on the left, so the lunge knows which way to go.
+  // Points at one part of a card: a gold ring on it with the rest of the card dimmed, and a name tag outside
+  // the card's edge. Called with no part, it clears the pointing.
+  const parts = { cost: '.mini-cost', power: '.stat-piece:not(.health)', life: '.stat-piece.health' };
+  function point(card, part, label, dim = true) {
+    card.querySelectorAll('.cl-mask, .cl-tag').forEach(old => old.remove());
+    if (!part) return;
+    const box = card.getBoundingClientRect(), at = card.querySelector(parts[part]).getBoundingClientRect();
+    const x = ((at.left + at.width / 2 - box.left) / box.width * 100).toFixed(1), y = ((at.top + at.height / 2 - box.top) / box.height * 100).toFixed(1);
+    const size = (Math.max(at.width, at.height) / box.width * 100 * 1.18).toFixed(1);
+    card.insertAdjacentHTML('beforeend', `<span class="cl-mask${dim ? '' : ' cl-mask-clear'}" aria-hidden="true"><i class="cl-spot" style="left:${x}%;top:${y}%;width:${size}%"></i></span>${
+      label ? `<span class="cl-tag cl-tag-${part}" style="--x:${x}%" aria-hidden="true">${label}</span>` : ''}`);
+  }
+
+  // The Health plate under a card, and one blow: the attacker lunges, a slash crosses the target, the damage
+  // number rises from it and that many hearts break in the plate. The broken sockets stay, so they can be counted.
+  // hero is the card on the left, so the lunge knows which way to go.
   function blows(cue, hero) {
-    const hearts = (side, count) => { side.querySelector('.cl-hearts').innerHTML = Array.from({ length: count }, () => `<b>${icon('heart')}</b>`).join(''); };
+    const hearts = (side, count) => { side.querySelector('.cl-hearts').innerHTML = count ? `<em>Health</em>${Array.from({ length: count }, () => `<b>${icon('heart')}</b>`).join('')}` : ''; };
     const lifeOf = card => card.querySelector('.stat-piece.health span');
     async function strike(attacker, targetSide, targetCard, power) {
       attacker.style.setProperty('--lunge', attacker === hero ? 1 : -1);
@@ -114,14 +133,16 @@
       cue('clash-light', .8);
       targetCard.classList.add('cl-hit');
       const row = [...targetSide.querySelectorAll('.cl-hearts b:not(.gone)')].slice(-power);
+      targetCard.insertAdjacentHTML('beforeend', `<span class="cl-slash" aria-hidden="true"></span><span class="cl-dmg" aria-hidden="true">−${row.length}</span>`);
       const number = lifeOf(targetCard);
       for (const heart of row.reverse()) {
         heart.classList.add('gone');
         number.textContent = Math.max(0, Number(number.textContent) - 1);
-        await wait(calm() ? 40 : 230);
+        await wait(calm() ? 40 : 260);
       }
-      await wait(350);
+      await wait(520);
       attacker.classList.remove('cl-lunge'); targetCard.classList.remove('cl-hit');
+      targetCard.querySelectorAll('.cl-slash, .cl-dmg').forEach(mark => mark.remove());
     }
     return { hearts, lifeOf, strike };
   }
@@ -139,12 +160,12 @@
       name: 'card', title: 'How to read a card', seen: SEEN, mark: 'card_lesson_done', dots: 4, label, host, after,
       stage: `<div class="cl-stage">
         <div class="cl-side cl-mine">
-          <div class="cl-hearts" aria-hidden="true"></div>
           <button type="button" class="cl-card cl-hero" aria-label="${mine.name}, your card">${cardFace(hero, { edition: 'first', alive: false })}</button>
+          <div class="cl-hearts" aria-hidden="true"></div>
         </div>
         <div class="cl-side cl-foe" hidden>
-          <div class="cl-hearts" aria-hidden="true"></div>
           <button type="button" class="cl-card cl-rival" aria-label="${foe.name}">${cardFace(partner, { alive: false })}</button>
+          <div class="cl-hearts" aria-hidden="true"></div>
         </div>
       </div>`,
     });
@@ -161,31 +182,45 @@
 
       // 2 · Energy: fill one crystal per point of cost, then the card lights up.
       step('energy', 0);
-      heroCard.dataset.point = 'cost';
+      point(heroCard, 'cost', 'Energy');
       tray.hidden = false;
-      tray.innerHTML = Array.from({ length: mine.cost }, (_, at) => `<button type="button" class="cl-crystal" aria-label="Energy crystal ${at + 1}">${icon('bolt')}</button>`).join('');
+      tray.innerHTML = `<em class="cl-tray-label">Your Energy</em>${Array.from({ length: mine.cost }, (_, at) => `<button type="button" class="cl-crystal" aria-label="Energy crystal ${at + 1}">${icon('bolt')}</button>`).join('')}`;
       say('energy');
       await new Promise(resolve => {
-        let filled = 0;
-        tray.querySelectorAll('.cl-crystal').forEach(crystal => crystal.addEventListener('click', () => {
-          if (crystal.classList.contains('full')) return;
-          crystal.classList.add('full'); filled += 1;
+        let paid = 0;
+        tray.querySelectorAll('.cl-crystal').forEach(crystal => crystal.addEventListener('click', async () => {
+          if (crystal.classList.contains('spent')) return;
+          crystal.classList.add('spent');
           cue('card-lift', .7);
-          if (filled === mine.cost) resolve();
+          // The crystal's light leaves its socket and flies into the cost on the card.
+          const from = crystal.getBoundingClientRect(), to = heroCard.querySelector(parts.cost).getBoundingClientRect(), home = root.getBoundingClientRect();
+          const orb = document.createElement('span');
+          orb.className = 'cl-orb';
+          orb.style.left = `${from.left + from.width / 2 - home.left}px`; orb.style.top = `${from.top + from.height / 2 - home.top}px`;
+          root.append(orb);
+          const dx = to.left + to.width / 2 - (from.left + from.width / 2), dy = to.top + to.height / 2 - (from.top + from.height / 2);
+          orb.animate([{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: `translate(calc(-50% + ${dx * .35}px), calc(-50% + ${dy * .75}px)) scale(1.25)`, offset: .45 },
+            { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.5)` }], { duration: 460, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+          await wait(calm() ? 0 : 460);
+          orb.remove();
+          heroCard.classList.remove('cl-fed'); void heroCard.offsetWidth; heroCard.classList.add('cl-fed');
+          paid += 1;
+          if (paid === mine.cost) resolve();
         }));
       });
       if (state.over) return;
+      point(heroCard);
       heroCard.classList.add('cl-ready');
       cue('score', .6);
       await say('energyDone', 'energy-done');
       if (state.over) return;
-      tray.hidden = true; heroCard.classList.remove('cl-ready');
+      tray.hidden = true; heroCard.classList.remove('cl-ready', 'cl-fed');
 
       // 3 · Power: strike the sparring partner; the hearts that fly are the Power.
       step('power', 1);
-      heroCard.dataset.point = 'power';
       foeSide.hidden = false;
       hearts(foeSide, foe.life);
+      point(heroCard, 'power', 'Power');
       cue('card-land', .6);
       say('power');
       await tap(heroCard);
@@ -196,8 +231,8 @@
 
       // 4 · Health: the partner hits back; the hero keeps at least one heart.
       step('health', 2);
-      heroCard.dataset.point = 'life';
       hearts(heroSide, mine.life);
+      point(heroCard, 'life');
       say('health');
       await tap(rivalCard);
       if (state.over) return;
@@ -207,13 +242,15 @@
 
       // 5 · One question, no wrong ending: which of two cards hits hardest?
       step('quiz', 3);
-      delete heroCard.dataset.point;
-      heroSide.querySelector('.cl-hearts').innerHTML = ''; foeSide.querySelector('.cl-hearts').innerHTML = '';
+      point(heroCard);
+      hearts(heroSide, 0); hearts(foeSide, 0);
       lifeOf(heroCard).textContent = mine.life;
       rivalCard.innerHTML = cardFace(strong, { alive: false });
       rivalCard.setAttribute('aria-label', cards[strong].name);
       root.classList.toggle('cl-swap', Math.random() < .5);
       root.classList.add('cl-quiz');
+      await wait(calm() ? 0 : 600);
+      point(heroCard, 'power', '', false); point(rivalCard, 'power', '', false);
       cue('card-land', .6);
       say('quiz');
       await new Promise(resolve => {
@@ -224,6 +261,7 @@
       });
       if (state.over) return;
       rivalCard.classList.remove('cl-ask'); heroCard.classList.remove('cl-ask');
+      point(heroCard); point(rivalCard, 'power', 'Hits hardest', false);
       rivalCard.classList.add('cl-yes');
       root.classList.add('cl-won');
       cue('pack-rarity-rare', .7);
@@ -265,7 +303,7 @@
           tier.classList.add('cl-ask');
           tier.addEventListener('click', () => {
             cue(`pack-rarity-${tier.dataset.rarity}`, .75);
-            tier.classList.remove('cl-ring'); void tier.offsetWidth; tier.classList.add('cl-ring');
+            tier.classList.remove('cl-chime'); void tier.offsetWidth; tier.classList.add('cl-chime');
             if (tier.classList.contains('cl-heard')) return;
             tier.classList.remove('cl-ask'); tier.classList.add('cl-heard');
             heard += 1;
@@ -358,10 +396,10 @@
           ${ring.map((id, index) => { const [x, y] = spot(index); return `<button type="button" class="cl-element" data-element="${id}" style="--faction:${factions[id].color};left:${x.toFixed(1)}%;top:${y.toFixed(1)}%" aria-label="${factions[id].name}">${icon(factions[id].mark)}<em>${factions[id].name}</em></button>`; }).join('')}
         </div>
         <div class="cl-duel" hidden>
-          <div class="cl-side cl-mine"><div class="cl-hearts" aria-hidden="true"></div>
-            <button type="button" class="cl-card cl-hero" aria-label="${mine.name}, your card">${cardFace(hero, { edition: 'first', alive: false })}</button></div>
-          <div class="cl-side cl-foe"><div class="cl-hearts" aria-hidden="true"></div>
-            <div class="cl-card cl-rival">${cardFace(partner, { alive: false })}</div></div>
+          <div class="cl-side cl-mine"><button type="button" class="cl-card cl-hero" aria-label="${mine.name}, your card">${cardFace(hero, { edition: 'first', alive: false })}</button>
+            <div class="cl-hearts" aria-hidden="true"></div></div>
+          <div class="cl-side cl-foe"><div class="cl-card cl-rival">${cardFace(partner, { alive: false })}</div>
+            <div class="cl-hearts" aria-hidden="true"></div></div>
         </div>
       </div>`,
     });
@@ -386,11 +424,13 @@
       step('edge', 1);
       circle.hidden = true; duel.hidden = false;
       hearts($('.cl-foe'), foe.life);
-      heroCard.dataset.point = 'power';
       cue('card-land', .6);
       say('edge', 'el-edge');
+      await wait(calm() ? 0 : 500);
+      point(heroCard, 'power', 'Power');
       await tap(heroCard);
       if (state.over) return;
+      point(heroCard);
       const sword = heroCard.querySelector('.stat-piece:not(.health)');
       sword.insertAdjacentHTML('beforeend', '<span class="cl-plus">+1</span>');
       cue('score', .6);
