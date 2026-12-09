@@ -5,6 +5,7 @@ import { clone as cloneSkinned } from '../showcase/vendor/three/addons/utils/Ske
 import { fighters } from './roster-moves.mjs';
 import { entryProfiles, entrancePose } from './card-entrances.mjs';
 
+import { fitTextures, rest } from './device.mjs';
 const legends = new Map();
 const pending = new Map();
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -24,6 +25,8 @@ for (const id of ['brazik', 'pipple', 'pebblo', 'agerly']) fullRigs[id] = { ...f
 for (const id of ['mossum', 'tuffel']) fullRigs[id] = { ...fullRigs.askefroe };
 // Legendaries on the same five motions (punch lands at .625 s for all three). Bastior and Citadrel were rejected.
 for (const id of ['calderon', 'yggrum', 'astralon']) fullRigs[id] = { ...fullRigs.askefroe };
+// Same motions, punch at .625 s. Rejected: Marrowave (no limbs), Sylvara and Keystone (four-legged), Solette (jar stretches between the hands).
+for (const id of ['coalossus', 'mirrow', 'colossum']) fullRigs[id] = { ...fullRigs.askefroe };
 const fullLegends = new Map();
 const wantFull = (() => {
   try { return new URLSearchParams(location.search).get('rig') ?? localStorage.getItem('animyth.rig') ?? 'full'; } catch { return 'full'; }
@@ -36,14 +39,21 @@ function loadLegend(id) {
       if (!scene.getObjectByName('head')?.isBone || !scene.getObjectByName('fore_L')?.isBone) {
         throw new Error('Missing combat joints: ' + id);
       }
-      legends.set(id,scene);
+      legends.set(id,fitTextures(scene));
       if (!wantFull || !fullRigs[id]) return;
       return loader.loadAsync('assets/' + id + '-full.glb?v=full-6').then(full => {
-        if (full.animations.some(clip => clip.name === 'idle') && full.animations.some(clip => clip.name === 'attack')) fullLegends.set(id, full);
+        if (full.animations.some(clip => clip.name === 'idle') && full.animations.some(clip => clip.name === 'attack')) { fitTextures(full.scene); fullLegends.set(id, full); }
       }, () => {});
     }).finally(()=>pending.delete(id)));
   }
   return pending.get(id);
+}
+
+// Between battles: creatures that are not in the next one give their memory back.
+export function restLegends(keep) {
+  const staying = new Set(keep);
+  for (const [id,scene] of legends) if (!staying.has(id)) rest(scene);
+  for (const [id,full] of fullLegends) if (!staying.has(id)) rest(full.scene);
 }
 
 export function loadLegendModels(ids) {

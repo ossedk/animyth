@@ -4,7 +4,8 @@ import { RenderPass } from '../showcase/vendor/three/addons/postprocessing/Rende
 import { UnrealBloomPass } from '../showcase/vendor/three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../showcase/vendor/three/addons/postprocessing/OutputPass.js';
 import { overview as arenaOverview } from './arena-overview.mjs';
-import { buildLegendModel, legendReady, loadLegendModels } from './legend-models.mjs';
+import { buildLegendModel, legendReady, loadLegendModels, restLegends } from './legend-models.mjs';
+import { handheld } from './device.mjs';
 import { coreFighters, fighters } from './roster-moves.mjs';
 import './live-card.mjs';
 import { entryProfiles } from './card-entrances.mjs';
@@ -42,7 +43,7 @@ function slowMo(seconds, factor = .3) {
   slowFactor = factor;
 }
 // On slower machines the effects thin out so the frame rate holds.
-let lite = (navigator.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4;
+let lite = handheld || (navigator.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4;
 let slowFrames = 0, lastFrame = 0;
 const few = count => lite ? Math.ceil(count*.5) : count;
 // Camera trauma: each blow adds some, it drains over time, and the shake grows with its square.
@@ -89,7 +90,10 @@ const dropFields = placementFields(scene);
 const camera = new T.PerspectiveCamera(42,1,.12,100);
 const portraitKey = new T.SpotLight(0xffe6c6,0,12.0,.62,.75,2);
 const portraitRim = new T.SpotLight(0xb9c8df,0,12.0,.73,.77,2);
-scene.add(portraitKey,portraitKey.target,portraitRim,portraitRim.target);
+// The sun stands in the west. A close-up shot from the east looks at the shadow side of everything, so a soft light
+// from behind the camera comes up with the shot, as much as the camera has turned away from the sun.
+const shotFill = new T.DirectionalLight(0xffe9cf,0);
+scene.add(portraitKey,portraitKey.target,portraitRim,portraitRim.target,shotFill,shotFill.target);
 const helper = v(0, 0, 0);
 const center = v(0, 0, 0);
 const glow = haloTexture();
@@ -1798,6 +1802,8 @@ function projectOverlay(lane = focusedLane()) {
   }
 }
 
+const tuneQuery = new URLSearchParams(location.search);
+const tune = (key,value) => tuneQuery.has(key) ? Number(tuneQuery.get(key)) : value;
 let lastCamera = 0;
 function viewCamera() {
   const aspect = width/height;
@@ -1844,10 +1850,10 @@ function viewCamera() {
   trauma = Math.max(0,trauma-shakeStep*1.7);
   punch = Math.max(0,punch-shakeStep*3.4);
   const tremor = reduce.matches ? 0 : trauma*trauma;
-  aim += ((observed ? .02 : entranceTarget?.z ?? duelTarget?.z ?? (focusNow ? cinematic.depth : narrow ? .60 : arenaOverview.lookDepth))-aim)*response;
+  aim += ((observed ? .02 : entranceTarget?.z ?? duelTarget?.z ?? (focusNow ? cinematic.depth : narrow ? (aspect < .85 ? tune('z',-1.1) : .60) : arenaOverview.lookDepth))-aim)*response;
   // On tablet-shaped screens the hand covers more of the lower board, so the overview steps back until the whole field sits between the scoreboard and the hand.
   const squarish = narrow ? 0 : clamp((1.72-aspect)/.36);
-  const overview = (narrow ? 13.45 : aspect > 2.05 ? 16.3 : arenaOverview.fieldWidth)*(1+.30*squarish);
+  const overview = (narrow ? (aspect < .85 ? tune('w',15.1) : 13.45) : aspect > 2.05 ? 16.3 : arenaOverview.fieldWidth)*(1+.30*squarish);
   const push = duelTarget ? smooth((age-.37)/.93)*(1-.83*smooth((age-1.83)/1.20)) : 0;
   const separation = duelTarget ? duelists[0].current.clone().sub(duelists[1].current) : null;
   const projectedSpan = separation ? Math.abs(separation.x*Math.cos(yaw)-separation.z*Math.sin(yaw)) : 0;
@@ -1866,8 +1872,11 @@ function viewCamera() {
   const sway = reduce.matches ? 0 : Math.sin((time-clockStart)*.29)*.09;
   const atX = focus;
   const atZ = aim;
-  const cameraHeight = (narrow ? 9.75 : arenaOverview.elevation)-shot*(arrival ? (narrow ? 6.0 : 2.74)
+  // Upright phones look down on the board more steeply so it fills the open part of the screen; close-ups come back down to eye level.
+  const overviewHeight = narrow ? (aspect < .85 ? tune('h',15.5) : 9.75) : arenaOverview.elevation;
+  const closeHeight = (narrow ? 9.75 : arenaOverview.elevation)-(arrival ? (narrow ? 6.0 : 2.74)
     : close ? (narrow ? 5.15+push*.48 : 2.08+push*1.0) : (narrow ? 3.45 : 1.98));
+  const cameraHeight = overviewHeight+shot*(closeHeight-overviewHeight);
   const cameraDistance = bridgeDuel ? 6.12+(1-shot)*5.68 : arenaOverview.distance;
   camera.position.set(atX + Math.sin(yaw)*cameraDistance + sway+(Math.sin(realT*61)+Math.sin(realT*97.3+1.3))*.05*tremor,
     cameraHeight+(bridgeDuel ? .35*shot : 0)+(Math.sin(realT*73+2.1)+Math.sin(realT*113.7))*.055*tremor,atZ + Math.cos(yaw)*cameraDistance);
@@ -1877,7 +1886,9 @@ function viewCamera() {
   camera.lookAt(center);
   // A mild lens shift uses the reference's composition at the overview angle.
   const overviewShift = narrow ? 0 : 1-shot;
-  camera.setViewOffset(width,height,width*arenaOverview.shiftX*overviewShift,height*arenaOverview.shiftY*overviewShift,width,height);
+  // Upright phones: the hand covers the lower part of the screen, so the board is lifted into the open part above it.
+  const lift = narrow && aspect < .85 ? tune('lift',.035)*(1-shot) : 0;
+  camera.setViewOffset(width,height,width*arenaOverview.shiftX*overviewShift,height*(arenaOverview.shiftY*overviewShift+lift),width,height);
   camera.updateMatrixWorld();
   const keyDirection = yaw+.4;
   const mark = center.x;
@@ -1887,6 +1898,10 @@ function viewCamera() {
   portraitRim.position.set(mark-Math.sin(keyDirection)*3.3,3.4,center.z-Math.cos(keyDirection)*3.4);
   portraitRim.target.position.set(mark,1.12,center.z-.28);
   portraitRim.intensity = 8+30*shot;
+  const awayFromSun = clamp(.5-.5*(Math.sin(yaw)*-.863+Math.cos(yaw)*.505));
+  shotFill.position.set(center.x+Math.sin(yaw)*8,6.5,center.z+Math.cos(yaw)*8);
+  shotFill.target.position.copy(center);
+  shotFill.intensity = shot*tune('fill',2.1)*awayFromSun;
 }
 
 function animate(timestamp) {
@@ -2011,6 +2026,8 @@ window.Animyth.arena = {
   // Developer aid for the performance budget: what the scene is made of, grouped by its top-level parts.
   // Which realm the arena stands in. Asked for before the arena is built, it is applied the moment it stands.
   setPlace(id) { wantedPlace = id; terrain?.setPlace(id); return places[id]?.name ?? places.ember.name; },
+  // Called when a battle is set up: every creature that is not in it gives its graphics memory back.
+  rest(keep) { restLegends([...keep,...coreFighters]); },
   census() {
     const groups = {};
     scene?.traverseVisible(object => {

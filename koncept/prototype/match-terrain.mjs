@@ -2,6 +2,7 @@ import * as T from '../showcase/vendor/three/build/three.module.min.js';
 import { GLTFLoader } from '../showcase/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../showcase/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { air, installRavineMist, installRuinSky } from './ravine-fog.mjs';
+import { fitTextures, handheld } from './device.mjs';
 import { buildSurveyMasonry } from './ruin-masonry.mjs';
 import { mergeGeometries } from '../showcase/vendor/three/addons/utils/BufferGeometryUtils.js';
 
@@ -111,6 +112,7 @@ export async function loadTripoTerrain() {
     new T.TextureLoader().loadAsync('assets/askekammeret-basalt.webp'),
     new T.TextureLoader().loadAsync('assets/askekammeret-murvaerk.webp'),
   ]);
+  for (const model of [bridge,gate,world,rampart]) if (model) fitTextures(model.scene);
   return { bridge:bridge.scene, gate:gate.scene, world:world.scene, rampart:rampart?.scene, skyline, stoneDetail, masonry };
 }
 
@@ -857,7 +859,7 @@ export function buildMatchTerrain(scene, glow, source) {
   overhead.position.set(-7.3,7.7,4.27);
   overhead.castShadow = true;
   Object.assign(overhead.shadow.camera,{left:-12,right:12,top:11,bottom:-11,near:.4,far:34});
-  overhead.shadow.mapSize.set(1536,1536);
+  overhead.shadow.mapSize.set(handheld ? 1024 : 1536,handheld ? 1024 : 1536);
   overhead.shadow.bias = -.00025;
   overhead.shadow.normalBias = .044;
   scene.add(overhead);

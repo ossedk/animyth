@@ -156,6 +156,8 @@
     const place = placeNames[asked] ? asked : 'ember';
     Animyth.place = place;
     Animyth.arena?.setPlace(place);
+    // Creatures from the last battle that are not in this one hand their graphics memory back (phones run out of it).
+    if (typeof state !== 'undefined' && state) Animyth.arena?.rest?.(state.sides.flatMap(side => [...side.hand, ...side.deck, ...(side.board ?? [])].map(card => card?.id ?? card)).filter(id => typeof id === 'string'));
     for (const label of document.querySelectorAll('[data-text="chamber"]')) label.textContent = placeNames[place];
     document.title = `${placeNames[place]} · Animyth`;
   }
@@ -1078,7 +1080,7 @@
         preview.archive = false;
         renderArchive();
         $('archiveGrid').querySelector(`[data-card="${card}"]`)?.focus({ preventScroll: true });
-        if (!keyboard && matchMedia('(max-width: 800px), (max-aspect-ratio: 1/1)').matches) $('archiveInspect').scrollIntoView({ block: 'nearest' });
+        if (!keyboard && matchMedia('(max-width: 800px), (max-aspect-ratio: 1/1)').matches) $('archiveInspect').scrollIntoView({ block: 'start', behavior: 'smooth' });
         break;
       case 'unplan':
         unplan(card);

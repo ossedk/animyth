@@ -1,0 +1,47 @@
+/* Phones held upright. The board is the game, so the hand and its buttons take as little of the screen as they can:
+   one slim row for energy and Awakening, the cards, and one row for the hint and the button. Loaded last. */
+@media (max-width: 700px) and (orientation: portrait) {
+  body.battle-live .player-panel {
+    display: grid; grid-template-columns: minmax(0,1fr); grid-template-areas: "resources" "hand" "actions";
+    gap: 4px; padding: 5px 7px 6px; width: calc(100vw - 10px); bottom: max(4px,env(safe-area-inset-bottom));
+    background: linear-gradient(180deg,#18161400,#181513c9 26px,#181513f2); border-top: 0;
+  }
+  body.battle-live .player-panel .deck-stack { display: none; }
+  body.battle-live .resources { display: flex; flex-flow: row nowrap; align-items: center; gap: 6px; }
+  body.battle-live .resources > span { min-height: 0; height: 24px; padding: 0 7px; font-size: 11px; }
+  body.battle-live .resources strong { font-size: 12px; }
+  /* The heading is kept for screen readers; the count of cards stays in the row with the resources. */
+  body.battle-live .hand-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  body.battle-live .hand-panel { display: block; min-width: 0; }
+  body.battle-live .turn-panel {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "say do" "queue queue";
+    align-items: center; gap: 4px 8px; padding: 0; margin: 0; min-height: 0;
+    border: 0; border-image: none; background: none; box-shadow: none; clip-path: none;
+  }
+  body.battle-live .turn-summary, body.battle-live .turn-summary.has-title { grid-area: say; display: block; min-height: 0; padding: 0 2px; }
+  body.battle-live #actionCrest { display: none; }
+  body.battle-live #actionTitle { font: 700 12px/1.15 var(--title); letter-spacing: .03em; color: #ffe6b0; }
+  body.battle-live .turn-prompt {
+    margin: 0; font: 500 12px/1.2 var(--display);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  body.battle-live .turn-queue { grid-area: queue; }
+  body.battle-live .turn-buttons { grid-area: do; grid-row: auto; grid-column: auto; display: flex; align-items: stretch; gap: 5px; }
+  body.battle-live .turn-buttons .primary { grid-column: auto; min-height: 42px; min-width: 132px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
+  body.battle-live .turn-buttons .inspect-launch { min-height: 42px; width: 42px; padding: 0; display: grid; place-items: center; }
+  body.battle-live .turn-buttons .inspect-launch > span { display: none; }
+  body.battle-live .turn-buttons .clear-button { min-height: 42px; padding: 0 10px; font-size: 11px; }
+}
+
+/* Legends on a phone: the chosen card comes first, alone and centred, with its details under it. */
+@media (max-width: 540px) {
+  .archive-dialog .archive-inspect { order: -1; grid-template-columns: minmax(0,1fr); justify-items: center; gap: 10px; height: auto; }
+  .archive-dialog .atlas-figure, .archive-dialog .atlas-figure.atlas-figure-game { width: min(62vw,260px); height: auto; aspect-ratio: 2 / 3; margin: 6px auto 0; }
+  .archive-dialog .atlas-detail { width: 100%; padding: 10px 12px 12px; }
+}
+
+/* Opening a pack on a phone: three cards and two, with room under each row for its rarity line. */
+@media (max-width: 640px) {
+  .unbox-fan { flex-wrap: wrap; align-content: center; gap: 58px 10px; width: 94vw; }
+  .unbox-card { flex: 0 0 28%; max-width: 28%; transform: none; }
+}
