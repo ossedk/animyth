@@ -104,10 +104,10 @@ function hash(i, variant = 0) {
 export async function loadTripoTerrain() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   // The far ruins are scenery behind the board: they are fetched after the board itself and set in place when they arrive.
-  const rampart = loader.loadAsync('assets/askekammeret-rampart-tripo.glb?v=3').then(model => fitTextures(model.scene), () => null);
+  const rampart = loader.loadAsync('assets/askekammeret-rampart-tripo.glb?v=4').then(model => fitTextures(model.scene), () => null);
   const [bridge, gate, world, skyline, stoneDetail, masonry] = await Promise.all([
-    loader.loadAsync('assets/askebroen-tripo.glb?v=3'),
-    loader.loadAsync('assets/askekammeret-gate-tripo.glb?v=3'),
+    loader.loadAsync('assets/askebroen-tripo.glb?v=4'),
+    loader.loadAsync('assets/askekammeret-gate-tripo.glb?v=4'),
     loader.loadAsync('assets/world-tripo.glb?v=2'),
     new T.TextureLoader().loadAsync('assets/askekammeret-skyline.webp').catch(() => null),
     new T.TextureLoader().loadAsync('assets/askekammeret-basalt.webp'),
@@ -290,7 +290,7 @@ function dressLiving(model,shade = 1,cast = true) {
 // A place's own structures, fetched the first time a battle stands there.
 // Every place has a bridge, a gate and a lantern, and three kinds of scenery: something tall on the skyline, a
 // landmark by the lanes and small glowing things along the banks. `glow` is their light, `big` scales the three kinds.
-const piece = (id,name) => `assets/places/${id}-${name}.glb?v=1`;
+const piece = (id,name) => `assets/places/${id}-${name}.glb?v=2`;
 const structures = {
   grove: { bridge:piece('grove','bridge'), gate:piece('grove','gate'), lantern:piece('grove','lantern'),
     tall:piece('grove','tree'), small:piece('grove','mushrooms'), mid:piece('grove','roots'), ground:'assets/places/grove-ground.webp?v=1' },
@@ -301,7 +301,7 @@ const dressing = {
   bastion: { glow:0x9fd4ff, big:[1.05,1.7,1.15], bridge:.56 },
   lumen: { glow:0xffd27a, big:[.95,1.6,1.1], bridge:.5 },
   veil: { glow:0xd9a2ff, big:[.9,1.7,1.15], bridge:.8 },
-  tide: { glow:0x7ff0e4, big:[.9,1.8,1.3], bridge:.66 },
+  tide: { glow:0x7ff0e4, big:[.9,1.8,1.3], bridge:.56 },
 };
 const fetched = new Map();
 function loadStructures(id) {
