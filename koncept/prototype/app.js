@@ -841,7 +841,12 @@
   $('skipOpening').textContent = t(collection.read().starterOpened === 0 ? 'becomeTrainer' : 'introFree');
   $('skipOpening').addEventListener('click', () => {
     soundscape.start();
-    if (collection.read().starterOpened === 0) startTrainer(enterChamber);
+    // A new trainer opens one pack, learns to read their own first card, and then plays.
+    if (collection.read().starterOpened === 0) startTrainer(() => {
+      const lesson = Animyth.cardLesson;
+      if (lesson && !lesson.seen()) lesson.play(campaign.companion(), enterChamber, { label: t('enterChamber') });
+      else enterChamber();
+    });
     else throughStory(enterChamber);
   });
   $('skipCoach').addEventListener('click', () => {
