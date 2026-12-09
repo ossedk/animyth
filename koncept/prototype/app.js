@@ -30,7 +30,13 @@
   const twelve = (ids, shift) => Array.from({ length: 12 }, (_, index) => ids[(index + shift) % ids.length]);
   let homeLanes = null;
   const askedPlace = () => new URLSearchParams(location.search).get('place') ?? (tryout.length ? 'ember' : step?.realm);
-  const matchOptions = () => { const options = chooseMatch(); return { ...options, place: askedPlace() }; };
+  // Both sides bring an Awakener's gifts: the player's own build, and a build that grows with the opponent.
+  const rivalBuilds = [[], ['bold'], ['bold', 'steadfast'], ['scout', 'vanguard'], ['caller', 'mender', 'stand']];
+  const matchOptions = () => {
+    const options = chooseMatch(), mine = Animyth.awakener?.get?.();
+    const rival = step?.match ? Math.min(4, (step.chapter ?? 1) - 1 + Number(step.kind === 'warden')) : options.keeper ?? 0;
+    return { ...options, place: askedPlace(), gifts: [Animyth.awakener?.build?.() ?? [], rivalBuilds[rival] ?? []], realms: [mine?.realm ?? null, step?.realm ?? null] };
+  };
   const chooseMatch = () => {
     if (tryout.length) return { deck: twelve(tryout, 0), foe: twelve(tryout, 12), keeper: 0 };
     const base = { deck: collection.deck() ?? starterDeck, keeper: collection.keeper() };

@@ -249,5 +249,33 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     grove: { name: 'Everything Grows', icon: 'leaf', lanes: ['West Root', 'Rootbridge', 'East Root'], text: 'A legend that lives through a round gains 1 Health.' },
   };
 
-  globalThis.Animyth = { ...globalThis.Animyth, placeRules, cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
+  // An Awakener's gifts: one for the start of a match (dawn), one that holds all match long (heart) and one for the
+  // last round (dusk). Every gift is worth about the same; a build is a way to play, not a way to be stronger.
+  const gifts = {
+    dawn: {
+      kindle: { name: 'Kindled', icon: 'bolt', text: 'You start with 1 more Energy in round 1.' },
+      scout: { name: 'Scout', icon: 'stack', text: 'You start with 1 more card in your hand.' },
+      caller: { name: 'Caller', icon: 'awaken', text: 'You start with 1 more Awakening.' },
+      warded: { name: 'Warded', icon: 'heart', text: 'The first legend you play in a match has 2 more Health.' },
+      bold: { name: 'Bold', icon: 'sword', text: 'The first legend you play in a match has 1 more Power.' },
+    },
+    heart: {
+      kin: { name: 'Kin of the Realm', icon: 'spark', text: 'Legends of your own realm have 1 more Health when you play them.' },
+      vanguard: { name: 'Vanguard', icon: 'sword', text: 'Your front legend in the middle lane has 1 more Power.' },
+      mender: { name: 'Mender', icon: 'heart', text: 'When a round starts, your most hurt legend heals 1 Health.' },
+      wakeful: { name: 'Wakeful', icon: 'awaken', text: 'A legend you awaken gains 1 more Health.' },
+      steadfast: { name: 'Steadfast', icon: 'shield', text: 'A legend alone in its lane has 1 more Health when you play it.' },
+    },
+    dusk: {
+      tiebreaker: { name: 'Tiebreaker', icon: 'crown', text: 'In the last round, you win tied lanes.' },
+      rally: { name: 'Last Rally', icon: 'bolt', text: 'In the last round you have 1 more Energy.' },
+      encore: { name: 'Encore', icon: 'awaken', text: 'In the last round you get 1 more Awakening.' },
+      crowned: { name: 'Crowned', icon: 'crown', text: 'In the last round, the middle lane is worth 1 more to you.' },
+      stand: { name: 'Last Stand', icon: 'sword', text: 'In the last round, your front legend in each lane has 1 more Power.' },
+    },
+  };
+  // What a player has from the start, and how many wins open the other two.
+  const giftSlots = [['dawn', 0, 'Dawn gift', 'At the start of a match'], ['heart', 3, 'Heart gift', 'All match long'], ['dusk', 8, 'Dusk gift', 'In the last round']];
+
+  globalThis.Animyth = { ...globalThis.Animyth, gifts, giftSlots, placeRules, cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
 })();

@@ -257,3 +257,28 @@ body.intro-open .topbar { visibility: hidden; }
   .battle-live .arena-stage .lane-divider h3 { font-size: 11.5px; white-space: nowrap; letter-spacing: 0; }
   .battle-live .arena-stage .lane-hud { display: flex; flex-direction: column; align-items: center; }
 }
+
+/* The Awakener's sheet: the card on one side, the three gifts that make the build on the other. */
+.awk-dialog { max-width: min(94vw,880px); max-height: 94dvh; overflow-y: auto; }
+.awk-sheet { display: grid; grid-template-columns: minmax(220px,300px) minmax(0,1fr); gap: clamp(14px,2.4vw,30px); align-items: start; text-align: left; }
+.awk-side { text-align: center; } .awk-sheet .awk-holder { max-width: min(300px,40vh); }
+.awk-build h3 { margin: 0 0 2px; font: 700 clamp(20px,2vw,28px)/1.1 var(--title); letter-spacing: .04em; color: #f6d08a; }
+.awk-build > .awk-fine { margin: 0 0 10px; color: #cbbd9c; font: 500 13.5px/1.35 var(--display); }
+.awk-gift-list { display: grid; gap: 10px; }
+.awk-gifts { margin: 0; padding: 10px 12px 9px; border: 1px solid #6a5230; border-radius: 12px; background: #0b0e13c4; min-width: 0; }
+.awk-gifts legend { padding: 0 6px; font: 700 13px/1 var(--title); letter-spacing: .12em; text-transform: uppercase; color: #f6d08a; }
+.awk-gifts legend small { margin-left: .7em; font: 500 12px/1 var(--display); letter-spacing: 0; text-transform: none; color: #a8977a; }
+.awk-gift-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.awk-gift-row button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: .4em; min-height: 40px; padding: .35em .8em; border-radius: 22px; border: 1.5px solid #5d4a2e; background: #12161d; color: #e9dcbd; font: 600 14px/1 var(--display); cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
+.awk-gift-row button .icon { width: 1.05em; height: 1.05em; color: #d9b06a; }
+.awk-gift-row button:hover { border-color: #b08a4c; }
+.awk-gift-row button:focus-visible { outline: 2px solid #fff3bb; outline-offset: 2px; }
+.awk-gift-row button[aria-pressed="true"] { border-color: #f6d08a; background: radial-gradient(ellipse at 50% 0,#553a1a,#1a130b 85%); color: #fff6dc; box-shadow: 0 0 14px #f6d08a55; }
+.awk-gift-text { margin: 8px 2px 0; min-height: 2.5em; font: 500 14px/1.3 var(--display); color: #fff1cf; }
+.awk-gifts:disabled { opacity: .55; } .awk-gifts:disabled button { cursor: default; }
+@media (max-width: 700px) {
+  .awk-dialog { padding: 14px; }
+  .awk-sheet { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .awk-sheet .awk-holder { max-width: 150px; margin-bottom: 6px; } .awk-side .awk-welcome { font-size: 13px; margin: 0; }
+  .awk-gift-row button { min-height: 38px; font-size: 13px; padding: .3em .65em; }
+}

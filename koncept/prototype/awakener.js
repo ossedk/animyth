@@ -207,20 +207,44 @@
     readyLoaded.then(() => { render(); root.focus({ preventScroll: true }); });
   }
 
+  // ---- Gifts: what the Awakener brings to a battle ------------------------------------------------------------
+  const wins = () => A.collection?.read?.().wins ?? 0;
+  const openSlots = () => (A.giftSlots ?? []).filter(([, need]) => wins() >= need);
+  // The gifts in play: the chosen one in every open slot, or that slot's first gift until the player chooses.
+  const chosen = (awakener = store.get()) => awakener ? openSlots().map(([slot]) => A.gifts[slot][awakener.gifts?.[slot]] ? awakener.gifts[slot] : Object.keys(A.gifts[slot])[0]) : [];
+  function giftRows(awakener) {
+    const picked = chosen(awakener);
+    return (A.giftSlots ?? []).map(([slot, need, label, when]) => {
+      const open = wins() >= need;
+      return `<fieldset class="awk-gifts" data-slot="${slot}"${open ? '' : ' disabled'}><legend>${label}<small>${open ? when : `Opens at ${need} wins · you have ${wins()}`}</small></legend>
+        <div class="awk-gift-row">${Object.entries(A.gifts[slot]).map(([id, gift]) => `<button type="button" data-gift="${id}" aria-pressed="${open && picked.includes(id)}" title="${gift.text}">${icon(gift.icon)}<span>${gift.name}</span></button>`).join('')}</div>
+        <p class="awk-gift-text">${open ? A.gifts[slot][picked.find(id => A.gifts[slot][id])]?.text ?? '' : 'Win battles to open this gift.'}</p></fieldset>`;
+    }).join('');
+  }
+
   // ---- Where the Awakener shows up ---------------------------------------------------------------------------
   function showCard() {
     const awakener = store.get();
     if (!awakener) { create({}); return; }
     const dialog = document.createElement('dialog');
     dialog.className = 'awk-dialog';
-    dialog.innerHTML = `<div class="awk-holder">${card(awakener, { tilt: true })}</div>
-      <p class="awk-welcome">Awakener of ${A.factions[awakener.realm].name}, with ${A.cards[awakener.companion]?.name ?? 'a friend'} at your side.</p>
+    dialog.innerHTML = `<div class="awk-sheet"><div class="awk-side"><div class="awk-holder">${card(awakener, { tilt: true })}</div>
+      <p class="awk-welcome">Awakener of ${A.factions[awakener.realm].name}, with ${A.cards[awakener.companion]?.name ?? 'a friend'} at your side.</p></div>
+      <div class="awk-build"><h3>Your gifts</h3><p class="awk-fine">Choose one in each row. They make your Awakener play like no one else's. A change counts from your next battle.</p><div class="awk-gift-list">${giftRows(awakener)}</div></div></div>
       <div class="awk-actions"><button type="button" class="quiet" data-change>Change my look</button><button type="button" class="awk-next" data-close>Close</button></div>`;
     document.body.append(dialog);
     dialog.showModal();
     dialog.addEventListener('click', event => {
       if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
       if (event.target.closest('[data-change]')) { dialog.close(); create({}); }
+      const gift = event.target.closest('[data-gift]');
+      if (gift && !gift.closest('fieldset').disabled) {
+        const saved = store.get();
+        saved.gifts = { ...saved.gifts, [gift.closest('fieldset').dataset.slot]: gift.dataset.gift };
+        store.set(saved);
+        dialog.querySelector('.awk-gift-list').innerHTML = giftRows(saved);
+        A.soundscape?.cue?.('ui-select');
+      }
     });
     dialog.addEventListener('close', () => dialog.remove());
   }
@@ -247,7 +271,7 @@
     grid.insertAdjacentHTML('afterbegin', `<button type="button" class="atlas-tile awk-tile" aria-label="${nameOf(awakener)}, your Awakener card">${card(awakener, { small: true })}</button>`);
   }
 
-  A.awakener = { get: () => store.get(), create, card, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
+  A.awakener = { get: () => store.get(), build: () => chosen(), create, card, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
   if (globalThis.document) window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('openAwakener')?.addEventListener('click', showCard);
     document.addEventListener('click', event => { if (event.target.closest('.awk-tile')) { event.stopPropagation(); showCard(); } }, true);

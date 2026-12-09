@@ -281,3 +281,49 @@ test('the campaign has seven steps in each of six realms and every battle can st
     }
   }
 });
+
+test("an Awakener's gifts shape the match without lessons getting any", () => {
+  const { gifts, giftSlots } = Animyth;
+  assert.deepEqual(giftSlots.map(([slot]) => slot), ['dawn', 'heart', 'dusk']);
+  for (const [slot] of giftSlots) assert.equal(Object.keys(gifts[slot]).length, 5);
+
+  const plain = battle.createMatch(0, { random: seeded() });
+  const opened = battle.createMatch(0, { random: seeded(), gifts: [['kindle', 'scout', 'caller'], []] });
+  assert.equal(opened.sides[0].energy, plain.sides[0].energy + 1);
+  assert.equal(opened.sides[0].hand.length, 5);
+  assert.equal(opened.sides[0].wakes, plain.sides[0].wakes + 1);
+  assert.equal(opened.sides[1].hand.length, 4);
+  assert.deepEqual(battle.createMatch(0, { random: seeded(), lesson: true, gifts: [['scout'], []] }).sides[0].gifts, []);
+
+  // Warded and Bold mark only the first legend; Kin and Steadfast add Health on the way in.
+  const match = battle.createMatch(0, { random: seeded(), gifts: [['warded', 'kin', 'steadfast', 'bold'], []], realms: ['ember', null] });
+  const side = match.sides[0];
+  const [first, second] = Object.keys(cards).filter(id => cards[id].faction === 'ember' && cards[id].cost === 1);
+  side.hand = [first, second]; side.energy = 7;
+  const played = battle.resolveRound(match, [{ plays: [{ id: first, lane: 0 }, { id: second, lane: 0 }] }, {}]).state.sides[0].board[0];
+  assert.equal(played[0].maxLife, cards[first].life + 2 + 1 + 1);
+  assert.equal(played[0].bold, 1);
+  assert.equal(played[1].maxLife, cards[second].life + 1);
+  assert.equal(played[1].bold, undefined);
+});
+
+test('dusk gifts wait for the last round', () => {
+  const weak = Object.keys(cards).find(id => cards[id].power === 2 && !cards[id].ability);
+  const build = gifts => {
+    const match = fixture([[], [weak], []], [[], [weak], []]);
+    match.sides[0].gifts = gifts;
+    return match;
+  };
+  const early = battle.resolveRound(build(['tiebreaker', 'crowned']), [{}, {}]).state;
+  assert.equal(early.history[0].lanes[1].winner, 0);
+  const late = build(['tiebreaker', 'crowned']);
+  late.round = late.rounds;
+  const done = battle.resolveRound(late, [{}, {}]).state;
+  assert.equal(done.history.at(-1).lanes[1].winner, 1);
+  assert.equal(done.history.at(-1).scored[0], battle.laneValue(late, 1) + 1);
+
+  const stand = build(['stand', 'vanguard']);
+  assert.equal(battle.lanePower(battle.refresh(stand), 0, 1), cards[weak].power + 1);
+  stand.round = stand.rounds;
+  assert.equal(battle.lanePower(battle.refresh(stand), 0, 1), cards[weak].power + 2);
+});
