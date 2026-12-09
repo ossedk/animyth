@@ -4,7 +4,7 @@
 //
 //   node tools/strip-skeleton.mjs <rigged.glb> [more.glb ...]      writes assets/<name>-bones.glb for each
 //
-// A skeleton the game could not use (not four legs with a joint to fold at, no spine, no neck) is reported and
+// A skeleton the game could not use (no whole pair of legs with a joint to fold at, no spine, no neck) is reported and
 // not written. Nothing but Node is needed: the compressed mesh data is moved as it is, byte for byte.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -22,7 +22,8 @@ for (const file of process.argv.slice(2)) {
   const legs = {};
   for (const joint of joints) { const found = joint.match(/(\d+)_(Left|Right)_Limb_\d+$/); if (found) legs[found[1] + found[2]] = (legs[found[1] + found[2]] ?? 0) + 1; }
   const chains = Object.values(legs), count = pattern => joints.filter(joint => pattern.test(joint)).length;
-  const sound = chains.length === 4 && chains.every(length => length >= 3) && count(/Spine_\d+$/) >= 2 && count(/Head_\d+$/) >= 1;
+  const whole = ['0', '1'].some(pair => (legs[pair + 'Left'] ?? 0) >= 2 && (legs[pair + 'Right'] ?? 0) >= 2);
+  const sound = whole && count(/Spine_\d+$/) >= 1 && count(/Head_\d+$/) >= 1;
   if (!sound) { console.log(`${name}: skeleton not usable (legs ${JSON.stringify(legs)}, spine ${count(/Spine_\d+$/)}, neck ${count(/Head_\d+$/)})`); continue; }
 
   const pictures = new Set((json.images ?? []).map(image => image.bufferView));

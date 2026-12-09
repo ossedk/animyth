@@ -30,7 +30,7 @@ for (const id of ['coalossus', 'mirrow', 'colossum']) fullRigs[id] = { ...fullRi
 const fullLegends = new Map();
 // Legends that stand on a real skeleton (shoulders, elbows, wrists, hips, knees, hocks, a spine, a neck, a tail),
 // rigged by the model service and moved here by hand-keyed motion instead of recorded clips.
-export const boneRigs = new Set(['auroram','briarback','cobbit','cragmaw','duskit','emberhorn','embermane','forgepup','magmole','mosshorn','petalynx','prismew','raylynx','thicketusk','thundrum','tidewhisk','tindertusk','voltik','vulkit']);
+export const boneRigs = new Set(['auroram','barkbit','briarback','bulwink','cobbit','cragmaw','duskit','emberhorn','embermane','forgepup','gravlet','ignarok','magmole','mosshorn','pearlback','petalynx','phantusk','prismew','rampor','raylynx','solarch','somnol','thicketusk','thornip','thundrum','tidewhisk','tindertusk','twinkit','voltik','vulkit']);
 const boneLegends = new Map();
 const wantFull = (() => {
   try { return new URLSearchParams(location.search).get('rig') ?? localStorage.getItem('animyth.rig') ?? 'full'; } catch { return 'full'; }
@@ -485,11 +485,12 @@ function boneRig(id, classic, heat, breath, threshold, skins) {
     pair.sort((a, b) => across(a) - across(b));
     for (const [place, leg] of pair.entries()) { leg.front = index === 0; leg.side = pair.length === 2 ? (place ? 1 : -1) : leg.side; }
   }
-  // Only a skeleton that makes sense is used: four legs with a joint to fold at, a spine and a neck.
-  const sound = legs.length === 4 && legs.every(leg => leg.chain.length >= 3) && legs.filter(leg => leg.front).length === 2
-    && legs.filter(leg => leg.side < 0).length === 2 && spine.length >= 2 && neck.length >= 1;
-  if (!sound) return null;
-  const sorted = new Set([...spine, ...neck, ...tail, ...legs.flatMap(leg => leg.chain)]);
+  // Only whole pairs are moved: a creature with one leg rigged and its twin left out would limp. A sitting or squat
+  // sculpt often has just its front pair, and that is enough, as long as there is a spine and a neck to carry the rest.
+  const every = legs.flatMap(leg => leg.chain);
+  legs.splice(0, legs.length, ...ordered.filter(pair => pair.length === 2 && pair.every(leg => leg.chain.length >= 2)).flat());
+  if (!legs.length || !spine.length || !neck.length) return null;
+  const sorted = new Set([...spine, ...neck, ...tail, ...every]);
   // Ears, tufts, horns: whatever hangs off the head or body and is none of the above.
   const under = (bone, pattern) => { for (let above = bone.parent; above && above !== model; above = above.parent) if (pattern.test(above.name)) return true; return false; };
   const loose = bones.filter(bone => !sorted.has(bone) && /bone_\d+$/.test(bone.name) && under(bone,/Head_\d+$/) && !under(bone,/Limb_\d+$/) && !bone.children.some(child => sorted.has(child)));
@@ -543,8 +544,10 @@ function boneRig(id, classic, heat, breath, threshold, skins) {
       const still = action === 'idle' ? 1 : 0;
 
       // The body: how high it rides, and how the spine arches and turns.
-      const lift = k('y') + flare * .1 - fall * .3 - hit * .03 + cheer * .04 + run * Math.abs(Math.sin(gait)) * .03 + breathe * .006;
-      const crouch = Math.max(0, -k('y')) + hit * .06 + fall * .25 + still * (.012 + .008 * breathe);
+      // A body with legs the skeleton cannot fold stays up: it would only sink into the ground if it ducked.
+      const duck = legs.length < 4 ? .15 : 1;
+      const lift = Math.max(0, k('y')) + Math.min(0, k('y')) * duck + flare * .1 - fall * .3 - hit * .03 * duck + cheer * .04 + run * Math.abs(Math.sin(gait)) * .03 + breathe * .006;
+      const crouch = (Math.max(0, -k('y')) + hit * .06) * duck + fall * .25 + still * (.012 + .008 * breathe) * duck;
       model.position.y = ground + lift / size;
       const arch = k('bx') - flare * .14 - hit * .22 - stagger * .28 - cheer * .34 + run * Math.sin(gait * 2) * .07 + shake * .012;
       const twist = hand * k('by') + still * shift * .03;
