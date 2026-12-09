@@ -30,7 +30,7 @@ for (const id of ['coalossus', 'mirrow', 'colossum']) fullRigs[id] = { ...fullRi
 const fullLegends = new Map();
 // Legends that stand on a real skeleton (shoulders, elbows, wrists, hips, knees, hocks, a spine, a neck, a tail),
 // rigged by the model service and moved here by hand-keyed motion instead of recorded clips.
-export const boneRigs = new Set(['auroram','barkbit','briarback','bulwink','cobbit','cragmaw','duskit','emberhorn','embermane','forgepup','gravlet','ignarok','magmole','mosshorn','pearlback','petalynx','phantusk','prismew','rampor','raylynx','solarch','somnol','thicketusk','thornip','thundrum','tidewhisk','tindertusk','twinkit','voltik','vulkit']);
+export const boneRigs = new Set(['anvilon','astralon','auroram','barkbit','bastior','briarback','brinket','bulwink','buttress','cairnflare','calderon','citadrel','coalossus','cobbit','colossum','coralump','cragmaw','duskit','emberhorn','embermane','fernwick','forgepup','furnax','gatelin','glintor','gravlet','harbrook','ignarok','keystone','kindra','lanternaut','latchkin','loamy','lumlet','magmole','marrowave','mirrow','moonmask','mortarr','mosshorn','mulchin','pearlback','petalynx','phantusk','prismew','rampor','raylynx','rivvet','shadeling','slabbo','slagmaw','solarch','solette','somnol','sootling','sylvara','thicketusk','thornip','thundrum','tidewhisk','tindertusk','twinkit','umbrette','voltik','vulkit','yggrum']);
 const boneLegends = new Map();
 const wantFull = (() => {
   try { return new URLSearchParams(location.search).get('rig') ?? localStorage.getItem('animyth.rig') ?? 'full'; } catch { return 'full'; }
@@ -455,12 +455,20 @@ function boneRig(id, classic, heat, breath, threshold, skins) {
   model.traverse(object => { if (object.isBone) bones.push(object); });
   const at = bone => bone.getWorldPosition(new T.Vector3());
   const chainOf = pattern => bones.filter(bone => pattern.test(bone.name)).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
-  const spine = chainOf(/Spine_\d+$/), neck = chainOf(/Head_\d+$/), tail = chainOf(/Tail_\d+$/);
+  // Two skeletons come from the service. Four-legged ones name chains (Spine_0, 0_Left_Limb_2); two-legged ones are
+  // a fixed human-like set (Waist, L_Thigh, R_Forearm). Both are read into the same parts, so one set of motions drives both:
+  // an arm is a front leg that carries no weight, a human leg bends like a hind leg.
+  const named = name => bones.find(bone => bone.name === name);
+  const human = Boolean(named('L_Thigh') && named('R_Thigh'));
+  const pick = names => names.map(named).filter(Boolean);
+  const spine = human ? pick(['Waist', 'Spine01', 'Spine02']) : chainOf(/Spine_\d+$/);
+  const neck = human ? pick(['NeckTwist01', 'NeckTwist02', 'Head']) : chainOf(/Head_\d+$/), tail = chainOf(/Tail_\d+$/);
   const hipsAt = at(spine[0] ?? bones[0]);
   const up = new T.Vector3(0, 1, 0);
   // The service hands every model over facing +X. A sculpt posed at an angle is followed, a wild reading is not.
   const fwd = at(neck.at(-1) ?? spine.at(-1) ?? bones[0]).sub(hipsAt).setY(0);
-  if (fwd.lengthSq() < 1e-6 || fwd.normalize().x < .64) fwd.set(1, 0, 0);
+  if (human) fwd.crossVectors(at(named('L_Thigh')).sub(at(named('R_Thigh'))).setY(0).normalize(), up).normalize();
+  else if (fwd.lengthSq() < 1e-6 || fwd.normalize().x < .64) fwd.set(1, 0, 0);
   const right = new T.Vector3().crossVectors(up, fwd);
   const groups = new Map();
   for (const bone of bones) {
@@ -479,6 +487,13 @@ function boneRig(id, classic, heat, breath, threshold, skins) {
   // so a creature sculpted mid-stride or sitting back on its haunches is still read correctly.
   const pairs = new Map();
   for (const leg of legs) { const pair = leg.chain[0].name.match(/(\d+)_(?:Left|Right)_Limb/)[1]; pairs.set(pair, [...(pairs.get(pair) ?? []), leg]); }
+  if (human) for (const [arm, parts] of [[true, ['Upperarm', 'Forearm', 'Hand']], [false, ['Thigh', 'Calf', 'Foot']]]) {
+    const pair = ['L_', 'R_'].map(letter => pick(parts.map(part => letter + part))).filter(chain => chain.length >= 2).map(chain => {
+      const top = at(chain[0]), end = at(chain.at(-1));
+      return { chain, arm, along: arm ? 1 : 0, side: 1, length: Math.max(.01, arm ? top.distanceTo(end) : top.y - end.y) };
+    });
+    pairs.set(arm ? 'arms' : 'legs', pair); legs.push(...pair);
+  }
   const ordered = [...pairs.values()].sort((a, b) => b.reduce((sum, leg) => sum + leg.along, 0) / b.length - a.reduce((sum, leg) => sum + leg.along, 0) / a.length);
   for (const [index, pair] of ordered.entries()) {
     const across = leg => at(leg.chain.at(-1)).dot(right);
@@ -571,9 +586,11 @@ function boneRig(id, classic, heat, breath, threshold, skins) {
         const beat = gait + (front ? 0 : Math.PI * .6) + (side < 0 ? 0 : Math.PI);
         const gallop = run * Math.sin(beat) * .5, tuck = run * Math.max(0, Math.cos(beat)) * .5;
         const arm = front ? k(leads ? 'fa' : 'fb') : 0, kick = front ? 0 : k('hd');
-        const swing = front ? arm * .8 + gallop - cheer * .9 + hit * .2 + fall * .3 : kick * .85 - gallop + hit * .1 - fall * .25;
-        const depth = Math.min(.92, crouch / (1.15 * length * size));
-        const fold = Math.acos(1 - depth) * .9 + tuck + fall * .7 + (front ? Math.max(0, arm) * .55 + cheer * .5 : Math.max(0, -kick) * .5)
+        // An arm is free of the ground, so it swings wider than a foreleg, throws the blow itself, and goes up in triumph.
+        const swing = leg.arm ? arm * 1.5 + gallop * .8 - strike * (leads ? 1.25 : .3) - cheer * 2.3 + hit * .5 + fall * .5
+          : front ? arm * .8 + gallop - cheer * .9 + hit * .2 + fall * .3 : kick * .85 - gallop + hit * .1 - fall * .25;
+        const depth = leg.arm ? 0 : Math.min(.92, crouch / (1.15 * length * size));
+        const fold = Math.acos(1 - depth) * .9 + tuck * (leg.arm ? .5 : 1) + fall * .7 + (leg.arm ? Math.max(0, arm) * 1.1 + cheer * .25 - strike * .3 : front ? Math.max(0, arm) * .55 + cheer * .5 : Math.max(0, -kick) * .5)
           + (still && leg === legs[seed % Math.max(1, legs.length)] ? Math.max(0, Math.sin(t * .31 + seed) - .93) * 5 : 0);
         const zig = front ? 1 : -1;
         pitch(chain[0], swing - carried(chain[0]) * .88 + zig * fold * .5);

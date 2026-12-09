@@ -23,7 +23,8 @@ for (const file of process.argv.slice(2)) {
   for (const joint of joints) { const found = joint.match(/(\d+)_(Left|Right)_Limb_\d+$/); if (found) legs[found[1] + found[2]] = (legs[found[1] + found[2]] ?? 0) + 1; }
   const chains = Object.values(legs), count = pattern => joints.filter(joint => pattern.test(joint)).length;
   const whole = ['0', '1'].some(pair => (legs[pair + 'Left'] ?? 0) >= 2 && (legs[pair + 'Right'] ?? 0) >= 2);
-  const sound = whole && count(/Spine_\d+$/) >= 1 && count(/Head_\d+$/) >= 1;
+  const human = ['L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf', 'Spine01', 'Head'].every(name => joints.includes(name));
+  const sound = human || whole && count(/Spine_\d+$/) >= 1 && count(/Head_\d+$/) >= 1;
   if (!sound) { console.log(`${name}: skeleton not usable (legs ${JSON.stringify(legs)}, spine ${count(/Spine_\d+$/)}, neck ${count(/Head_\d+$/)})`); continue; }
 
   const pictures = new Set((json.images ?? []).map(image => image.bufferView));
