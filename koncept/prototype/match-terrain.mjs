@@ -1,7 +1,9 @@
 import * as T from '../showcase/vendor/three/build/three.module.min.js';
 import { GLTFLoader } from '../showcase/vendor/three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../showcase/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { installRavineMist, installRuinSky } from './ravine-fog.mjs';
 import { buildSurveyMasonry } from './ruin-masonry.mjs';
+import { mergeGeometries } from '../showcase/vendor/three/addons/utils/BufferGeometryUtils.js';
 
 // Deck endpoints are surveyed against the approved 1672 × 941 overview.
 const bridges = [
@@ -99,12 +101,12 @@ function hash(i, variant = 0) {
 }
 
 export async function loadTripoTerrain() {
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [bridge, gate, world, rampart, skyline, stoneDetail, masonry] = await Promise.all([
-    loader.loadAsync('assets/askebroen-tripo.glb?v=2'),
-    loader.loadAsync('assets/askekammeret-gate-tripo.glb?v=2'),
-    loader.loadAsync('assets/world-tripo.glb?v=1'),
-    loader.loadAsync('assets/askekammeret-rampart-tripo.glb?v=2').catch(() => null),
+    loader.loadAsync('assets/askebroen-tripo.glb?v=3'),
+    loader.loadAsync('assets/askekammeret-gate-tripo.glb?v=3'),
+    loader.loadAsync('assets/world-tripo.glb?v=2'),
+    loader.loadAsync('assets/askekammeret-rampart-tripo.glb?v=3').catch(() => null),
     new T.TextureLoader().loadAsync('assets/askekammeret-skyline.webp').catch(() => null),
     new T.TextureLoader().loadAsync('assets/askekammeret-basalt.webp'),
     new T.TextureLoader().loadAsync('assets/askekammeret-murvaerk.webp'),
@@ -395,6 +397,7 @@ function addBanner(scene, x, y, z, cold, hanging = false) {
   const shape = new T.PlaneGeometry(width,height,10,16);
   const fabric = new T.MeshStandardMaterial({ map:texture, roughness:1, side:T.DoubleSide });
   const banner = mesh(scene,fabric,shape,x,y,z,false);
+  banner.userData.live = true;
   banner.rotation.set(0,cold ? -.24 : .24,hanging ? -.18 : 0);
   const iron = new T.MeshStandardMaterial({ color:0x68523f, metalness:.43, roughness:.74 });
   const rig = new T.Group();
@@ -665,6 +668,63 @@ function lavaFissures(scene,glow,rock) {
   scene.add(bounce);
 }
 
+
+// The chamber is built from hundreds of separate stones, each one a draw call of its own (and a second one in
+// the shadow pass). Everything that never moves is welded here into one mesh per material, in world space, so the
+// picture stays the same while the frame takes a fraction of the calls. Left alone: anything that moves or fades
+// (marked userData.live, or under a parent that is), see-through and shader materials, instanced and skinned
+// meshes, and the large scanned models. `?bake=0` turns this off for a side-by-side look.
+function bakeStatic(scene) {
+  try { if (new URLSearchParams(location.search).get('bake') === '0') return 0; } catch { /* no address bar */ }
+  scene.updateMatrixWorld(true);
+  const batches = new Map();
+  scene.traverse(object => {
+    if (!object.isMesh || object.isSkinnedMesh || object.isInstancedMesh || object.isBatchedMesh) return;
+    const material = object.material, geometry = object.geometry;
+    if (Array.isArray(material) || !material.isMeshStandardMaterial || material.transparent || material.alphaTest > 0) return;
+    if (!geometry?.attributes.position || !geometry.attributes.normal || geometry.morphAttributes.position || geometry.attributes.color) return;
+    if ((geometry.index ? geometry.index.count : geometry.attributes.position.count) > 30000) return;
+    if (object.children.length || object.renderOrder || object.onBeforeRender !== T.Object3D.prototype.onBeforeRender) return;
+    for (let up = object; up; up = up.parent) if (up.userData.live || !up.visible) return;
+    const uv = Boolean(geometry.attributes.uv);
+    const key = [material.uuid, object.castShadow, object.receiveShadow, uv, object.layers.mask].join('|');
+    if (!batches.has(key)) batches.set(key, { material, cast: object.castShadow, receive: object.receiveShadow, uv, parts: [] });
+    batches.get(key).parts.push(object);
+  });
+  let saved = 0;
+  for (const batch of batches.values()) {
+    if (batch.parts.length < 2) continue;
+    const pieces = batch.parts.map(object => {
+      const source = object.geometry.index ? object.geometry.toNonIndexed() : object.geometry.clone();
+      const piece = new T.BufferGeometry();
+      piece.setAttribute('position', source.attributes.position);
+      piece.setAttribute('normal', source.attributes.normal);
+      if (batch.uv) piece.setAttribute('uv', source.attributes.uv);
+      piece.applyMatrix4(object.matrixWorld);
+      // A mirrored stone has its faces wound the other way; turn them back so the same side stays lit.
+      if (object.matrixWorld.determinant() < 0) for (const attribute of Object.values(piece.attributes)) {
+        const { array, itemSize } = attribute;
+        for (let i = 0; i < array.length; i += itemSize * 3) for (let k = 0; k < itemSize; k++) {
+          const a = i + itemSize + k, b = i + itemSize * 2 + k, hold = array[a]; array[a] = array[b]; array[b] = hold;
+        }
+      }
+      return piece;
+    });
+    const merged = mergeGeometries(pieces, false);
+    if (!merged) continue;
+    const welded = new T.Mesh(merged, batch.material);
+    welded.name = 'welded';
+    welded.castShadow = batch.cast; welded.receiveShadow = batch.receive;
+    welded.layers.mask = batch.parts[0].layers.mask;
+    welded.matrixAutoUpdate = false;
+    scene.add(welded);
+    for (const object of batch.parts) object.removeFromParent();
+    for (const piece of pieces) piece.dispose();
+    saved += batch.parts.length - 1;
+  }
+  return saved;
+}
+
 export function buildMatchTerrain(scene, glow, source) {
   scene.background = new T.Color(0x1a324e);
   scene.fog = new T.FogExp2(0x405e7a,.023);
@@ -830,8 +890,10 @@ export function buildMatchTerrain(scene, glow, source) {
   const dust = new T.Points(motes,new T.PointsMaterial({ size:.075,color:0xf6c48c,map:glow,transparent:true,opacity:.73,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false }));
   dust.frustumCulled = false;
   scene.add(dust);
+  const welded = bakeStatic(scene);
   return {
     heightAt,
+    welded,
     update(time,reduce) {
       dust.visible = !reduce;
       if (reduce) return;

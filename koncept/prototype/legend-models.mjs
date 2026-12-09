@@ -1,12 +1,13 @@
 import * as T from '../showcase/vendor/three/build/three.module.min.js';
 import { GLTFLoader } from '../showcase/vendor/three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../showcase/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from '../showcase/vendor/three/addons/utils/SkeletonUtils.js';
 import { fighters } from './roster-moves.mjs';
 import { entryProfiles, entrancePose } from './card-entrances.mjs';
 
 const legends = new Map();
 const pending = new Map();
-const loader = new GLTFLoader();
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 export const legendReady = id => legends.has(id);
 
@@ -29,13 +30,13 @@ const wantFull = (() => {
 function loadLegend(id) {
   if (legendReady(id)) return Promise.resolve();
   if (!pending.has(id)) {
-    pending.set(id,loader.loadAsync('assets/' + id + '-tripo.glb?v=roster-6').then(({scene})=>{
+    pending.set(id,loader.loadAsync('assets/' + id + '-tripo.glb?v=roster-7').then(({scene})=>{
       if (!scene.getObjectByName('head')?.isBone || !scene.getObjectByName('fore_L')?.isBone) {
         throw new Error('Missing combat joints: ' + id);
       }
       legends.set(id,scene);
       if (!wantFull || !fullRigs[id]) return;
-      return loader.loadAsync('assets/' + id + '-full.glb?v=full-5').then(full => {
+      return loader.loadAsync('assets/' + id + '-full.glb?v=full-6').then(full => {
         if (full.animations.some(clip => clip.name === 'idle') && full.animations.some(clip => clip.name === 'attack')) fullLegends.set(id, full);
       }, () => {});
     }).finally(()=>pending.delete(id)));

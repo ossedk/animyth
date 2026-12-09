@@ -2007,6 +2007,22 @@ window.Animyth.arena = {
   tier: () => lite ? 'light' : 'full',
   // Numbers for the performance budget: draw calls and triangles of the last frame.
   stats: () => renderer ? { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, tier: lite ? 'light' : 'full' } : null,
+  // Developer aid for the performance budget: what the scene is made of, grouped by its top-level parts.
+  census() {
+    const groups = {};
+    scene?.traverseVisible(object => {
+      if (!object.isMesh && !object.isPoints && !object.isSprite && !object.isLine) return;
+      let top = object; while (top.parent && top.parent !== scene) top = top.parent;
+      let path = object, names = []; while (path && path !== scene && names.length < 3) { if (path.name) names.unshift(path.name); path = path.parent; }
+      const key = (top.name || top.type) + ' / ' + (names[0] ?? '');
+      const row = groups[key] ??= { meshes: 0, shadow: 0, tris: 0, materials: new Set(), geometries: new Set(), instanced: 0 };
+      const geo = object.geometry, tris = geo ? (geo.index ? geo.index.count : geo.attributes.position?.count ?? 0) / 3 : 0;
+      row.meshes++; if (object.castShadow) row.shadow++; row.tris += tris * (object.isInstancedMesh ? object.count : 1);
+      if (object.isInstancedMesh) row.instanced++;
+      for (const m of [].concat(object.material ?? [])) row.materials.add(m.uuid); if (geo) row.geometries.add(geo.uuid);
+    });
+    return Object.entries(groups).map(([name, r]) => ({ name, meshes: r.meshes, shadow: r.shadow, tris: Math.round(r.tris), materials: r.materials.size, geometries: r.geometries.size, instanced: r.instanced })).sort((a, b) => b.meshes - a.meshes);
+  },
   audio: playPhaseAudio,
 };
 void initializeArena();

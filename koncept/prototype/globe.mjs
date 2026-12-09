@@ -2,6 +2,7 @@
 // Bundled to globe.bundle.js; exposes window.Animyth.world = { open, close }.
 import * as T from '../showcase/vendor/three/build/three.module.min.js';
 import { GLTFLoader } from '../showcase/vendor/three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../showcase/vendor/three/addons/libs/meshopt_decoder.module.js';
 
 const { cards, factions, playable } = window.Animyth;
 const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -221,11 +222,11 @@ function build(root) {
 
   // Landmarks stand on the surface once their models arrive.
   T.DefaultLoadingManager.onLoad = () => window.dispatchEvent(new Event('animyth:world-ready'));
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   for (const realm of realms) {
     realm.point = onSphere(realm.u, realm.v);
     realm.anchor = onSphere(realm.mark[0], realm.mark[1], 1 + DISPLACE * .55);
-    loader.loadAsync(`assets/world/${realm.id}.glb?v=3`).then(({ scene: model }) => {
+    loader.loadAsync(`assets/world/${realm.id}.glb?v=4`).then(({ scene: model }) => {
       const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
       const holder = new T.Group();
       model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y - size.y * .16, -(box.min.z + box.max.z) / 2);
@@ -282,7 +283,7 @@ function build(root) {
         tag.addEventListener('click', () => inspect(id));
         labels.append(tag); entry.tag = tag;
         creatures.push(entry);
-        loader.loadAsync(`assets/${id}-tripo.glb?v=roster-1`).then(({ scene: model }) => {
+        loader.loadAsync(`assets/${id}-tripo.glb?v=roster-7`).then(({ scene: model }) => {
           const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
           const body = new T.Group(), holder = new T.Group();
           model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);

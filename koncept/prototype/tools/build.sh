@@ -1,0 +1,8 @@
+#!/bin/sh
+# Rebuilds the two script bundles the pages load. Run from anywhere: sh koncept/prototype/tools/build.sh
+cd "$(dirname "$0")/../../.." || exit 1
+for name in arena:arena globe:globe; do
+  npx --yes esbuild "koncept/prototype/${name%%:*}.mjs" --bundle --minify --format=iife \
+    --alias:three=./koncept/showcase/vendor/three/build/three.module.min.js --legal-comments=inline \
+    --outfile="koncept/prototype/${name##*:}.bundle.js" || exit 1
+done

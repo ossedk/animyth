@@ -10,6 +10,7 @@ node_modules/
 /research_notes/
 /koncept/*
 !/koncept/prototype/
+!/koncept/admin/
 !/koncept/showcase/
 /koncept/showcase/*
 !/koncept/showcase/vendor/
