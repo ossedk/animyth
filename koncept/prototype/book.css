@@ -141,29 +141,13 @@ button.term:focus-visible { outline: 2px solid #fff3bb; outline-offset: 2px; }
 .deck-view[data-guide] .deck-tray { box-shadow: 0 0 0 2px #f6d08a, 0 0 26px #f6d08a88; }
 
 /* Card guide. */
-.guide-view { position: relative; z-index: 2; display: grid; grid-template-columns: auto minmax(0,1fr); gap: clamp(8px,1vw,18px); height: min(72dvh,100dvh - 170px); margin: clamp(8px,1.4dvh,18px) 4% 0 8%; }
-.guide-nav { display: flex; flex-direction: column; gap: 5px; }
-.guide-nav a { padding: .55em 1em; border-radius: 99px; border: 1.5px solid #8a6a3c; background: linear-gradient(#1b2027f2,#0d1015f2); color: #f3e2bd; text-decoration: none; font: 600 clamp(12px,1.05vw,16px)/1 var(--display); white-space: nowrap; }
-.guide-nav a:hover, .guide-nav a:focus-visible { border-color: #f6d08a; color: #fff; }
 .guide-scroll { overflow-y: auto; scroll-behavior: smooth; padding: clamp(12px,1.6vw,28px); border: 4px solid transparent; border-image: url("assets/hud-panel-metal.webp?v=2") 22 22 21 24 / 14px 16px stretch; background: linear-gradient(115deg,#16191cf6,#0e1218f8) padding-box; box-shadow: 0 16px 27px #05080bc9; color: #f0e0bd; font: 500 clamp(14px,1.15vw,18px)/1.4 var(--display); scrollbar-width: thin; scrollbar-color: #9c713e #1b1715; }
-.guide-scroll section { padding-bottom: clamp(18px,3dvh,34px); margin-bottom: clamp(18px,3dvh,34px); border-bottom: 1px solid #a7793f44; }
-.guide-scroll section:last-child { border: 0; margin: 0; }
-.guide-scroll h3 { margin: 0 0 .5em; font: 700 clamp(22px,2.3vw,38px)/1 var(--display); color: #fff1cf; text-shadow: 0 2px 5px #000; }
-.guide-scroll h4 { margin: 1.2em 0 .5em; font: 700 clamp(15px,1.4vw,22px)/1 var(--display); color: #ffe2a0; }
-.guide-lead { font-size: 1.12em; color: #ffe2a0; margin: 0 0 .8em; }
-.guide-read { display: grid; grid-template-columns: clamp(200px,24vw,330px) minmax(0,1fr); gap: 0 clamp(16px,2.4vw,44px); align-items: center; }
-.guide-read h3 { grid-column: 1/-1; }
 .guide-card { position: relative; }
 .guide-card .collectible { width: 100%; }
 .spot { all: unset; position: absolute; z-index: 5; display: grid; place-items: center; width: clamp(24px,2.2vw,32px); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: #10141af2; border: 2px solid #f6d08a; color: #fff3cf; font: 800 clamp(12px,1.1vw,16px)/1 var(--title); cursor: pointer; box-shadow: 0 2px 8px #000; transition: scale .25s, background .25s; }
 .spot-cost { left: 27%; top: 95%; } .spot-power { left: 50%; top: 96.5%; } .spot-health { left: 73%; top: 95%; } .spot-element { left: 68%; top: 4%; } .spot-ability { left: 12%; top: 81%; } .spot-rarity { left: 88%; top: 75%; }
 .guide-card[data-step="cost"] .spot-cost, .guide-card[data-step="power"] .spot-power, .guide-card[data-step="health"] .spot-health, .guide-card[data-step="element"] .spot-element, .guide-card[data-step="ability"] .spot-ability, .guide-card[data-step="rarity"] .spot-rarity {
   scale: 1.35; background: #f6d08a; color: #20140a; box-shadow: 0 0 0 6px #f6d08a44, 0 0 24px #f6d08a; animation: step-now 1.4s ease-in-out infinite; }
-.guide-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-.guide-steps button { all: unset; box-sizing: border-box; display: flex; gap: .8em; align-items: flex-start; width: 100%; padding: .55em .8em; border-radius: 10px; border: 1.5px solid transparent; cursor: pointer; opacity: .62; transition: opacity .25s, border-color .25s, background .25s; }
-.guide-steps b { flex: none; display: grid; place-items: center; width: 1.7em; aspect-ratio: 1; border-radius: 50%; border: 2px solid #f6d08a; font: 800 .9em/1 var(--title); color: #fff3cf; }
-.guide-steps span { font-size: .92em; line-height: 1.3; } .guide-steps strong { display: block; color: #fff1cf; font-size: 1.12em; }
-.guide-steps button[aria-pressed="true"] { opacity: 1; border-color: #f6d08a; background: #f6d08a14; } .guide-steps button[aria-pressed="true"] b { background: #f6d08a; color: #20140a; }
 .guide-split { display: grid; grid-template-columns: clamp(200px,24vw,320px) minmax(0,1fr); gap: clamp(16px,2.4vw,44px); align-items: center; }
 .guide-pal .icon { width: 1.2em; height: 1.2em; color: var(--faction); vertical-align: -.2em; }
 .wheel { position: relative; aspect-ratio: 1; width: 100%; }
@@ -199,14 +183,9 @@ button.term:focus-visible { outline: 2px solid #fff3bb; outline-offset: 2px; }
   .deck-tray { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; grid-template-columns: repeat(6,minmax(0,1fr)); border-radius: 0; padding: 6px 8px max(6px,env(safe-area-inset-bottom)); }
   .tray-card { aspect-ratio: 1.05; }
   .deck-guide { position: fixed; bottom: 150px; white-space: normal; width: 90vw; box-sizing: border-box; }
-  .guide-view { grid-template-columns: minmax(0,1fr); height: auto; margin: 8px 3% 20px; }
-  .guide-nav { flex-direction: row; overflow-x: auto; padding-bottom: 4px; } .guide-scroll { overflow: visible; }
-  .guide-read, .guide-split { grid-template-columns: minmax(0,1fr); } .guide-card, .wheel { width: min(70vw,280px); margin: 0 auto 14px; }
   .guide-rarities, .guide-finishes { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .atlas-detail { max-height: none; }
 }
 @media (prefers-reduced-motion: reduce) { .tray-card, .term-card, .spot { animation: none !important; } .guide-scroll { scroll-behavior: auto; } }
 
 .atlas-picture { margin-top: 10px; font-size: 12px; } .atlas-picture .icon { width: 1em; height: 1em; }
-.guide-replay { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
-.guide-replay button { min-height: 40px; }

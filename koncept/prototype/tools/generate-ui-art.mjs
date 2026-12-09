@@ -277,6 +277,41 @@ async function generate(name) {
   return file;
 }
 
+
+// Teaching pictures for the "How to play" popup and the lesson cards in the card guide. The reference picture is
+// the game's own battle board, so every scene is recognisably the place the child is playing in.
+const teach = (scene) => ({
+  aspect: '16:9', reference: 'landing-board-wide.webp',
+  prompt: 'Painted teaching illustration for a fantasy card battle game for families. Use the attached picture as the exact look of the '
+    + 'battle board: three old stone bridges side by side across a misty ravine inside a torch-lit ruined chamber, the same stone, colours and light. '
+    + scene + ' Rich hand-painted game key art, warm torch light against cool blue mist, crisp detail, clear and readable at a small size, '
+    + 'one single clear idea, friendly and exciting for a seven-year-old. No text, no letters, no numbers, no interface, no watermark.',
+});
+Object.assign(pieces, {
+  'teach-play': teach('Seen from above at a three-quarter angle. A glowing golden-framed creature card is being placed onto the near end of the middle bridge, '
+    + 'leaving a curved trail of golden light behind it, and a softly glowing rectangular space on the bridge shows where it will land. A small fox cub of living ember peeks out of the card art.'),
+  'teach-awaken': teach('Close on the middle bridge. A small cute ember fox creature stands on the bridge and is awakening: it rears up proudly while a ring of golden light bursts '
+    + 'upward around it, sparks and golden feathers of light spiral into the air, its eyes shine, it looks suddenly stronger and bigger.'),
+  'teach-fight': teach('Close on the middle bridge from the side. Two small creatures clash in the middle of the bridge at the same instant: an ember fox cub leaping from the left '
+    + 'with a streak of fire, and a blue water otter leaping from the right with a splash of water. A bright star-shaped impact flash where they meet. Dynamic, not scary, no blood.'),
+  'teach-score': teach('Seen from above at a three-quarter angle. All three bridges are visible. Tall glowing golden banners with a simple crown shape stand on the left bridge and the middle bridge '
+    + 'beside small proud creatures, showing those two bridges are won; a plain blue banner stands on the right bridge beside another creature. Golden light rises from the two won bridges.'),
+  'teach-collect': teach('Close, at the near edge of the board. A dark stone and gold card pack has just burst open in a spray of golden light, and five creature cards fan out above it in an arc; '
+    + 'the last card on the right glows much brighter than the others with rainbow shimmer. The bridges are softly out of focus behind.'),
+  'lesson-card': { aspect: '3:2', reference: 'duel-ombi-art.webp', prompt: 'Painted illustration for a game tutorial tile. One large fantasy collectible card stands upright, tilted slightly, showing the creature from the attached picture in its art window. '
+    + 'Four small circles of golden light float around the card with thin golden lines pointing at its corners and bottom edge, like a teacher pointing out the parts of the card. Dark navy stone background with warm glow. '
+    + 'No text, no letters, no numbers, no watermark. Rich hand-painted game art, crisp, readable at a small size.' },
+  'lesson-shine': { aspect: '3:2', reference: 'duel-ombi-art.webp', prompt: 'Painted illustration for a game tutorial tile. Three copies of the same fantasy collectible card fan out, showing the creature from the attached picture: the first plain, '
+    + 'the second with a rainbow holographic foil sheen, the third solid shining gold. Four cut gemstones lie in front: grey, blue, purple and golden orange. Dark navy stone background, sparkles. '
+    + 'No text, no letters, no numbers, no watermark. Rich hand-painted game art, crisp, readable at a small size.' },
+  'lesson-ring': { aspect: '3:2', prompt: 'Painted illustration for a game tutorial tile. Six glowing round emblems arranged evenly in a ring on dark navy stone, joined by curved golden arrows that all point clockwise from one to the next: '
+    + 'an orange flame, a green leaf, a grey stone shield, a golden sun, a violet crescent moon and a teal water wave. Each emblem glows in its own colour. Centred, symmetric. '
+    + 'No text, no letters, no numbers, no watermark. Rich hand-painted game art, crisp, readable at a small size.' },
+  'lesson-awakening': { aspect: '3:2', reference: 'duel-ombi-art.webp', prompt: 'Painted illustration for a game tutorial tile. The creature from the attached picture bursts awake out of a glowing playing card lying on dark stone: '
+    + 'a pillar of golden light, sparks and feathers of light around it, joyful and powerful. Dark navy background with warm ember glow. '
+    + 'No text, no letters, no numbers, no watermark. Rich hand-painted game art, crisp, readable at a small size.' },
+});
+
 mkdirSync(raw, { recursive: true });
 const named = process.argv.slice(2);
 const todo = named.length ? named : Object.keys(pieces).filter(name => !['png', 'jpeg', 'webp'].some(ext => existsSync(join(raw, `${name}.${ext}`))));

@@ -324,55 +324,68 @@
   }
 
   // ---------- Card guide ----------
-  const guide = { step: 0, timer: 0 };
+  // Seven chapters, one on screen at a time, chosen from a rail of medallions. The first is a display case:
+  // the child's own companion card in the middle, six tiles around it, a gold thread from each tile to its place on the card.
+  const guide = { step: 0, timer: 0, chapter: 'read' };
   const callouts = [
     ['cost', 'How much energy it costs to play'], ['power', 'How hard it hits'], ['health', 'How much damage it can take'],
     ['element', 'Its element'], ['ability', 'What makes it special'], ['rarity', 'How rare it is'],
   ];
+  const chapters = [
+    ['read', 'Read a card', 'stack', 'How to read a card', 'Tap a tile and that part of the card lights up.'],
+    ['elements', 'Elements', 'flame', 'The six elements', 'Each element beats the next one round the ring.'],
+    ['rarity', 'Rarity', 'gem', 'Rarity', 'Rarer is not stronger. Rarer does more unusual things.'],
+    ['finish', 'Finishes', 'spark', 'Finishes and stamps', 'Same card, different look. A finish never changes Power or Health.'],
+    ['packs', 'Packs', 'pack', 'What’s in a pack', 'Packs are only earned by playing. They are never sold.'],
+    ['words', 'Words', 'book', 'Words on cards', 'Every special word, with an example.'],
+    ['parents', 'Parents', 'shield', 'For parents', 'What the game does, and what it never does.'],
+  ];
+  const lessons = [['play', 'card', 'The card lesson'], ['packs', 'shine', 'Rarity and foil'], ['elements', 'ring', 'The element ring'], ['awakening', 'awakening', 'Awakening']];
   function renderGuide() {
     const progress = collection.read(), id = progress.cards[pal()] ? pal() : Object.keys(progress.cards)[0] ?? 'ombi', owned = progress.cards[id] ?? {};
     const card = cards[id], about = cardText(id), odds = collection.odds, percent = share => `${Math.round(share * 1000) / 10}%`;
     const show = Object.keys(progress.cards).find(other => cards[other].rarity === 'epic') ?? id;
-    $('guideView').innerHTML = `
-      <nav class="guide-nav" aria-label="Guide sections">${[['read', 'Read a card'], ['elements', 'Elements'], ['rarity', 'Rarity'], ['finish', 'Finishes'], ['packs', 'Packs'], ['words', 'Words'], ['parents', 'For parents']]
-        .map(([key, label]) => `<a href="#guide-${key}" data-guide-jump="${key}">${label}</a>`).join('')}</nav>
-      <div class="guide-scroll" id="guideScroll">
-        <section id="guide-read" class="guide-read">
-          <h3>How to read a card</h3>
-          <p class="guide-replay"><button type="button" class="quiet" data-lesson="play">Play the card lesson</button><button type="button" class="quiet" data-lesson="packs">Play rarity, edition and foil</button><button type="button" class="quiet" data-lesson="elements">Play the element ring</button><button type="button" class="quiet" data-lesson="awakening">Play Awakening</button></p>
-          <div class="guide-card" data-step="${callouts[guide.step][0]}">
-            ${unbox.collectible(id, { finish: owned.finish ?? 'standard', edition: owned.edition ?? null, serial: owned.serial })}
-            ${about.ability ? `<p class="guide-ability"><strong>${about.ability.name}</strong><span>${about.ability.timing}: ${about.ability.text}</span></p>` : ''}
-            ${callouts.map(([key], index) => `<button type="button" class="spot spot-${key}" data-spot="${index}" aria-label="${terms[key].name}">${index + 1}</button>`).join('')}
+    const value = key => key === 'cost' ? card.cost : key === 'power' ? card.power : key === 'health' ? card.life : key === 'element' ? factions[card.faction].name : key === 'rarity' ? rarities[card.rarity].name : about.ability?.name ?? 'None';
+    const mark = key => key === 'cost' ? icon('bolt') : key === 'power' ? icon('sword') : key === 'health' ? icon('heart') : key === 'element' ? icon(factions[card.faction].mark) : key === 'rarity' ? gem(card.rarity) : icon('spark');
+    const tile = ([key], index) => `<li><button type="button" class="guide-tile tile-${key}" data-spot="${index}" aria-pressed="${guide.step === index}"${key === 'element' ? ` style="--tone:${factions[card.faction].color}"` : key === 'rarity' ? ` style="--tone:${rarities[card.rarity].color}"` : ''}>
+      <b>${index + 1}</b><i>${mark(key)}</i><span><strong>${terms[key].name}</strong><em>${value(key)}</em><small>${terms[key].text}</small></span></button></li>`;
+    const head = ([key, , , title, lead], index) => `<header class="guide-title"><small>Chapter ${index + 1}</small><h3>${title}</h3><p>${lead}</p></header>`;
+    const onward = index => index < chapters.length - 1
+      ? `<button type="button" class="guide-next" data-guide-jump="${chapters[index + 1][0]}"><small>Next chapter</small><strong>${chapters[index + 1][3]}</strong>${icon(chapters[index + 1][2])}${icon('arrow')}</button>`
+      : `<button type="button" class="guide-next" data-guide-jump="read"><small>Back to the start</small><strong>${chapters[0][3]}</strong>${icon(chapters[0][2])}${icon('arrow')}</button>`;
+    const body = {
+      read: `
+          <div class="guide-display">
+            <svg class="guide-lines" aria-hidden="true"></svg>
+            <ol class="guide-tiles left">${[0, 1, 4].map(index => tile(callouts[index], index)).join('')}</ol>
+            <div class="guide-stage">
+              <div class="guide-card" data-step="${callouts[guide.step][0]}">
+                ${unbox.collectible(id, { finish: owned.finish ?? 'standard', edition: owned.edition ?? null, serial: owned.serial })}
+                ${callouts.map(([key], index) => `<button type="button" class="spot spot-${key}" data-spot="${index}" aria-label="${terms[key].name}">${index + 1}</button>`).join('')}
+                ${about.ability ? `<p class="guide-ability"><strong>${about.ability.name}</strong><span>${about.ability.timing}: ${about.ability.text}</span></p>` : ''}
+              </div>
+              <i class="guide-pedestal" aria-hidden="true"></i>
+            </div>
+            <ol class="guide-tiles right">${[3, 2, 5].map(index => tile(callouts[index], index)).join('')}</ol>
           </div>
-          <ol class="guide-steps">${callouts.map(([key], index) => `<li><button type="button" data-spot="${index}" aria-pressed="${guide.step === index}">
-            <b>${index + 1}</b><span><strong>${terms[key].name}${key === 'cost' ? ` · ${card.cost}` : key === 'power' ? ` · ${card.power}` : key === 'health' ? ` · ${card.life}` : key === 'element' ? ` · ${factions[card.faction].name}` : key === 'rarity' ? ` · ${rarities[card.rarity].name}` : about.ability ? ` · ${about.ability.name}` : ''}</strong>${terms[key].text}</span></button></li>`).join('')}</ol>
-        </section>
-        <section id="guide-elements">
-          <h3>The six elements</h3>
+          <h4 class="guide-sub"><span>Watch the lessons</span></h4>
+          <div class="guide-lessons">${lessons.map(([run, art, label]) => `<button type="button" data-lesson="${run}"><img src="assets/teach/lesson-${art}.webp" alt="" width="720" height="480" loading="lazy" decoding="async"><i>${icon('play')}</i><span>${label}</span></button>`).join('')}</div>`,
+      elements: `
           <div class="guide-split">${wheel(card.faction)}
             <div><p>Each element beats the next one round the ring. When your front legend’s element beats the enemy in front of it, yours hits with <strong>+1 Power</strong>.</p>
             <p class="guide-pal" style="--faction:${factions[card.faction].color}">${icon(factions[card.faction].mark)} ${card.name} is ${factions[card.faction].name}. ${factions[card.faction].name} beats <b style="color:${factions[factions[card.faction].beats].color}">${factions[factions[card.faction].beats].name}</b>, and loses to <b style="color:${factions[cycle.find(other => factions[other].beats === card.faction)].color}">${factions[cycle.find(other => factions[other].beats === card.faction)].name}</b>.</p></div></div>
-        </section>
-        <section id="guide-rarity">
-          <h3>Rarity</h3>
-          <p class="guide-lead">Rarer is not stronger. Rarer does more unusual things.</p>
+          <div class="guide-beats">${cycle.map(key => `<p style="--faction:${factions[key].color};--other:${factions[factions[key].beats].color}"><i>${icon(factions[key].mark)}</i>${icon('arrow')}<i class="hit">${icon(factions[factions[key].beats].mark)}</i><span><b>${factions[key].name}</b> beats <b>${factions[factions[key].beats].name}</b></span></p>`).join('')}</div>`,
+      rarity: `
           <div class="guide-rarities">${Object.keys(rarities).map(key => `<div style="--rarity:${rarities[key].color}">${gem(key)}<strong>${rarities[key].name}</strong><span>${points[key]} ${points[key] === 1 ? 'point' : 'points'}</span></div>`).join('')}</div>
-          <p>The shape tells you the rarity even without the colour: count the points.</p>
-        </section>
-        <section id="guide-finish">
-          <h3>Finishes and stamps</h3>
-          <p class="guide-lead">Same card, different look. A finish never changes Power or Health.</p>
+          <p>The shape tells you the rarity even without the colour: count the points.</p>`,
+      finish: `
           <div class="guide-finishes">${Object.keys(finishes).map(key => `<figure>${unbox.collectible(show, { finish: key, compact: true })}<figcaption>${finishes[key].name}</figcaption></figure>`).join('')}</div>
           <div class="guide-finishes guide-editions">
             <figure>${unbox.collectible(show, { edition: 'first', compact: true })}<figcaption>${editions.first.name}</figcaption></figure>
             <figure>${unbox.collectible(show, { edition: 'founder', serial: 42, compact: true })}<figcaption>${editions.founder.name}</figcaption></figure>
           </div>
-          <p>Two stamps mark when a card was found: <strong>${editions.first.name}</strong> for cards from your very first packs, and <strong>${editions.founder.name}</strong>, a numbered stamp out of ${editions.founder.limit}. If you find a card again with a better finish, your card takes the better look.</p>
-        </section>
-        <section id="guide-packs">
-          <h3>What’s in a pack</h3>
-          <p class="guide-lead">Packs are only earned by playing. They are never sold.</p>
+          <p>Two stamps mark when a card was found: <strong>${editions.first.name}</strong> for cards from your very first packs, and <strong>${editions.founder.name}</strong>, a numbered stamp out of ${editions.founder.limit}. If you find a card again with a better finish, your card takes the better look.</p>`,
+      packs: `
           <table class="guide-odds"><thead><tr><th>Card</th>${Object.keys(rarities).map(key => `<th>${gem(key)}${rarities[key].name}</th>`).join('')}</tr></thead><tbody>
             <tr><th>Cards 1 to 4</th>${Object.keys(rarities).map(key => `<td>${percent(odds.slot.find(([name]) => name === key)?.[1] ?? 0)}</td>`).join('')}</tr>
             <tr><th>Card 5</th>${Object.keys(rarities).map(key => `<td>${percent(odds.chance.find(([name]) => name === key)?.[1] ?? 0)}</td>`).join('')}</tr></tbody></table>
@@ -382,35 +395,62 @@
             <li>A card you do not own yet always comes before one you already have.</li>
             <li>Finish of each card: ${odds.finish.map(([name, share]) => `${finishes[name].name} ${percent(share)}`).reverse().join(', ')}, otherwise Standard.</li>
             <li>You earn a pack for your first battle and for every win. A loss gives 1 of the ${collection.marksPerPack} marks that make a pack.</li>
-          </ul>
-        </section>
-        <section id="guide-words">
-          <h3>Words on cards</h3>
+          </ul>`,
+      words: `
           <div class="guide-words">${Object.entries(terms).filter(([key]) => !['cost', 'power', 'health', 'element', 'ability', 'rarity'].includes(key)).map(([, term]) =>
             `<article><strong>${icon(term.icon)}${term.name}</strong><p>${term.text}</p><div class="term-steps"><span>${term.example[0]}</span>${icon('arrow')}<span>${term.example[1]}</span></div></article>`).join('')}</div>
           <h4>Lane traits</h4>
-          <div class="guide-traits">${Object.values(Animyth.traits).map(trait => `<p><strong>${trait.name}</strong>${trait.text}</p>`).join('')}</div>
-        </section>
-        <section id="guide-parents">
-          <h3>For parents</h3>
+          <div class="guide-traits">${Object.values(Animyth.traits).map(trait => `<p><strong>${trait.name}</strong>${trait.text}</p>`).join('')}</div>`,
+      parents: `
           <ul class="guide-list">
             <li><strong>Nothing is sold.</strong> There is no shop, no paid currency and no adverts for purchases. Packs come only from playing.</li>
             <li><strong>No chat.</strong> Players cannot write to each other. A shared deck is a short code of letters and numbers.</li>
             <li><strong>No pressure to return.</strong> There are no streaks, countdowns or rewards that expire. Nothing is lost by staying away.</li>
             <li><strong>No account.</strong> Progress is saved in this browser only. No name, email or other personal data is asked for.</li>
             <li><strong>Published odds.</strong> The exact chances for every card are in the section above.</li>
-          </ul>
-        </section>
+          </ul>`,
+    };
+    $('guideView').innerHTML = `
+      <nav class="guide-rail" role="tablist" aria-label="Guide chapters">${chapters.map(([key, label, mark]) =>
+        `<button type="button" role="tab" class="guide-medal" data-guide-jump="${key}" aria-selected="${guide.chapter === key}"><i>${icon(mark)}</i><span>${label}</span></button>`).join('')}</nav>
+      <div class="guide-scroll" id="guideScroll">${chapters.map((entry, index) =>
+        `<section id="guide-${entry[0]}" class="guide-chapter chapter-${entry[0]}"${guide.chapter === entry[0] ? '' : ' hidden'}>${head(entry, index)}${body[entry[0]]}${onward(index)}</section>`).join('')}
       </div>`;
     clearInterval(guide.timer);
-    guide.timer = setInterval(() => { if ($('guideView').hidden || !$('archiveDialog').open) { clearInterval(guide.timer); return; } spot((guide.step + 1) % callouts.length, false); }, 3200);
+    guide.timer = setInterval(() => { if ($('guideView').hidden || !$('archiveDialog').open) { clearInterval(guide.timer); return; } if (guide.chapter === 'read') spot((guide.step + 1) % callouts.length, false); }, 3200);
+    requestAnimationFrame(threads);
   }
+  // Gold threads from each tile to its pin on the card. Drawn from where things really are, so any card size works.
+  function threads() {
+    const view = $('guideView'), box = view.querySelector('.guide-display'), svg = box?.querySelector('.guide-lines');
+    if (!svg || box.closest('[hidden]')) return;
+    const frame = box.getBoundingClientRect(), wide = getComputedStyle(svg).display !== 'none';
+    svg.setAttribute('viewBox', `0 0 ${frame.width} ${frame.height}`);
+    svg.innerHTML = !wide ? '' : callouts.map(([key], index) => {
+      const tile = view.querySelector(`.tile-${key}`)?.getBoundingClientRect(), pin = view.querySelector(`.spot-${key}`)?.getBoundingClientRect();
+      if (!tile || !pin) return '';
+      const left = Boolean(view.querySelector(`.left .tile-${key}`)), x1 = (left ? tile.right : tile.left) - frame.left, y1 = tile.top + tile.height / 2 - frame.top;
+      const x2 = pin.left + pin.width / 2 - frame.left, y2 = pin.top + pin.height / 2 - frame.top, bend = x1 + (x2 - x1) * .42;
+      return `<path class="${guide.step === index ? 'on' : ''}" data-thread="${index}" d="M${x1.toFixed(1)} ${y1.toFixed(1)}H${bend.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}"/><circle class="${guide.step === index ? 'on' : ''}" data-thread="${index}" cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="3.5"/>`;
+    }).join('');
+  }
+  addEventListener('resize', () => requestAnimationFrame(threads));
   function spot(index, stop = true) {
     guide.step = index;
     if (stop) clearInterval(guide.timer);
     const view = $('guideView');
     view.querySelector('.guide-card').dataset.step = callouts[index][0];
-    view.querySelectorAll('.guide-steps button').forEach((button, at) => button.setAttribute('aria-pressed', String(at === index)));
+    view.querySelectorAll('.guide-tile').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.spot) === index)));
+    view.querySelectorAll('[data-thread]').forEach(line => line.classList.toggle('on', Number(line.dataset.thread) === index));
+  }
+  function chapter(key) {
+    guide.chapter = key;
+    const view = $('guideView');
+    view.querySelectorAll('.guide-chapter').forEach(section => { section.hidden = section.id !== `guide-${key}`; });
+    view.querySelectorAll('.guide-medal').forEach(medal => { const on = medal.dataset.guideJump === key; medal.setAttribute('aria-selected', String(on)); if (on) medal.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); });
+    $('guideScroll').scrollTop = 0;
+    if (matchMedia('(max-width: 760px)').matches) view.scrollIntoView({ block: 'start' });
+    requestAnimationFrame(threads);
   }
 
   // ---------- Tabs ----------
@@ -430,7 +470,7 @@
     $('guideView').hidden = tab !== 'guide';
     if (tab === 'album') { albumBar(); Animyth.ui.renderArchive(); }
     if (tab === 'deck') { if (options.guide) swapGuide = true; renderDeck(); }
-    if (tab === 'guide') { renderGuide(); if (options.section) $(`guide-${options.section}`)?.scrollIntoView(); }
+    if (tab === 'guide') { renderGuide(); if (options.section) chapter(options.section); }
     if (!dialog.open) dialog.showModal();
   }
   const dialog = $('archiveDialog');
@@ -446,7 +486,7 @@
     const replay = event.target.closest('[data-lesson]');
     if (replay) { Animyth.cardLesson?.[replay.dataset.lesson]?.(Animyth.campaign?.companion?.() ?? 'ombi', () => replay.focus({ preventScroll: true }), { label: 'Back to the guide', host: dialog }); return; }
     const jump = event.target.closest('[data-guide-jump]');
-    if (jump) { event.preventDefault(); $(`guide-${jump.dataset.guideJump}`)?.scrollIntoView({ behavior: 'smooth' }); return; }
+    if (jump) { event.preventDefault(); chapter(jump.dataset.guideJump); return; }
     const at = event.target.closest('[data-spot]');
     if (at) { spot(Number(at.dataset.spot)); return; }
     if (tab === 'deck') deckClick(event);
