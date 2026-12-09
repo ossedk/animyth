@@ -383,3 +383,13 @@
 .log-round li { padding: 3px 0 3px 10px; border-left: 3px solid #5c5346; margin: 2px 0; font-size: 14px; line-height: 1.3; color: #efe2cb; }
 .log-round li[data-side="you"] { border-left-color: #ffc55e; } .log-round li[data-side="bot"] { border-left-color: #9ccdf0; }
 .log-total { margin: 10px 0 0; font-weight: 700; color: #ffe3ad; } .log-none { margin: 6px 0; color: #b9ad94; font-style: italic; }
+
+/* Names in the scoreboard: the plate keeps its width whatever the names are. Each name has half the plate, shrinks
+   to fit (app.js, fitNames) and ends in an ellipsis only if it still cannot. */
+body.battle-live .scoreboard { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+body.battle-live .scoreboard .team { min-width: 0; }
+body.battle-live .scoreboard .team > div:not(.team-emblem) { min-width: 0; flex: 1 1 0; }
+body.battle-live .scoreboard .team h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.battle-live .scoreboard .team-you h2 { text-align: right; } body.battle-live .scoreboard .team-bot h2 { text-align: left; }
+body.battle-live .scoreboard .team strong { flex: none; }
+@media (min-width: 1000px) { body.battle-live .scoreboard { width: clamp(320px,33vw,620px); min-width: 0; max-width: none; } }

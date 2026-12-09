@@ -30,6 +30,23 @@
   const twelve = (ids, shift) => Array.from({ length: 12 }, (_, index) => ids[(index + shift) % ids.length]);
   let homeLanes = null;
   const askedPlace = () => new URLSearchParams(location.search).get('place') ?? (tryout.length ? 'ember' : step?.realm);
+  // Long names: a name that does not fit its half of the score plate is set smaller, down to 60%, before it is cut.
+  function fitNames() {
+    for (const name of document.querySelectorAll('.scoreboard .team h2')) {
+      name.style.fontSize = '';
+      const room = name.clientWidth, need = name.scrollWidth;
+      if (room > 0 && need > room) name.style.fontSize = `${Math.max(.6, room / need) * parseFloat(getComputedStyle(name).fontSize) - .25}px`;
+    }
+  }
+  {
+    const board = document.querySelector('.scoreboard');
+    let queued = 0;
+    const later = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(fitNames); };
+    for (const name of board.querySelectorAll('.team h2')) new MutationObserver(later).observe(name, { childList: true, characterData: true, subtree: true });
+    new ResizeObserver(later).observe(board);
+    document.fonts?.ready.then(later);
+  }
+
   // Both sides bring an Awakener's gifts: the player's own build, and a build that grows with the opponent.
   const rivalBuilds = [[], ['bold'], ['bold', 'steadfast'], ['scout', 'vanguard'], ['caller', 'mender', 'stand']];
   const matchOptions = () => {
@@ -1034,6 +1051,7 @@
         plate.classList.remove('bloom'); void plate.offsetWidth; plate.classList.add('bloom');
         Animyth.arena?.bloom?.();
         if (round.round === 1) say('ani', Animyth.placeRules[state.place].text, 4200);
+        else if (state.place === 'tide' && Number.isInteger(state.washed)) say('ani', `The tide washes over ${Animyth.placeRules.tide.lanes[state.washed]}. Front and back swap there.`, 3600);
       }
       if (focusCommit) $('commit').focus({ preventScroll: true });
     }
