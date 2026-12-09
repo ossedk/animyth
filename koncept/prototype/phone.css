@@ -45,3 +45,13 @@
   .unbox-fan { flex-wrap: wrap; align-content: center; gap: 58px 10px; width: 94vw; }
   .unbox-card { flex: 0 0 28%; max-width: 28%; transform: none; }
 }
+
+/* Score plate on an upright phone: the Awakener is already in the top bar, so the plate holds only names and score,
+   wide enough that both names sit inside the frame on one line. */
+@media (max-width: 700px) and (orientation: portrait) {
+  .battle-live .scoreboard { width: min(74vw,300px); grid-template-columns: minmax(0,1fr) 16px minmax(0,1fr); padding-inline: 12px; }
+  body.battle-live .scoreboard .team .team-emblem.team-awakener { display: none !important; }
+  .battle-live .scoreboard .team { min-width: 0; gap: 6px; }
+  .battle-live .scoreboard .team > div:not(.team-emblem) { min-width: 0; }
+  .battle-live .scoreboard .team h2 { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
