@@ -152,7 +152,9 @@
             : trait === 'lonewolf' && units.length === 1 ? 2 : 0;
           const facing = enemy.board[lane][0];
           unit.edge = row === 0 && facing && advantage(unit.id, facing.id) ? 1 : 0;
-          unit.gift = Number(gifted(side, 'vanguard') && lane === 1 && row === 0) + Number(gifted(side, 'stand') && row === 0 && lastRound(state)) + (unit.bold ?? 0);
+          unit.gift = Number(gifted(side, 'vanguard') && lane === 1 && row === 0) + Number(gifted(side, 'stand') && row === 0 && lastRound(state)) + (unit.bold ?? 0)
+            // The Moon Court: a legend standing behind another strikes from the shadow.
+            + Number(state.place === 'veil' && row === 1);
           unit.aura = units.reduce((total, ally) => total + (ally !== unit && abilityOf(ally)?.id === 'inspire' ? abilityOf(ally).n : 0), 0);
         }
       }
@@ -173,7 +175,9 @@
   function laneValue(state, lane, round = state.round) {
     const trait = state.traits?.[lane];
     const gate = state.rule === 'gate' && state.sides[1].board[lane].some(unit => unit.boss) ? 2 : 0;
-    return laneValues[round - 1] + Number(trait?.id === 'crown' && round >= trait.round) + gate;
+    // The Sun Stair: at high noon, the last round, every lane is worth 1 more.
+    const noon = Number(state.place === 'lumen' && round === (state.rounds ?? energyByRound.length));
+    return laneValues[round - 1] + Number(trait?.id === 'crown' && round >= trait.round) + gate + noon;
   }
 
   function canPlay(state, sideIndex, id, lane) {
@@ -459,6 +463,8 @@
           if (state.place === 'grove') { unit.maxLife += 1; unit.life += 1; unit.grown = (unit.grown ?? 0) + 1; }
         }
       }
+      // The Reef Gate: each round the tide washes one lane, west to east, and the legends there swap front and back.
+      if (state.place === 'tide') { const washed = (state.round - 2) % maxLanes; side.board[washed].reverse(); state.washed = washed; }
     }
     refresh(state);
   }
@@ -516,7 +522,7 @@
       const [a, b] = [friends[0], enemies[0]];
       const ash = Number(traitActive(next, lane) === 'ashfall');
       const hurt = (strength, target) => strength > 0
-        ? Math.max(0, strength + ash - (abilityOf(target)?.id === 'bulwark' ? abilityOf(target).n : 0)) : 0;
+        ? Math.max(0, strength + ash - (abilityOf(target)?.id === 'bulwark' ? abilityOf(target).n : 0) - Number(next.place === 'bastion')) : 0;
       const damage = [hurt(power(b, friends), a), hurt(power(a, enemies), b)];
       const lifeBefore = [a.life, b.life];
       a.life = Math.max(0, a.life - damage[0]);

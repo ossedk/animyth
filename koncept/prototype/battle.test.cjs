@@ -327,3 +327,30 @@ test('dusk gifts wait for the last round', () => {
   stand.round = stand.rounds;
   assert.equal(battle.lanePower(battle.refresh(stand), 0, 1), cards[weak].power + 2);
 });
+
+test('every realm bends one rule in its own arena', () => {
+  const { placeRules } = Animyth;
+  assert.deepEqual(Object.keys(placeRules).sort(), ['bastion', 'grove', 'lumen', 'tide', 'veil']);
+  const strong = Object.keys(cards).find(id => cards[id].power === 3 && cards[id].life >= 3 && !cards[id].ability);
+  const weak = Object.keys(cards).find(id => cards[id].power === 2 && cards[id].life >= 3 && !cards[id].ability && id !== strong);
+  const at = (place, player, bot) => Object.assign(fixture(player, bot), { place });
+
+  // The High Wall: the front legend takes 1 less damage.
+  const wall = battle.resolveRound(at('bastion', [[strong], [], []], [[weak], [], []]), [{}, {}]).state;
+  assert.equal(wall.history[0].events.find(event => event.type === 'hit').damage[0], cards[weak].power - 1);
+
+  // The Sun Stair: lanes are worth 1 more in the last round only.
+  const stair = at('lumen', [[], [], []], [[], [], []]);
+  assert.equal(battle.laneValue(stair, 0, 1), battle.laneValue(fixture(), 0, 1));
+  assert.equal(battle.laneValue(stair, 0, stair.rounds), battle.laneValue(fixture(), 0, stair.rounds) + 1);
+
+  // The Moon Court: the legend behind has 1 more Power.
+  const court = battle.refresh(at('veil', [[weak, strong], [], []], [[], [], []]));
+  assert.equal(battle.lanePower(court, 0, 0), cards[weak].power + cards[strong].power + 1);
+
+  // The Reef Gate: the tide swaps front and back, one lane a round, west to east.
+  const reef = battle.resolveRound(at('tide', [[weak, strong], [weak, strong], []], [[], [], []]), [{}, {}]).state;
+  assert.deepEqual(reef.sides[0].board[0].map(unit => unit.id), [strong, weak]);
+  assert.deepEqual(reef.sides[0].board[1].map(unit => unit.id), [weak, strong]);
+  assert.equal(reef.washed, 0);
+});

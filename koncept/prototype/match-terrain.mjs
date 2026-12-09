@@ -288,9 +288,20 @@ function dressLiving(model,shade = 1,cast = true) {
 }
 
 // A place's own structures, fetched the first time a battle stands there.
+// Every place has a bridge, a gate and a lantern, and three kinds of scenery: something tall on the skyline, a
+// landmark by the lanes and small glowing things along the banks. `glow` is their light, `big` scales the three kinds.
+const piece = (id,name) => `assets/places/${id}-${name}.glb?v=1`;
 const structures = {
-  grove: { bridge:'assets/places/grove-bridge.glb?v=1', gate:'assets/places/grove-gate.glb?v=1', lantern:'assets/places/grove-lantern.glb?v=1',
-    tree:'assets/places/grove-tree.glb?v=1', mushrooms:'assets/places/grove-mushrooms.glb?v=1', roots:'assets/places/grove-roots.glb?v=1', ground:'assets/places/grove-ground.webp?v=1' },
+  grove: { bridge:piece('grove','bridge'), gate:piece('grove','gate'), lantern:piece('grove','lantern'),
+    tall:piece('grove','tree'), small:piece('grove','mushrooms'), mid:piece('grove','roots'), ground:'assets/places/grove-ground.webp?v=1' },
+  ...Object.fromEntries(['bastion','lumen','veil','tide'].map(id => [id,{ ...Object.fromEntries(['bridge','gate','lantern','tall','mid','small'].map(name => [name,piece(id,name)])), ground:`assets/places/${id}-ground.webp?v=1` }])),
+};
+const dressing = {
+  grove: { glow:0x9fe8b0, big:[1,1,1] },
+  bastion: { glow:0x9fd4ff, big:[1.05,1.7,1.15], bridge:.56 },
+  lumen: { glow:0xffd27a, big:[.95,1.6,1.1], bridge:.6 },
+  veil: { glow:0xd9a2ff, big:[.9,1.7,1.15], bridge:.8 },
+  tide: { glow:0x7ff0e4, big:[.9,1.8,1.3], bridge:.66 },
 };
 const fetched = new Map();
 function loadStructures(id) {
@@ -426,6 +437,10 @@ function archPortal(scene,glow,location) {
 const bannerCloth = {
   ember: { warm:['#361713','#78321c','#291211'], cold:['#173148','#304754','#152c43'], trim:'#b59159', mark:'#d7aa69', heart:['#672b1c','#304754'] },
   grove: { warm:['#12301a','#2f6a34','#0e2414'], cold:['#1c3324','#3f6048','#142a1c'], trim:'#c9b46a', mark:'#e4dd8a', heart:['#2f6a34','#3f6048'], leaf:true },
+  bastion: { warm:['#13264a','#2a4f93','#0e1c38'], cold:['#1a2c4c','#3a5a8c','#12203a'], trim:'#c8d2de', mark:'#e6eef8', heart:['#2a4f93','#3a5a8c'] },
+  lumen: { warm:['#5a3d0c','#c08a1e','#3f2a08'], cold:['#4c3a18','#a8873a','#33260e'], trim:'#fff0c0', mark:'#fff6d6', heart:['#c08a1e','#a8873a'] },
+  veil: { warm:['#2a1248','#6a2fa8','#1c0c33'], cold:['#24163f','#55388c','#170e2b'], trim:'#d8c4f0', mark:'#f0d8ff', heart:['#6a2fa8','#55388c'] },
+  tide: { warm:['#0c3a40','#1c8c8c','#082a2e'], cold:['#103840','#2a7c84','#0a282e'], trim:'#f0d8b0', mark:'#d8fff6', heart:['#1c8c8c','#2a7c84'] },
 };
 function paintBanner(place,cold) {
   const look = bannerCloth[place] ?? bannerCloth.ember, shades = cold ? look.cold : look.warm;
@@ -816,16 +831,16 @@ export const places = {
     gate:[0x4fe08a,0x03381a,0x1fd65c], seam:[0xd8ff7a,0x58e03a], motes:[0xd8ff9a,.45,.09], lamp:0xe9ff8a },
   bastion: { id:'bastion', name:'The High Wall', horizon:'assets/skyline-bastion.webp?v=1', gain:.62, back:0x2a3a4c, fog:[0x6f8498,.024],
     sky:[0x1b2836,0x0a121d], mist:0xe6f0ff, water:0xd8e6f6, ambient:[0xd6e6f8,0x6c6f78,1.55], sun:[0xf2f5ff,3.3], rim:[0xbfe3ff,2.3],
-    gate:[0x8fd0ff,0x0a2c52,0x5fb4ff], seam:[0xd6f0ff,0x4aa8ff], motes:[0xffffff,-1.6,.07] },
+    gate:[0x8fd0ff,0x0a2c52,0x5fb4ff], seam:[0xd6f0ff,0x4aa8ff], motes:[0xffffff,-1.6,.07], lamp:0xa8d8ff },
   lumen:   { id:'lumen', name:'The Sun Stair', horizon:'assets/skyline-lumen.webp?v=1', gain:.6, back:0x1d2148, fog:[0x6b6470,.021],
     sky:[0x1a1b3c,0x080a22], mist:0xffe9b8, water:0xe8ecc8, ambient:[0xfff0c8,0x7d6b48,1.55], sun:[0xffe7a6,3.7], rim:[0xfff3c2,2.1],
-    gate:[0xffd86a,0x4a2c04,0xffb83a], seam:[0xfff3b0,0xffc23a], motes:[0xfff6c9,.7,.085] },
+    gate:[0xffd86a,0x4a2c04,0xffb83a], seam:[0xfff3b0,0xffc23a], motes:[0xfff6c9,.7,.085], lamp:0xffd878 },
   veil:    { id:'veil', name:'The Moon Court', horizon:'assets/skyline-veil.webp?v=1', gain:.85, back:0x1d1736, fog:[0x4f4278,.025],
     sky:[0x151029,0x070414], mist:0xd9c4ff, water:0xc9a8ff, ambient:[0xcbbcf2,0x5c4160,1.5], sun:[0xead6ff,3.15], rim:[0xff9ad5,2.2],
-    gate:[0xb06aff,0x22064e,0x9a3cf0], seam:[0xf0b4ff,0xa03cff], motes:[0xff9ad5,.3,.085] },
+    gate:[0xb06aff,0x22064e,0x9a3cf0], seam:[0xf0b4ff,0xa03cff], motes:[0xff9ad5,.3,.085], lamp:0xd8a8ff },
   tide:    { id:'tide', name:'The Reef Gate', horizon:'assets/skyline-tide.webp?v=1', gain:.9, back:0x0f3942, fog:[0x377780,.023],
     sky:[0x0a2a31,0x03131a], mist:0xb4f4ee, water:0x9ff2e6, ambient:[0xb8f4ec,0x556e62,1.52], sun:[0xfff0d2,3.4], rim:[0x9fe6e8,2.1],
-    gate:[0x2fd8dc,0x013a40,0x14d6dc], seam:[0xb5fff4,0x1fc7c0], motes:[0xc8fff6,-.9,.07] },
+    gate:[0x2fd8dc,0x013a40,0x14d6dc], seam:[0xb5fff4,0x1fc7c0], motes:[0xc8fff6,-.9,.07], lamp:0x8ff2e6 },
 };
 
 export function buildMatchTerrain(scene, glow, source) {
@@ -1013,17 +1028,19 @@ export function buildMatchTerrain(scene, glow, source) {
   function raise(id,models) {
     const group = new T.Group();
     group.userData.live = true;
-    const set = installBridges(group,dressLiving(models.bridge,.62),detail,model => model);
+    const { glow:light,big,bridge:shade = .62 } = dressing[id] ?? dressing.grove;
+    const set = installBridges(group,dressLiving(models.bridge,shade),detail,model => model);
     standWhole(group,dressLiving(models.gate,.9,false),5.7,v(gatePosition.x,-.62,gatePosition.z-.35),Math.PI/2);
     for (const [i,{at}] of torches.entries()) standWhole(group,dressLiving(i ? models.lantern.clone(true) : models.lantern,1,false),1.55,at,i*2.1+.4);
     // Around the bridges: great trees where the ruins stood, root tangles where the walls were, glowing mushrooms along the banks.
-    if (models.tree) for (const [i,[x,y,z,height,turn]] of [[-17,-6.4,-23,17,.4],[16,-6.2,-25,16,2.3],[-10.6,-.9,-3.4,8.6,1.2],[10.4,-1.2,-4.6,9.4,3.5]].entries())
-      standWhole(group,dressLiving(i ? models.tree.clone(true) : models.tree,.92,false),height,v(x,y,z),turn);
-    if (models.roots) for (const [i,[x,y,z,height,turn]] of [[.1,-2.3,4.45,2.5,0],[8.7,-.5,-.9,2.1,1.4],[-8.9,-.4,1.3,1.9,2.6]].entries())
-      standWhole(group,dressLiving(i ? models.roots.clone(true) : models.roots,.85,false),height,v(x,y,z),turn);
-    if (models.mushrooms) for (const [i,[x,y,z,height,turn]] of [[-7.6,.1,-4.6,1.5,0],[7.3,-.1,-6.3,1.7,2],[-3.0,.05,-9.0,1.3,4],[7.7,-.25,2.1,1.2,1],[-6.9,-.5,3.6,1.1,3.3]].entries()) {
-      standWhole(group,dressLiving(i ? models.mushrooms.clone(true) : models.mushrooms,.8,false),height,v(x,y,z),turn);
-      const shine = glowSprite(glow,0x9fe8b0,height*1.1,.11);
+    if (models.tall) for (const [i,[x,y,z,height,turn]] of [[-17,-6.4,-23,17,.4],[16,-6.2,-25,16,2.3],[-10.6,-.9,-3.4,8.6,1.2],[10.4,-1.2,-4.6,9.4,3.5]].entries())
+      standWhole(group,dressLiving(i ? models.tall.clone(true) : models.tall,.92,false),height*big[0],v(x,y,z),turn);
+    if (models.mid) for (const [i,[x,y,z,height,turn]] of [[.1,-2.3,4.45,2.5,0],[8.7,-.5,-.9,2.1,1.4],[-8.9,-.4,1.3,1.9,2.6]].entries())
+      standWhole(group,dressLiving(i ? models.mid.clone(true) : models.mid,.85,false),height*(i ? big[1] : 1),v(x,y,z),turn);
+    if (models.small) for (const [i,[x,y,z,tall,turn]] of [[-7.6,.1,-4.6,1.5,0],[7.3,-.1,-6.3,1.7,2],[-3.0,.05,-9.0,1.3,4],[7.7,-.25,2.1,1.2,1],[-6.9,-.5,3.6,1.1,3.3]].entries()) {
+      const height = tall*big[2];
+      standWhole(group,dressLiving(i ? models.small.clone(true) : models.small,.8,false),height,v(x,y,z),turn);
+      const shine = glowSprite(glow,light,height*1.1,.11);
       shine.position.set(x,y+height*.62,z);
       group.add(shine);
     }

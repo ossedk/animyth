@@ -247,6 +247,10 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
   // A place can bend one rule for both sides. The rule is told in one sentence and shown in the place itself.
   const placeRules = {
     grove: { name: 'Everything Grows', icon: 'leaf', lanes: ['West Root', 'Rootbridge', 'East Root'], text: 'A legend that lives through a round gains 1 Health.' },
+    bastion: { name: 'Hold the Wall', icon: 'shield', lanes: ['West Tower', 'The Wall Walk', 'East Tower'], text: 'The front legend in every lane takes 1 less damage.' },
+    lumen: { name: 'High Noon', icon: 'lumen', lanes: ['Morning Stair', 'Noon Stair', 'Evening Stair'], text: 'In the last round, every lane is worth 1 more.' },
+    veil: { name: 'Moon Shadow', icon: 'moon', lanes: ['West Cloister', 'Moonbridge', 'East Cloister'], text: 'A legend standing behind another has 1 more Power.' },
+    tide: { name: 'Rising Tide', icon: 'wave', lanes: ['West Shoal', 'The Causeway', 'East Shoal'], text: 'Each round the tide washes one lane, west to east. Legends there swap front and back.' },
   };
 
   // An Awakener's gifts: one for the start of a match (dawn), one that holds all match long (heart) and one for the

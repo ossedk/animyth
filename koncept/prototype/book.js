@@ -423,7 +423,13 @@
           <div class="guide-words">${Object.entries(terms).filter(([key]) => !['cost', 'power', 'health', 'element', 'ability', 'rarity'].includes(key)).map(([, term]) =>
             `<article><strong>${icon(term.icon)}${term.name}</strong><p>${term.text}</p><div class="term-steps"><span>${term.example[0]}</span>${icon('arrow')}<span>${term.example[1]}</span></div></article>`).join('')}</div>
           <h4>Lane traits</h4>
-          <div class="guide-traits">${Object.values(Animyth.traits).map(trait => `<p><strong>${trait.name}</strong>${trait.text}</p>`).join('')}</div>`,
+          <div class="guide-traits">${Object.values(Animyth.traits).map(trait => `<p><strong>${trait.name}</strong>${trait.text}</p>`).join('')}</div>
+          <h4>Arena rules</h4>
+          <p>Every realm's arena bends one rule, for both sides. The rule is shown under the score.</p>
+          <div class="guide-traits">${Object.entries(Animyth.placeRules).map(([id, rule]) => `<p><strong>${rule.name} · ${factions[id].name}</strong>${rule.text}</p>`).join('')}</div>
+          <h4>Your Awakener's gifts</h4>
+          <p>Your Awakener brings up to three gifts to a battle. Choose them on your Awakener card: tap your name in the score. Your opponent has gifts too.</p>
+          ${Animyth.giftSlots.map(([slot, need, label, when]) => `<h5>${label} · ${when}${need ? ` · opens at ${need} wins` : ''}</h5><div class="guide-traits">${Object.values(Animyth.gifts[slot]).map(gift => `<p><strong>${gift.name}</strong>${gift.text}</p>`).join('')}</div>`).join('')}`,
       parents: `
           ${hero('parents')}
           <div class="promise-grid">
