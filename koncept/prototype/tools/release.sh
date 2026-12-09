@@ -6,6 +6,10 @@ out="${1:-../release}"
 rm -rf "$out" && mkdir -p "$out/prototype" || exit 1
 rsync -a --exclude 'assets/generated' --exclude 'tools' --exclude '*.test.cjs' --exclude '*.md' \
   --exclude 'rig-compare.html' --exclude 'rig-gallery.html' --exclude 'duel.html' --exclude 'duel.bundle.js' --exclude 'duel.css' \
-  --exclude '*.mjs' --exclude 'art-prompts.txt' --exclude '.DS_Store' ./ "$out/prototype/"
+  --exclude '*.mjs' --exclude 'art-prompts.txt' --exclude '.DS_Store' --exclude '/site' --exclude 'assets/thumbs' ./ "$out/prototype/"
+# The portal's own script goes first in the head; portal.js then reports loading, play and mute to it.
+sed -i '' 's|  <link rel="icon"|  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\
+  <link rel="icon"|' "$out/prototype/index.html"
+grep -c 'crazygames-sdk-v3.js' "$out/prototype/index.html" | awk '{print "portal script tags: " $1}'
 du -sh "$out" | awk '{print "release folder: " $1}'
 find "$out" -type f | wc -l | awk '{print "files: " $1}'

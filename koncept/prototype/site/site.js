@@ -5,6 +5,9 @@
   // A game portal may link here only if the page does not lead on to a playable copy of the game.
   if (new URLSearchParams(location.search).get('from') === 'portal') document.body.classList.add('portal');
 
+  // The pages sit in their own folder next to the game; pictures come from the game's own asset folder.
+  const home = new URL('.',document.currentScript.src), assets = new URL('../assets/',home).href;
+
   const bar = document.querySelector('.bar');
   const shade = () => bar?.classList.toggle('solid', scrollY > 40);
   addEventListener('scroll', shade, { passive: true }); shade();
@@ -30,7 +33,7 @@
     gallery.style.setProperty('--hue', realms[chosen][1]);
     gallery.innerHTML = list.map((item, index) => `
       <button type="button" class="legend rise" data-id="${item.id}" style="--i:${Math.min(index, 14)};--hue:${realms[item.realm][1]};--rarity:${rarities[item.rarity][1]}" aria-label="${item.name}, ${rarities[item.rarity][0]} legend of ${realms[item.realm][0]}">
-        <img src="../assets/thumbs/${item.id}.webp" alt="" width="420" height="525" loading="lazy" decoding="async">
+        <img src="${assets}thumbs/${item.id}.webp" alt="" width="420" height="525" loading="lazy" decoding="async">
         <i class="gem" aria-hidden="true"></i><span class="name">${item.name}</span>
       </button>`).join('');
     watch(gallery);
@@ -50,7 +53,7 @@
     box.style.setProperty('--hue', hue);
     const picture = box.querySelector('img');
     picture.src = tile.querySelector('img').src;   // the small one at once, the full painting as soon as it is here
-    const full = new Image(); full.onload = () => { if (box.open && box.dataset.id === item.id) picture.src = full.src; }; box.dataset.id = item.id; full.src = `../assets/${item.art}`;
+    const full = new Image(); full.onload = () => { if (box.open && box.dataset.id === item.id) picture.src = full.src; }; box.dataset.id = item.id; full.src = `${assets}${item.art}`;
     box.querySelector('img').alt = `${item.name}, a legend of ${realm}`;
     box.querySelector('h3').textContent = item.name;
     box.querySelector('.tags').innerHTML = `<span style="color:${hue}">${realm}</span><span style="color:${tone}">${rarity}</span>`;
@@ -61,6 +64,6 @@
   });
   box.addEventListener('click', event => { if (event.target === box || event.target.closest('.shut')) box.close(); });
 
-  fetch('../site/legends.json').then(reply => reply.json()).then(list => { legends = list; show(); })
+  fetch(new URL('legends.json',home)).then(reply => reply.json()).then(list => { legends = list; show(); })
     .catch(() => { count.textContent = 'The legends could not be loaded. Please try again in a moment.'; });
 })();

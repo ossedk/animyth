@@ -4,7 +4,7 @@
   let output;
   let wind;
   let windGain;
-  let sound = true;
+  let sound = true, hushed = false;
   let noiseBuffer;
   let musicBus;
   const musicLevel = 0.42;
@@ -14,7 +14,7 @@
     if (!context) {
       context = new Audio();
       output = context.createGain();
-      output.gain.value = 0.51;
+      output.gain.value = hushed ? 0.0001 : 0.51;
       // One compressor on the master bus keeps stacked impacts from clipping.
       const limiter = context.createDynamicsCompressor();
       limiter.threshold.value = -14;
@@ -331,8 +331,14 @@
   function muteToggle() {
     sound = !sound;
     if (sound) start();
-    if (output) output.gain.setTargetAtTime(sound ? 0.51 : 0.0001, context.currentTime, 0.05);
+    if (output) output.gain.setTargetAtTime(sound && !hushed ? 0.51 : 0.0001, context.currentTime, 0.05);
     return sound;
+  }
+
+  // A game portal can silence the game from outside; that wins over the game's own sound button.
+  function hush(on) {
+    hushed = !!on;
+    if (output) output.gain.setTargetAtTime(sound && !hushed ? 0.51 : 0.0001, context.currentTime, 0.05);
   }
 
   function finish(result) {
@@ -626,5 +632,5 @@
     }
   }
 
-  Animyth.soundscape = { on: () => sound, start, play, wake, muteToggle, finish, duelCue, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue: (name, options) => sample([name], options), supported: Boolean(Audio) };
+  Animyth.soundscape = { on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue: (name, options) => sample([name], options), supported: Boolean(Audio) };
 })();

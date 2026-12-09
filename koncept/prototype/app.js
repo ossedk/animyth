@@ -803,6 +803,7 @@
   }
 
   function showResult() {
+    if (state.outcome === 1) Animyth.portal?.cheer();
     const result = t(resultNames[state.outcome]);
     const [you, opponent] = state.sides;
     $('resultHeading').textContent = result;

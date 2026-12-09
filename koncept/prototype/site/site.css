@@ -208,3 +208,7 @@ footer nav a:hover { color: var(--gold-bright); }
   .rise { opacity: 1; translate: 0 0; transition: none; }
   .beat img, .realm img, .legend, .play { transition: none; }
 }
+
+footer .imprint { max-width: 62ch; margin: 12px auto 0; font-size: .86em; line-height: 1.6; color: var(--quiet); }
+footer .imprint a { color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+footer .imprint a:hover { color: var(--gold-bright); }

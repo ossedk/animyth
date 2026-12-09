@@ -244,5 +244,5 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     lonewolf: { name: 'Lone Watch', text: 'A unit alone on its side here has +2 Power.' },
   };
 
-  globalThis.Animyth = { cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
+  globalThis.Animyth = { ...globalThis.Animyth, cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
 })();
