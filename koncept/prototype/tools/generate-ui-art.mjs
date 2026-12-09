@@ -312,6 +312,28 @@ Object.assign(pieces, {
     + 'No text, no letters, no numbers, no watermark. Rich hand-painted game art, crisp, readable at a small size.' },
 });
 
+
+// Wide header paintings for the chapters of the card guide.
+const chapter = (scene, reference) => ({
+  aspect: '21:9', ...(reference ? { reference } : {}),
+  prompt: 'Wide header painting for a chapter of a fantasy card game guide, for families. ' + scene
+    + ' Setting: a dark navy stone vault with antique gold inlay, warm ember glow from below and soft blue light from above. '
+    + 'The subject sits in the middle third; the left and right edges fade into calm dark stone so the picture can be cropped narrower. '
+    + 'Rich hand-painted game key art, crisp detail, readable at a small size. No text, no letters, no numbers, no interface, no watermark.',
+});
+Object.assign(pieces, {
+  'chapter-rarity': chapter('Four cut gemstones stand in a row on four low stone pedestals, each bigger and brighter than the one before, from left to right: '
+    + 'a small round pale grey stone, a blue gem cut with two points, a violet gem cut with three points, and a large golden-orange gem cut with four points that blazes with light and throws rays.'),
+  'chapter-finish': chapter('The same collectible creature card shown four times in a row, standing upright, showing the creature from the attached picture: '
+    + 'first a plain card; second with a rainbow holographic foil sheen; third in solid shining gold; fourth alive, the creature leaning out of the frame in three dimensions with light pouring from the card.', 'duel-ombi-art.webp'),
+  'chapter-packs': chapter('A dark stone and gold card pack has burst open in a fountain of golden light and five creature cards rise from it in a wide arc, face forward; '
+    + 'the last card on the right glows far brighter than the rest with rainbow shimmer. Three small round golden tokens lie on the stone in front of the pack.'),
+  'chapter-words': chapter('A great old book lies open on a stone lectern, and out of its pages rise six simple glowing golden symbols in a gentle arc: an arrow, two chevrons, a shield, a circular arrow, a crescent moon and a small star. '
+    + 'A tiny ember fox cub sits beside the book looking up at them in wonder. The pages show only soft glowing lines, no writing.'),
+  'chapter-parents': chapter('A cosy evening scene: a parent and a child of about seven sit close together on a sofa under a blanket, both smiling at a tablet the child is holding, '
+    + 'its warm light on their faces; a small friendly ember fox cub made of soft light sits on the arm of the sofa beside them. A lamp, a window with a starry sky. Gentle and safe.'),
+});
+
 mkdirSync(raw, { recursive: true });
 const named = process.argv.slice(2);
 const todo = named.length ? named : Object.keys(pieces).filter(name => !['png', 'jpeg', 'webp'].some(ext => existsSync(join(raw, `${name}.${ext}`))));

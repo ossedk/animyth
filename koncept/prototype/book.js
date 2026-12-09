@@ -349,6 +349,13 @@
     const mark = key => key === 'cost' ? icon('bolt') : key === 'power' ? icon('sword') : key === 'health' ? icon('heart') : key === 'element' ? icon(factions[card.faction].mark) : key === 'rarity' ? gem(card.rarity) : icon('spark');
     const tile = ([key], index) => `<li><button type="button" class="guide-tile tile-${key}" data-spot="${index}" aria-pressed="${guide.step === index}"${key === 'element' ? ` style="--tone:${factions[card.faction].color}"` : key === 'rarity' ? ` style="--tone:${rarities[card.rarity].color}"` : ''}>
       <b>${index + 1}</b><i>${mark(key)}</i><span><strong>${terms[key].name}</strong><em>${value(key)}</em><small>${terms[key].text}</small></span></button></li>`;
+    const hero = key => `<figure class="guide-hero"><img src="assets/teach/chapter-${key}.webp" alt="" width="1600" height="686" loading="lazy" decoding="async"></figure>`;
+    // One real card of each rarity: one the player owns if there is one, otherwise the first of that rarity.
+    const sample = key => Object.keys(progress.cards).find(other => cards[other].rarity === key) ?? Object.keys(cards).find(other => cards[other].rarity === key);
+    const share = (list, key) => list.find(([name]) => name === key)?.[1] ?? 0, oneIn = part => `About 1 pack in ${Math.round(1 / part)} has one as its last card.`;
+    const found = { common: `${percent(share(odds.slot, 'common'))} of the first four cards in a pack.`, rare: 'The last card of a pack is always Rare or better.', epic: oneIn(share(odds.chance, 'epic')), legendary: oneIn(share(odds.chance, 'legendary')) };
+    const shine = Object.fromEntries(Object.keys(finishes).map(key => [key, share(odds.finish, key) ? `${percent(share(odds.finish, key))} of cards` : 'Most cards']));
+    const look = { standard: 'The card as it was painted.', foil: 'A rainbow sheen that moves with the light.', gold: 'Framed and lit in gold.', premium: 'The rarest look of all: the legend comes alive in the card.' };
     const head = ([key, , , title, lead], index) => `<header class="guide-title"><small>Chapter ${index + 1}</small><h3>${title}</h3><p>${lead}</p></header>`;
     const onward = index => index < chapters.length - 1
       ? `<button type="button" class="guide-next" data-guide-jump="${chapters[index + 1][0]}"><small>Next chapter</small><strong>${chapters[index + 1][3]}</strong>${icon(chapters[index + 1][2])}${icon('arrow')}</button>`
@@ -376,39 +383,57 @@
             <p class="guide-pal" style="--faction:${factions[card.faction].color}">${icon(factions[card.faction].mark)} ${card.name} is ${factions[card.faction].name}. ${factions[card.faction].name} beats <b style="color:${factions[factions[card.faction].beats].color}">${factions[factions[card.faction].beats].name}</b>, and loses to <b style="color:${factions[cycle.find(other => factions[other].beats === card.faction)].color}">${factions[cycle.find(other => factions[other].beats === card.faction)].name}</b>.</p></div></div>
           <div class="guide-beats">${cycle.map(key => `<p style="--faction:${factions[key].color};--other:${factions[factions[key].beats].color}"><i>${icon(factions[key].mark)}</i>${icon('arrow')}<i class="hit">${icon(factions[factions[key].beats].mark)}</i><span><b>${factions[key].name}</b> beats <b>${factions[factions[key].beats].name}</b></span></p>`).join('')}</div>`,
       rarity: `
-          <div class="guide-rarities">${Object.keys(rarities).map(key => `<div style="--rarity:${rarities[key].color}">${gem(key)}<strong>${rarities[key].name}</strong><span>${points[key]} ${points[key] === 1 ? 'point' : 'points'}</span></div>`).join('')}</div>
-          <p>The shape tells you the rarity even without the colour: count the points.</p>`,
+          ${hero('rarity')}
+          <div class="rarity-grid">${Object.keys(rarities).map(key => `<article style="--rarity:${rarities[key].color}">
+            <header>${gem(key)}<strong>${rarities[key].name}</strong><span>${points[key]} ${points[key] === 1 ? 'point' : 'points'}</span></header>
+            <div class="rarity-card">${unbox.collectible(sample(key), { compact: true })}</div>
+            <p>${found[key]}</p></article>`).join('')}</div>
+          <p class="guide-note">${gem('common')}${gem('rare')}${gem('epic')}${gem('legendary')}<span>The shape tells you the rarity even without the colour: count the points.</span></p>`,
       finish: `
-          <div class="guide-finishes">${Object.keys(finishes).map(key => `<figure>${unbox.collectible(show, { finish: key, compact: true })}<figcaption>${finishes[key].name}</figcaption></figure>`).join('')}</div>
-          <div class="guide-finishes guide-editions">
-            <figure>${unbox.collectible(show, { edition: 'first', compact: true })}<figcaption>${editions.first.name}</figcaption></figure>
-            <figure>${unbox.collectible(show, { edition: 'founder', serial: 42, compact: true })}<figcaption>${editions.founder.name}</figcaption></figure>
+          ${hero('finish')}
+          <div class="finish-grid">${Object.keys(finishes).map(key => `<figure class="finish-${key}">${unbox.collectible(show, { finish: key, compact: true })}
+            <figcaption><strong>${finishes[key].name}</strong><em>${shine[key]}</em><small>${look[key]}</small></figcaption></figure>`).join('')}</div>
+          <h4 class="guide-sub"><span>Two stamps</span></h4>
+          <div class="stamp-grid">
+            <figure>${unbox.collectible(show, { edition: 'first', compact: true })}<figcaption><strong>${editions.first.name}</strong><small>Marks the cards from your very first packs.</small></figcaption></figure>
+            <figure>${unbox.collectible(show, { edition: 'founder', serial: 42, compact: true })}<figcaption><strong>${editions.founder.name}</strong><small>A numbered stamp, out of ${editions.founder.limit}.</small></figcaption></figure>
           </div>
-          <p>Two stamps mark when a card was found: <strong>${editions.first.name}</strong> for cards from your very first packs, and <strong>${editions.founder.name}</strong>, a numbered stamp out of ${editions.founder.limit}. If you find a card again with a better finish, your card takes the better look.</p>`,
+          <p class="guide-note">${icon('spark')}<span>If you find a card again with a better finish, your card takes the better look.</span></p>`,
       packs: `
-          <table class="guide-odds"><thead><tr><th>Card</th>${Object.keys(rarities).map(key => `<th>${gem(key)}${rarities[key].name}</th>`).join('')}</tr></thead><tbody>
-            <tr><th>Cards 1 to 4</th>${Object.keys(rarities).map(key => `<td>${percent(odds.slot.find(([name]) => name === key)?.[1] ?? 0)}</td>`).join('')}</tr>
-            <tr><th>Card 5</th>${Object.keys(rarities).map(key => `<td>${percent(odds.chance.find(([name]) => name === key)?.[1] ?? 0)}</td>`).join('')}</tr></tbody></table>
+          ${hero('packs')}
+          <div class="earn-row">
+            <p>${icon('spark')}<strong>Your first battle</strong><em>1 pack</em></p>
+            <p>${icon('crown')}<strong>Every win</strong><em>1 pack</em></p>
+            <p>${icon('plus')}<strong>A draw or a loss</strong><em>1 mark</em><small>${collection.marksPerPack} marks make a pack</small></p>
+          </div>
+          <h4 class="guide-sub"><span>What is inside</span></h4>
+          <div class="odds-bars">${[['Cards 1 to 4', odds.slot], [`Card ${collection.packSize} · the best one`, odds.chance]].map(([label, shares]) => `
+            <section><h5>${label}</h5>
+              <div class="odds-bar" aria-hidden="true">${shares.filter(([, share]) => share > 0).map(([key, share]) => `<i style="flex-grow:${share};--rarity:${rarities[key].color}"></i>`).join('')}</div>
+              <ul>${shares.filter(([, share]) => share > 0).map(([key, share]) => `<li style="--rarity:${rarities[key].color}">${gem(key)}<b>${percent(share)}</b><span>${rarities[key].name}</span></li>`).join('')}</ul>
+            </section>`).join('')}</div>
           <ul class="guide-list">
             <li>Every pack has ${collection.packSize} cards. The last card is always Rare or better.</li>
             <li>If ${odds.epicPity} packs pass without an Epic, the next last card is Epic or better. After ${odds.legendaryPity} packs without a Legendary, it is Legendary.</li>
             <li>A card you do not own yet always comes before one you already have.</li>
             <li>Finish of each card: ${odds.finish.map(([name, share]) => `${finishes[name].name} ${percent(share)}`).reverse().join(', ')}, otherwise Standard.</li>
-            <li>You earn a pack for your first battle and for every win. A loss gives 1 of the ${collection.marksPerPack} marks that make a pack.</li>
           </ul>`,
       words: `
+          ${hero('words')}
           <div class="guide-words">${Object.entries(terms).filter(([key]) => !['cost', 'power', 'health', 'element', 'ability', 'rarity'].includes(key)).map(([, term]) =>
             `<article><strong>${icon(term.icon)}${term.name}</strong><p>${term.text}</p><div class="term-steps"><span>${term.example[0]}</span>${icon('arrow')}<span>${term.example[1]}</span></div></article>`).join('')}</div>
           <h4>Lane traits</h4>
           <div class="guide-traits">${Object.values(Animyth.traits).map(trait => `<p><strong>${trait.name}</strong>${trait.text}</p>`).join('')}</div>`,
       parents: `
-          <ul class="guide-list">
-            <li><strong>Nothing is sold.</strong> There is no shop, no paid currency and no adverts for purchases. Packs come only from playing.</li>
-            <li><strong>No chat.</strong> Players cannot write to each other. A shared deck is a short code of letters and numbers.</li>
-            <li><strong>No pressure to return.</strong> There are no streaks, countdowns or rewards that expire. Nothing is lost by staying away.</li>
-            <li><strong>No account.</strong> Progress is saved in this browser only. No name, email or other personal data is asked for.</li>
-            <li><strong>Published odds.</strong> The exact chances for every card are in the section above.</li>
-          </ul>`,
+          ${hero('parents')}
+          <div class="promise-grid">
+            <article>${icon('pack')}<strong>Nothing is sold</strong><p>There is no shop, no paid currency and no adverts for purchases. Packs come only from playing.</p></article>
+            <article>${icon('shield')}<strong>No chat</strong><p>Players cannot write to each other. A shared deck is a short code of letters and numbers.</p></article>
+            <article>${icon('heart')}<strong>No pressure to return</strong><p>There are no streaks, countdowns or rewards that expire. Nothing is lost by staying away.</p></article>
+            <article>${icon('check')}<strong>No account</strong><p>Progress is saved in this browser only. No name, email or other personal data is asked for.</p></article>
+            <article>${icon('gem')}<strong>Published odds</strong><p>The exact chances for every card are in the Packs chapter.</p></article>
+          </div>
+          <p class="guide-more"><a href="site/parents/" target="_blank" rel="noopener">${icon('book')}<span>The full page for parents</span>${icon('arrow')}</a></p>`,
     };
     $('guideView').innerHTML = `
       <nav class="guide-rail" role="tablist" aria-label="Guide chapters">${chapters.map(([key, label, mark]) =>

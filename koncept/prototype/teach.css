@@ -215,6 +215,61 @@
 .guide-chapter .guide-rarities div { padding: 22px 10px; border-width: 2px; background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--rarity) 26%, transparent), #111824cc 70%); }
 .chapter-rarity > p, .chapter-finish > p { text-align: center; text-wrap: balance; }
 
+/* Chapter header paintings and the five illustrated chapters. */
+.guide-hero { position: relative; margin: 0 0 clamp(16px, 2.4dvh, 28px); padding: 4px; border-radius: 8px; background: linear-gradient(135deg, #f6d08a, #7a5626 30%, #e5b866 52%, #6b4a20 76%, #f1c97f); box-shadow: 0 12px 28px #000a; }
+.guide-hero img { display: block; width: 100%; height: clamp(150px, 26dvh, 270px); object-fit: cover; object-position: 50% 46%; border-radius: 5px; }
+.guide-hero::after { content: ''; position: absolute; inset: 4px; border-radius: 5px; box-shadow: inset 0 0 60px #0a0f18cc, inset 0 -40px 50px -30px #0a0f18; pointer-events: none; }
+.guide-note { display: flex; align-items: center; justify-content: center; gap: 10px; margin: clamp(14px, 2dvh, 24px) auto 0; padding: 12px 18px; max-width: 760px; border: 1.5px solid #8a6a3c; border-radius: 99px; background: #17120acc; color: #ffe9b8; text-align: center; font-size: 1.02em; }
+.guide-note .gem { width: 20px; height: 20px; flex: none; } .guide-note > .icon { font-size: 22px; color: #f6d08a; } .guide-note span { margin-left: 6px; text-wrap: balance; }
+
+.rarity-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 22px); }
+.rarity-grid article { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 12px; padding: 16px clamp(10px, 1.2vw, 18px) 16px; border: 2px solid var(--rarity); border-radius: 12px; background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--rarity) 30%, transparent), #111824e6 62%); box-shadow: 0 8px 20px #0009, inset 0 0 0 1px #0008; text-align: center; transition: transform .25s, box-shadow .25s; }
+.rarity-grid article:hover { transform: translateY(-4px); box-shadow: 0 14px 26px #000b, 0 0 26px color-mix(in srgb, var(--rarity) 45%, transparent); }
+.rarity-grid header { display: grid; justify-items: center; gap: 5px; }
+.rarity-grid header .gem { width: clamp(38px, 3.8vw, 56px); height: auto; aspect-ratio: 1; filter: drop-shadow(0 0 10px var(--rarity)); }
+.rarity-grid strong { font: 800 clamp(15px, 1.5vw, 22px)/1 var(--title, var(--display)); letter-spacing: .1em; text-transform: uppercase; color: var(--rarity); }
+.rarity-grid header span { font: 600 12px/1 var(--title, var(--display)); letter-spacing: .14em; text-transform: uppercase; color: #cfc3a6; }
+.rarity-card { width: min(100%, 190px); filter: drop-shadow(0 10px 14px #000b); } .rarity-card .collectible { width: 100%; }
+.rarity-grid p { margin: 0; font-size: .95em; line-height: 1.3; color: #e7d9b8; text-wrap: balance; }
+
+.finish-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 1.6vw, 26px); }
+.finish-grid figure, .stamp-grid figure { margin: 0; display: grid; justify-items: center; align-content: start; gap: 12px; padding: 16px clamp(10px, 1.2vw, 18px); border: 2px solid #46567a; border-radius: 12px; background: linear-gradient(180deg, #1a2436e6, #0f1622e6); box-shadow: 0 8px 20px #0009; text-align: center; }
+.finish-grid .collectible { width: min(100%, 200px); } .stamp-grid .collectible { width: min(42%, 170px); flex: none; }
+.finish-grid figcaption, .stamp-grid figcaption { display: grid; gap: 5px; justify-items: center; }
+.finish-grid strong, .stamp-grid strong { font: 800 clamp(15px, 1.4vw, 21px)/1 var(--title, var(--display)); letter-spacing: .1em; text-transform: uppercase; color: #ffe9b8; }
+.finish-grid em { padding: 4px 12px; border-radius: 99px; border: 1px solid #8a6a3c; background: #17120a; font: 700 12px/1 var(--title, var(--display)); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: #f6d08a; }
+.finish-grid small, .stamp-grid small { font: 500 clamp(13px, 1vw, 16px)/1.3 'Alegreya', var(--display); color: #d8caa6; text-wrap: balance; }
+.finish-grid .finish-foil { border-color: #8fd0ff88; } .finish-grid .finish-gold { border-color: #f6d08a; box-shadow: 0 8px 20px #0009, 0 0 22px #f6d08a33; }
+.finish-grid .finish-premium { border-color: #e7a8ff; background: radial-gradient(ellipse at 50% 0, #6b3f8a55, #0f1622e6 64%); box-shadow: 0 8px 20px #0009, 0 0 28px #c48bff55; }
+.stamp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(10px, 1.6vw, 26px); }
+.stamp-grid figure { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 1.6vw, 26px); text-align: left; } .stamp-grid figcaption { justify-items: start; }
+
+.earn-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 22px); }
+.earn-row p { display: grid; justify-items: center; gap: 6px; margin: 0; padding: 18px 12px; border: 2px solid #46567a; border-radius: 12px; background: linear-gradient(180deg, #1a2436e6, #0f1622e6); text-align: center; }
+.earn-row .icon { box-sizing: content-box; width: 26px; height: 26px; padding: 12px; border-radius: 50%; border: 2px solid #a7793f; background: radial-gradient(circle at 50% 30%, #3a2a12, #17120a); color: #f6d08a; }
+.earn-row strong { font: 700 clamp(13px, 1.15vw, 17px)/1.15 var(--title, var(--display)); letter-spacing: .08em; text-transform: uppercase; color: #efe3c6; }
+.earn-row em { font: 800 clamp(20px, 2vw, 30px)/1 var(--title, var(--display)); font-style: normal; color: #ffe9b8; text-shadow: 0 2px 0 #2a1804; }
+.earn-row small { font-size: .88em; color: #cfc3a6; }
+.odds-bars { display: grid; gap: clamp(12px, 1.8dvh, 20px); margin-bottom: clamp(14px, 2dvh, 22px); }
+.odds-bars section { padding: 16px clamp(12px, 1.6vw, 22px); border: 2px solid #46567a; border-radius: 12px; background: #111824e6; }
+.odds-bars h5 { margin: 0 0 10px; font: 700 clamp(13px, 1.15vw, 17px)/1 var(--title, var(--display)); letter-spacing: .12em; text-transform: uppercase; color: #ffe2a0; }
+.odds-bar { display: flex; gap: 3px; height: 22px; border-radius: 99px; overflow: hidden; background: #0a0e16; box-shadow: inset 0 0 0 1px #000; }
+.odds-bar i { flex: 1 1 0; min-width: 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--rarity) 70%, #fff), var(--rarity) 45%, color-mix(in srgb, var(--rarity) 60%, #000)); box-shadow: 0 0 12px color-mix(in srgb, var(--rarity) 60%, transparent); }
+.odds-bars ul { list-style: none; display: flex; flex-wrap: wrap; gap: 8px clamp(14px, 2.4vw, 34px); margin: 12px 0 0; padding: 0; }
+.odds-bars li { display: flex; align-items: center; gap: 8px; } .odds-bars li .gem { width: 20px; height: 20px; }
+.odds-bars li b { font: 800 clamp(18px, 1.7vw, 25px)/1 var(--title, var(--display)); color: var(--rarity); } .odds-bars li span { font: 600 .82em/1 var(--title, var(--display)); letter-spacing: .1em; text-transform: uppercase; color: #cfc3a6; }
+
+.promise-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 20px); }
+.promise-grid article { grid-column: span 2; display: grid; align-content: start; gap: 8px; padding: 18px clamp(14px, 1.5vw, 22px); border: 2px solid #46567a; border-radius: 12px; background: linear-gradient(180deg, #1a2436e6, #0f1622e6); }
+.promise-grid article:nth-child(4) { grid-column: 2 / span 2; }
+.promise-grid .icon { box-sizing: content-box; width: 24px; height: 24px; padding: 10px; border-radius: 50%; border: 2px solid #a7793f; background: radial-gradient(circle at 50% 30%, #3a2a12, #17120a); color: #f6d08a; }
+.promise-grid strong { font: 800 clamp(15px, 1.35vw, 20px)/1.1 var(--title, var(--display)); letter-spacing: .08em; text-transform: uppercase; color: #ffe9b8; }
+.promise-grid p { margin: 0; font-size: .98em; line-height: 1.4; color: #e0d3b3; }
+.guide-more { margin: clamp(14px, 2dvh, 22px) 0 0; text-align: center; }
+.guide-more a { display: inline-flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 22px; border: 2px solid #8a6a3c; border-radius: 99px; background: #17120acc; color: #ffe9b8; text-decoration: none; font: 700 13px/1 var(--title, var(--display)); letter-spacing: .12em; text-transform: uppercase; }
+.guide-more a:hover, .guide-more a:focus-visible { border-color: #ffe9b8; box-shadow: 0 0 20px #f6d08a55; } .guide-more .icon { font-size: 18px; color: #f6d08a; }
+.on-portal .guide-more { display: none; }
+
 @media (max-width: 900px) {
   .archive-dialog[open][data-view="guide"] { display: block; overflow: hidden auto; }
   .guide-view { margin: 6px 0 0; gap: 8px; }
@@ -232,6 +287,10 @@
   .guide-beats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .guide-beats i { width: 36px; } .chapter-elements .guide-split { grid-template-columns: minmax(0, 1fr); font-size: 1em; }
   .guide-lessons { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .guide-lessons span { font-size: 11.5px; }
   .guide-chapter .guide-words, .guide-chapter .guide-traits { grid-template-columns: minmax(0, 1fr); } .guide-words article { min-width: 0; } .guide-words .term-steps { flex-wrap: wrap; white-space: normal; } .guide-words .term-steps span { white-space: normal; min-width: 0; }
+  .guide-hero img { height: 150px; } .guide-note { border-radius: 14px; flex-wrap: wrap; }
+  .rarity-grid, .finish-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stamp-grid { grid-template-columns: minmax(0, 1fr); }
+  .earn-row { grid-template-columns: minmax(0, 1fr); } .earn-row p { grid-template-columns: auto 1fr auto; justify-items: start; align-items: center; text-align: left; gap: 4px 12px; padding: 12px; } .earn-row .icon { grid-row: span 2; width: 20px; height: 20px; padding: 9px; } .earn-row small { grid-column: 2 / -1; }
+  .promise-grid { grid-template-columns: minmax(0, 1fr); } .promise-grid article, .promise-grid article:nth-child(4) { grid-column: auto; grid-template-columns: auto 1fr; align-items: center; } .promise-grid article p { grid-column: 1 / -1; }
   .guide-next { flex-wrap: wrap; gap: 4px 12px; } .guide-next small { width: 100%; } .guide-next strong { font-size: 15px; }
   .guide-chapter .guide-odds { font-size: .82em; } .guide-chapter .guide-odds th, .guide-chapter .guide-odds td { padding: .7em .3em; }
 }

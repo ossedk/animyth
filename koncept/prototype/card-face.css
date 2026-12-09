@@ -34,7 +34,7 @@
   background-size: 300% 100%; animation: gold-sweep 3.4s ease-in-out infinite;
 }
 .kc[data-finish=gold] .card-finish::before { content: ''; position: absolute; inset: 0; clip-path: var(--card-cut); box-shadow: inset 0 0 0 1.1cqw #ffdf8a, inset 0 0 6cqw #ffb23c; mix-blend-mode: normal; opacity: .55; }
-.kc[data-finish=gold] .artwork :is(img,.depth-face) { filter: sepia(.22) saturate(1.45) hue-rotate(-6deg) brightness(1.03) contrast(1.04); }
+.kc.kc.kc[data-finish=gold] .artwork :is(img,.depth-face) { filter: sepia(.22) saturate(1.45) hue-rotate(-6deg) brightness(1.03) contrast(1.04); }
 .kc[data-finish=gold] .artwork { box-shadow: inset 0 0 0 .9cqw #ffd97a, inset 0 0 5cqw #ffb23c88; }
 .kc[data-finish=gold] :is(.mini-cost,.stat-piece) { color: #ffe08a; text-shadow: 0 1px 2px #0b0806, 0 0 2cqw #ffb23c; }
 .kc[data-finish=premium] .card-finish {
