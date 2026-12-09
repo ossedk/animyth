@@ -403,3 +403,8 @@ body[data-legend-slam] .battle-live, body[data-legend-slam] #app { animation: sl
 @keyframes brand-wake { 30% { filter: drop-shadow(0 0 16px #ffc46b) brightness(1.25); transform: scale(1.08) rotate(-3deg); } }
 @media (max-width: 760px) { .brand img.brand-mark { height: 28px; } .brand img.brand-word { height: 17px; } .battle-live .brand img.brand-word { display: none; } }
 @media (prefers-reduced-motion: reduce) { #homeLink:hover img.brand-mark { animation: none; } }
+
+/* Quiet links out of the game, at the foot of the rules: the world page, the page for parents and privacy. */
+.rules-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin: 14px 0 2px; }
+.rules-links a { padding: 8px 2px; font: 600 13px/1 var(--title); letter-spacing: .1em; text-transform: uppercase; color: #c9bda6; text-decoration: none; }
+.rules-links a:hover, .rules-links a:focus-visible { color: #ffd893; text-decoration: underline; text-underline-offset: .25em; }

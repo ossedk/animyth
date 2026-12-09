@@ -103,17 +103,18 @@ function hash(i, variant = 0) {
 
 export async function loadTripoTerrain() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [bridge, gate, world, rampart, skyline, stoneDetail, masonry] = await Promise.all([
+  // The far ruins are scenery behind the board: they are fetched after the board itself and set in place when they arrive.
+  const rampart = loader.loadAsync('assets/askekammeret-rampart-tripo.glb?v=3').then(model => fitTextures(model.scene), () => null);
+  const [bridge, gate, world, skyline, stoneDetail, masonry] = await Promise.all([
     loader.loadAsync('assets/askebroen-tripo.glb?v=3'),
     loader.loadAsync('assets/askekammeret-gate-tripo.glb?v=3'),
     loader.loadAsync('assets/world-tripo.glb?v=2'),
-    loader.loadAsync('assets/askekammeret-rampart-tripo.glb?v=3').catch(() => null),
     new T.TextureLoader().loadAsync('assets/askekammeret-skyline.webp').catch(() => null),
     new T.TextureLoader().loadAsync('assets/askekammeret-basalt.webp'),
     new T.TextureLoader().loadAsync('assets/askekammeret-murvaerk.webp'),
   ]);
-  for (const model of [bridge,gate,world,rampart]) if (model) fitTextures(model.scene);
-  return { bridge:bridge.scene, gate:gate.scene, world:world.scene, rampart:rampart?.scene, skyline, stoneDetail, masonry };
+  for (const model of [bridge,gate,world]) if (model) fitTextures(model.scene);
+  return { bridge:bridge.scene, gate:gate.scene, world:world.scene, rampart, skyline, stoneDetail, masonry };
 }
 
 function weatheredStone(material,detail,coarse) {
@@ -793,15 +794,15 @@ export function buildMatchTerrain(scene, glow, source) {
   mountRuin(scene,source.gate,v(7.46,5.08,3.79),gatePosition);
   source.masonry.colorSpace = T.SRGBColorSpace;
   buildSurveyMasonry(scene,rock,source.masonry);
-  if (source.rampart) {
-    const wall = source.rampart;
+  void source.rampart?.then(wall => {
+    if (!wall) return;
     const span = new T.Box3().setFromObject(wall).getSize(new T.Vector3());
     if (span.z>span.x) wall.rotation.y = -Math.PI/2;
     tintModel(wall,0xb0a99b,detail);
     mountRuin(scene,wall.clone(true),v(12.1,5.6,3.4),v(-5.4,-3.3,-22.2),-.24);
     mountRuin(scene,wall.clone(true),v(10.9,5.1,3.7),v(15.1,-2.22,-14.5),.76);
     mountRuin(scene,wall,v(15.1,6.45,3.8),v(-19.1,-3.69,-28.1),.34);
-  }
+  });
   const portal = archPortal(scene,glow,gatePosition), veil = portal.veil;
 
   // The channels stay physically open through the front. Irregular shores join the bridges.

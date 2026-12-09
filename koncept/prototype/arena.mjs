@@ -6,7 +6,11 @@ import { OutputPass } from '../showcase/vendor/three/addons/postprocessing/Outpu
 import { overview as arenaOverview } from './arena-overview.mjs';
 import { buildLegendModel, legendReady, loadLegendModels, restLegends } from './legend-models.mjs';
 import { handheld } from './device.mjs';
-import { coreFighters, fighters } from './roster-moves.mjs';
+import { fighters } from './roster-moves.mjs';
+let warming = null, boardUp;
+// Creatures wait for the board: on a slow connection the first picture must not share the line with them.
+const boardReady = new Promise(done => { boardUp = done; });
+setTimeout(() => boardUp(),15000);
 import './live-card.mjs';
 import { entryProfiles } from './card-entrances.mjs';
 import { placementFields } from './placement-fields.mjs';
@@ -1157,7 +1161,10 @@ function applyRig(piece, point, mode, at, size = 1, direction = baseDirection(pi
     }
   }
   glint(rig,glare);
-  rig.root.scale.set(sx,sy,sz).multiplyScalar(rig.scale * .82 * size);
+  // On an upright phone the whole board is as wide as a thumb is long, so in the overview creatures stand taller
+  // than life, like pieces on a travel board. Close-ups bring them back to their true size.
+  const stature = width < 900 && width/height < .85 ? 1+tune('stature',.5)*(1-shot) : 1;
+  rig.root.scale.set(sx,sy,sz).multiplyScalar(rig.scale * .82 * size * stature);
   const previous = piece.heading ?? direction;
   const turn = Math.atan2(Math.sin(direction-previous),Math.cos(direction-previous));
   piece.heading = previous + turn*(reduce.matches ? 1 : .22);
@@ -1729,7 +1736,7 @@ function sync(view, phase, score, planned = null) {
       : approachAnchor(Number(a),[-.02,.12,.46][Number(a)]);
     if (kind === 'lane') point.y = terrain.heightAt(point.x,point.z)+.065;
     const clearance = isDrop ? 61 : kind === 'lane' ? 27 : a === '0' ? 79 : 0;
-    return { element, point, clearance, dropLane:isDrop ? Number(a) : null,
+    return { element, point, clearance, kind, far:kind === 'seat' && a !== '0', dropLane:isDrop ? Number(a) : null,
       piece:pieces.get(element.dataset.pawn), gutter:element.offsetWidth/2+8, half:element.offsetHeight/2,
       own:kind === 'seat' && a === '0' ? Number(b) : kind === 'lane' ? Number(a) : null, rank:kind === 'lane' ? -1 : Number(c) };
   });
@@ -1783,7 +1790,11 @@ function projectOverlay(lane = focusedLane()) {
     if (lane !== undefined && piece?.rig) helper.copy(piece.current).add(v(0,.05,.33));
     helper.project(camera);
     const x = T.MathUtils.clamp((helper.x+1)*width*.5,gutter,width-gutter);
-    const projected = (1-helper.y)*height*.5;
+    // An upright phone looks almost straight down, so a plate pinned at a creature's feet would lie on top of it.
+    // There the lane names and plates move down the screen into the open strip above the hand.
+    const upright = lane === undefined && width < 900 && width/height < .85;
+    const drop = !upright ? 0 : entry.kind === 'lane' ? tune('label',30) : entry.kind === 'seat' ? (entry.far ? tune('farplate',24) : tune('plate',30)) : 0;
+    const projected = (1-helper.y)*height*.5+drop;
     const y = clearance && lane===undefined ? Math.min(projected,dockTop-clearance) : projected;
     placed.push({ entry, x, y });
   }
@@ -1948,8 +1959,8 @@ function animate(timestamp) {
 
 async function initializeArena() {
   try {
-    const modelIds = coreFighters;
-    const [,source] = await Promise.all([loadLegendModels(modelIds),loadTripoTerrain()]);
+    // Only the board is needed for the first picture. Creatures are fetched for the battle that is set up (see warm).
+    const source = await loadTripoTerrain();
     renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.35));
     renderer.localClippingEnabled = true;
@@ -1964,13 +1975,9 @@ async function initializeArena() {
     composer.addPass(new OutputPass());
     terrain = buildMatchTerrain(scene,glow,source);
     terrain.setPlace(wantedPlace ?? window.Animyth.place ?? 'ember');
-    for (const id of modelIds) {
-      cardTexture(id);
-      for (const side of [0,1]) {
-        const rig = acquireRig(id,side);
-        rig.root.visible = false;
-      }
-    }
+    boardUp();
+    // The first battle was set up before this script arrived; fetch its hands now.
+    if (window.Animyth.bodies) setTimeout(() => void window.Animyth.arena.warm(window.Animyth.bodies),0);
     document.body.classList.add('battle-live');
     stage.dataset.renderer = 'ready';
     canvas.addEventListener('webglcontextlost',event=>{
@@ -2027,7 +2034,17 @@ window.Animyth.arena = {
   // Which realm the arena stands in. Asked for before the arena is built, it is applied the moment it stands.
   setPlace(id) { wantedPlace = id; terrain?.setPlace(id); return places[id]?.name ?? places.ember.name; },
   // Called when a battle is set up: every creature that is not in it gives its graphics memory back.
-  rest(keep) { restLegends([...keep,...coreFighters]); },
+  rest(keep) { restLegends(keep); },
+  // Fetches a battle's creatures one after another, in the order given (the hand first), so the first card played
+  // already has its body. One at a time keeps a phone's connection free for whatever the player does meanwhile.
+  async warm(ids) {
+    const round = warming = Symbol('warm');
+    await boardReady;
+    for (const id of new Set(ids)) {
+      if (round !== warming) return;
+      try { await loadLegendModels([id]); } catch (error) { console.warn('Could not load a combat model.',error); }
+    }
+  },
   census() {
     const groups = {};
     scene?.traverseVisible(object => {

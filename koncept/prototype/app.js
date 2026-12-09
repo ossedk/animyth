@@ -151,13 +151,29 @@
   const track = (name, data) => Animyth.funnel?.mark(name, data);
   // The battle is fought where the story stands: each realm has its own place. (?place=grove tries one.)
   const placeNames = { ember: 'The Ash Chamber', grove: 'The Rootway', bastion: 'The High Wall', lumen: 'The Sun Stair', veil: 'The Moon Court', tide: 'The Reef Gate' };
+  // Fetches the bodies of the cards both sides hold right now, yours first. The rest of a deck is fetched as it is
+  // drawn, so a battle costs only the creatures that can actually come into play.
+  function warmHands() {
+    if (typeof state === 'undefined' || !state) return;
+    const yours = state.sides[0].hand, theirs = state.sides[1].hand, order = [];
+    for (let i = 0; i < Math.max(yours.length, theirs.length); i++) order.push(yours[i], theirs[i]);
+    const bodies = order.map(card => card?.id ?? card).filter(id => typeof id === 'string');
+    if (bodies.join() === (Animyth.bodies ?? []).join()) return;
+    Animyth.bodies = bodies;
+    void Animyth.arena?.warm?.(bodies);
+  }
   function standInPlace() {
     const asked = new URLSearchParams(location.search).get('place') ?? (tryout.length ? 'ember' : step?.realm);
     const place = placeNames[asked] ? asked : 'ember';
     Animyth.place = place;
     Animyth.arena?.setPlace(place);
     // Creatures from the last battle that are not in this one hand their graphics memory back (phones run out of it).
-    if (typeof state !== 'undefined' && state) Animyth.arena?.rest?.(state.sides.flatMap(side => [...side.hand, ...side.deck, ...(side.board ?? [])].map(card => card?.id ?? card)).filter(id => typeof id === 'string'));
+    if (typeof state !== 'undefined' && state) {
+      const bodies = side => [...side.hand, ...(side.board ?? []).flat(), ...side.deck].map(card => card?.id ?? card).filter(id => typeof id === 'string');
+      const mine = bodies(state.sides[0]), theirs = bodies(state.sides[1]);
+      Animyth.arena?.rest?.([...mine, ...theirs]);
+      warmHands();
+    }
     for (const label of document.querySelectorAll('[data-text="chamber"]')) label.textContent = placeNames[place];
     document.title = `${placeNames[place]} · Animyth`;
   }
@@ -501,6 +517,7 @@
   }
 
   function render({ view, phase, score } = {}) {
+    warmHands();
     const live = view ?? state;
     // While planning, the board shows the player's own planned cards. The 3D arena keeps the real state until the reveal.
     view ??= resolving || state.outcome !== null ? state : draft();
