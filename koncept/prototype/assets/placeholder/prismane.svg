@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="704" height="1056" viewBox="0 0 704 1056">
+<defs><radialGradient id="g" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#ebd59b" stop-opacity=".55"/><stop offset=".55" stop-color="#1d1b22"/><stop offset="1" stop-color="#0c0b0f"/></radialGradient></defs>
+<rect width="704" height="1056" fill="url(#g)"/>
+<g transform="translate(352 430) scale(15) translate(-12 -12)" fill="none" stroke="#ebd59b" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" opacity=".92"><path d="m12 2 2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8L12 2Z"/></g>
+<text x="352" y="800" text-anchor="middle" font-family="Georgia,serif" font-size="64" fill="#f4e7c8">Prismane</text>
+<text x="352" y="860" text-anchor="middle" font-family="system-ui,sans-serif" font-size="26" letter-spacing="6" fill="#ebd59b" opacity=".8">ART PENDING</text>
+</svg>

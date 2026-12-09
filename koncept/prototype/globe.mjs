@@ -1,0 +1,753 @@
+// The world of Kalyra: an explorable globe that opens the game.
+// Bundled to globe.bundle.js; exposes window.Animyth.world = { open, close }.
+import * as T from '../showcase/vendor/three/build/three.module.min.js';
+import { GLTFLoader } from '../showcase/vendor/three/addons/loaders/GLTFLoader.js';
+
+const { cards, factions, playable } = window.Animyth;
+const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+// u,v are positions on assets/world/surface.webp (0..1 from the left, 0..1 from the top).
+const realms = [
+  { id: 'ember', u: .136, v: .543, mark: [.075, .47], size: .25, line: 'Forges that never cool, rivers that glow after dark.' },
+  { id: 'tide', u: .325, v: .536, mark: [.282, .555], size: .2, line: 'A shallow sea of reefs, lanterns and one hungry whirlpool.' },
+  { id: 'grove', u: .443, v: .514, mark: [.414, .53], size: .27, line: 'Trees older than the map, with villages in their branches.' },
+  { id: 'bastion', u: .607, v: .486, mark: [.607, .414], size: .24, line: 'Walls built by those who decided nothing else would fall.' },
+  { id: 'lumen', u: .743, v: .514, mark: [.779, .457], size: .24, line: 'Dunes of pale gold where the crystals sing at noon.' },
+  { id: 'veil', u: .9, v: .514, mark: [.896, .526], size: .22, line: 'Moonlit lakes under a mist that remembers your name.' },
+];
+
+const DISPLACE = .045;
+const onSphere = (u, v, r = 1) => {
+  const phi = u * Math.PI * 2, theta = v * Math.PI;
+  return new T.Vector3(-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta)).multiplyScalar(r);
+};
+
+const noise = `
+float hash(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float vnoise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
+  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ float a=.5, s=0.; for(int i=0;i<5;i++){ s+=a*vnoise(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=.5; } return s; }`;
+
+function surfaceMaterial(map, data, light) {
+  return new T.ShaderMaterial({
+    uniforms: { uMap: { value: map }, uData: { value: data }, uTime: { value: 0 }, uLight: { value: light },
+      uTexel: { value: new T.Vector2(1 / 2048, 1 / 1024) }, uDisp: { value: DISPLACE } },
+    vertexShader: `
+      uniform sampler2D uData; uniform float uDisp;
+      varying vec2 vUv; varying vec3 vN, vT, vB, vW;
+      float height(vec2 uv){ vec4 d=texture2D(uData,uv); return d.r*(.3+.7*d.g); }
+      void main(){
+        vUv=uv;
+        vec3 t=normalize(cross(vec3(0.,1.,0.),normal)+vec3(1e-5,0.,0.)), b=cross(normal,t);
+        mat3 m=mat3(modelMatrix);
+        vN=normalize(m*normal); vT=normalize(m*t); vB=normalize(m*b);
+        vec4 w=modelMatrix*vec4(position*(1.+uDisp*height(uv)),1.);
+        vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;
+      }`,
+    fragmentShader: `
+      uniform sampler2D uMap, uData; uniform float uTime, uDisp; uniform vec3 uLight; uniform vec2 uTexel;
+      varying vec2 vUv; varying vec3 vN, vT, vB, vW;
+      ${noise}
+      float height(vec2 uv){ vec4 d=texture2D(uData,uv); return d.r*(.3+.7*d.g); }
+      void main(){
+        vec3 col=texture2D(uMap,vUv).rgb; vec4 d=texture2D(uData,vUv);
+        float land=smoothstep(.42,.6,d.r), water=1.-land;
+        float e=2.2;
+        float dx=height(vUv+vec2(uTexel.x*e,0.))-height(vUv-vec2(uTexel.x*e,0.));
+        float dy=height(vUv+vec2(0.,uTexel.y*e))-height(vUv-vec2(0.,uTexel.y*e));
+        vec3 N=normalize(vN), V=normalize(cameraPosition-vW);
+        vec3 n=normalize(N-(vT*dx+vB*dy)*7.5*land);
+        // Gentle swell on open water.
+        float swell=fbm(vec3(vUv*vec2(96.,48.),uTime*.11));
+        n=normalize(n+(vT*(swell-.5)+vB*(fbm(vec3(vUv.yx*vec2(60.,110.),uTime*.09))-.5))*.16*water);
+        float diff=dot(n,uLight);
+        float lit=smoothstep(-.55,.85,diff);
+        vec3 c=col*mix(.34,1.22,lit);
+        c+=col*col*.35*pow(max(diff,0.),2.)*land;                       // sunlit richness on land
+        float spec=pow(max(dot(reflect(-uLight,n),V),0.),46.);
+        c+=vec3(1.,.93,.78)*spec*.55*water;
+        float shore=smoothstep(.1,.34,d.r)*(1.-smoothstep(.34,.5,d.r));
+        c+=vec3(.75,.95,.95)*shore*(.12+.16*(.5+.5*sin(d.r*52.-uTime*1.7+swell*6.)));
+        // Lava and crystal light keep glowing on their own.
+        float lava=smoothstep(.3,.62,col.r-col.b)*smoothstep(.5,.9,col.r)*(1.-smoothstep(.62,.8,col.g/max(col.r,.01)));
+        c+=col*lava*(.55+.45*sin(uTime*1.6+vUv.x*90.+vUv.y*70.))*1.25;
+        float fres=pow(1.-max(dot(N,V),0.),2.6);
+        c+=vec3(.45,.74,1.)*fres*.3+vec3(1.,.84,.55)*pow(fres,6.)*.35;
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+function cloudMaterial(light) {
+  return new T.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uTime: { value: 0 }, uLight: { value: light } },
+    vertexShader: `varying vec3 vP, vN, vW; void main(){ vP=position; vN=normalize(mat3(modelMatrix)*normal);
+      vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `uniform float uTime; uniform vec3 uLight; varying vec3 vP, vN, vW;
+      ${noise}
+      void main(){
+        vec3 p=vP*2.6+vec3(uTime*.012,0.,uTime*.007);
+        float n=fbm(p)+.32*fbm(p*3.1+4.);
+        float a=smoothstep(.74,.9,n)*(1.-smoothstep(.55,.95,abs(vP.y)));
+        float lit=smoothstep(-.4,.8,dot(normalize(vN),uLight));
+        float edge=pow(1.-max(dot(normalize(vN),normalize(cameraPosition-vW)),0.),2.);
+        gl_FragColor=vec4(mix(vec3(.5,.56,.68),vec3(1.,.98,.94),lit)+edge*.12,a*.8);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+function atmosphereMaterial() {
+  return new T.ShaderMaterial({
+    side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    vertexShader: `varying vec3 vN; void main(){ vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `varying vec3 vN; void main(){ float i=pow(clamp(.74+vN.z,0.,1.),4.4);
+      gl_FragColor=vec4(mix(vec3(.4,.7,1.),vec3(1.,.9,.62),i)*i*.62,1.); }`,
+  });
+}
+
+function canvasTexture(size, draw) {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
+  draw(canvas.getContext('2d'), size);
+  const texture = new T.CanvasTexture(canvas); texture.colorSpace = T.SRGBColorSpace; return texture;
+}
+const dotTexture = () => canvasTexture(64, (g, s) => {
+  const fill = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  fill.addColorStop(0, '#fff'); fill.addColorStop(.25, '#ffe9a8'); fill.addColorStop(1, '#ffb84000');
+  g.fillStyle = fill; g.fillRect(0, 0, s, s);
+});
+const haloTexture = () => canvasTexture(512, (g, s) => {
+  const c = s / 2, fill = g.createRadialGradient(c, c, 0, c, c, c);
+  fill.addColorStop(0, '#fff6d8'); fill.addColorStop(.55, '#fff0c8ee'); fill.addColorStop(.6, '#ffe2a070'); fill.addColorStop(.68, '#ffd98a26');
+  fill.addColorStop(.705, '#fff3cfa0'); fill.addColorStop(.73, '#ffd98a20'); fill.addColorStop(1, '#ffd98a00');
+  g.fillStyle = fill; g.fillRect(0, 0, s, s);
+});
+
+function motes(texture) {
+  const count = 620, position = new Float32Array(count * 3), phase = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    // Two bright arcs, like a broken ring.
+    const arc = i % 2 ? Math.PI : 0, angle = arc + (Math.random() - .5) * 2.1 + (Math.random() - .5) * .6;
+    const radius = 1.62 + Math.random() * .34 + Math.pow(Math.random(), 3) * .4;
+    position.set([Math.cos(angle) * radius, (Math.random() - .5) * .16 * radius, Math.sin(angle) * radius], i * 3);
+    phase[i] = Math.random() * 6.28;
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.BufferAttribute(position, 3));
+  geometry.setAttribute('phase', new T.BufferAttribute(phase, 1));
+  const material = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uMap: { value: texture }, uScale: { value: 1 } },
+    vertexShader: `attribute float phase; uniform float uTime, uScale; varying float vA;
+      void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vA=.45+.55*sin(uTime*1.8+phase);
+        gl_PointSize=uScale*(9.+7.*fract(phase*3.7))/-mv.z; gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `uniform sampler2D uMap; varying float vA; void main(){ gl_FragColor=texture2D(uMap,gl_PointCoord)*vec4(1.,.86,.5,vA); }`,
+  });
+  return new T.Points(geometry, material);
+}
+
+// Water spilling off the Tide sea, as in the concept painting.
+function falls(texture, anchors) {
+  const per = 150, count = anchors.length * per, position = new Float32Array(count * 3), seed = new Float32Array(count);
+  for (let i = 0; i < count; i++) seed[i] = Math.random();
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.BufferAttribute(position, 3));
+  geometry.setAttribute('seed', new T.BufferAttribute(seed, 1));
+  const material = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    uniforms: { uMap: { value: texture }, uScale: { value: 1 } },
+    vertexShader: `attribute float seed; uniform float uScale; varying float vA;
+      void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vA=seed; gl_PointSize=uScale*(5.+8.*seed)/-mv.z; gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `uniform sampler2D uMap; varying float vA; void main(){ float a=texture2D(uMap,gl_PointCoord).a; gl_FragColor=vec4(.62,.9,1.,a*.34*(.4+vA)); }`,
+  });
+  const points = new T.Points(geometry, material); points.frustumCulled = false;
+  const world = new T.Vector3();
+  points.userData.update = (globe, time) => {
+    anchors.forEach((anchor, index) => {
+      world.copy(anchor).applyMatrix4(globe.matrixWorld);
+      const facing = world.clone().normalize().z;
+      for (let i = 0; i < per; i++) {
+        const k = index * per + i, age = (time * (.16 + seed[k] * .1) + seed[k] * 7.) % 1;
+        const spread = (seed[k] - .5) * .09;
+        position[k * 3] = world.x + spread + Math.sin(age * 9 + seed[k] * 20) * .008;
+        position[k * 3 + 1] = facing > -.15 ? world.y - age * age * 1.05 : 99;
+        position[k * 3 + 2] = world.z + .02;
+      }
+    });
+    geometry.attributes.position.needsUpdate = true;
+  };
+  return points;
+}
+
+function build(root) {
+  root.innerHTML = `
+    <canvas class="world-canvas" aria-hidden="true"></canvas>
+    <div class="world-shade" aria-hidden="true"></div>
+    <header class="world-title"><p>The World of</p><h1>Kalyra</h1></header>
+    <div class="world-labels"></div>
+    <aside class="world-realm" hidden></aside>
+    <aside class="world-journey" aria-label="Your journey"></aside>
+    <p class="world-hint">Drag to turn the world · Scroll to fly closer · Choose a realm</p>
+    <div class="world-actions opening-actions"><button type="button" class="primary world-play">Play</button></div>`;
+  const canvas = root.querySelector('canvas');
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 0);
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(32, 1, .1, 60);
+  const light = new T.Vector3(-.55, .62, .56).normalize();
+
+  const pivot = new T.Group(), globe = new T.Group();
+  pivot.add(globe); scene.add(pivot);
+  scene.add(new T.HemisphereLight(0xeaf2ff, 0x6a5a48, 2.3));
+  const sun = new T.DirectionalLight(0xfff0d0, 2.6); sun.position.copy(light).multiplyScalar(6); scene.add(sun);
+
+  const textures = new T.TextureLoader();
+  const map = textures.load('assets/world/surface.webp?v=1'); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; map.wrapS = T.RepeatWrapping;
+  const data = textures.load('assets/world/surface-data.png?v=1'); data.wrapS = T.RepeatWrapping;
+  const surface = surfaceMaterial(map, data, light);
+  globe.add(new T.Mesh(new T.SphereGeometry(1, 384, 192), surface));
+  const clouds = new T.Mesh(new T.SphereGeometry(1.075, 96, 48), cloudMaterial(light)); pivot.add(clouds);
+  scene.add(new T.Mesh(new T.SphereGeometry(1.19, 64, 32), atmosphereMaterial()));
+  const halo = new T.Sprite(new T.SpriteMaterial({ map: haloTexture(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .9 }));
+  halo.scale.setScalar(4.75); halo.position.z = -1.4; scene.add(halo);
+  const dot = dotTexture();
+  const ring = motes(dot); ring.rotation.set(.34, 0, -.22); scene.add(ring);
+  const tide = realms[1];
+  const spill = falls(dot, [[.262, .6], [.3, .615], [.345, .6]].map(([u, v]) => onSphere(u, v, 1.012))); scene.add(spill);
+
+  // Landmarks stand on the surface once their models arrive.
+  T.DefaultLoadingManager.onLoad = () => window.dispatchEvent(new Event('animyth:world-ready'));
+  const loader = new GLTFLoader();
+  for (const realm of realms) {
+    realm.point = onSphere(realm.u, realm.v);
+    realm.anchor = onSphere(realm.mark[0], realm.mark[1], 1 + DISPLACE * .55);
+    loader.loadAsync(`assets/world/${realm.id}.glb?v=3`).then(({ scene: model }) => {
+      const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
+      const holder = new T.Group();
+      model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y - size.y * .16, -(box.min.z + box.max.z) / 2);
+      holder.add(model);
+      holder.scale.setScalar(realm.size / Math.max(size.x, size.y, size.z));
+      holder.position.copy(realm.anchor);
+      // Stand on the surface, front turned south so it faces the viewer when the realm is visited.
+      const up = realm.anchor.clone().normalize(), south = new T.Vector3(0, -1, 0).addScaledVector(up, up.y).normalize();
+      holder.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(south, up, new T.Vector3().crossVectors(south, up)));
+      model.traverse(node => { if (node.isMesh) { node.material.roughness = Math.max(node.material.roughness ?? .8, .7); node.material.metalness = Math.min(node.material.metalness ?? 0, .15); } });
+      globe.add(holder); realm.model = holder;
+    }).catch(() => {});
+  }
+
+  // Creatures live around their realm's landmark: the player's own in colour, the rest as shadows.
+  const terrain = new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => {
+      const c = document.createElement('canvas'); c.width = image.width; c.height = image.height;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0);
+      const px = g.getImageData(0, 0, c.width, c.height).data;
+      resolve(p => {
+        const u = ((Math.atan2(p.z, -p.x) / (Math.PI * 2)) % 1 + 1) % 1, v = Math.acos(T.MathUtils.clamp(p.y, -1, 1)) / Math.PI;
+        const i = (Math.min(c.height - 1, Math.floor(v * c.height)) * c.width + Math.floor(u * c.width) % c.width) * 4;
+        return { u, land: px[i + 2] > 128 && px[i] > 150, height: px[i] / 255 * (.3 + .7 * px[i + 1] / 255) };
+      });
+    };
+    image.src = 'assets/world/surface-data.png?v=1';
+  });
+  const creatures = [];
+  const shadow = new T.MeshStandardMaterial({ color: 0x07090d, roughness: 1, metalness: 0 });
+  const southOf = up => new T.Vector3(0, -1, 0).addScaledVector(up, up.y).normalize();
+  function populate(realm) {
+    if (realm.populated) return; realm.populated = true;
+    const ids = playable.filter(id => cards[id].faction === realm.id).slice(0, 5);
+    terrain.then(sample => {
+      const up = realm.anchor.clone().normalize(), south = southOf(up), east = new T.Vector3().crossVectors(south, up);
+      const spots = [];
+      for (let s = -.03; s <= .27; s += .011) for (let e = -.3; e <= .3; e += .011) {
+        if (Math.hypot(s, e) < realm.size * .4) continue;
+        const p = up.clone().addScaledVector(south, s).addScaledVector(east, e).normalize();
+        spots.push({ s, e, p, ...sample(p) });
+      }
+      const taken = [];
+      ids.forEach((id, index) => {
+        const want = { s: .17 - Math.abs(index - 2) * .02 + (index % 2) * .045, e: (index - 2) * .115 };
+        const spot = spots.filter(o => taken.every(t => Math.hypot(o.s - t.s, o.e - t.e) > .095))
+          .map(o => [o, Math.hypot(o.s - want.s, o.e - want.e) + (o.land ? 0 : .2)]).sort((a, b) => a[1] - b[1])[0]?.[0];
+        if (!spot) return;
+        taken.push(spot);
+        const entry = { id, realm, index, grow: 0, hopAt: -9, top: new T.Vector3(), u: spot.u };
+        const tag = document.createElement('button');
+        tag.type = 'button'; tag.className = 'world-tag'; tag.style.setProperty('--faction', factions[realm.id].color);
+        tag.addEventListener('click', () => inspect(id));
+        labels.append(tag); entry.tag = tag;
+        creatures.push(entry);
+        loader.loadAsync(`assets/${id}-tripo.glb?v=roster-1`).then(({ scene: model }) => {
+          const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
+          const body = new T.Group(), holder = new T.Group();
+          model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+          body.add(model); holder.add(body);
+          const stand = spot.p, front = southOf(stand);
+          holder.position.copy(stand).multiplyScalar(1 + DISPLACE * spot.height + .001);
+          holder.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3().crossVectors(stand, front), stand, front));
+          const proxy = new T.Mesh(new T.SphereGeometry(Math.max(size.x, size.y, size.z) * .58, 10, 8), new T.MeshBasicMaterial({ visible: false }));
+          proxy.position.y = size.y / 2; proxy.userData.creature = entry; holder.add(proxy);
+          const skins = [];
+          model.traverse(node => { if (!node.isMesh) return; node.frustumCulled = false;
+            node.material.roughness = Math.max(node.material.roughness ?? .8, .72); node.material.metalness = Math.min(node.material.metalness ?? 0, .12);
+            skins.push([node, node.material]); });
+          Object.assign(entry, { holder, body, proxy, skins, tall: size.y, unit: .098 / Math.max(size.x, size.y, size.z), head: model.getObjectByName('head') });
+          entry.headTurn = entry.head?.rotation.y ?? 0;
+          holder.visible = false; dress(entry); globe.add(holder);
+        }).catch(() => {});
+      });
+      dressRealm(realm);
+    });
+  }
+  function dress(entry) {
+    entry.found = Boolean(owned()[entry.id]);
+    entry.tag.textContent = entry.found ? cards[entry.id].name : '???';
+    entry.tag.toggleAttribute('data-unknown', !entry.found);
+    for (const [node, material] of entry.skins ?? []) node.material = entry.found ? material : shadow;
+  }
+  const dressRealm = realm => creatures.filter(entry => entry.realm === realm).forEach(dress);
+
+  // Realm labels follow their continents.
+  const labels = root.querySelector('.world-labels');
+  for (const realm of realms) {
+    const faction = factions[realm.id];
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'world-label'; button.style.setProperty('--faction', faction.color);
+    button.innerHTML = `${icon(faction.mark)}<span>${faction.name}</span><small></small>`;
+    button.addEventListener('click', () => focus(realm));
+    labels.append(button); realm.label = button;
+  }
+  // Legends found since the globe was last open fly to their realm, one after another.
+  function homecoming() {
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem('animyth.globe.seen')) ?? []; } catch {}
+    const have = Object.keys(owned()), fresh = have.filter(id => !seen.includes(id));
+    try { localStorage.setItem('animyth.globe.seen', JSON.stringify(have)); } catch {}
+    if (!seen.length && have.length > 6) return;   // an old save: nothing to announce
+    if (!fresh.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const from = root.querySelector('.world-play')?.getBoundingClientRect();
+    if (!from) return;
+    fresh.slice(0, 10).forEach((id, index) => setTimeout(() => {
+      const realm = realms.find(item => item.id === cards[id].faction), to = realm?.label.getBoundingClientRect();
+      if (!to || !root.isConnected || root.hidden) return;
+      const card = document.createElement('img');
+      card.className = 'world-homecoming'; card.alt = ''; card.src = `assets/${cards[id].art}`;
+      card.style.setProperty('--faction', factions[realm.id].color);
+      root.append(card);
+      const start = [from.left + from.width / 2 - 28, from.top - 40], end = [to.left + to.width / 2 - 28, to.top + to.height / 2 - 28];
+      const mid = [(start[0] + end[0]) / 2, Math.min(start[1], end[1]) - 120];
+      card.animate([
+        { transform: `translate(${start[0]}px,${start[1]}px) scale(.5) rotate(-8deg)`, opacity: 0 },
+        { transform: `translate(${mid[0]}px,${mid[1]}px) scale(1.25) rotate(4deg)`, opacity: 1, offset: .45 },
+        { transform: `translate(${end[0]}px,${end[1]}px) scale(.35) rotate(0deg)`, opacity: .9 },
+      ], { duration: 1150, easing: 'cubic-bezier(.3,.1,.2,1)' }).finished.then(() => {
+        card.remove();
+        realm.label.animate([{ scale: 1 }, { scale: 1.22 }, { scale: 1 }], { duration: 420, easing: 'ease-out' });
+        window.Animyth.soundscape?.cue?.('card-land', { volume: .35 });
+      }, () => card.remove());
+    }, 700 + index * 260));
+  }
+
+  // The campaign path: one marker per step, walking from the southern shore up to the Warden.
+  const campaign = window.Animyth.campaign;
+  const trails = {
+    ember: [[.185, .6], [.16, .617], [.14, .588], [.166, .558], [.1, .576], [.064, .546], [.079, .502]],
+    grove: [[.5, .555], [.484, .58], [.466, .56], [.45, .585], [.432, .565], [.412, .575], [.405, .545]],
+    bastion: [[.66, .58], [.64, .555], [.657, .53], [.64, .515], [.645, .475], [.622, .455], [.612, .43]],
+    lumen: [[.7, .58], [.722, .59], [.74, .565], [.765, .575], [.775, .54], [.76, .505], [.772, .475]],
+    veil: [[.84, .45], [.862, .462], [.885, .47], [.91, .482], [.935, .495], [.93, .52], [.908, .53]],
+    // Tide is a sea realm: its path is a line of lantern boats across the reef.
+    tide: [[.392, .585], [.372, .565], [.352, .585], [.335, .565], [.318, .59], [.3, .575], [.288, .552]],
+  };
+  const lines = [];
+  const steps = [];
+  for (const realm of realms) {
+    const path = campaign?.paths[realm.id]; if (!path) continue;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    line.setAttribute('class', 'world-path'); line.setAttribute('aria-hidden', 'true');
+    line.innerHTML = '<polyline class="ahead"/><polyline class="walked"/>';
+    labels.append(line); lines.push({ realm, line, ahead: line.children[0], walked: line.children[1] });
+    path.forEach((node, index) => {
+      const [u, v] = trails[realm.id][index];
+      const mark = document.createElement('button');
+      mark.type = 'button'; mark.className = 'world-step'; mark.dataset.kind = node.kind;
+      mark.style.setProperty('--faction', factions[realm.id].color);
+      mark.innerHTML = `<i></i><span>${node.name}</span>`;
+      mark.addEventListener('click', () => { if (mark.dataset.state === 'now') root.querySelector('.world-play').click(); else focus(realm); });
+      labels.append(mark);
+      steps.push({ realm, index, mark, point: onSphere(u, v, 1.028) });
+    });
+  }
+  // A healed realm glows: warm light over its landmark and motes that keep rising. Nothing is taken away.
+  const glows = [];
+  function heal(realm) {
+    if (realm.glow) return;
+    const up = realm.anchor.clone().normalize(), holder = new T.Group();
+    holder.position.copy(realm.anchor); holder.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), up);
+    const tint = new T.Color(factions[realm.id].color).lerp(new T.Color(0xffc35a), .55);
+    const light = new T.Sprite(new T.SpriteMaterial({ map: dot, color: tint, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .55 }));
+    light.scale.setScalar(realm.size * 2.1); light.position.y = realm.size * .45; holder.add(light);
+    const count = 150, seeds = new Float32Array(count * 4), spots = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) { seeds[i * 4] = Math.random() * Math.PI * 2; seeds[i * 4 + 1] = .25 + Math.random() * .85; seeds[i * 4 + 2] = Math.random(); seeds[i * 4 + 3] = .5 + Math.random(); }
+    const geometry = new T.BufferGeometry(); geometry.setAttribute('position', new T.BufferAttribute(spots, 3));
+    const sparks = new T.Points(geometry, new T.PointsMaterial({ map: dot, color: tint.clone().lerp(new T.Color(0xffffff), .35), size: .026, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .95 }));
+    sparks.frustumCulled = false; holder.add(sparks);
+    globe.add(holder);
+    realm.glow = { holder, light, sparks, seeds, born: clock.elapsedTime };
+    glows.push(realm);
+    realm.label.toggleAttribute('data-healed', true);
+  }
+
+  const state = { dive: null, shift: 0, yaw: 0, pitch: .18, distance: 9, spin: 0, lift: 0, dragging: false, focused: null,
+    target: { yaw: null, pitch: .18, distance: 4.45 } };
+  const facing = realm => Math.PI / 2 - realm.u * Math.PI * 2;
+  // Open on the realm the player is travelling through.
+  const here = realms.find(realm => realm.id === campaign?.node()?.realm);
+  state.yaw = here ? facing(here) - .2 : facing(realms[2]) + .9;
+  const panel = root.querySelector('.world-realm');
+
+  function owned() { try { return window.Animyth.collection.read().cards; } catch { return {}; } }
+
+  // The journey panel: where the player stands and the next thing within reach.
+  const ranks = [[0, 'New Awakener'], [1, 'Spark-Bearer'], [3, 'Kindler'], [6, 'Lantern-Keeper'], [10, 'Realm-Walker'], [16, 'Warden of Kalyra'], [25, 'Legend-Waker']];
+  const journey = root.querySelector('.world-journey');
+  const bar = (part, whole) => `<span class="world-bar"><i style="width:${Math.round(Math.min(1, part / whole) * 100)}%"></i></span>`;
+  function refresh(first) {
+    const book = window.Animyth.collection; let progress = {};
+    try { progress = book.read(); } catch {}
+    const have = progress.cards ?? {}, wins = progress.wins ?? 0, total = Object.keys(cards).length, found = Object.keys(have).length;
+    for (const realm of realms) {
+      const list = Object.keys(cards).filter(id => cards[id].faction === realm.id);
+      realm.label.querySelector('small').textContent = `${list.filter(id => have[id]).length}/${list.length}`;
+    }
+    const at = ranks.findLast(([need]) => wins >= need), next = ranks.find(([need]) => need > wins);
+    const pal = window.Animyth.intro?.companion?.() ?? (have.ombi ? 'ombi' : Object.keys(have)[0]);
+    const per = book?.marksPerPack ?? 3, marks = progress.marks ?? 0, packs = book?.waiting?.() ?? progress.packs ?? 0;
+    const now = campaign?.node(), saved = campaign?.progress() ?? {};
+    for (const step of steps) {
+      const done = saved[step.realm.id] ?? 0;
+      step.mark.dataset.state = step.index < done ? 'done' : now && now.realm === step.realm.id && step.index === done ? 'now' : 'locked';
+      // Realms further along the road keep their paths hidden until the player gets there.
+      step.mark.hidden = campaign.order.indexOf(step.realm.id) > campaign.order.indexOf(now?.realm ?? campaign.order.at(-1));
+      step.mark.title = step.mark.dataset.state === 'locked' ? 'Still ahead' : campaign.paths[step.realm.id][step.index].name;
+    }
+    for (const realm of realms) if (campaign?.healed(realm.id)) heal(realm);
+    root.dataset.next = now ? `${now.kind === 'story' ? 'Continue' : 'Play'} · ${now.name}` : '';
+    const rival = now ? '' : window.Animyth.keepers?.[Math.min(wins, (window.Animyth.keepers?.length ?? 1) - 1)]?.name;
+    const fresh = !(progress.matches > 0);
+    journey.innerHTML = `
+      <div class="world-rank">
+        ${pal ? `<img alt="" src="assets/${cards[pal].art}">` : ''}
+        <div><small>${pal ? `With ${cards[pal].name}` : 'Awakener'}</small><strong>${at[1]}</strong>
+        ${next ? `${bar(wins - at[0], next[0] - at[0])}<span>${next[0] - wins} ${next[0] - wins === 1 ? 'win' : 'wins'} to ${next[1]}</span>` : '<span>Highest rank reached</span>'}</div>
+      </div>
+      <dl>
+        <div><dt>Legends awake</dt><dd><b>${found}</b> of ${total}${bar(found, total)}</dd></div>
+        <div><dt>Next pack</dt><dd>${packs ? `<b>${packs}</b> ${packs === 1 ? 'pack' : 'packs'} waiting in Legends`
+          : `<span class="world-marks">${Array.from({ length: per }, (_, i) => `<i${i < marks ? ' class="on"' : ''}></i>`).join('')}</span>${fresh ? 'First battle earns one' : 'A win earns one'}`}</dd></div>
+        ${campaign ? `<div><dt>Realms healed</dt><dd><b>${campaign.healedCount()}</b> of ${realms.length}<span class="world-trail realms">${campaign.order.map(id => `<i class="${campaign.healed(id) ? 'on' : now?.realm === id ? 'now' : ''}" style="--faction:${factions[id].color}" title="${factions[id].name}"></i>`).join('')}</span></dd></div>` : ''}
+        ${now && !now.ending ? `<div><dt>${factions[now.realm].name} path</dt><dd><b>${now.index}</b> of ${now.total} · Next: ${now.name}<span class="world-trail">${Array.from({ length: now.total }, (_, i) => `<i${i < now.index ? ' class="on"' : i === now.index ? ' class="now"' : ''}></i>`).join('')}</span></dd></div>` : ''}
+        ${rival ? `<div><dt>Next rival</dt><dd>${rival}</dd></div>` : ''}
+      </dl>
+      <div class="world-links"><button type="button" class="world-today" data-today>Today's quests</button><button type="button" class="world-story">Watch the story again</button></div>`;
+    root.toggleAttribute('data-first', fresh);
+    if (first) root.querySelector('.world-play')?.focus({ preventScroll: true });
+  }
+  journey.addEventListener('click', event => { if (event.target.closest('.world-story')) window.Animyth.intro?.play?.(() => refresh()); });
+  function focus(realm) {
+    state.focused = realm; state.inspected = null;
+    window.Animyth.soundscape?.start?.(); window.Animyth.soundscape?.ambience?.(realm.id);
+    populate(realm); dressRealm(realm);
+    const turn = Math.PI / 2 - (realm.u * .2 + realm.mark[0] * .8) * Math.PI * 2;
+    state.target.yaw = state.yaw + Math.atan2(Math.sin(turn - state.yaw), Math.cos(turn - state.yaw));
+    // Look across the realm from above its southern shore, so landmarks stand up against the sky.
+    state.target.pitch = (.5 - realm.mark[1]) * Math.PI - 1;
+    state.target.distance = 2.5;
+    for (const other of realms) other.label.toggleAttribute('data-current', other === realm);
+    const faction = factions[realm.id], have = owned();
+    const list = Object.keys(cards).filter(id => cards[id].faction === realm.id)
+      .sort((a, b) => Boolean(have[b]) - Boolean(have[a]) || playable.includes(b) - playable.includes(a));
+    const found = list.filter(id => have[id]).length;
+    panel.style.setProperty('--faction', faction.color);
+    panel.innerHTML = `
+      <button type="button" class="close world-back" aria-label="Back to the whole world">${icon('close')}</button>
+      <p class="world-realm-kicker">Realm of</p>
+      <h2>${icon(faction.mark)}${faction.name}</h2>
+      <p class="world-realm-line">${realm.line}</p>
+      <p class="world-realm-count"><strong>${found}</strong> of ${list.length} creatures found</p>
+      <div class="world-creatures">${list.map(id => `<button type="button" data-creature="${id}" class="${have[id] ? 'found' : 'unknown'}" title="${have[id] ? cards[id].name : 'Not found yet'}">
+        <img alt="" loading="lazy" src="assets/${cards[id].art}"><span>${have[id] ? cards[id].name : '???'}</span></button>`).join('')}</div>`;
+    panel.hidden = false;
+    panel.querySelector('.world-back').addEventListener('click', overview);
+    panel.querySelector('.world-creatures').addEventListener('click', event => { const id = event.target.closest('[data-creature]')?.dataset.creature; if (id) inspect(id); });
+    root.toggleAttribute('data-focused', true);
+    window.Animyth.soundscape?.cry?.(list.find(id => have[id]) ?? list[0]);
+  }
+  // A closer look at one creature: who it is, what it does, or that it is still to be found.
+  function inspect(id) {
+    const card = cards[id], realm = realms.find(item => item.id === card.faction), faction = factions[card.faction];
+    if (state.focused !== realm) focus(realm);
+    const entry = creatures.find(item => item.id === id), found = Boolean(owned()[id]);
+    state.inspected = id;
+    if (entry) {
+      entry.hopAt = clock.elapsedTime;
+      const turn = Math.PI / 2 - entry.u * Math.PI * 2;
+      state.target.yaw = state.yaw + Math.atan2(Math.sin(turn - state.yaw), Math.cos(turn - state.yaw));
+      state.target.distance = 2.35;
+    }
+    for (const item of creatures) item.tag.toggleAttribute('data-current', item.id === id);
+    let about = {}; try { about = window.AnimythLocale.card(id) ?? {}; } catch {}
+    const rarity = window.Animyth.rarities[card.rarity];
+    panel.style.setProperty('--faction', faction.color);
+    panel.innerHTML = `
+      <button type="button" class="close world-back" aria-label="Back to the realm of ${faction.name}">${icon('arrow')}</button>
+      <p class="world-realm-kicker" style="color:${found ? rarity.color : ''}">${found ? rarity.name : 'Undiscovered'} · ${faction.name}</p>
+      <h2>${icon(faction.mark)}${found ? card.name : '???'}</h2>
+      <div class="world-portrait ${found ? 'found' : 'unknown'}"><img alt="" src="assets/${card.art}"></div>
+      ${found ? `<p class="world-stats"><span title="Energy cost">${icon('bolt')}${card.cost}</span><span title="Strength">${icon('sword')}${card.power}</span><span title="Life">${icon('heart')}${card.life}</span></p>
+      ${about.ability ? `<p class="world-ability"><strong>${about.ability.name}</strong>${about.ability.text}</p>` : ''}
+      ${about.lore ? `<p class="world-realm-line">${about.lore}</p>` : ''}`
+      : `<p class="world-realm-line">A shape in the ${faction.name} wilds that no keeper has named yet. Win battles to earn packs and find it.</p>`}`;
+    panel.hidden = false;
+    panel.querySelector('.world-back').addEventListener('click', () => focus(realm));
+    if (found) window.Animyth.soundscape?.cry?.(id);
+  }
+  function overview() {
+    state.focused = null; state.inspected = null; window.Animyth.soundscape?.ambience?.(null); state.target.yaw = null; state.target.pitch = .18; state.target.distance = 4.45;
+    panel.hidden = true; root.removeAttribute('data-focused');
+    for (const realm of realms) realm.label.removeAttribute('data-current');
+  }
+
+  // Input: drag with inertia, wheel and pinch zoom, tap to pick a realm.
+  const pointers = new Map(); let moved = 0, pinch = 0;
+  canvas.addEventListener('pointerdown', event => {
+    canvas.setPointerCapture(event.pointerId); pointers.set(event.pointerId, event); moved = 0; state.dragging = true; state.spin = 0;
+    root.toggleAttribute('data-touched', true);
+  });
+  canvas.addEventListener('pointermove', event => {
+    const last = pointers.get(event.pointerId); if (!last) return;
+    pointers.set(event.pointerId, event);
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()], gap = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (pinch) state.target.distance = T.MathUtils.clamp(state.target.distance * pinch / gap, 2.35, 5.4);
+      pinch = gap; return;
+    }
+    const dx = event.clientX - last.clientX, dy = event.clientY - last.clientY, grip = state.distance / 4.2 * .0052;
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (moved > 5 && state.target.yaw !== null) { state.target.yaw = null; }
+    state.yaw += dx * grip; state.spin = dx * grip;
+    state.target.pitch = T.MathUtils.clamp(state.target.pitch + dy * grip, -.95, .95); state.pitch = state.target.pitch;
+  });
+  const release = event => {
+    pointers.delete(event.pointerId); pinch = 0; state.dragging = pointers.size > 0;
+    if (event.type === 'pointerup' && moved < 6) pick(event);
+  };
+  canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('wheel', event => {
+    event.preventDefault();
+    state.target.distance = T.MathUtils.clamp(state.target.distance * Math.exp(event.deltaY * .0011), 2.35, 5.4);
+    root.toggleAttribute('data-touched', true);
+  }, { passive: false });
+  root.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && state.focused) { state.inspected ? focus(state.focused) : overview(); event.stopPropagation(); }
+    if (event.key === 'ArrowLeft') state.spin = .03; if (event.key === 'ArrowRight') state.spin = -.03;
+  });
+
+  const ray = new T.Raycaster(), unit = new T.Sphere(new T.Vector3(), 1.02), hit = new T.Vector3();
+  function pick(event) {
+    const box = canvas.getBoundingClientRect();
+    ray.setFromCamera(new T.Vector2((event.clientX - box.left) / box.width * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1), camera);
+    const tapped = ray.intersectObjects(creatures.filter(entry => entry.proxy && entry.grow > .6).map(entry => entry.proxy), false)[0];
+    if (tapped) { inspect(tapped.object.userData.creature.id); return; }
+    ray.ray.origin.sub(pivot.position);
+    if (!ray.ray.intersectSphere(unit, hit)) { if (state.focused) overview(); return; }
+    globe.worldToLocal(hit.add(pivot.position)).normalize();
+    const near = realms.map(realm => [realm, realm.point.angleTo(hit)]).sort((a, b) => a[1] - b[1])[0];
+    if (near[1] < .42) focus(near[0]); else if (state.focused) overview();
+  }
+
+  function resize() {
+    const width = root.clientWidth, height = root.clientHeight;
+    if (!width || !height) return;
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height; camera.updateProjectionMatrix();
+    const scale = renderer.getPixelRatio() * height / 330;
+    ring.material.uniforms.uScale.value = scale; spill.material.uniforms.uScale.value = scale;
+  }
+  new ResizeObserver(resize).observe(root);
+
+  const clock = new T.Clock(), projected = new T.Vector3(), normal = new T.Vector3();
+  let running = false, frame = 0;
+  function tick() {
+    if (!running) return;
+    frame = requestAnimationFrame(tick);
+    const delta = Math.min(clock.getDelta(), .05), time = clock.elapsedTime, ease = 1 - Math.exp(-delta * 3.2);
+    if (state.dive !== null) {
+      // The dive into battle: swing over the Ember realm, where the Ash Chamber lies, then fall through the clouds.
+      const fall = time - state.dive > .75, home = realms[0], turn = Math.PI / 2 - home.u * Math.PI * 2;
+      state.target.yaw = state.yaw + Math.atan2(Math.sin(turn - state.yaw), Math.cos(turn - state.yaw));
+      state.target.pitch = (.5 - home.v) * Math.PI - .12;
+      state.target.distance = fall ? 1.16 : 2.5;
+      state.distance += (state.target.distance - state.distance) * (1 - Math.exp(-delta * (fall ? 5.5 : 3)));
+      state.yaw += (state.target.yaw - state.yaw) * (1 - Math.exp(-delta * 6)); state.pitch += (state.target.pitch - state.pitch) * (1 - Math.exp(-delta * 4));
+    }
+    if (state.target.yaw !== null) state.yaw += (state.target.yaw - state.yaw) * ease;
+    else if (!state.dragging) { state.yaw += state.spin; state.spin += ((state.focused ? 0 : -.0011) - state.spin) * (1 - Math.exp(-delta * 1.6)); }
+    state.pitch += (state.target.pitch - state.pitch) * ease;
+    state.distance += (state.target.distance - state.distance) * (1 - Math.exp(-delta * 2.1));
+    // On narrow screens the panel sits below the globe, so the realm rides higher to stay in view.
+    state.lift += ((state.dive !== null ? 0 : state.focused ? (camera.aspect > 1.25 ? -.74 : -.42) : -.06) - state.lift) * ease;
+    const wide = camera.aspect > 1.25;
+    state.shift += ((state.focused && wide ? -.34 : 0) - state.shift) * ease;
+    pivot.position.set(state.shift, state.lift, 0);
+    globe.rotation.y = state.yaw; pivot.rotation.x = state.pitch;
+    clouds.rotation.y = state.yaw * .96 + time * .006;
+    camera.position.set(0, 0, state.distance); camera.lookAt(0, 0, 0);
+    halo.position.set(pivot.position.x, pivot.position.y, -1.4);
+    ring.position.copy(pivot.position); ring.rotation.y = time * .05;
+    surface.uniforms.uTime.value = clouds.material.uniforms.uTime.value = ring.material.uniforms.uTime.value = time;
+    pivot.updateMatrixWorld(true);
+    spill.userData.update(globe, time);
+    for (const realm of realms) {
+      projected.copy(realm.point).multiplyScalar(1.035).applyMatrix4(globe.matrixWorld);
+      normal.copy(projected).sub(pivot.position).normalize();
+      const front = normal.dot(camera.position.clone().sub(projected).normalize());
+      projected.project(camera);
+      realm.label.style.transform = `translate(-50%,-50%) translate(${((projected.x + 1) / 2 * root.clientWidth).toFixed(1)}px,${((1 - projected.y) / 2 * root.clientHeight).toFixed(1)}px)`;
+      realm.label.style.opacity = T.MathUtils.smoothstep(front, .12, .4).toFixed(2);
+      realm.label.style.pointerEvents = front > .25 ? 'auto' : 'none';
+    }
+    for (const step of steps) {
+      projected.copy(step.point).applyMatrix4(globe.matrixWorld);
+      normal.copy(projected).sub(pivot.position).normalize();
+      const front = normal.dot(camera.position.clone().sub(projected).normalize());
+      projected.project(camera);
+      step.mark.style.transform = `translate(-50%,-50%) translate(${((projected.x + 1) / 2 * root.clientWidth).toFixed(1)}px,${((1 - projected.y) / 2 * root.clientHeight).toFixed(1)}px)`;
+      step.mark.style.opacity = T.MathUtils.smoothstep(front, .12, .4).toFixed(2);
+      step.mark.style.pointerEvents = front > .25 ? 'auto' : 'none';
+      step.mark.toggleAttribute('data-near', state.focused === step.realm);
+      step.at = `${((projected.x + 1) / 2 * root.clientWidth).toFixed(1)},${((1 - projected.y) / 2 * root.clientHeight).toFixed(1)}`;
+      step.front = front;
+    }
+    for (const item of lines) {
+      const own = steps.filter(step => step.realm === item.realm), done = own.filter(step => step.mark.dataset.state === 'done').length;
+      item.ahead.setAttribute('points', own.map(step => step.at).join(' '));
+      item.walked.setAttribute('points', own.slice(0, done + 1).map(step => step.at).join(' '));
+      item.line.style.opacity = own[0].mark.hidden || (state.focused && state.focused !== item.realm) ? '0' : T.MathUtils.smoothstep(Math.min(...own.map(step => step.front)), .1, .35).toFixed(2);
+    }
+    for (const realm of glows) {
+      const { light, sparks, seeds, born } = realm.glow, rise = Math.min(1, (time - born) / 2.2), at = sparks.geometry.attributes.position;
+      light.material.opacity = (.6 + Math.sin(time * 1.3) * .1) * rise;
+      light.scale.setScalar(realm.size * (1.9 + Math.sin(time * .9) * .15) * (.4 + rise * .6));
+      for (let i = 0; i < at.count; i++) {
+        const life = (time * .11 * seeds[i * 4 + 3] + seeds[i * 4 + 2]) % 1, angle = seeds[i * 4] + time * .25 * seeds[i * 4 + 3], reach = realm.size * seeds[i * 4 + 1] * (.5 + life * .5);
+        at.setXYZ(i, Math.cos(angle) * reach, life * realm.size * 1.5, Math.sin(angle) * reach);
+      }
+      at.needsUpdate = true;
+      sparks.material.opacity = .9 * rise;
+    }
+    for (const entry of creatures) {
+      const shown = state.focused === entry.realm;
+      entry.grow += ((shown ? 1 : 0) - entry.grow) * (1 - Math.exp(-delta * 5));
+      entry.tag.hidden = !entry.holder || entry.grow < .5;
+      if (!entry.holder) continue;
+      entry.holder.visible = entry.grow > .02;
+      if (!entry.holder.visible) continue;
+      const hop = T.MathUtils.clamp((time - entry.hopAt) / .55, 0, 1), beat = time * 2.1 + entry.index * 1.7;
+      entry.holder.scale.setScalar(entry.unit * entry.grow * (state.inspected === entry.id ? 1.22 : 1));
+      entry.body.position.y = entry.tall * (Math.sin(hop * Math.PI) * .42 + (entry.found ? Math.max(0, Math.sin(beat)) ** 6 * .09 : 0));
+      entry.body.rotation.y = Math.sin(beat * .37) * .28 + Math.sin(hop * Math.PI * 2) * .5;
+      entry.body.scale.y = 1 + Math.sin(beat * 1.3) * .018;
+      if (entry.head && entry.found) entry.head.rotation.y = entry.headTurn + Math.sin(beat * .53) * .22;
+      entry.holder.updateMatrixWorld(true);
+      entry.top.set(0, entry.tall * (entry.index % 2 ? 1.75 : 1.3), 0).applyMatrix4(entry.holder.matrixWorld).project(camera);
+      entry.tag.style.transform = `translate(-50%,-100%) translate(${((entry.top.x + 1) / 2 * root.clientWidth).toFixed(1)}px,${((1 - entry.top.y) / 2 * root.clientHeight).toFixed(1)}px)`;
+    }
+    renderer.render(scene, camera);
+  }
+
+  return {
+    start() { if (running) return; running = true; clock.start(); resize(); tick(); },
+    stop() { running = false; cancelAnimationFrame(frame); },
+    overview, refresh,
+    // A realm has just been healed: fly to it and say so.
+    homecoming,
+    celebrate(id) {
+      const realm = realms.find(item => item.id === id), whole = id === 'kalyra';
+      if (!realm && !whole) return;
+      if (whole) { for (const each of realms) { heal(each); each.glow.born = clock.elapsedTime + .4; } overview(); state.spin = -.012; }
+      else { heal(realm); realm.glow.born = clock.elapsedTime + .6; setTimeout(() => focus(realm), 500); }
+      const left = realms.length - (campaign?.healedCount() ?? 0);
+      const banner = document.createElement('div');
+      banner.className = 'world-healed'; banner.setAttribute('role', 'status'); banner.style.setProperty('--faction', whole ? '#ffd98a' : factions[id].color);
+      banner.innerHTML = whole ? '<small>Six realms awake</small><strong>Kalyra is whole</strong><span>The hole in the sky is a small light now. It remembers its name. So do they all.</span>'
+        : `<small>The Warden is awake</small><strong>${factions[id].name} is healed</strong><span>Light returns to the realm. ${left ? `${left} ${left === 1 ? 'realm still sleeps' : 'realms still sleep'}.` : 'Every realm is awake.'}</span>`;
+      root.append(banner);
+      window.Animyth.soundscape?.cue?.('victory', { volume: .8 });
+      setTimeout(() => banner.classList.add('leaving'), 5200);
+      setTimeout(() => banner.remove(), 6200);
+    },
+    arrive() { state.dive = null; root.removeAttribute('data-diving'); state.distance = 9; state.target.distance = 4.45; },
+    dive() { overview(); state.dive = clock.elapsedTime; state.spin = 0; root.toggleAttribute('data-diving', true); },
+  };
+}
+
+let world = null;
+const root = document.getElementById('world');
+function open() {
+  if (!root) return;
+  if (!world && !root.dataset.still) {
+    try { world = build(root); } catch (error) {
+      // No WebGL: the same world as a painted still, with the same way in.
+      console.warn('World globe unavailable', error);
+      root.dataset.still = 'true';
+      root.innerHTML = `
+        <img class="world-still" alt="The world of Kalyra, a globe of six realms" src="assets/world/hero.webp">
+        <div class="world-shade" aria-hidden="true"></div>
+        <header class="world-title"><p>The World of</p><h1>Kalyra</h1></header>
+        <div class="world-actions opening-actions"><button type="button" class="primary world-play">Play</button></div>`;
+    }
+  }
+  root.hidden = false; document.body.classList.add('world-open');
+  world?.overview(); world?.arrive(); world?.refresh(); world?.start();
+  const healed = window.Animyth.campaign?.fresh(true);
+  if (healed) world?.celebrate(healed);
+  world?.homecoming();
+  // The first visit of a new day brings a welcome-back gift and a short recap. There is no streak to lose.
+  const back = window.Animyth.daily?.welcome();
+  if (back?.returning && !healed) setTimeout(() => { world?.refresh(); window.Animyth.daily.show({ back: true, gift: back.gift }); }, 1400);
+  window.Animyth.soundscape?.scene?.('menu');
+  return true;
+}
+function close() {
+  if (!root || root.hidden) return;
+  window.Animyth.soundscape?.ambience?.(null);
+  root.classList.add('leaving');
+  setTimeout(() => { root.hidden = true; root.classList.remove('leaving'); document.body.classList.remove('world-open'); world?.stop(); }, 650);
+}
+window.Animyth.world = { open, close, refresh: first => world?.refresh(first) };
+
+// Opening: the globe is the first thing the player sees; Play hands over to the existing start button.
+root?.addEventListener('click', event => {
+  if (!event.target.closest('.world-play') || root.hasAttribute('data-diving')) return;
+  const enter = () => { close(); document.getElementById('skipOpening')?.click(); };
+  if (!world || matchMedia('(prefers-reduced-motion: reduce)').matches) { enter(); return; }
+  window.Animyth.soundscape?.start?.(); window.Animyth.soundscape?.cue?.('world-dive', { volume: .9 });
+  world.dive();
+  setTimeout(enter, 1350);
+});
+document.getElementById('openWorld')?.addEventListener('click', () => {
+  if (open()) root.querySelector('.world-play').textContent = 'Back to battle';
+});
+// The bundle is loaded after the first screens, so the page may already be parsed.
+const boot = () => {
+  if (!document.body.classList.contains('opening')) return;
+  if (open()) root.querySelector('.world-play').textContent = root.dataset.next || document.getElementById('skipOpening')?.textContent || 'Play';
+  if (!(window.Animyth.collection?.read().matches > 0)) world?.refresh(true);
+};
+if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', boot); else boot();

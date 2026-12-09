@@ -1,0 +1,256 @@
+#!/usr/bin/env node
+// Generates interface art (frames, panels, backdrops) with Gemini's image model.
+//
+//   node tools/generate-ui-art.mjs                 generate every piece that has no raw file yet
+//   node tools/generate-ui-art.mjs hand-frame      generate (or redo) named pieces
+//
+// Raw results land in assets/generated/ui/. Pieces painted on a green screen are cut out
+// and written to assets/ by tools/cut-ui-art.sh. The key is read like generate-art.mjs does.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const assets = join(root, 'assets');
+const raw = join(assets, 'generated', 'ui');
+const api = 'https://generativelanguage.googleapis.com/v1beta';
+const model = process.env.GEMINI_IMAGE_MODEL ?? 'gemini-3-pro-image';
+
+function key() {
+  if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
+  for (const file of [join(root, '../../.env'), join(root, '.env')]) {
+    if (!existsSync(file)) continue;
+    const line = readFileSync(file, 'utf8').split('\n').find(row => /^\s*GEMINI_API_KEY\s*=/.test(row));
+    if (line) return line.split('=').slice(1).join('=').trim().replace(/^["']|["']$/g, '');
+  }
+  throw new Error('No GEMINI_API_KEY in the environment or .env');
+}
+
+const house = 'Art style: premium fantasy collectible card game interface, hand-painted with crisp detail, '
+  + 'dark volcanic basalt stone with polished antique gold inlay and faint ember glow in the seams. '
+  + 'No text, no letters, no numbers, no symbols, no watermark.';
+const screen = 'The object sits on a perfectly flat, uniform pure green chroma key background, colour #00FF00, '
+  + 'with no shadow, no gradient and no glow spilling onto the green.';
+const flat = 'Viewed perfectly straight-on, orthographic, no perspective, no tilt, no rotation. '
+  + 'Perfectly symmetric left to right, with perfectly straight, parallel, ruler-drawn edges.';
+
+const pieces = {
+  'hand-frame': {
+    aspect: '2:3',
+    prompt: `Game interface asset: one empty playing card frame that fills the whole image edge to edge. ${flat} `
+      + 'A slim border of dark basalt with a clean gold inlay line runs around the card, with small chamfered corners. '
+      + 'Across the top is a dark stone name banner about one eighth of the card height; at its left end sits an octagonal '
+      + 'gold-rimmed socket with a dark empty face. Across the bottom is a dark stone stats plate about one seventh of the '
+      + 'card height, with a thin gold rim and an empty dark face. Between banner and plate is one large rectangular art window. '
+      + 'The art window is filled with flat pure green #00FF00, and the area outside the card is the same green. '
+      + `The banner, socket and plate faces are plain dark stone, completely empty. ${house} ${screen}`,
+  },
+  'deck-stack': {
+    aspect: '1:1',
+    prompt: 'Game interface asset: a neat tall stack of about twenty identical playing cards seen from a three-quarter top view, '
+      + 'centred, the whole stack visible with margin around it. The top card shows the card back: dark basalt with a gold inlay '
+      + 'border and a single glowing golden flame emblem in the centre. The card edges form clean even layers. '
+      + `${house} ${screen}`,
+  },
+  'panel-frame': {
+    aspect: '4:3',
+    prompt: `Game interface asset: one empty rectangular panel frame that fills the whole image edge to edge. ${flat} `
+      + 'An even border of dark basalt blocks with a clean continuous gold inlay line on its inner edge and small chamfered corners. '
+      + 'The border is the same thickness on all four sides, about one fourteenth of the image width. '
+      + 'The inside of the frame is one plain, flat, very dark charcoal slate surface, completely empty and evenly lit. '
+      + `The area outside the frame is flat pure green #00FF00. ${house} ${screen}`,
+  },
+  // Reference paintings for the planned 3D world-globe intro (concept only, not shipped assets).
+  'globe-hero': {
+    aspect: '16:9',
+    reference: 'legends-atlas-chamber-2k.webp',
+    prompt: 'Concept art for the opening screen of a premium fantasy creature-collecting game. One breathtaking small planet, the world '
+      + 'of Kalyra, floats in the centre of a dark vaulted stone observatory, lit from within and ringed by drifting golden motes. '
+      + 'Its continents follow the shapes of the carved map relief on the wall of the reference image. Six clearly different realms '
+      + 'are visible on the globe: a glowing volcanic ember land with lava rivers, a turquoise tide archipelago with reefs and '
+      + 'waterfalls spilling off the edge of the sea, a deep green grove of giant trees, a violet moonlit veil land under drifting mist, '
+      + 'a grey mountain bastion with fortress walls, and a pale golden lumen land of crystal spires that shine upward. Thin luminous '
+      + 'clouds, a soft atmosphere rim, tiny lights of settlements, real sculpted relief so mountains stand up from the surface. '
+      + 'Cinematic, hand-painted, ultra detailed, rich colour, dramatic rim light. No text, no letters, no interface, no watermark.',
+  },
+  'globe-map': {
+    aspect: '16:9',
+    reference: 'legends-atlas-chamber-2k.webp',
+    prompt: 'A complete illustrated world map of the fantasy world of Kalyra, flat top-down view filling the whole image, painted as a '
+      + 'richly detailed relief map. Use the continent shapes from the carved wall relief in the reference image and complete them '
+      + 'into a whole world with ocean between. Six realms, each with its own colour, terrain and landmarks: a volcanic ember realm '
+      + 'with lava rivers and obsidian peaks; a tide realm of turquoise islands, reefs and whirlpools; a grove realm of giant ancient '
+      + 'trees and mossy hills; a veil realm of violet night forest, mist and moonlit lakes; a bastion realm of grey mountains, walls '
+      + 'and stone citadels; a lumen realm of pale gold dunes and shining crystal spires. Small creature dens, nests and paths are '
+      + 'hinted across every realm. Deep teal ocean with currents and sea monsters hinted. Hand-painted, ultra detailed, sculpted '
+      + 'relief lighting from the upper left. No text, no letters, no labels, no compass, no border, no watermark.',
+  },
+  'globe-closeup': {
+    aspect: '16:9',
+    prompt: 'Concept art, close orbital view of a small fantasy planet: the camera skims low over the curved horizon so the surface '
+      + 'fills the lower two thirds and space with stars and a thin glowing atmosphere fills the top. Below is the border between a '
+      + 'deep green grove realm of giant trees and a turquoise tide realm of islands and reefs. Tiny cute stylised creatures can be '
+      + 'seen living there: a mossy acorn-helmet forest sprite on a branch village, otter-like water spirits around a glowing lagoon, '
+      + 'nests, lanterns, rope bridges, waterfalls. Miniature diorama feeling with tilt-shift depth, warm lights, drifting clouds '
+      + 'casting shadows. Hand-painted, cinematic, ultra detailed, rich colour. No text, no letters, no interface, no watermark.',
+  },
+  'globe-realms': {
+    aspect: '16:9',
+    prompt: 'Concept sheet of six small landmark dioramas for a fantasy world globe, arranged in a neat three by two grid on a dark slate '
+      + 'background, each a little floating chunk of terrain: one, a volcano forge with lava falls (ember); two, a coral lighthouse '
+      + 'reef with a great wave (tide); three, a colossal hollow tree village (grove); four, a moon temple in violet mist (veil); '
+      + 'five, a mountain citadel with a great gate (bastion); six, a tower of golden crystal shining a beam upward (lumen). '
+      + 'Consistent hand-painted style, ultra detailed, each lit by its own glow. No text, no letters, no numbers, no watermark.',
+  },
+  // Wrap-around surface for the 3D globe: land in a band around the equator, open ocean on every edge.
+  'globe-surface': {
+    aspect: '21:9',
+    reference: 'generated/ui/globe-map-ref.webp',
+    prompt: 'Paint a new, wider world map of the same fantasy world in exactly the same hand-painted relief style and colours as the '
+      + 'reference map, as a seamless wrap-around texture for a globe. Flat top-down view, the image is completely filled with deep '
+      + 'teal ocean from edge to edge. Six continents are spread evenly from left to right across the whole width, each about the '
+      + 'same size, separated by ocean: one, a volcanic ember continent with lava rivers and black peaks; two, a tide realm that is a '
+      + 'bright turquoise shallow sea full of small islands, coral reefs and a whirlpool; three, a grove continent of giant ancient '
+      + 'trees and green hills; four, a bastion continent of grey snowy mountains ringed by a great stone wall with citadels; five, '
+      + 'a lumen continent of pale golden dunes with huge shining crystal spires; six, a veil continent of violet night forest, '
+      + 'purple mist and moonlit lakes. Small islands are scattered between them. Important: the far left edge and the far right '
+      + 'edge are plain open ocean of the same colour so the image tiles seamlessly, and the top sixth and bottom sixth of the image '
+      + 'are plain open ocean with nothing but a few tiny ice floes. Sculpted relief lighting from the upper left, ultra detailed. '
+      + 'No text, no letters, no labels, no compass, no border, no frame, no watermark.',
+  },
+  // Single landmark studies for image-to-3D: the whole object, nothing behind it.
+  'landmark-grove': {
+    aspect: '1:1',
+    prompt: 'One single 3D game asset on a plain flat light grey studio background: a colossal ancient hollow tree with a huge, full, '
+      + 'round, bushy green leaf canopy that is completely visible with clear empty space above it and on every side. A tiny village '
+      + 'lives in the tree: little wooden houses with warm glowing windows, rope bridges, lanterns and a spiral stair around the thick '
+      + 'gnarled trunk, big roots gripping a small round floating chunk of grassy earth. Three-quarter view from slightly above, the '
+      + 'entire object centred and fully inside the frame, nothing cropped. Stylised hand-painted fantasy collectible game style, '
+      + 'chunky readable shapes, soft even lighting, no cast shadow on the background. No other objects, no backdrop, no frame, no text.',
+  },
+  'landmark-veil': {
+    aspect: '1:1',
+    prompt: 'One single 3D game asset on a plain flat light grey studio background: a small round moon temple shrine of violet-blue '
+      + 'stone, a ring of free-standing columns and arches that is open on all sides so you can see through it, a crescent moon '
+      + 'sculpture on top, a softly glowing pale orb on a pedestal in the middle, wisps of pale mist curling around the base, blue '
+      + 'glowing flowers, all standing on a small round floating chunk of dark purple rock. Three-quarter view from slightly above, '
+      + 'the entire object centred and fully inside the frame with empty space on every side, nothing cropped. Stylised hand-painted '
+      + 'fantasy collectible game style, chunky readable shapes, soft even lighting, no cast shadow on the background. No wall behind '
+      + 'it, no other objects, no backdrop, no frame, no text.',
+  },
+  // Campaign voices and the first story beat of the Ember realm.
+  'voice-rival': {
+    aspect: '1:1',
+    prompt: 'Head and shoulders portrait of a confident, friendly ten year old adventurer with a cheeky half smile, short windswept dark hair with one silver streak, '
+      + 'warm brown skin, a travel-worn teal scarf and a leather satchel strap, a single softly glowing blank card held up between two fingers beside the face. '
+      + 'Dark blurred volcanic stone hall behind with warm torch light. Centered, face fills most of the square. Painterly cinematic storybook illustration for a family fantasy game, the same sculpted hand-painted diorama look, warm gold rim light, rich colour, soft depth of field, wonder rather than fear, suitable for a seven year old. No text, no letters, no numbers, no interface, no frame, no watermark.',
+  },
+  'voice-ani': {
+    aspect: '1:1',
+    prompt: 'A small living fantasy trading card standing upright like a friendly little character, centered: dark stone frame with gold inlay, one large round curious '
+      + 'golden eye in the middle of its blank face, the top right corner folded down like a dog-eared page, two tiny stubby arms of light, floating slightly above the ground '
+      + 'with a soft warm glow. Cute, kind, helpful mascot. Dark blurred volcanic stone hall behind with warm torch light. Painterly cinematic storybook illustration for a family fantasy game, the same sculpted hand-painted diorama look, warm gold rim light, rich colour, soft depth of field, wonder rather than fear, suitable for a seven year old. No text, no letters, no numbers, no interface, no frame, no watermark.',
+  },
+  'story-ember': {
+    aspect: '16:9', reference: 'intro/asleep.webp',
+    prompt: 'Inside a great dark volcanic forge hall with rivers of softly glowing lava, a huge friendly ember dragon made of dark basalt and glowing cracks sleeps curled around a cold '
+      + 'forge, turned half to grey stone, its glow almost out. Above it in the vaulted ceiling is a perfectly round empty hole of nothing where the stars should be, no monster, no face. '
+      + 'In the foreground a tiny ember fox cub with a flame tail looks up at the sleeping dragon, its small flame the only bright warm light. The lower third of the image is calmer and darker so a caption can sit over it. Painterly cinematic storybook illustration for a family fantasy game, the same sculpted hand-painted diorama look, warm gold rim light, rich colour, soft depth of field, wonder rather than fear, suitable for a seven year old. No text, no letters, no numbers, no interface, no frame, no watermark.',
+  },
+  'story-grove': {
+    aspect: '16:9', reference: 'cindervale.webp',
+    prompt: 'Deep inside a forest of giant ancient trees with small lantern villages in the branches, the creature from the reference image, much larger, sleeps perched on a huge mossy root, wings folded, half turned to grey bark, its warm glow almost out. Above it is a perfectly round empty hole of flat nothing cut out of the scene, no monster, no face, no eye. In the foreground a few tiny seedling creatures hold up one small lantern toward it, the only warm light. Painterly cinematic storybook illustration for a family fantasy game, sculpted hand-painted diorama look, warm gold rim light, rich colour, soft depth of field, wonder rather than fear, suitable for a seven year old. The lower third of the image is calmer and darker so a caption can sit over it. No text, no letters, no numbers, no interface, no frame, no watermark.',
+  },
+  'story-bastion': {
+    aspect: '16:9', reference: 'aegisaur.webp',
+    prompt: 'In a vast mountain citadel courtyard of pale stone walls and snow, the creature from the reference image, enormous, sleeps lying across a great closed gate as if it were part of the wall, half turned to plain grey stone. Above it is a perfectly round empty hole of flat nothing cut out of the scene, no monster, no face, no eye. In the foreground a tiny round stone creature stands at its foot holding one small lantern, the only warm light. Painterly cinematic storybook illustration for a family fantasy game, sculpted hand-painted diorama look, warm gold rim light, rich colour, soft depth of field, wonder rather than fear, suitable for a seven year old. The lower third of the image is calmer and darker so a caption can sit over it. No text, no letters, no numbers, no interface, no frame, no watermark.',
+  },
+  'story-lumen': {
+    aspect: '16:9', reference: 'prismane.webp',
+    prompt: 'On pale golden dunes among tall singing crystals at dusk, the creature from the reference image, large, sleeps kneeling among the crystals, its colours drained to pale grey, the crystals around it dark. Above it is a perfectly round empty hole of flat nothing cut out of the scene, no monster, no face, no eye. In the foreground one tiny glowing lantern-bellied creature floats toward it, the only bright warm light, and the nearest crystal catches a first faint rainbow. Painterly cinematic storybook illustration for a family fantasy game, sculpted hand-painted diorama look, warm gold rim light, rich colour, soft depth of field, wonder rather than fear, suitable for a seven year old. The lower third of the image is calmer and darker so a caption can sit over it. No text, no letters, no numbers, no interface, no frame, no watermark.',
+  },
+  'story-veil': {
+    aspect: '16:9', reference: 'lunessa.webp',
+    prompt: "By a still moonlit lake wrapped in violet mist, the creature from the reference image, tall and regal, sleeps seated on a throne of pale stone at the water's edge, half faded into mist, the moon behind it dim. Above it is a perfectly round empty hole of flat nothing cut out of the scene, no monster, no face, no eye. In the foreground a tiny shadow kitten with bright eyes holds a small lantern at the foot of the throne, the only warm light. Painterly cinematic storybook illustration for a family fantasy game, sculpted hand-painted diorama look, warm gold rim light, rich colour, soft depth of field, wonder rather than fear, suitable for a seven year old. The lower third of the image is calmer and darker so a caption can sit over it. No text, no letters, no numbers, no interface, no frame, no watermark.",
+  },
+  'story-tide': {
+    aspect: '16:9', reference: 'bulo.webp',
+    prompt: 'In a shallow turquoise sea of coral reefs and unlit lantern boats, the creature from the reference image, as big as an island, sleeps half sunk beside a slow dark whirlpool, the little island on its back grey and bare. Above it is a perfectly round empty hole of flat nothing cut out of the scene, no monster, no face, no eye. In the foreground a tiny otter creature on a floating plank holds up a small lantern, the only warm light. Painterly cinematic storybook illustration for a family fantasy game, sculpted hand-painted diorama look, warm gold rim light, rich colour, soft depth of field, wonder rather than fear, suitable for a seven year old. The lower third of the image is calmer and darker so a caption can sit over it. No text, no letters, no numbers, no interface, no frame, no watermark.',
+  },
+  'story-ending': {
+    aspect: '16:9', reference: 'world/hero.webp',
+    prompt: 'The same small fantasy world globe as the reference, whole and glowing at dawn, every one of its six realms lit with warm lantern light. Beside the globe, where a round hole of nothing used to be, there is now a small, shy, softly glowing round shape like a little moon made of pale light, with no face, held gently in a ring of tiny cute creatures of fire, water, forest, stone, light and shadow who have gathered around it with lanterns. A child seen from behind with a teal scarf holds a glowing card up toward it. Hopeful, tender. Painterly cinematic storybook illustration for a family fantasy game, sculpted hand-painted diorama look, warm gold rim light, rich colour, soft depth of field, wonder rather than fear, suitable for a seven year old. The lower third of the image is calmer and darker so a caption can sit over it. No text, no letters, no numbers, no interface, no frame, no watermark.',
+  },
+  // The four story panels a new player sees before the globe.
+  'intro-1': {
+    aspect: '16:9', reference: 'world/hero.webp',
+    prompt: 'The same small fantasy world globe as the reference, whole and glowing, floating in a warm starry sky, wrapped in thin '
+      + 'golden threads of light like lines of a story that bind its six realms together: volcano realm, turquoise reef realm, giant '
+      + 'tree realm, mountain citadel realm, golden crystal dune realm and violet moon realm. Tiny happy cute creatures are visible on '
+      + 'every realm, waving lanterns. Peaceful dawn light. Painterly cinematic storybook illustration for a family fantasy game, the same sculpted hand-painted diorama look, warm gold rim light, rich colour, soft depth of field, wonder rather than fear, suitable for a seven year old. The lower third of the image is calmer and darker so a caption can sit over it. No text, no letters, no numbers, no interface, no frame, no watermark.',
+  },
+  'intro-2': {
+    aspect: '16:9', reference: 'world/hero.webp',
+    prompt: 'The same small fantasy world globe as the reference, at the moment it breaks: a perfectly black, empty, silent hole in the '
+      + 'sky beside it, a round void with no detail at all, pulls the golden threads apart. The globe cracks into six drifting pieces, '
+      + 'one per realm, with glowing gold light in the cracks, and the colours near the hole fade to grey. Dramatic but not scary, '
+      + 'no monster, no face, only the empty hole. Painterly cinematic storybook illustration for a family fantasy game, the same sculpted hand-painted diorama look, warm gold rim light, rich colour, soft depth of field, wonder rather than fear, suitable for a seven year old. The lower third of the image is calmer and darker so a caption can sit over it. No text, no letters, no numbers, no interface, no frame, no watermark.',
+  },
+  'intro-3': {
+    aspect: '16:9',
+    prompt: 'Dozens of softly glowing fantasy trading cards drifting down like falling leaves through a dim misty sky above broken '
+      + 'floating islands. Inside each card a small cute fantasy creature sleeps curled up, eyes closed, lit from within: a little '
+      + 'ember fox cub with a flame tail, a mossy acorn-helmet forest sprite, a small otter-like water spirit, a tiny stone golem, '
+      + 'a little owl of light. The cards have dark stone frames with gold inlay and blank faces without any writing. Gentle, quiet, '
+      + 'magical, a feeling of waiting. Painterly cinematic storybook illustration for a family fantasy game, the same sculpted hand-painted diorama look, warm gold rim light, rich colour, soft depth of field, wonder rather than fear, suitable for a seven year old. The lower third of the image is calmer and darker so a caption can sit over it. No text, no letters, no numbers, no interface, no frame, no watermark.',
+  },
+  'intro-4': {
+    aspect: '16:9',
+    prompt: 'Close view over the shoulder of a child, about nine years old, seen from behind with no face visible, holding up one '
+      + 'glowing fantasy card in both hands. A small cute ember fox cub with a flame tail and big amber eyes is stepping out of the '
+      + 'card frame into the real air, alive, in a burst of golden sparks, looking back at the child happily. Far behind them the '
+      + 'cracked world globe hangs in the sky with one piece starting to glow and mend. Hopeful sunrise. Painterly cinematic storybook illustration for a family fantasy game, the same sculpted hand-painted diorama look, warm gold rim light, rich colour, soft depth of field, wonder rather than fear, suitable for a seven year old. The lower third of the image is calmer and darker so a caption can sit over it. No text, no letters, no numbers, no interface, no frame, no watermark.',
+  },
+  'atlas-chamber': {
+    aspect: '16:9',
+    reference: 'legends-atlas-chamber.webp',
+    prompt: 'Repaint this exact scene at far higher detail and sharpness. Keep the composition, camera, layout, colours and every '
+      + 'object in the same place: the vaulted stone archive hall, the carved map relief on the back wall, the braziers on the left '
+      + 'and the blue waterfall arch on the right. The middle of the image stays calm and dark because interface panels sit over it. '
+      + 'Cinematic lighting, rich stone texture, no characters. No text, no letters, no interface elements, no frames, no watermark.',
+  },
+};
+
+async function generate(name) {
+  const piece = pieces[name];
+  const parts = [{ text: piece.prompt }];
+  if (piece.reference) {
+    parts.push({ inline_data: { mime_type: 'image/webp', data: readFileSync(join(assets, piece.reference)).toString('base64') } });
+  }
+  const response = await fetch(`${api}/models/${model}:generateContent`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': key(), 'content-type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts }],
+      generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: piece.aspect, imageSize: '2K' } },
+    }),
+  });
+  const json = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(`${response.status} ${json.error?.message ?? response.statusText}`);
+  const part = json.candidates?.[0]?.content?.parts?.find(item => item.inlineData ?? item.inline_data);
+  const image = part?.inlineData ?? part?.inline_data;
+  if (!image) throw new Error(`no image returned (${json.candidates?.[0]?.finishReason ?? 'unknown reason'})`);
+  const extension = (image.mimeType ?? image.mime_type ?? 'image/png').split('/')[1];
+  const file = join(raw, `${name}.${extension}`);
+  writeFileSync(file, Buffer.from(image.data, 'base64'));
+  return file;
+}
+
+mkdirSync(raw, { recursive: true });
+const named = process.argv.slice(2);
+const todo = named.length ? named : Object.keys(pieces).filter(name => !['png', 'jpeg', 'webp'].some(ext => existsSync(join(raw, `${name}.${ext}`))));
+const results = await Promise.allSettled(todo.map(async name => {
+  if (!pieces[name]) throw new Error(`unknown piece "${name}"`);
+  return generate(name);
+}));
+results.forEach((result, index) => console.log(todo[index], result.status === 'fulfilled' ? '→ ' + result.value : 'FAILED: ' + result.reason.message));

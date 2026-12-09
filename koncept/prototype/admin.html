@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>All cards · admin</title>
+  <link rel="stylesheet" href="style.css?v=world-98">
+  <link rel="stylesheet" href="match.css?v=world-98">
+  <link rel="stylesheet" href="unbox.css?v=world-98">
+  <link rel="stylesheet" href="polish.css?v=world-98">
+  <link rel="stylesheet" href="card-face.css?v=world-98">
+  <style>
+    /* Admin only: every card in the set, as the player would see it. Not linked from the game. */
+    html, body { height: auto; min-height: 100%; overflow: auto; }
+    body { margin: 0; background: radial-gradient(ellipse at 50% 0, #1f2430, #0b0d12 70%) fixed; color: #f3e5c8; font: 15px/1.4 var(--display, Georgia, serif); }
+    .adm-bar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 12px clamp(14px, 3vw, 40px); background: #0d0f14f2; border-bottom: 1px solid #b0844855; backdrop-filter: blur(8px); }
+    .adm-bar h1 { margin: 0 8px 0 0; font: 700 22px/1 var(--title, Georgia, serif); color: #fff1ca; letter-spacing: .04em; }
+    .adm-bar small { color: #a8987c; }
+    .adm-group { display: flex; gap: 4px; align-items: center; }
+    .adm-group > span { margin-right: 4px; color: #a8987c; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+    .adm-bar button, .adm-bar input, .adm-bar select { font: 600 13px/1 var(--display, Georgia, serif); color: #f3dfb6; background: #181b22; border: 1px solid #b0844855; border-radius: 99px; padding: 7px 12px; cursor: pointer; min-height: 0; }
+    .adm-bar input { cursor: text; width: 150px; }
+    .adm-bar button[aria-pressed=true] { background: #f1c877; color: #1c1206; border-color: #f1c877; }
+    .adm-count { margin-left: auto; color: #cdb894; }
+    .adm-main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(270px, 25vw, 380px); gap: 26px; padding: 22px clamp(14px, 3vw, 40px) 60px; align-items: start; }
+    .adm-section h2 { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 12px; font: 700 17px/1 var(--title, Georgia, serif); letter-spacing: .1em; text-transform: uppercase; }
+    .adm-section h2 small { font: 13px var(--display, Georgia, serif); color: #a8987c; letter-spacing: 0; text-transform: none; }
+    .adm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 18px 14px; }
+    .adm-tile { all: unset; display: block; cursor: pointer; border-radius: 8px; transition: translate .15s; }
+    .adm-tile:hover, .adm-tile:focus-visible { translate: 0 -4px; }
+    .adm-tile[aria-current=true] { outline: 2px solid #f1c877; outline-offset: 5px; }
+    .adm-tile small { display: block; margin-top: 7px; text-align: center; color: #a8987c; font-size: 11px; }
+    .adm-side { position: sticky; top: 76px; display: grid; gap: 18px; padding: 26px 22px 20px; border: 1px solid #b0844855; border-radius: 12px; background: #11141af0; }
+    .adm-side .grand-card { width: 82%; margin: 0 auto; }
+    .adm-side h3 { margin: 0; font: 700 26px/1 var(--title, Georgia, serif); color: #fff1ca; }
+    .adm-side p { margin: 0; color: #e7d5b3; }
+    .adm-side dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 13px; }
+    .adm-side dt { color: #a8987c; } .adm-side dd { margin: 0; }
+    .adm-side .lore { font-style: italic; color: #bfae90; }
+    @media (max-width: 820px) { .adm-main { grid-template-columns: 1fr; } .adm-side { position: static; order: -1; } }
+  </style>
+</head>
+<body>
+  <header class="adm-bar">
+    <h1>All cards</h1>
+    <div class="adm-group" data-filter="faction"><span>Faction</span></div>
+    <div class="adm-group" data-filter="rarity"><span>Rarity</span></div>
+    <div class="adm-group" data-filter="finish"><span>Show as</span></div>
+    <div class="adm-group" data-filter="edition"><span>Edition</span></div>
+    <div class="adm-group"><span>Group</span><select id="group"><option value="rarity">Rarity</option><option value="faction">Faction</option><option value="wave">Wave</option><option value="cost">Cost</option></select></div>
+    <input id="search" type="search" placeholder="Search name or ability" aria-label="Search">
+    <span class="adm-count" id="count"></span>
+  </header>
+  <main class="adm-main">
+    <div id="list"></div>
+    <aside class="adm-side" id="side" aria-live="polite"></aside>
+  </main>
+  <div id="sprite" hidden></div>
+  <script src="locale.js?v=world-98"></script>
+  <script src="locale-en.js?v=world-98"></script>
+  <script src="art-ready.js?v=world-98"></script>
+  <script src="cards.js?v=world-98"></script>
+  <script src="depth-card.js?v=world-98"></script>
+  <script src="card-face.js?v=world-98"></script>
+  <script>
+  (async () => {
+    const { cards, factions, rarities, finishes } = Animyth;
+    const text = id => globalThis.AnimythLocale?.card?.(id) ?? {};
+    const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+    // The icon drawings live in the game page; borrow them rather than keep a second copy.
+    try {
+      const page = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html');
+      const symbols = page.querySelector('svg.symbols'); if (symbols) document.getElementById('sprite').replaceWith(document.importNode(symbols, true));
+    } catch {}
+    const state = { faction: 'all', rarity: 'all', finish: 'standard', edition: 'first', group: 'rarity', search: '', picked: 'kazrith' };
+    const order = Object.keys(rarities);
+    const face = (id, finish, big) => Animyth.cardFace(id, { finish, edition: state.edition === 'none' ? null : state.edition, serial: 42, labels: big, tilt: big, alive: big, lazy: !big });
+    function chips(name, options) {
+      const box = document.querySelector(`[data-filter=${name}]`);
+      box.insertAdjacentHTML('beforeend', options.map(([value, label]) => `<button type="button" data-value="${value}" aria-pressed="${state[name] === value}">${label}</button>`).join(''));
+      box.addEventListener('click', event => {
+        const button = event.target.closest('button'); if (!button) return;
+        state[name] = button.dataset.value;
+        box.querySelectorAll('button').forEach(other => other.setAttribute('aria-pressed', other === button));
+        draw();
+      });
+    }
+    chips('faction', [['all', 'All'], ...Object.entries(factions).map(([id, faction]) => [id, faction.name])]);
+    chips('rarity', [['all', 'All'], ...Object.entries(rarities).map(([id, rarity]) => [id, rarity.name])]);
+    chips('finish', Object.entries(finishes).map(([id, finish]) => [id, finish.name]));
+    chips('edition', [['none', 'None'], ['first', 'First'], ['founder', 'Founder']]);
+    document.getElementById('group').addEventListener('change', event => { state.group = event.target.value; draw(); });
+    document.getElementById('search').addEventListener('input', event => { state.search = event.target.value.trim().toLowerCase(); draw(); });
+    document.getElementById('list').addEventListener('click', event => { const tile = event.target.closest('[data-card]'); if (tile) { state.picked = tile.dataset.card; draw(); } });
+    function side() {
+      const id = state.picked, card = cards[id], about = text(id);
+      document.getElementById('side').innerHTML = `${face(id, state.finish, true)}
+        <h3>${card.name}</h3>
+        <dl><dt>Id</dt><dd>${id}</dd><dt>Faction</dt><dd>${factions[card.faction].name}</dd><dt>Rarity</dt><dd>${rarities[card.rarity].name}</dd>
+          <dt>Cost / Power / Life</dt><dd>${card.cost} / ${card.power} / ${card.life}</dd><dt>Wave</dt><dd>${card.wave ?? '–'}${card.starter ? ' · starter' : ''}</dd>
+          <dt>Body</dt><dd>${card.archetype ?? '–'}</dd><dt>Alive</dt><dd>${Animyth.depthCard.alive(id, state.finish) ? 'Yes — depth, breathing, blinking' : 'No'}</dd></dl>
+        ${about.ability ? `<p><strong>${about.ability.name}</strong> — ${about.ability.timing}: ${about.ability.text}</p>` : '<p>No ability.</p>'}
+        ${about.lore ? `<p class="lore">“${about.lore}”</p>` : ''}`;
+    }
+    function draw() {
+      const ids = Object.keys(cards).filter(id => {
+        const card = cards[id], about = text(id);
+        return (state.faction === 'all' || card.faction === state.faction) && (state.rarity === 'all' || card.rarity === state.rarity)
+          && (!state.search || `${card.name} ${id} ${about.ability?.name ?? ''} ${about.ability?.text ?? ''}`.toLowerCase().includes(state.search));
+      });
+      const key = { rarity: id => cards[id].rarity, faction: id => cards[id].faction, wave: id => `Wave ${cards[id].wave ?? '?'}`, cost: id => `Cost ${cards[id].cost}` }[state.group];
+      const groups = new Map();
+      for (const id of ids) { const name = key(id); if (!groups.has(name)) groups.set(name, []); groups.get(name).push(id); }
+      const names = [...groups.keys()].sort((a, b) => state.group === 'rarity' ? order.indexOf(b) - order.indexOf(a) : String(a).localeCompare(String(b), 'en', { numeric: true }));
+      const title = name => rarities[name]?.name ?? factions[name]?.name ?? name;
+      document.getElementById('list').innerHTML = names.map(name => `<section class="adm-section"><h2 style="color:${rarities[name]?.color ?? factions[name]?.color ?? '#f3e5c8'}">${title(name)} <small>${groups.get(name).length}</small></h2>
+        <div class="adm-grid">${groups.get(name).sort((a, b) => cards[a].cost - cards[b].cost || cards[a].name.localeCompare(cards[b].name)).map(id => `<button type="button" class="adm-tile" data-card="${id}" aria-current="${id === state.picked}" aria-label="${cards[id].name}">${face(id, state.finish, false)}<small>${id}</small></button>`).join('')}</div></section>`).join('') || '<p>No cards match.</p>';
+      document.getElementById('count').textContent = `${ids.length} of ${Object.keys(cards).length} cards`;
+      if (!ids.includes(state.picked) && ids.length) state.picked = ids[0];
+      side();
+    }
+    draw();
+  })();
+  </script>
+</body>
+</html>

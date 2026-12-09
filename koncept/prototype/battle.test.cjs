@@ -1,0 +1,272 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+require('./cards.js');
+require('./battle.js');
+
+const { cards, battle, playable, starterDeck, keepers, factions } = Animyth;
+
+function seeded(seed = 7) {
+  let value = seed;
+  return () => ((value = (value * 1664525 + 1013904223) % 4294967296) / 4294967296);
+}
+
+function fixture(player = [[], [], []], bot = [[], [], []], hands = [[], []]) {
+  const match = battle.createMatch(0, { random: seeded(), traits: ['spring', 'spring', 'spring'] });
+  match.traits = [];
+  match.sides.forEach((side, index) => {
+    side.board = [player, bot][index].map(lane => lane.map(id => ({
+      id, base: cards[id].power, life: cards[id].life, maxLife: cards[id].life,
+      buff: 0, slow: 0, rod: 0, awake: false,
+    })));
+    side.hand = [...hands[index]];
+    side.energy = 7;
+  });
+  return battle.refresh(match);
+}
+
+test('the set holds 150 cards, 25 per faction, in a 60/45/30/15 rarity split', () => {
+  const all = Object.values(cards);
+  assert.equal(all.length, 150);
+  assert.equal(new Set(all.map(card => card.name)).size, 150);
+  for (const faction of Object.keys(factions)) assert.equal(all.filter(card => card.faction === faction).length, 25, faction);
+  const count = rarity => all.filter(card => card.rarity === rarity).length;
+  assert.deepEqual(['common', 'rare', 'epic', 'legendary'].map(count), [60, 45, 30, 15]);
+  assert.ok(all.every(card => card.cost >= 1 && card.cost <= 6 && card.power >= 1 && card.life >= 1));
+});
+
+test('all 150 cards are playable, 25 per faction, thirty of them starters, and every deck is built from them', () => {
+  assert.equal(playable.length, 150);
+  assert.equal(Animyth.starters.length, 30);
+  for (const faction of Object.keys(factions)) {
+    assert.equal(playable.filter(id => cards[id].faction === faction).length, 25, faction);
+    assert.equal(Animyth.starters.filter(id => cards[id].faction === faction).length, 5, faction);
+  }
+  for (const deck of [starterDeck, ...keepers.map(keeper => keeper.deck)]) {
+    assert.equal(new Set(deck).size, 12);
+    assert.ok(deck.every(id => playable.includes(id)));
+  }
+});
+
+test('a new match deals four cards with two cheap ones and gives the second player a third Awakening', () => {
+  for (let index = 0; index < 20; index += 1) {
+    const match = battle.createMatch(index, { random: seeded(index + 1) });
+    for (const side of match.sides) {
+      assert.equal(side.hand.length, 4);
+      assert.equal(side.deck.length, 8);
+      assert.ok(side.hand.filter(id => cards[id].cost <= 2).length >= 2);
+    }
+    assert.deepEqual(match.sides.map(side => side.wakes), index % 2 ? [3, 2] : [2, 3]);
+    assert.equal(new Set(match.traits.map(trait => trait.id)).size, 3);
+    assert.deepEqual(match.traits.map(trait => trait.round).sort(), [1, 2, 3]);
+  }
+});
+
+test('several cards can be played in one round while energy and lane space last', () => {
+  const match = fixture(undefined, undefined, [['ombi', 'askefroe', 'skifer', 'kazrith'], []]);
+  match.sides[0].energy = 4;
+  const plays = [{ id: 'ombi', lane: 0 }, { id: 'askefroe', lane: 0 }, { id: 'skifer', lane: 1 }];
+  const { state } = battle.resolveRound(match, [{ plays }, {}]);
+  assert.deepEqual(state.sides[0].board.map(lane => lane.map(unit => unit.id)), [['ombi', 'askefroe'], ['skifer'], []]);
+  assert.throws(() => battle.resolveRound(match, [{ plays: [...plays, { id: 'kazrith', lane: 2 }] }, {}]));
+  assert.throws(() => battle.resolveRound(match, [{ plays: [plays[0], plays[1], { id: 'skifer', lane: 0 }] }, {}]));
+});
+
+test('later rounds are worth more points', () => {
+  const match = fixture([['skifer'], [], []]);
+  const first = battle.resolveRound(match, [{}, {}]).state;
+  assert.equal(first.sides[0].points, 1);
+  first.round = 5;
+  assert.equal(battle.resolveRound(first, [{}, {}]).state.sides[0].points, 1 + 3);
+});
+
+test('element advantage gives the front unit +1 Power against the faction it beats', () => {
+  const match = fixture([['ombi'], [], []], [['mossum'], [], []]);
+  assert.equal(battle.lanePower(match, 0, 0), cards.ombi.power + 1);
+  assert.equal(battle.lanePower(match, 1, 0), cards.mossum.power);
+});
+
+test('lane traits apply only once revealed', () => {
+  const match = fixture([['ombi'], ['ombi'], []]);
+  match.traits = [{ id: 'highground', round: 1 }, { id: 'lonewolf', round: 2 }, { id: 'crown', round: 1 }];
+  battle.refresh(match);
+  assert.equal(battle.lanePower(match, 0, 0), 3);
+  assert.equal(battle.lanePower(match, 0, 1), 2);
+  match.round = 2;
+  battle.refresh(match);
+  assert.equal(battle.lanePower(match, 0, 1), 4);
+  assert.equal(battle.laneValue(match, 2), 2);
+});
+
+test('Lockstone’s Wall lowers enemy Power in its lane and Mossum grows at round start', () => {
+  const match = fixture([['mossum'], [], []], [['tuffel'], [], []]);
+  assert.equal(battle.lanePower(match, 0, 0), cards.mossum.power + 1 - 1);
+  const { state } = battle.resolveRound(fixture([['mossum'], [], []]), [{}, {}]);
+  assert.equal(state.sides[0].board[0][0].buff, 1);
+});
+
+test('new On Play abilities resolve: strike, kindle, chill and bolster', () => {
+  const match = fixture([['skifer'], [], []], [['askefroe'], [], []], [['cindrel', 'brazik', 'pipple', 'nubbin'], []]);
+  const plays = [{ id: 'cindrel', lane: 0 }, { id: 'brazik', lane: 1 }];
+  const { state, phases } = battle.resolveRound(match, [{ plays }, {}]);
+  const strike = phases[0].events.find(event => event.kind === 'strike');
+  assert.equal(strike.amount, 1);
+  assert.equal(phases[0].state.sides[1].board[0][0].life, cards.askefroe.life - 1);
+  assert.equal(state.sides[0].energy, battle.energyByRound[1] + 1);
+  const second = fixture([['skifer'], [], []], [['askefroe'], [], []], [['pipple', 'nubbin'], []]);
+  const reveal = battle.resolveRound(second, [{ plays: [{ id: 'nubbin', lane: 0 }] }, {}]).phases[0];
+  assert.equal(reveal.state.sides[0].board[0][0].maxLife, cards.skifer.life + 1);
+});
+
+test('a strike that defeats its target removes it before the clash', () => {
+  const match = fixture([[], [], []], [['ombi'], [], []], [['cindrel'], []]);
+  match.sides[1].board[0][0].life = 1;
+  const { phases } = battle.resolveRound(match, [{ plays: [{ id: 'cindrel', lane: 0 }] }, {}]);
+  assert.equal(phases[0].state.sides[1].board[0].length, 0);
+  assert.equal(phases.find(phase => phase.name === 'clash').events.length, 0);
+});
+
+test('awakening adds +2/+2, costs one Awakening and triggers Lunessa’s faction buff', () => {
+  const match = fixture([['lunessa'], ['murkit'], []]);
+  const { state } = battle.resolveRound(match, [{ wake: 'lunessa' }, {}]);
+  const [queen] = state.sides[0].board[0];
+  assert.equal(queen.buff, 2);
+  assert.equal(queen.maxLife, cards.lunessa.life + 2);
+  assert.equal(state.sides[0].board[1][0].buff, 1);
+  assert.equal(state.sides[0].wakes, match.sides[0].wakes - 1);
+  assert.throws(() => battle.resolveRound(state, [{ wake: 'lunessa' }, {}]));
+});
+
+test('bulwark reduces clash damage and Aegisaur survives a hit that would otherwise fell it', () => {
+  const match = fixture([['aegisaur'], [], []], [['kazrith'], [], []]);
+  const hit = battle.resolveRound(match, [{}, {}]).phases.find(phase => phase.name === 'clash').events[0];
+  assert.equal(hit.damage[0], cards.kazrith.power - 2);
+});
+
+test('preview shows planned cards on the board without triggering abilities', () => {
+  const match = fixture(undefined, [['askefroe'], [], []], [['cindrel', 'ombi'], []]);
+  match.sides[0].energy = 2;
+  const draft = battle.preview(match, 0, [{ id: 'cindrel', lane: 0 }]);
+  assert.equal(draft.sides[0].energy, 1);
+  assert.equal(draft.sides[1].board[0][0].life, cards.askefroe.life);
+  assert.ok(draft.sides[0].board[0][0].planned);
+  assert.ok(battle.canPlay(draft, 0, 'ombi', 0));
+  assert.equal(match.sides[0].board[0].length, 0);
+});
+
+test('the bot spends its energy across several cards and never plays an illegal plan', () => {
+  let state = battle.createMatch(0, { random: seeded(3) });
+  let multi = false;
+  while (state.outcome === null) {
+    const plan = battle.chooseBot(state);
+    multi ||= plan.plays.length > 1;
+    state = battle.resolveRound(state, [battle.choosePlan(state, 0), plan], false).state;
+  }
+  assert.ok(multi);
+  assert.equal(state.round, 6);
+});
+
+test('self-play: matches stay open, with the round-3 leader losing a real share of the time', () => {
+  let comebacks = 0, decided = 0, firstWins = 0, total = 0;
+  for (let index = 0; index < 300; index += 1) {
+    let state = battle.createMatch(index, { random: seeded(index * 13 + 1), deck: keepers[(index + 2) % 5].deck });
+    let leader = 0;
+    while (state.outcome === null) {
+      state = battle.resolveRound(state, [battle.choosePlan(state, 0), battle.choosePlan(state, 1)], false).state;
+      if (state.history.length === 3) leader = Math.sign(state.sides[0].points - state.sides[1].points);
+    }
+    total += 1;
+    if (state.outcome === (state.firstPriority === 0 ? 1 : -1)) firstWins += 1;
+    if (leader !== 0 && state.outcome !== 0) {
+      decided += 1;
+      if (leader !== state.outcome) comebacks += 1;
+    }
+  }
+  console.log(`self-play: comeback rate ${(comebacks / decided * 100).toFixed(1)}% · first-priority win rate ${(firstWins / total * 100).toFixed(1)}%`);
+  assert.ok(comebacks / decided > 0.15, 'the round-3 leader should not be safe');
+});
+
+test('lesson: one lane, three rounds, and the Keeper never scores whatever the player does', () => {
+  const { starterDeck } = globalThis.Animyth;
+  for (let index = 0; index < 400; index += 1) {
+    const random = seeded(index * 7 + 5);
+    let state = battle.createMatch(0, { random, lesson: true, order: [...starterDeck].sort((a, b) => cards[a].cost - cards[b].cost) });
+    assert.equal(battle.canPlay(state, 0, state.sides[0].hand.find(id => cards[id].cost <= 2), 0), false);
+    while (state.outcome === null) {
+      // A careless player: random legal plays, sometimes none at all.
+      const plays = [];
+      let draft = state;
+      for (const id of [...state.sides[0].hand]) {
+        if (random() < .45 || !battle.canPlay(draft, 0, id, 1)) continue;
+        plays.push({ id, lane: 1 });
+        draft = battle.preview(state, 0, plays);
+      }
+      const plan = { plays, wake: null };
+      state = battle.resolveRound(state, [plan, battle.chooseBot(state, plan)], false).state;
+      assert.equal(state.sides[1].points, 0);
+    }
+    assert.equal(state.history.length, 3);
+    assert.ok(state.outcome >= 0);
+    if (state.history[0].scored[0]) assert.equal(state.outcome, 1);
+  }
+});
+
+test('campaign stages: closed lanes, shorter matches and a Warden on the field', () => {
+  const two = battle.createMatch(0, { stage: { lanes: [0, 1], rounds: 4, wakes: 0, traits: false } });
+  assert.deepEqual(two.openLanes, [0, 1]);
+  assert.equal(two.rounds, 4);
+  const boss = battle.createMatch(0, { boss: 'kazrith', pace: 1 });
+  const warden = boss.sides[1].board[1].find(unit => unit?.boss);
+  assert.ok(warden, 'the Warden starts on the middle lane');
+  assert.ok(warden.base <= 3);
+  assert.equal(boss.pace, 1);
+});
+
+test('each Warden bends one rule', () => {
+  const start = rule => battle.createMatch(0, { boss: { id: 'cindervale', rule }, random: seeded(), traits: ['highground', 'highground', 'highground'] });
+  const warden = match => match.sides[1].board.flat().find(unit => unit.boss);
+  const pass = match => battle.resolveRound(match, [{ plays: [], wake: null }, { plays: [], wake: null }]).state;
+
+  const regrow = start('regrow');
+  warden(regrow).life -= 3;
+  const hurt = warden(regrow).life;
+  assert.equal(warden(pass(regrow)).life, hurt + 2, 'Grove: the Warden regrows 2 Health each round');
+
+  const gate = start('gate');
+  assert.equal(battle.laneValue(gate, 1) - battle.laneValue(gate, 0), 2, 'Bastion: the guarded lane is worth 2 more');
+
+  const noon = pass(start('noon'));
+  assert.equal(noon.sides[1].energy, noon.sides[0].energy + 1, 'Lumen: the Warden side has 1 extra energy');
+
+  const tide = start('tide');
+  const before = warden(tide).buff;
+  assert.equal(warden(pass(tide)).buff, before + 1, 'Tide: the Warden gains 1 Power each round');
+
+  const shadow = start('shadow');
+  warden(shadow).life = 0;
+  const back = pass(shadow);
+  assert.ok(warden(back), 'Veil: the Warden returns once');
+  assert.equal(warden(back).life, Math.ceil(warden(back).maxLife / 2));
+  warden(back).life = 0;
+  assert.equal(warden(pass(back)), undefined, 'and only once');
+});
+
+test('the campaign has seven steps in each of six realms and every battle can start', () => {
+  globalThis.localStorage = { getItem: () => null, setItem() {} };
+  require('./campaign.js');
+  const { campaign } = Animyth;
+  assert.deepEqual(campaign.order, ['ember', 'grove', 'bastion', 'lumen', 'veil', 'tide']);
+  for (const realm of campaign.order) {
+    const path = campaign.paths[realm];
+    assert.equal(path.length, 7);
+    assert.equal(path.at(-1).kind, 'warden');
+    assert.equal(cards[campaign.wardens[realm]].faction, realm);
+    for (const node of path.filter(step => step.match)) {
+      const options = node.match();
+      if (options.foe) {
+        assert.equal(options.foe.length, 12, `${realm} ${node.name} has a full deck`);
+        assert.ok(options.foe.every(id => playable.includes(id)));
+      }
+      assert.equal(battle.createMatch(0, { ...options, random: seeded() }).round, 1);
+    }
+  }
+});

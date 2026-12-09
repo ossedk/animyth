@@ -1,0 +1,856 @@
+import * as T from '../showcase/vendor/three/build/three.module.min.js';
+import { GLTFLoader } from '../showcase/vendor/three/addons/loaders/GLTFLoader.js';
+import { installRavineMist, installRuinSky } from './ravine-fog.mjs';
+import { buildSurveyMasonry } from './ruin-masonry.mjs';
+
+// Deck endpoints are surveyed against the approved 1672 × 941 overview.
+const bridges = [
+  { far:[-5.03,-5.14], near:[-4.62,3.74], width:3.52, elevation:.03, seats:[[2.03,3.13],[-3.94,-4.76]], offset:[[-.18,.39],[-.11,.12]] },
+  { far:[-.43,-6.18], near:[-.11,3.30], width:4.24, elevation:.15, seats:[[.88,2.58],[-4.67,-5.61]], offset:[[-.35,-.07],[-.07,.21]] },
+  { far:[4.00,-7.51], near:[4.76,2.31], width:3.44, elevation:-.14, seats:[[.52,1.66],[-4.96,-6.52]], offset:[[.29,-.25],[.12,.14]] },
+];
+
+export const v = (x, y, z) => new T.Vector3(x, y, z);
+
+function bridgeX(bridge,z) {
+  const ratio = (z-bridge.far[1])/(bridge.near[1]-bridge.far[1]);
+  return T.MathUtils.lerp(bridge.far[0],bridge.near[0],ratio);
+}
+
+export const bankColor = [0xe8a264, 0x92c9e8];
+export const laneCenters = bridges.map(bridge=>bridgeX(bridge,0));
+
+export function seat(side,lane,row) {
+  const bridge = bridges[lane];
+  const z = bridge.seats[side][row];
+  return v(bridgeX(bridge,z)+bridge.offset[side][row],bridge.elevation,z);
+}
+
+export function approachAnchor(lane,distance) {
+  const bridge = bridges[lane];
+  const z = bridge.near[1]+distance;
+  return v(bridgeX(bridge,z),bridge.elevation,z);
+}
+
+export function haloTexture() {
+  const image = document.createElement('canvas');
+  image.width = image.height = 96;
+  const ctx = image.getContext('2d');
+  const g = ctx.createRadialGradient(48, 48, 2, 48, 48, 48);
+  g.addColorStop(0, '#fff');
+  g.addColorStop(.24, '#ffffffcf');
+  g.addColorStop(.52, '#fff5');
+  g.addColorStop(1, '#fff0');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 96, 96);
+  return new T.CanvasTexture(image);
+}
+
+export function shadowTexture() {
+  const image = document.createElement('canvas');
+  image.width = image.height = 96;
+  const ctx = image.getContext('2d');
+  const g = ctx.createRadialGradient(48, 48, 6, 48, 48, 48);
+  g.addColorStop(0, '#040507e9');
+  g.addColorStop(.42, '#03050999');
+  g.addColorStop(1, '#0000');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 96, 96);
+  return new T.CanvasTexture(image);
+}
+
+export function cutStone(points, depth, bevel = .08) {
+  const outline = new T.Shape();
+  for (const [i, [x, z]] of points.entries()) {
+    if (i === 0) outline.moveTo(x, -z);
+    else outline.lineTo(x, -z);
+  }
+  outline.closePath();
+  const geometry = new T.ExtrudeGeometry(outline, { depth, steps: 1, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel * .62, bevelSegments: 2 });
+  geometry.rotateX(-Math.PI / 2);
+  return geometry;
+}
+
+export function polygon(rx, rz, count = 8, rotation = Math.PI / count) {
+  return Array.from({ length: count }, (_, i) => {
+    const angle = i * Math.PI * 2 / count + rotation;
+    return [Math.cos(angle) * rx, Math.sin(angle) * rz];
+  });
+}
+
+export function mesh(parent, material, geometry, x, y, z, cast = true) {
+  const object = new T.Mesh(geometry, material);
+  object.position.set(x, y, z);
+  object.castShadow = cast;
+  object.receiveShadow = true;
+  parent.add(object);
+  return object;
+}
+
+export function glowSprite(map, color, size, opacity) {
+  const object = new T.Sprite(new T.SpriteMaterial({ map, color, transparent: true, opacity, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+  object.scale.setScalar(size);
+  return object;
+}
+
+function hash(i, variant = 0) {
+  const raw = Math.sin(i * 19.312 + variant * 392.56) * 7331.8293;
+  return raw - Math.floor(raw);
+}
+
+export async function loadTripoTerrain() {
+  const loader = new GLTFLoader();
+  const [bridge, gate, world, rampart, skyline, stoneDetail, masonry] = await Promise.all([
+    loader.loadAsync('assets/askebroen-tripo.glb?v=2'),
+    loader.loadAsync('assets/askekammeret-gate-tripo.glb?v=2'),
+    loader.loadAsync('assets/world-tripo.glb?v=1'),
+    loader.loadAsync('assets/askekammeret-rampart-tripo.glb?v=2').catch(() => null),
+    new T.TextureLoader().loadAsync('assets/askekammeret-skyline.webp').catch(() => null),
+    new T.TextureLoader().loadAsync('assets/askekammeret-basalt.webp'),
+    new T.TextureLoader().loadAsync('assets/askekammeret-murvaerk.webp'),
+  ]);
+  return { bridge:bridge.scene, gate:gate.scene, world:world.scene, rampart:rampart?.scene, skyline, stoneDetail, masonry };
+}
+
+function weatheredStone(material,detail,coarse) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.stoneDetail = { value:detail };
+    if (coarse) shader.uniforms.ruinAtlas = { value:coarse };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>','#include <common>\nvarying vec3 vStonePosition;\nvarying vec3 vStoneNormal;')
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+vec4 localStone = vec4(position,1.0);
+vec3 localNormal = objectNormal;
+#ifdef USE_INSTANCING
+localStone = instanceMatrix*localStone;
+localNormal = mat3(instanceMatrix)*localNormal;
+#endif
+vStonePosition = (modelMatrix*localStone).xyz;
+vStoneNormal = normalize(mat3(transpose(inverse(modelMatrix)))*localNormal);`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>',`#include <common>
+uniform sampler2D stoneDetail;
+${coarse ? 'uniform sampler2D ruinAtlas;' : ''}
+varying vec3 vStonePosition;
+varying vec3 vStoneNormal;
+
+vec3 stoneSample(sampler2D surface,vec3 p,vec3 axis) {
+  return texture2D(surface,p.zy).rgb*axis.x
+       + texture2D(surface,p.xz).rgb*axis.y
+       + texture2D(surface,p.xy).rgb*axis.z;
+}
+
+vec3 chipNormal(vec3 positionInView,vec3 surfaceNormal,float relief) {
+  vec3 right = dFdx(positionInView);
+  vec3 up = dFdy(positionInView);
+  vec3 slopeX = cross(up,surfaceNormal);
+  vec3 slopeY = cross(surfaceNormal,right);
+  float area = dot(right,slopeX);
+  vec3 gradient = sign(area)*(dFdx(relief)*slopeX+dFdy(relief)*slopeY);
+  return normalize(max(abs(area),.00000006)*surfaceNormal-gradient);
+}`)
+      .replace('#include <color_fragment>',`#include <color_fragment>
+vec3 axis = pow(abs(normalize(vStoneNormal)),vec3(4.0));
+axis /= max(.001,axis.x+axis.y+axis.z);
+vec3 grain = stoneSample(stoneDetail,vStonePosition*.73,axis);
+float relief = dot(grain,vec3(.30,.59,.11));
+${coarse ? `
+vec3 coarseRock = stoneSample(ruinAtlas,vStonePosition*.61,axis);
+float seams = .87+.15*sin(vStonePosition.x*.81+vStonePosition.z*.73)+.08*sin(vStonePosition.y*1.22);
+diffuseColor.rgb *= (coarseRock*.73+grain*.80+vec3(.025,.027,.032))*seams;
+` : `
+vec3 weather = clamp(grain*3.85+vec3(.55),.55,1.43);
+diffuseColor.rgb *= mix(vec3(1.0),weather,.68);
+`}`)
+      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+roughnessFactor = clamp(roughnessFactor + (0.13-relief)*1.10,.66,.97);`)
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+normal = chipNormal(-vViewPosition,normal,relief*${coarse ? '.056' : '.048'});`);
+  };
+  material.customProgramCacheKey = () => coarse ? 'ruin-world-stone' : 'ruin-tripo-stone';
+  return material;
+}
+
+function ruinStone(texture,detail) {
+  const material = new T.MeshStandardMaterial({ color:0xb1a396,roughness:.89,metalness:.035,side:T.DoubleSide });
+  return weatheredStone(material,detail,texture);
+}
+
+function fitObject(model, size, offset = v(0,0,0)) {
+  const mount = new T.Group();
+  mount.add(model);
+  const bounds = new T.Box3().setFromObject(mount);
+  const original = bounds.getSize(v(0,0,0));
+  const origin = bounds.getCenter(v(0,0,0));
+  mount.scale.set(size.x/original.x,size.y/original.y,size.z/original.z);
+  mount.position.set(-origin.x*mount.scale.x, -bounds.min.y*mount.scale.y,-origin.z*mount.scale.z).add(offset);
+  mount.updateMatrixWorld(true);
+  return mount;
+}
+
+const waterLevel = -4.55;
+
+function tintModel(model,tint,detail) {
+  model.traverse(object => {
+    if (!object.isMesh) return;
+    object.material = object.material.clone();
+    object.material.color.multiply(new T.Color(tint));
+    object.material.roughnessMap = null;
+    object.material.metalnessMap = null;
+    object.material.roughness = .92;
+    object.material.metalness = .02;
+    if (object.material.map) object.material.map.anisotropy = 8;
+    if (object.material.normalMap) object.material.normalScale.set(.91,.91);
+    if (detail) weatheredStone(object.material,detail);
+    object.receiveShadow = true;
+    object.castShadow = true;
+  });
+}
+
+function installBridges(scene,asset,stoneDetail) {
+  const oriented = new T.Group();
+  oriented.add(asset);
+  const dimensions = new T.Box3().setFromObject(asset).getSize(new T.Vector3());
+  if (dimensions.x > dimensions.z) asset.rotation.y += Math.PI/2;
+  const ray = new T.Raycaster(v(0,5,0),v(0,-1,0),0,7);
+  const sampleCount = 18;
+  const foundations = [];
+  const profiles = bridges.map((profile,lane) => {
+    const { far,near,width,elevation } = profile;
+    const dx = near[0]-far[0], dz = near[1]-far[1];
+    const model = oriented.clone(true);
+    model.rotation.y = lane === 1 ? 0 : Math.PI;
+    tintModel(model,[0xdbbc8f,0xc8beac,0xadc3d6][lane],stoneDetail);
+    const bridge = new T.Group();
+    bridge.add(fitObject(model,v(width,3.98,Math.hypot(dx,dz)),v(0,-3.93,0)));
+    bridge.position.set((near[0]+far[0])*.5,0,(near[1]+far[1])*.5);
+    bridge.rotation.y = Math.atan2(dx,dz);
+    function measure(z) {
+      const x = bridgeX(profile,z);
+      const samples = [-.52,0,.52].map(offset => {
+        ray.ray.origin.set(x+offset,5,z);
+        return ray.intersectObject(bridge,true)[0]?.point.y;
+      }).filter(Number.isFinite).sort((a,b) => a-b);
+      return samples[Math.floor(samples.length/2)] ?? -.21;
+    }
+    bridge.updateMatrixWorld(true);
+    bridge.position.y += elevation-measure((far[1]+near[1])*.5);
+    bridge.updateMatrixWorld(true);
+    const heights = Array.from({length:sampleCount+1},(_,i) => {
+      const z = T.MathUtils.lerp(far[1]+.17,near[1]-.17,i/sampleCount);
+      return T.MathUtils.clamp(measure(z),elevation-.24,elevation+.20);
+    });
+    scene.add(bridge);
+    foundations.push(bridge);
+    return heights;
+  });
+
+  function heightAt(x,z) {
+    let lane = 0;
+    for (let i=1;i<bridges.length;i++) {
+      if (Math.abs(bridgeX(bridges[i],z)-x)<Math.abs(bridgeX(bridges[lane],z)-x)) lane = i;
+    }
+    const {near,far} = bridges[lane];
+    const coordinate = sampleCount * T.MathUtils.clamp((z-far[1]-.17)/(near[1]-far[1]-.34),0,1);
+    const index = Math.floor(coordinate);
+    return T.MathUtils.lerp(profiles[lane][index],profiles[lane][Math.min(sampleCount,index+1)],coordinate-index);
+  }
+  return { heightAt,foundations };
+}
+
+function waterMaterial(fall) {
+  return new T.ShaderMaterial({
+    transparent: fall,
+    depthWrite: !fall,
+    side: T.DoubleSide,
+    fog: true,
+    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), time: { value: 0 } },
+    vertexShader: `
+      varying vec2 surface;
+      #include <fog_pars_vertex>
+      void main() {
+        surface = uv;
+        vec4 mvPosition = modelViewMatrix * vec4(position,1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }
+    `,
+    fragmentShader: `
+      #include <fog_pars_fragment>
+      uniform float time;
+      varying vec2 surface;
+      float waterHash(vec2 p) {
+        vec3 n=fract(vec3(p.xyx)*.1031);
+        n+=dot(n,n.yzx+33.33);
+        return fract((n.x+n.y)*n.z);
+      }
+      float waterNoise(vec2 p) {
+        vec2 i=floor(p);
+        vec2 f=fract(p);
+        f=f*f*(3.0-2.0*f);
+        return mix(mix(waterHash(i),waterHash(i+vec2(1.0,0.0)),f.x),
+                   mix(waterHash(i+vec2(0.0,1.0)),waterHash(i+1.0),f.x),f.y);
+      }
+      void main() {
+        vec2 uv = surface;
+        float folds = sin(uv.x*59.0 + sin(uv.y*22.0 + time*.72)*1.7);
+        float ripples = sin(uv.y*177.0 + folds*4.9 + time*2.4) * sin(uv.x*113.0+time*.82);
+        vec3 base = vec3(.022,.055,.079);
+        float alpha = 1.0;
+        ${fall ? `
+        float slide = uv.y + time*.63;
+        float shear = waterNoise(vec2(uv.x*4.8,slide*9.6)) - .5;
+        float rills = waterNoise(vec2(uv.x*46.0+shear*.52,slide*7.7));
+        float sheets = waterNoise(vec2(uv.x*12.7+shear*.84,slide*4.2));
+        float aeration = waterNoise(vec2(uv.x*96.0,slide*36.0))*.31;
+        float shape = smoothstep(.04,.31,uv.x)*(1.0-smoothstep(.69,.98,uv.x));
+        float foam = smoothstep(.35,.83,rills*.51+sheets*.41+aeration);
+        base = mix(vec3(.027,.067,.095),vec3(.33,.56,.67),foam*.53 + sheets*.33);
+        alpha = shape*smoothstep(.0,.17,uv.y)*(.24+sheets*.42+foam*.28);
+        ` : `
+        base += vec3(.031,.080,.108)*(.32 + ripples*.23);
+        base += vec3(.10,.17,.22)*pow(max(0.0,ripples),8.0)*.23;
+        `}
+        gl_FragColor = vec4(base,alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }
+    `,
+  });
+}
+
+function archPortal(scene,glow,location) {
+  const portal = new T.Shape();
+  portal.moveTo(-.71,0);
+  portal.lineTo(-.71,1.52);
+  portal.quadraticCurveTo(-.71,2.14,0,2.65);
+  portal.quadraticCurveTo(.71,2.14,.71,1.52);
+  portal.lineTo(.71,0);
+  portal.closePath();
+  const aperture = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    vertexShader: `
+      varying vec2 surface;
+      void main() {
+        surface=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 surface;
+      void main() {
+        float beam=exp(-abs(surface.x)*2.8);
+        float columns=pow(sin(surface.x*132.0+surface.y*2.3)*.5+.5,5.0)*.36;
+        float pool=exp(-surface.y*1.72);
+        vec3 blue=vec3(.004,.105,.32)+vec3(.025,.31,.90)*(beam+columns+pool*.83);
+        gl_FragColor=vec4(blue,1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const doorway = mesh(scene,aperture,new T.ShapeGeometry(portal,28),location.x,.27,location.z+.47,false);
+  doorway.scale.set(.69,.46,1);
+  const veil = glowSprite(glow,0x258eff,4.4,.51);
+  veil.scale.y = 3.1;
+  veil.position.set(location.x,1.02,location.z+.58);
+  scene.add(veil);
+  const light = new T.PointLight(0x37a6ff,75,11,1.8);
+  light.position.set(location.x,.92,location.z+1.49);
+  scene.add(light);
+  return veil;
+}
+
+function addBanner(scene, x, y, z, cold, hanging = false) {
+  const cloth = document.createElement('canvas');
+  cloth.width = 128;
+  cloth.height = 192;
+  const ink = cloth.getContext('2d');
+  const gradient = ink.createLinearGradient(0,0,128,20);
+  gradient.addColorStop(0,cold ? '#173148' : '#361713');
+  gradient.addColorStop(.50,cold ? '#304754' : '#78321c');
+  gradient.addColorStop(1,cold ? '#152c43' : '#291211');
+  ink.fillStyle = gradient;
+  ink.fillRect(0,0,128,192);
+  ink.strokeStyle = '#b59159';
+  ink.lineWidth = 3;
+  ink.strokeRect(9,8,110,175);
+  ink.fillStyle = '#d7aa69';
+  ink.beginPath();
+  ink.moveTo(64,51);
+  ink.bezierCurveTo(93,92,95,118,64,142);
+  ink.bezierCurveTo(34,116,32,93,64,51);
+  ink.fill();
+  ink.fillStyle = cold ? '#304754' : '#672b1c';
+  ink.beginPath();
+  ink.moveTo(65,75);
+  ink.quadraticCurveTo(85,106,64,128);
+  ink.quadraticCurveTo(50,103,65,75);
+  ink.fill();
+  const texture = new T.CanvasTexture(cloth);
+  texture.colorSpace = T.SRGBColorSpace;
+  const width = hanging ? .66 : .83;
+  const height = hanging ? 1.36 : 1.48;
+  const shape = new T.PlaneGeometry(width,height,10,16);
+  const fabric = new T.MeshStandardMaterial({ map:texture, roughness:1, side:T.DoubleSide });
+  const banner = mesh(scene,fabric,shape,x,y,z,false);
+  banner.rotation.set(0,cold ? -.24 : .24,hanging ? -.18 : 0);
+  const iron = new T.MeshStandardMaterial({ color:0x68523f, metalness:.43, roughness:.74 });
+  const rig = new T.Group();
+  scene.add(rig);
+  rig.position.copy(banner.position);
+  rig.rotation.copy(banner.rotation);
+  const crossbar = mesh(rig,iron,new T.CylinderGeometry(.036,.036,width+.25,7),0,height*.52,0);
+  crossbar.rotation.z = Math.PI/2;
+  const postX = (cold ? 1 : -1)*(width*.50+.10);
+  if (!hanging) mesh(rig,iron,new T.CylinderGeometry(.041,.077,y+.79,7),postX,(.76-y)*.5,-.05);
+  mesh(rig,iron,new T.SphereGeometry(.068,8,6),postX,height*.52,-.05);
+
+  const positions = shape.attributes.position;
+  return time => {
+    for (let i=0;i<positions.count;i++) {
+      const flex = .5-positions.getY(i)/height;
+      const wind = Math.sin(time*2.3+positions.getX(i)*3.1+flex*2.8);
+      positions.setZ(i,flex*.14*wind);
+    }
+    positions.needsUpdate = true;
+    shape.computeVertexNormals();
+  };
+}
+
+const flameGeometry = new T.PlaneGeometry(.89,1.075);
+
+function brazierFlame(scene,x,base,z,offset,size) {
+  const phase = { value: offset };
+  const material = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { phase, size: { value: size } },
+    vertexShader: `
+      uniform float size;
+      varying vec2 flameUV;
+      void main() {
+        flameUV = uv;
+        vec4 center = modelViewMatrix * vec4(0.0,0.0,0.0,1.0);
+        gl_Position = projectionMatrix * (center + vec4(position.xy*size,0.0,0.0));
+      }
+    `,
+    fragmentShader: `
+      uniform float phase;
+      varying vec2 flameUV;
+
+      float random(vec2 p) {
+        vec3 h = fract(vec3(p.xyx) * .1031);
+        h += dot(h,h.yzx + 33.33);
+        return fract((h.x + h.y)*h.z);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f*f*(3.0-2.0*f);
+        return mix(mix(random(i),random(i+vec2(1.0,0.0)),f.x),
+          mix(random(i+vec2(0.0,1.0)),random(i+1.0),f.x),f.y);
+      }
+
+      float turbulence(vec2 p) {
+        return noise(p)*.52+noise(p*2.13)*.27+noise(p*4.29)*.14+noise(p*8.15)*.07;
+      }
+
+      float tongue(float x,float y,float origin,float length,float width,float seed) {
+        float rise = y / length;
+        float sway = sin(rise*6.4 + phase*3.1 + seed)*.093*rise;
+        sway += (noise(vec2(seed,rise*2.7-phase*2.9))-.50)*rise*.25;
+        float cross = abs(x-origin*(1.0+rise*.55)-sway);
+        float taper = width * pow(max(0.0,1.0-rise),.71);
+        return (taper-cross) / width;
+      }
+
+      void main() {
+        vec2 uv = flameUV;
+        float y = uv.y;
+        float x = uv.x-.5;
+        float swirl = turbulence(vec2(x*13.0,y*10.0-phase*3.6));
+        float folds = turbulence(vec2(x*21.0 + swirl*.84,y*15.0-phase*5.0));
+        float middle = tongue(x,y,-.02,.92+sin(phase*4.2)*.07,.232,1.8);
+        float left = tongue(x,y,-.12,.66+cos(phase*4.9)*.13,.124,7.3);
+        float right = tongue(x,y,.10,.72+sin(phase*5.1+1.3)*.10,.145,4.1);
+        float shape = max(middle,max(left,right));
+        float edge = shape + (swirl-.54)*(.46+y*.84) + (folds-.51)*.22;
+        float alpha = smoothstep(-.075,.042,edge)*smoothstep(.0,.075,y)*(1.0-smoothstep(.91,1.0,y));
+        float heat = smoothstep(.028,.37,edge)*(.59+folds*.94)*(1.0-y*.81);
+        vec3 red = vec3(.92,.094,.008);
+        vec3 gold = vec3(1.62,.45,.025);
+        vec3 core = vec3(2.36,1.02,.12);
+        vec3 fire = mix(red,gold,smoothstep(.035,.55,heat));
+        fire = mix(fire,core,smoothstep(.41,.90,heat));
+        gl_FragColor = vec4(fire,alpha*(.78+folds*.22));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const flame = mesh(scene,material,flameGeometry,x,base+.52*size,z,false);
+  flame.receiveShadow = false;
+  flame.frustumCulled = false;
+  return phase;
+}
+
+function mountRuin(scene,asset,size,position,rotation=0) {
+  const prop = new T.Group();
+  prop.add(fitObject(asset,size));
+  prop.position.copy(position);
+  prop.rotation.y = rotation;
+  scene.add(prop);
+  return prop;
+}
+
+function dressFloor(scene,rock,gateX) {
+  const flagstones = cutStone([[-.59,-.41],[.36,-.45],[.56,-.30],[.53,.39],[.19,.47],[-.51,.43]],.13,.027);
+  const scatter = new T.InstancedMesh(flagstones,rock,76);
+  const stone = new T.Object3D();
+  let stoneCount = 0;
+  for (let i=0;i<76;i++) {
+    const row = Math.floor(i/14);
+    const x = (i%14-6.5)*.995+(row%2)*.34;
+    const z = -5.15-row*.72+(hash(i,7)-.5)*.15;
+    const lane = x < -2.45 ? 0 : x > 2.0 ? 2 : 1;
+    if (z>bridges[lane].far[1]-.31) continue;
+    stone.position.set(x,-.239+hash(i,6)*.035,z);
+    stone.rotation.set((hash(i,8)-.5)*.05,hash(i,9)*.26-.13,(hash(i,10)-.5)*.058);
+    stone.scale.set(.73+hash(i,11)*.36,.71+hash(i,12)*.36,.70+hash(i,13)*.38);
+    stone.updateMatrix();
+    scatter.setMatrixAt(stoneCount++,stone.matrix);
+  }
+  scatter.count = stoneCount;
+  scatter.castShadow = true;
+  scatter.receiveShadow = true;
+  scene.add(scatter);
+  const stairTop = cutStone([[-1.42,-.22],[1.37,-.23],[1.32,.29],[-1.34,.26]],.16,.045);
+  for (let step=0;step<4;step++) {
+    mesh(scene,rock,stairTop,gateX-.17,-.27+step*.055,-6.46-step*.34);
+  }
+}
+
+function courseOfArch(parent,rock,rise,span,y,depth) {
+  const blocks = 15;
+  for (let i=0;i<blocks;i++) {
+    const a = i*Math.PI/blocks+.011;
+    const b = (i+1)*Math.PI/blocks-.011;
+    const outer = 1.18+hash(i,23)*.035;
+    const joint = new T.Shape();
+    joint.moveTo(span*Math.cos(a),y+rise*Math.sin(a));
+    joint.lineTo(span*outer*Math.cos(a),y+rise*outer*Math.sin(a));
+    joint.lineTo(span*outer*Math.cos(b),y+rise*outer*Math.sin(b));
+    joint.lineTo(span*Math.cos(b),y+rise*Math.sin(b));
+    joint.closePath();
+    const stone = new T.ExtrudeGeometry(joint,{depth,bevelEnabled:true,bevelSize:.038,bevelThickness:.033,bevelSegments:2});
+    mesh(parent,rock,stone,0,0,0);
+  }
+}
+
+function buildBridgeMasonry(scene,rock) {
+  const crossing = new T.Group();
+  crossing.position.set(1.95,-.16,-4.04);
+  courseOfArch(crossing,rock,.70,.72,-1.36,.36);
+  scene.add(crossing);
+}
+
+function layEdgeRubble(scene,rock,foundations) {
+  const capacity = 108;
+  const geology = new T.IcosahedronGeometry(1,0);
+  const shards = new T.InstancedMesh(geology,rock,capacity);
+  const moss = new T.InstancedMesh(geology,new T.MeshStandardMaterial({ roughness:.98 }),capacity);
+  const palette = [0x63713b,0x535f32,0x91773a].map(color=>new T.Color(color));
+  const piece = new T.Object3D();
+  const ray = new T.Raycaster(v(0,5,0),v(0,-1,0),0,7);
+  let index = 0, growth = 0;
+  for (const [lane,bridge] of bridges.entries()) {
+    for (const sign of [-1,1]) {
+      for (let i=0;i<18;i++) {
+        const sample = i+lane*37+sign*5;
+        const t = hash(sample,34);
+        const z = T.MathUtils.lerp(bridge.far[1]+.3,bridge.near[1]-.26,t);
+        const x = bridgeX(bridge,z)+sign*(bridge.width*.45+hash(sample,18)*.14);
+        ray.ray.origin.set(x,5,z);
+        const surface = ray.intersectObject(foundations[lane],true)[0];
+        if (!surface || surface.point.y<bridge.elevation-.15) continue;
+        const size = .046+hash(sample,12)*.095;
+        piece.position.copy(surface.point);
+        piece.position.y += size*.15;
+        piece.scale.set(size*(.80+hash(sample,5)*1.5),size*.69,size*(1+hash(sample,9)));
+        piece.rotation.set(hash(sample,14)*3.1,hash(sample,15)*6.26,hash(sample,19)*3.8);
+        piece.updateMatrix();
+        shards.setMatrixAt(index++,piece.matrix);
+        if (hash(sample,31)<.47) {
+          piece.position.y += size*.44;
+          piece.scale.set(size*1.41,size*.36,size*1.55);
+          piece.updateMatrix();
+          moss.setMatrixAt(growth,piece.matrix);
+          moss.setColorAt(growth++,palette[Math.floor(hash(sample,16)*palette.length)]);
+        }
+      }
+    }
+  }
+  shards.count = index;
+  moss.count = growth;
+  shards.receiveShadow = true;
+  shards.castShadow = true;
+  moss.receiveShadow = true;
+  scene.add(shards,moss);
+}
+
+function chainAcrossCliff(scene) {
+  const chainMetal = new T.MeshStandardMaterial({ color:0x493428,roughness:.72,metalness:.64 });
+  const rim = new T.TorusGeometry(.075,.018,7,12);
+  const link = new T.Object3D();
+  const orientation = new T.Quaternion();
+  const along = v(1,0,0);
+  const cables = [
+    [v(-9.24,1.97,-2.21),v(-10.19,.81,-2.15),v(-10.15,-.05,-1.11)],
+    [v(-8.02,1.67,-2.23),v(-7.29,1.30,-1.5),v(-6.57,1.14,-1.06),v(-5.89,.90,-.80)],
+  ];
+  for (const cable of cables) {
+    const hanger = new T.CatmullRomCurve3(cable);
+    const links = Math.ceil(hanger.getLength()/.088);
+    const chain = new T.InstancedMesh(rim,chainMetal,links);
+    for (let i=0;i<links;i++) {
+      const t = i/(links-1);
+      link.position.copy(hanger.getPointAt(t));
+      link.quaternion.setFromUnitVectors(along,hanger.getTangentAt(t));
+      orientation.setFromAxisAngle(along,i%2 ? 1.28 : .23);
+      link.quaternion.multiply(orientation);
+      link.scale.set(1.18,.81,1);
+      link.updateMatrix();
+      chain.setMatrixAt(i,link.matrix);
+    }
+    chain.castShadow = true;
+    scene.add(chain);
+  }
+}
+
+function buildEastLantern(scene,frame,glass,x,y,z) {
+  mesh(scene,frame,new T.CylinderGeometry(.123,.15,.09,6),x,y+.055,z);
+  mesh(scene,glass,new T.CylinderGeometry(.103,.118,.275,5),x,y+.228,z,false);
+  const strut = new T.CylinderGeometry(.017,.015,.313,5);
+  for (let corner=0;corner<5;corner++) {
+    const theta = corner*Math.PI*2/5;
+    mesh(scene,frame,strut,x+Math.sin(theta)*.118,y+.225,z+Math.cos(theta)*.118);
+  }
+  mesh(scene,frame,new T.ConeGeometry(.184,.19,5),x,y+.423,z);
+  mesh(scene,frame,new T.TorusGeometry(.044,.014,6,9),x,y+.543,z);
+}
+
+function lavaFissures(scene,glow,rock) {
+  const hot = new T.MeshBasicMaterial({ color:0xff9a27,toneMapped:false });
+  const crust = new T.MeshStandardMaterial({ color:0x402a22,emissive:0xff3920,emissiveIntensity:1.55,roughness:.72 });
+  const brim = cutStone([[-1,-.38],[-.59,-.76],[.71,-.68],[.98,-.25],[.64,.63],[-.55,.60]],.18,.081);
+  for (const [i,[z,y]] of [[4.7,-.49],[3.36,-.56],[2.12,-.70],[.85,-.76]].entries()) {
+    const x = -6.42-i*.06;
+    mesh(scene,rock,brim,x,y-.22,z).rotation.y = .26+i*.17;
+    const seam = new T.CatmullRomCurve3([
+      v(x-.56,y,z+.48),v(x-.24,y+.006,z+.22),v(x-.35,y+.009,z),
+      v(x-.11,y+.014,z-.22),v(x-.20,y+.009,z-.43),
+    ]);
+    mesh(scene,crust,new T.TubeGeometry(seam,10,.031,5,false),0,0,0,false);
+    mesh(scene,hot,new T.TubeGeometry(seam,10,.012,4,false),0,0,0,false);
+    const streak = glowSprite(glow,0xff6822,1.1,.29);
+    streak.scale.y = .46;
+    streak.position.copy(seam.getPoint(.55));
+    scene.add(streak);
+  }
+  const bounce = new T.PointLight(0xff6e1d,40,6.6,1.83);
+  bounce.position.set(-6.07,-.49,2.4);
+  scene.add(bounce);
+}
+
+export function buildMatchTerrain(scene, glow, source) {
+  scene.background = new T.Color(0x1a324e);
+  scene.fog = new T.FogExp2(0x405e7a,.023);
+  installRuinSky(scene,source.skyline);
+  const mistTime = installRavineMist(scene);
+  const texture = new T.TextureLoader().load('assets/battle-terrain.webp');
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = T.RepeatWrapping;
+  texture.anisotropy = 6;
+  const detail = source.stoneDetail;
+  detail.colorSpace = T.SRGBColorSpace;
+  detail.wrapS = detail.wrapT = T.RepeatWrapping;
+  detail.anisotropy = 8;
+  const rock = ruinStone(texture,detail);
+  const {heightAt,foundations} = installBridges(scene,source.bridge,detail);
+  source.world.traverse(object => {
+    if (!object.isMesh) return;
+    object.material = rock;
+    object.receiveShadow = true;
+  });
+  const ruins = [
+    [v(21,8.0,12),v(-17,-5.85,-23),.27],
+    [v(21,7.92,12),v(16,-5.65,-25),-.38],
+    [v(35,9.5,17),v(-8,-8,-38),.39],
+  ];
+  for (const [size,position,rotation] of ruins) {
+    mountRuin(scene,source.world.clone(true),size,position,rotation);
+  }
+  tintModel(source.gate,0xa9bacd,detail);
+  source.gate.rotation.y = -Math.PI/2;
+  const gatePosition = v(3.64,-.19,-8.74);
+  mountRuin(scene,source.gate,v(7.46,5.08,3.79),gatePosition);
+  source.masonry.colorSpace = T.SRGBColorSpace;
+  buildSurveyMasonry(scene,rock,source.masonry);
+  if (source.rampart) {
+    const wall = source.rampart;
+    const span = new T.Box3().setFromObject(wall).getSize(new T.Vector3());
+    if (span.z>span.x) wall.rotation.y = -Math.PI/2;
+    tintModel(wall,0xb0a99b,detail);
+    mountRuin(scene,wall.clone(true),v(12.1,5.6,3.4),v(-5.4,-3.3,-22.2),-.24);
+    mountRuin(scene,wall.clone(true),v(10.9,5.1,3.7),v(15.1,-2.22,-14.5),.76);
+    mountRuin(scene,wall,v(15.1,6.45,3.8),v(-19.1,-3.69,-28.1),.34);
+  }
+  const veil = archPortal(scene,glow,gatePosition);
+
+  // The channels stay physically open through the front. Irregular shores join the bridges.
+  const shoreOutline = [[-8.0,-2.14],[7.81,-2.14],[8.65,-.31],[7.51,2.18],[-7.35,2.10],[-8.23,.54]];
+  for (const [z,y,depth] of [[-8.35,-1.23,1.47],[6.06,-2.08,.88]]) {
+    const shore = mesh(scene,rock,cutStone(shoreOutline,1.00,.12),0,y,z);
+    shore.scale.z = depth;
+  }
+  dressFloor(scene,rock,gatePosition.x);
+  buildBridgeMasonry(scene,rock);
+  layEdgeRubble(scene,rock,foundations);
+  chainAcrossCliff(scene);
+  for (const side of [-1,1]) {
+    const stack = cutStone(polygon(.49,.31,7),.23,.10);
+    for (let i=0;i<11;i++) {
+      const x = side*(4.78+hash(i,6+side)*2.66);
+      const z = i < 6 ? -6.32-hash(i,3)*2.85 : -9.9-hash(i,9)*2.35;
+      const stone = mesh(scene,rock,stack,x,-.06,z);
+      stone.rotation.y = hash(i,7)*6;
+      stone.scale.setScalar(.52+hash(i,11)*.72);
+    }
+  }
+  for (const [side,x] of [-7.8,7.8].entries()) {
+    for (let i=0;i<13;i++) {
+      const z = i*1.24-8.0;
+      const w = 1.3+hash(i,6+side)*2.1;
+      const a = i+side*23;
+      const out = cutStone(polygon(w,.8+hash(a,2)*.62,6),2.1+hash(a,4)*2.6,.21);
+      const shard = mesh(scene,rock,out,x+(side ? 1 : -1)*hash(a,8)*2.18,-4.6,z);
+      shard.rotation.y = hash(a,9)*1.4;
+    }
+  }
+
+  const water = waterMaterial(false);
+  const river = mesh(scene,water,new T.PlaneGeometry(34,43),0,waterLevel,-3,false);
+  river.rotation.x = -Math.PI/2;
+  const fall = waterMaterial(true);
+  for (const [x,y,z,w,h,angle] of [
+    [2.12,-2.52,-5.80,.84,4.04,.18], [6.82,-2.51,.21,1.21,4.10,-.58],
+    [-6.42,-2.66,-7.7,.62,3.85,.90], [-9.1,-1.47,-17.2,1.51,6.0,-.24],
+  ]) {
+    const stream = mesh(scene,fall,new T.PlaneGeometry(w,h),x,y,z,false);
+    stream.rotation.y = angle;
+    stream.rotation.x = -.085;
+    const foam = glowSprite(glow,0x7dbcca,2.35,.17);
+    foam.position.set(x,waterLevel+.20,z+.31);
+    foam.scale.y = .48;
+    scene.add(foam);
+  }
+
+  lavaFissures(scene,glow,rock);
+  scene.add(new T.HemisphereLight(0xb8cdef,0x8c6347,1.51));
+  const overhead = new T.DirectionalLight(0xffd5a4,3.45);
+  overhead.position.set(-7.3,7.7,4.27);
+  overhead.castShadow = true;
+  Object.assign(overhead.shadow.camera,{left:-12,right:12,top:11,bottom:-11,near:.4,far:34});
+  overhead.shadow.mapSize.set(1536,1536);
+  overhead.shadow.bias = -.00025;
+  overhead.shadow.normalBias = .044;
+  scene.add(overhead);
+  const rim = new T.DirectionalLight(0x82baff,2.05);
+  rim.position.set(6,6,-8);
+  scene.add(rim);
+  const eastFill = new T.PointLight(0x389fff,52,9.3,1.84);
+  eastFill.position.set(5.85,1.11,-1.76);
+  scene.add(eastFill);
+
+  const brass = new T.MeshStandardMaterial({ color:0x9c7951, metalness:.53, roughness:.71 });
+  const cloth = [
+    addBanner(scene,-8.97,1.16,-2.22,false,true),
+    addBanner(scene,-4.3,1.66,-8.95,false),
+    addBanner(scene,5.65,1.77,-9.6,true),
+  ];
+  const torches = [];
+  const bowl = new T.CylinderGeometry(.275,.16,.13,12);
+  const lip = new T.TorusGeometry(.267,.020,8,18);
+  const stand = cutStone(polygon(.33,.31,8),.29,.047);
+  const pedestal = cutStone(polygon(.255,.24,8),.11,.029);
+  const abutment = cutStone([[-.62,-.48],[.54,-.58],[.72,-.27],[.63,.43],[.37,.59],[-.64,.50],[-.73,.11]],.64,.079);
+  const coalsGeometry = new T.CircleGeometry(.253,18);
+  const coalsMaterial = new T.MeshStandardMaterial({ color:0x5e2a14,emissive:0xff6a1e,emissiveIntensity:1.04,roughness:.89 });
+  const lanternGlass = new T.MeshStandardMaterial({ color:0x1b4e63,emissive:0x16b8ff,emissiveIntensity:1.10,roughness:.61 });
+  const lanternIron = new T.MeshStandardMaterial({ color:0x162834,metalness:.61,roughness:.64 });
+  const fixtures = [
+    [-8.05,.27,.12], [6.26,-.21,.66,true], [-5.56,-4.04,.24],
+    [5.66,-3.8,.12,true], [-3.32,-8.22,.13], [6.35,-8.2,.25],
+  ];
+  for (const [i,[x,z,floor,cold=false]] of fixtures.entries()) {
+    const hue = cold ? 0x5fbaff : 0xff9a42;
+    const seed = i*1.57;
+    if (i===0) {
+      for (let course=0;course<3;course++) {
+        const support = mesh(scene,rock,abutment,x-.075*course,floor-(course+1)*.31,z+.09*course);
+        support.rotation.y = Math.sin(course*6.9)*.19;
+        support.scale.set(.55+.16*course,.52,.52+.11*course);
+      }
+    }
+    mesh(scene,rock,stand,x,floor,z);
+    mesh(scene,brass,pedestal,x,floor+.24,z);
+    const lantern = new T.PointLight(hue,cold ? 12 : 23,cold ? 4.1 : 7,1.73);
+    lantern.position.set(x,floor+(cold ? .64 : .77),z);
+    scene.add(lantern);
+    if (cold) {
+      buildEastLantern(scene,lanternIron,lanternGlass,x,floor+.38,z);
+    } else {
+      mesh(scene,brass,bowl,x,floor+.34,z);
+      mesh(scene,brass,lip,x,floor+.397,z).rotation.x = -Math.PI/2;
+      mesh(scene,coalsMaterial,coalsGeometry,x,floor+.392,z,false).rotation.x = -Math.PI/2;
+    }
+    const aura = glowSprite(glow,hue,cold ? .56 : 1.16,cold ? .22 : .25);
+    aura.position.copy(lantern.position);
+    scene.add(aura);
+    const flame = cold ? undefined : brazierFlame(scene,x,floor+.38,z,seed,[1,.90,.96,1,.79,.79][i]);
+    torches.push({lantern,aura,flame,seed,cold});
+  }
+  const flakes = 95;
+  const motes = new T.BufferGeometry();
+  motes.setAttribute('position',new T.BufferAttribute(new Float32Array(flakes*3),3));
+  const scatter = Array.from({length:flakes},(_,i)=>v((hash(i,4)-.5)*20,hash(i,2)*4.5,(hash(i,5)-.57)*26));
+  const dust = new T.Points(motes,new T.PointsMaterial({ size:.075,color:0xf6c48c,map:glow,transparent:true,opacity:.73,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false }));
+  dust.frustumCulled = false;
+  scene.add(dust);
+  return {
+    heightAt,
+    update(time,reduce) {
+      dust.visible = !reduce;
+      if (reduce) return;
+      water.uniforms.time.value = time;
+      fall.uniforms.time.value = time;
+      mistTime.value = time;
+      veil.material.opacity = .36+Math.sin(time*1.6)*.056;
+      for (const wave of cloth) wave(time);
+      scatter.forEach((start,i)=>{
+        const t = time*(.043+hash(i,2)*.24);
+        motes.attributes.position.setXYZ(i,start.x+Math.sin(t+i)*.59,(start.y+t*.56)%5.1,start.z+Math.cos(t*.32)*1.07);
+      });
+      motes.attributes.position.needsUpdate = true;
+      for (const {lantern,aura,flame,seed,cold} of torches) {
+        if (flame) flame.value = time+seed;
+        const flicker = Math.sin(time*7.7+seed)*1.8+Math.cos(time*10.2+seed)*.86;
+        lantern.intensity = cold ? 12 : 23+flicker;
+        aura.material.opacity = cold ? .29 : .26+flicker*.026;
+      }
+    },
+  };
+}

@@ -1,0 +1,618 @@
+(() => {
+  const { cards, factions, lanes, traits, starterDeck, keepers } = Animyth;
+  const energyByRound = [2, 3, 4, 5, 6, 7];
+  // Later rounds are worth more, so an early lead can be overturned.
+  const laneValues = [1, 1, 2, 2, 3, 3];
+  const awakenBonus = 2;
+  const maxLanes = lanes.length;
+
+  function shuffled(list, random) {
+    const copy = [...list];
+    for (let index = copy.length - 1; index > 0; index -= 1) {
+      const pick = Math.floor(random() * (index + 1));
+      [copy[index], copy[pick]] = [copy[pick], copy[index]];
+    }
+    return copy;
+  }
+
+  // The opening hand always holds at least two cards that can be played in the first two rounds.
+  function dealt(deck, random) {
+    const order = shuffled(deck, random);
+    for (let slot = 0; slot < 4 && order.slice(0, 4).filter(id => cards[id].cost <= 2).length < 2; slot += 1) {
+      if (cards[order[slot]].cost <= 2) continue;
+      const cheap = order.findIndex((id, index) => index >= 4 && cards[id].cost <= 2);
+      if (cheap === -1) break;
+      [order[slot], order[cheap]] = [order[cheap], order[slot]];
+    }
+    return order;
+  }
+
+  function createMatch(matchIndex = 0, options = {}) {
+    const { deck = starterDeck, keeper = matchIndex % keepers.length, random = Math.random, gentle = false, lesson = false, stage = {} } = options;
+    // A Warden is a card id, or { id, rule } when it bends one rule of the match.
+    const boss = options.boss?.id ?? options.boss ?? null;
+    const rule = options.boss?.rule ?? null;
+    // The lesson is a new player's first battle: one lane, three rounds, no lane traits and no Awakening.
+    // Campaign stages open the rules one at a time: fewer lanes, fewer rounds, no Awakening, no lane traits.
+    const traitIds = lesson || stage.traits === false ? [] : options.traits ?? shuffled(Object.keys(traits), random).slice(0, maxLanes);
+    const foe = (options.foe ?? keepers[keeper].deck).filter(id => id !== boss);
+    const reveals = options.traits ? [1, 2, 3] : shuffled([1, 2, 3], random);
+    const firstPriority = matchIndex % 2;
+    const state = {
+      round: 1,
+      firstPriority,
+      outcome: null,
+      gentle,
+      lesson,
+      rounds: lesson ? 3 : stage.rounds ?? energyByRound.length,
+      openLanes: lesson ? [1] : stage.lanes ?? null,
+      boss, rule,
+      // How many cards the Keeper may play in a round, when a campaign step sets it.
+      pace: options.pace ?? null,
+      keeper,
+      history: [],
+      traits: traitIds.map((id, lane) => ({ id, round: reveals[lane] })),
+      sides: [deck, foe].map((list, side) => {
+        const order = side === 0 && options.order ? [...options.order] : dealt(list, random);
+        return {
+          deckName: side === 0 ? 'yourDeck' : options.foeName ?? keepers[keeper].name,
+          deck: order.slice(4),
+          hand: order.slice(0, 4),
+          energy: energyByRound[0],
+          bonusEnergy: 0,
+          // Going second is a small disadvantage. An extra Awakening evens it out.
+          wakes: lesson || stage.wakes === 0 ? 0 : side === firstPriority ? 2 : 3,
+          points: 0,
+          board: Array.from({ length: maxLanes }, () => []),
+        };
+      }),
+    };
+    // A Warden waits on the bridge before the first card is played, tougher than its card.
+    if (boss) {
+      const unit = makeUnit(boss);
+      // Hollowed, its fire burns low: less Power than its card, more Health.
+      const shape = wardenRules[rule] ?? wardenRules.ember;
+      unit.base = Math.min(unit.base, shape.power);
+      unit.life += shape.life;
+      unit.maxLife += shape.life;
+      unit.boss = true;
+      state.sides[1].board[1].push(unit);
+      refresh(state);
+    }
+    return state;
+  }
+
+  // Each Warden bends one rule. Power caps and extra Health keep the fight long but winnable.
+  const wardenRules = {
+    ember: { power: 3, life: 3 },
+    // Grove: the Warden regrows 2 Health at the start of each round.
+    regrow: { power: 2, life: 0 },
+    // Bastion: the lane the Warden guards is worth 2 extra points while it stands.
+    gate: { power: 2, life: 0 },
+    // Lumen: the Warden's side has 1 extra energy every round.
+    noon: { power: 3, life: 0 },
+    // Veil: the first time the Warden falls it was only its shadow. It returns next round at half Health.
+    shadow: { power: 3, life: 0 },
+    // Tide: the Warden gains 1 Power at the start of each round.
+    tide: { power: 3, life: 4 },
+  };
+  const wardenOf = state => state.sides[1].board.flat().find(unit => unit.boss) ?? null;
+
+  function priority(state) {
+    const first = (state.firstPriority + state.round - 1) % 2;
+    return [first, 1 - first];
+  }
+
+  function locate(side, id) {
+    for (const [lane, slots] of side.board.entries()) {
+      const row = slots.findIndex(unit => unit.id === id);
+      if (row !== -1) return { lane, row, unit: slots[row] };
+    }
+    return null;
+  }
+
+  function makeUnit(id) {
+    const card = cards[id];
+    return { id, base: card.power, buff: 0, slow: 0, rod: 0, terrain: 0, edge: 0, aura: 0, life: card.life, maxLife: card.life, awake: false };
+  }
+
+  const abilityOf = unit => cards[unit.id].ability;
+
+  function traitActive(state, lane) {
+    const trait = state.traits?.[lane];
+    return trait && state.round >= trait.round ? trait.id : null;
+  }
+
+  function advantage(id, enemyId) {
+    return factions[cards[id].faction].beats === cards[enemyId].faction;
+  }
+
+  // Lane traits, element advantage and auras are recomputed from the board, never stored as buffs.
+  function refresh(state) {
+    for (const [index, side] of state.sides.entries()) {
+      const enemy = state.sides[1 - index];
+      for (const [lane, units] of side.board.entries()) {
+        const trait = traitActive(state, lane);
+        const sameFaction = units.length === 2 && cards[units[0].id].faction === cards[units[1].id].faction;
+        for (const [row, unit] of units.entries()) {
+          const card = cards[unit.id];
+          unit.terrain = trait === 'highground' && row === 0 ? 1
+            : trait === 'echo' && unit.awake ? 2
+            : trait === 'smallfolk' && card.cost <= 2 ? 1
+            : trait === 'giants' && card.cost >= 4 ? 1
+            : trait === 'kinship' && sameFaction ? 1
+            : trait === 'lonewolf' && units.length === 1 ? 2 : 0;
+          const facing = enemy.board[lane][0];
+          unit.edge = row === 0 && facing && advantage(unit.id, facing.id) ? 1 : 0;
+          unit.aura = units.reduce((total, ally) => total + (ally !== unit && abilityOf(ally)?.id === 'inspire' ? abilityOf(ally).n : 0), 0);
+        }
+      }
+    }
+    return state;
+  }
+
+  function power(unit, opposingLane) {
+    const walls = opposingLane.reduce((total, enemy) => total + Number(abilityOf(enemy)?.id === 'mur'), 0);
+    return Math.max(0, unit.base + unit.buff + (unit.terrain ?? 0) + (unit.edge ?? 0) + (unit.aura ?? 0) - unit.slow - walls);
+  }
+
+  function lanePower(state, sideIndex, lane) {
+    const enemies = state.sides[1 - sideIndex].board[lane];
+    return state.sides[sideIndex].board[lane].reduce((total, unit) => total + power(unit, enemies), 0);
+  }
+
+  function laneValue(state, lane, round = state.round) {
+    const trait = state.traits?.[lane];
+    const gate = state.rule === 'gate' && state.sides[1].board[lane].some(unit => unit.boss) ? 2 : 0;
+    return laneValues[round - 1] + Number(trait?.id === 'crown' && round >= trait.round) + gate;
+  }
+
+  function canPlay(state, sideIndex, id, lane) {
+    const side = state.sides[sideIndex];
+    return state.outcome === null && side.hand.includes(id) && cards[id].cost <= side.energy
+      && Number.isInteger(lane) && lane >= 0 && lane < maxLanes && side.board[lane].length < 2
+      && (!state.openLanes || state.openLanes.includes(lane));
+  }
+
+  function canWake(state, sideIndex, id) {
+    const side = state.sides[sideIndex];
+    const target = locate(side, id);
+    return state.outcome === null && side.wakes > 0 && target !== null && !target.unit.awake && !target.unit.planned;
+  }
+
+  const playsOf = plan => plan?.plays ?? (plan?.play ? [plan.play] : []);
+
+  function place(state, sideIndex, { id, lane }) {
+    const side = state.sides[sideIndex];
+    side.hand.splice(side.hand.indexOf(id), 1);
+    side.energy -= cards[id].cost;
+    const unit = makeUnit(id);
+    side.board[lane].push(unit);
+    return unit;
+  }
+
+  // The board as it will look once this side's planned cards are down. Abilities have not triggered yet.
+  function preview(state, sideIndex, plays) {
+    const draft = structuredClone(state);
+    for (const play of plays) {
+      if (!canPlay(draft, sideIndex, play.id, play.lane)) throw new Error('This card cannot be played here.');
+      place(draft, sideIndex, play).planned = true;
+    }
+    return refresh(draft);
+  }
+
+  function draw(side) {
+    const id = side.deck.shift();
+    if (id) side.hand.push(id);
+    return id;
+  }
+
+  function neighbours(lane) {
+    return [lane - 1, lane + 1].filter(index => index >= 0 && index < maxLanes);
+  }
+
+  function waveDestination(enemyBoard, lane) {
+    return enemyBoard[lane].length ? neighbours(lane).find(index => enemyBoard[index].length === 0) : undefined;
+  }
+
+  function weakestNeighbour(state, sideIndex, lane) {
+    const [allies, enemies] = [state.sides[sideIndex].board, state.sides[1 - sideIndex].board];
+    let best = null;
+    let lowest = Infinity;
+    for (const index of neighbours(lane)) {
+      for (const unit of allies[index]) {
+        const strength = power(unit, enemies[index]);
+        if (strength < lowest) {
+          lowest = strength;
+          best = unit;
+        }
+      }
+    }
+    return best;
+  }
+
+  function heal(unit, amount) {
+    const restored = Math.min(amount, unit.maxLife - unit.life);
+    unit.life += restored;
+    return restored;
+  }
+
+  function playAbility(state, sideIndex, played, events) {
+    const found = locate(state.sides[sideIndex], played);
+    if (!found) return;
+    const { lane, row, unit } = found;
+    const { id: ability, n = 0 } = abilityOf(unit) ?? {};
+    const friend = state.sides[sideIndex];
+    const enemy = state.sides[1 - sideIndex];
+    const event = { type: 'ability', kind: ability, side: sideIndex, id: played, lane };
+    const ally = friend.board[lane].find(other => other !== unit);
+    const front = enemy.board[lane][0];
+    switch (ability) {
+      case 'mur':
+        events.push(event);
+        break;
+      case 'maske': {
+        const target = enemy.board[lane][row];
+        if (!target) break;
+        unit.base = power(target, friend.board[lane]);
+        events.push({ ...event, target: target.id, amount: unit.base });
+        break;
+      }
+      case 'boelge': {
+        const room = waveDestination(enemy.board, lane);
+        if (room === undefined) break;
+        const target = enemy.board[lane].shift();
+        enemy.board[room].push(target);
+        events.push({ ...event, target: target.id, destination: room });
+        break;
+      }
+      case 'stjernekort':
+        if (draw(friend)) events.push(event);
+        break;
+      case 'heling': {
+        if (!ally) break;
+        const amount = heal(ally, 2);
+        if (amount > 0) events.push({ ...event, target: ally.id, amount });
+        break;
+      }
+      case 'slipstream':
+      case 'rally': {
+        if (!ally) break;
+        const amount = ability === 'rally' ? n : 1;
+        ally.buff += amount;
+        events.push({ ...event, target: ally.id, amount });
+        break;
+      }
+      case 'bolster': {
+        if (!ally) break;
+        ally.life += n;
+        ally.maxLife += n;
+        events.push({ ...event, target: ally.id, amount: n });
+        break;
+      }
+      case 'sloer':
+      case 'chill': {
+        if (!front) break;
+        const amount = ability === 'chill' ? n : 2;
+        front.slow += amount;
+        events.push({ ...event, target: front.id, amount });
+        break;
+      }
+      case 'hush': {
+        const targets = enemy.board.map(units => units[0]).filter(Boolean);
+        for (const target of targets) target.slow += n;
+        if (targets.length) events.push({ ...event, amount: n, count: targets.length });
+        break;
+      }
+      case 'thunderhead':
+      case 'charge': {
+        if (!front) break;
+        const amount = ability === 'charge' ? n : 1;
+        unit.buff += amount;
+        events.push({ ...event, target: front.id, amount });
+        break;
+      }
+      case 'ambush':
+        if (front) break;
+        unit.buff += n;
+        events.push({ ...event, amount: n });
+        break;
+      case 'kindle':
+        friend.bonusEnergy = (friend.bonusEnergy ?? 0) + n;
+        events.push({ ...event, amount: n });
+        break;
+      case 'strike':
+      case 'drain': {
+        if (!front) break;
+        const amount = Math.min(n, front.life);
+        front.life -= amount;
+        if (ability === 'drain') heal(unit, amount);
+        events.push({ ...event, target: front.id, amount, fallen: front.life === 0 });
+        break;
+      }
+      case 'storm': {
+        const targets = enemy.board.map(units => units[0]).filter(Boolean);
+        for (const target of targets) target.life = Math.max(0, target.life - n);
+        if (targets.length) events.push({ ...event, amount: n, count: targets.length });
+        break;
+      }
+      case 'emberdust': {
+        const target = weakestNeighbour(state, sideIndex, lane);
+        if (!target) break;
+        const amount = heal(target, 3);
+        if (amount > 0) events.push({ ...event, target: target.id, amount });
+        break;
+      }
+    }
+  }
+
+  function awaken(state, sideIndex, id, events) {
+    const side = state.sides[sideIndex];
+    const { lane, unit } = locate(side, id);
+    side.wakes -= 1;
+    unit.awake = true;
+    unit.buff += awakenBonus;
+    unit.life += awakenBonus;
+    unit.maxLife += awakenBonus;
+    events.push({ type: 'wake', side: sideIndex, id, lane });
+
+    const { id: effect, n = 0 } = abilityOf(unit) ?? {};
+    const event = { type: 'ability', kind: effect, side: sideIndex, id, lane };
+    const others = side.board.flat().filter(ally => ally !== unit);
+    switch (effect) {
+      case 'gnist': {
+        const target = weakestNeighbour(state, sideIndex, lane);
+        if (!target) break;
+        target.buff += 1;
+        events.push({ ...event, target: target.id, amount: 1 });
+        break;
+      }
+      case 'gloedeboelge': {
+        const kin = others.filter(ally => cards[ally.id].faction === cards[id].faction);
+        for (const ally of kin) ally.buff += 1;
+        if (kin.length) events.push({ ...event, amount: kin.length });
+        break;
+      }
+      case 'frostbite': {
+        const target = state.sides[1 - sideIndex].board[lane][0];
+        if (!target) break;
+        target.slow += 2;
+        events.push({ ...event, target: target.id, amount: 2 });
+        break;
+      }
+      case 'echo':
+        unit.buff += n;
+        events.push({ ...event, amount: n });
+        break;
+      case 'tempo':
+        if (draw(side)) events.push(event);
+        break;
+      case 'bloom': {
+        const restored = others.reduce((total, ally) => total + heal(ally, n), 0);
+        if (restored) events.push({ ...event, amount: restored });
+        break;
+      }
+      case 'fortify':
+        for (const ally of [unit, ...others]) {
+          ally.life += n;
+          ally.maxLife += n;
+        }
+        events.push({ ...event, amount: n });
+        break;
+    }
+  }
+
+  function clearFallen(state) {
+    if (state.rule === 'shadow' && !state.shadowSpent && state.sides[1].board.flat().some(unit => unit.boss && unit.life <= 0)) state.shadowSpent = 'due';
+    for (const side of state.sides) side.board = side.board.map(lane => lane.filter(unit => unit.life > 0));
+  }
+
+  function startRound(state) {
+    state.round += 1;
+    const warden = wardenOf(state);
+    if (warden && state.rule === 'regrow') heal(warden, 2);
+    if (warden && state.rule === 'tide') warden.buff += 1;
+    if (state.shadowSpent === 'due') {
+      // The Warden steps back out of the mist into the emptiest lane.
+      state.shadowSpent = true;
+      const lane = [1, 0, 2].find(index => state.sides[1].board[index].length < 2);
+      if (lane !== undefined) {
+        const unit = makeUnit(state.boss);
+        unit.base = Math.min(unit.base, wardenRules.shadow.power);
+        unit.life = Math.ceil(unit.maxLife / 2);
+        unit.boss = true;
+        state.sides[1].board[lane].unshift(unit);
+      }
+    }
+    for (const [index, side] of state.sides.entries()) {
+      side.energy = energyByRound[state.round - 1] + (side.bonusEnergy ?? 0) + Number(index === 1 && state.rule === 'noon');
+      side.bonusEnergy = 0;
+      draw(side);
+      for (const [lane, units] of side.board.entries()) {
+        for (const unit of units) {
+          if (abilityOf(unit)?.id === 'rod' && unit.rod < 2) {
+            unit.rod += 1;
+            unit.buff += 1;
+          }
+          if (traitActive(state, lane) === 'spring') heal(unit, 1);
+        }
+      }
+    }
+    refresh(state);
+  }
+
+  function validate(state, plans) {
+    for (const [side, plan] of plans.entries()) {
+      const plays = playsOf(plan);
+      if (new Set(plays.map(play => play.id)).size !== plays.length) throw new Error('This card cannot be played here.');
+      preview(state, side, plays);
+      if (plan.wake && !canWake(state, side, plan.wake)) throw new Error('This card cannot be awakened this round.');
+    }
+  }
+
+  function resolveRound(state, plans, capture = true) {
+    if (state.outcome !== null) throw new Error('The match is over.');
+    validate(state, plans);
+
+    const next = structuredClone(state);
+    const order = priority(state);
+    const phases = [];
+    const roundEvents = [];
+    const record = (name, events) => {
+      refresh(next);
+      roundEvents.push(...events);
+      if (capture) phases.push({ name, state: structuredClone(next), events });
+    };
+
+    const plays = [];
+    for (const [index, plan] of plans.entries()) {
+      for (const play of playsOf(plan)) {
+        place(next, index, play);
+        plays.push({ type: 'play', side: index, id: play.id, lane: play.lane });
+      }
+    }
+    refresh(next);
+    for (const side of order) {
+      for (const play of playsOf(plans[side])) {
+        playAbility(next, side, play.id, plays);
+        refresh(next);
+      }
+    }
+    clearFallen(next);
+    record('reveal', plays);
+
+    const wakes = [];
+    for (const side of order) {
+      if (plans[side].wake && locate(next.sides[side], plans[side].wake)) awaken(next, side, plans[side].wake, wakes);
+    }
+    record('awaken', wakes);
+
+    const hits = [];
+    for (let lane = 0; lane < maxLanes; lane += 1) {
+      const [friends, enemies] = next.sides.map(side => side.board[lane]);
+      if (!friends.length || !enemies.length) continue;
+      const [a, b] = [friends[0], enemies[0]];
+      const ash = Number(traitActive(next, lane) === 'ashfall');
+      const hurt = (strength, target) => strength > 0
+        ? Math.max(0, strength + ash - (abilityOf(target)?.id === 'bulwark' ? abilityOf(target).n : 0)) : 0;
+      const damage = [hurt(power(b, friends), a), hurt(power(a, enemies), b)];
+      const lifeBefore = [a.life, b.life];
+      a.life = Math.max(0, a.life - damage[0]);
+      b.life = Math.max(0, b.life - damage[1]);
+      hits.push({ type: 'hit', lane, ids: [a.id, b.id], damage, lifeBefore, fallen: [a.life === 0, b.life === 0] });
+    }
+    record('clash', hits);
+
+    const legacies = [];
+    for (const [index, side] of next.sides.entries()) {
+      for (const [lane, units] of side.board.entries()) {
+        for (const unit of units) {
+          if (unit.life > 0 || abilityOf(unit)?.id !== 'lastlight') continue;
+          const heirs = units.filter(ally => ally !== unit && ally.life > 0);
+          for (const ally of heirs) ally.buff += abilityOf(unit).n;
+          if (heirs.length) legacies.push({ type: 'ability', kind: 'lastlight', side: index, id: unit.id, lane, target: heirs[0].id, amount: abilityOf(unit).n });
+        }
+      }
+    }
+    clearFallen(next);
+    refresh(next);
+    const scored = [0, 0];
+    const results = lanes.map((_, lane) => {
+      const totals = [lanePower(next, 0, lane), lanePower(next, 1, lane)];
+      const winner = Math.sign(totals[0] - totals[1]);
+      const value = laneValue(next, lane);
+      if (winner !== 0) scored[winner === 1 ? 0 : 1] += value;
+      return { winner, totals, value };
+    });
+    next.sides.forEach((side, index) => { side.points += scored[index]; });
+    record('score', legacies);
+    next.history.push({ round: state.round, events: roundEvents, scored, lanes: results });
+
+    for (const side of next.sides) {
+      for (const unit of side.board.flat()) unit.slow = 0;
+    }
+    if (state.round === (state.rounds ?? energyByRound.length)) {
+      next.outcome = Math.sign(next.sides[0].points - next.sides[1].points);
+    } else {
+      startRound(next);
+    }
+    return { state: next, phases };
+  }
+
+  // The bot looks only at the board it can see. The other side's uncommitted plan is never an input.
+  function evaluate(state, sideIndex, plan) {
+    const plans = sideIndex === 0 ? [plan, {}] : [{}, plan];
+    const simulated = resolveRound(state, plans, false).state;
+    const mine = simulated.sides[sideIndex];
+    const theirs = simulated.sides[1 - sideIndex];
+    const boardValue = simulated.sides.map((team, index) => team.board.reduce((sum, units, lane) =>
+      sum + lanePower(simulated, index, lane) + units.reduce((life, unit) => life + unit.life * 0.32, 0), 0));
+    const spent = playsOf(plan).reduce((total, play) => total + cards[play.id].cost, 0);
+    return (mine.points - theirs.points) * 2.2 + (boardValue[sideIndex] - boardValue[1 - sideIndex]) * 0.62
+      + spent * 0.18 + (mine.hand.length - theirs.hand.length) * 0.4
+      - (plan.wake && state.round < 6 ? (7 - state.round) * 0.8 : 0);
+  }
+
+  function choosePlan(state, sideIndex) {
+    if (state.gentle && sideIndex === 1 && state.round === 1) return { plays: [], wake: null };
+    // First match: the Keeper plays one card a round and never awakens.
+    const soft = state.gentle && sideIndex === 1;
+    // The first Keeper never plays more than two cards a round.
+    const novice = sideIndex === 1 && state.keeper === 0;
+    const plan = { plays: [], wake: null };
+    let best = evaluate(state, sideIndex, plan);
+    for (;;) {
+      const draft = preview(state, sideIndex, plan.plays);
+      let pick = null;
+      for (const id of draft.sides[sideIndex].hand) {
+        for (let lane = 0; lane < maxLanes; lane += 1) {
+          if (!canPlay(draft, sideIndex, id, lane)) continue;
+          const score = evaluate(state, sideIndex, { plays: [...plan.plays, { id, lane }], wake: null });
+          if (score > best) {
+            best = score;
+            pick = { id, lane };
+          }
+        }
+      }
+      if (!pick) break;
+      plan.plays.push(pick);
+      // A pace of 1.5 means one card in odd rounds and two in even rounds.
+      const pace = sideIndex === 1 && state.pace ? Math.floor(state.pace) + Number(state.pace % 1 > 0 && state.round % 2 === 0) : novice ? 2 : Infinity;
+      if (soft || plan.plays.length >= pace) break;
+    }
+    for (const unit of soft ? [] : state.sides[sideIndex].board.flat()) {
+      if (!canWake(state, sideIndex, unit.id)) continue;
+      const score = evaluate(state, sideIndex, { ...plan, wake: unit.id });
+      if (score > best) {
+        best = score;
+        plan.wake = unit.id;
+      }
+    }
+    return plan;
+  }
+
+  // The lesson Keeper is scripted and sees the player's plan. It only sends a legend that falls this round
+  // without scoring, so its side of the board is always empty afterwards and the lesson cannot be lost.
+  function lessonPlan(state, seen = {}) {
+    const pass = { plays: [], wake: null };
+    if (state.round === 1) return pass;
+    const mine = { plays: playsOf(seen), wake: seen.wake ?? null };
+    let best = null;
+    for (const id of state.sides[1].hand) {
+      for (const lane of state.openLanes ?? lanes.map((_, index) => index)) {
+        if (!canPlay(state, 1, id, lane)) continue;
+        const after = resolveRound(state, [mine, { plays: [{ id, lane }], wake: null }], false).state;
+        const round = after.history.at(-1);
+        if (round.scored[1] || !round.scored[0] || after.sides[1].board.flat().length) continue;
+        const score = cards[id].power * 2 + cards[id].life + (after.sides[0].board[lane].length ? 3 : 0);
+        if (!best || score > best.score) best = { score, play: { id, lane } };
+      }
+    }
+    return best ? { plays: [best.play], wake: null } : pass;
+  }
+
+  Animyth.battle = {
+    createMatch, canPlay, canWake, lanePower, laneValue, power, locate, priority, resolveRound, preview, refresh, advantage, traitActive,
+    chooseBot: (state, seen) => state.lesson ? lessonPlan(state, seen) : choosePlan(state, 1), lessonPlan, choosePlan, waveDestination, awakenBonus, energyByRound, laneValues,
+  };
+})();

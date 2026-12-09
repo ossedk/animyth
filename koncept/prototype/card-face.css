@@ -1,0 +1,159 @@
+/* The one card face (card-face.js). Loaded last, so what a card looks like is decided here and nowhere else.
+   .kc is the card itself: battle hand card, the card flying to the board, and every .game-card.
+   Rarity → frame metal, gem, aura.  Finish → what the surface does.  Edition → the seal on the art. */
+
+/* ── Rarity: the frame is forged from a different metal ─────────────────────────────────────────────── */
+.kc[data-rarity=common]::before { filter: saturate(.16) brightness(.82) contrast(1.05); animation: none; }
+.kc[data-rarity=rare]::before { filter: hue-rotate(172deg) saturate(.95) brightness(1.02); animation: none; }
+.kc[data-rarity=epic]::before { filter: hue-rotate(236deg) saturate(1.15) brightness(1.08) drop-shadow(0 0 .8cqw var(--rarity)); animation: none; }
+.kc[data-rarity=legendary]::before { filter: saturate(1.35) brightness(1.2) drop-shadow(0 0 1.4cqw #ffc65a); animation: legend-frame 3.6s ease-in-out infinite; }
+@keyframes legend-frame { 50% { filter: saturate(1.55) brightness(1.4) drop-shadow(0 0 3.2cqw #ffd98a); } }
+.kc .mini-gem { box-shadow: 0 0 0 1px #0b0906, 0 0 1.6cqw var(--rarity); }
+.kc[data-rarity=common] .mini-gem { box-shadow: 0 0 0 1px #0b0906; opacity: .85; }
+.kc[data-rarity=epic] .mini-gem { width: 7.4%; }
+.kc[data-rarity=legendary] .mini-gem { width: 8.4%; animation: gem-pulse 2.2s ease-in-out infinite; background: linear-gradient(135deg,#fff,#fff0 55%), var(--rarity); }
+@keyframes gem-pulse { 50% { box-shadow: 0 0 0 1px #0b0906, 0 0 4cqw 1cqw var(--rarity); } }
+.kc[data-rarity=legendary] .mini-top-name { color: #ffe9b0; text-shadow: 0 2px 2px #0c0805, 0 0 2.4cqw #ffb84d; }
+.kc[data-rarity=epic] .mini-top-name { text-shadow: 0 2px 2px #0c0805, 0 0 2.4cqw var(--rarity); }
+
+/* ── Finish: one layer over the whole card, under the text ──────────────────────────────────────────── */
+.kc .artwork::after { content: none !important; }
+.kc .artwork img, .kc .artwork .depth-face { filter: contrast(1.05) saturate(1.11); animation: none; }
+.card-finish { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; clip-path: var(--card-cut); }
+.kc[data-finish=foil] .card-finish {
+  opacity: 1; mix-blend-mode: color-dodge;
+  background: linear-gradient(112deg,#0000 36%,#ff5ea830 41%,#ffe96a38 45.5%,#5effc838 50%,#6aa8ff38 54.5%,#c46bff30 59%,#0000 64%),
+    linear-gradient(112deg,#0000 8%,#6aa8ff1f 13%,#ff5ea81f 17%,#0000 22%,#0000 78%,#5effc81f 83%,#ffe96a1f 87%,#0000 92%);
+  background-size: 320% 100%, 320% 100%; animation: foil-run 4.6s ease-in-out infinite alternate;
+}
+@keyframes foil-run { from { background-position: 100% 0, 100% 0; } to { background-position: 0 0, 0 0; } }
+.kc[data-finish=foil] .artwork { box-shadow: inset 0 0 0 .7cqw #d9f3ffb0, inset 0 0 4cqw #8fd8ff55; }
+.kc[data-finish=gold] .card-finish {
+  opacity: 1; mix-blend-mode: soft-light;
+  background: linear-gradient(105deg,#ffcf6a40 0,#ffcf6a40 36%,#fff6cf 48%,#ffd66b 52%,#ffcf6a40 64%,#ffcf6a40 100%);
+  background-size: 300% 100%; animation: gold-sweep 3.4s ease-in-out infinite;
+}
+.kc[data-finish=gold] .card-finish::before { content: ''; position: absolute; inset: 0; clip-path: var(--card-cut); box-shadow: inset 0 0 0 1.1cqw #ffdf8a, inset 0 0 6cqw #ffb23c; mix-blend-mode: normal; opacity: .55; }
+.kc[data-finish=gold] .artwork :is(img,.depth-face) { filter: sepia(.22) saturate(1.45) hue-rotate(-6deg) brightness(1.03) contrast(1.04); }
+.kc[data-finish=gold] .artwork { box-shadow: inset 0 0 0 .9cqw #ffd97a, inset 0 0 5cqw #ffb23c88; }
+.kc[data-finish=gold] :is(.mini-cost,.stat-piece) { color: #ffe08a; text-shadow: 0 1px 2px #0b0806, 0 0 2cqw #ffb23c; }
+.kc[data-finish=premium] .card-finish {
+  opacity: .5; mix-blend-mode: overlay;
+  background: conic-gradient(from var(--spin,0deg) at 50% 42%,#ff7ad9,#ffe66d,#6dffd8,#6d9bff,#d27bff,#ff7ad9);
+  animation: premium-spin 9s linear infinite;
+}
+.kc[data-finish=premium] .card-finish::after {
+  content: ''; position: absolute; inset: 15.8% 5.2% 17.4%;
+  background: radial-gradient(.9cqw .9cqw at 22% 30%,#fff 60%,#0000),radial-gradient(1.2cqw 1.2cqw at 71% 18%,#fff 60%,#0000),radial-gradient(1cqw 1cqw at 60% 55%,#fff 60%,#0000),radial-gradient(1.1cqw 1.1cqw at 34% 72%,#fff 60%,#0000),radial-gradient(.8cqw .8cqw at 84% 64%,#fff 60%,#0000),radial-gradient(.9cqw .9cqw at 12% 84%,#fff 60%,#0000);
+  animation: sparkle 2.4s ease-in-out infinite alternate;
+}
+.kc[data-finish=premium] .artwork { box-shadow: inset 0 0 0 .8cqw #fffc, inset 0 0 5cqw #c9a8ff99; }
+.kc .mini-top, .kc .mini-bottom, .kc .mini-gem { z-index: 3; }
+.kc .card-seal { z-index: 3; }
+
+/* ── Edition: a seal pressed into the lower corner of the art ───────────────────────────────────────── */
+.card-seal {
+  position: absolute; left: 8.2%; bottom: 19.6%; display: inline-flex; align-items: baseline; justify-content: center; pointer-events: none;
+  min-width: 13cqw; height: 13cqw; padding: 0 1.2cqw; border-radius: 99px; box-sizing: border-box; line-height: 13cqw;
+  font: 800 7.4cqw/13cqw var(--title, Georgia, serif); color: #2a1a08;
+  background: radial-gradient(circle at 35% 30%,#ffe9b5,#d6a14c 58%,#8a5a1e); box-shadow: 0 0 0 .5cqw #3a260f, 0 .6cqw 1.4cqw #000a, inset 0 0 0 .4cqw #fff3;
+  rotate: -8deg;
+}
+.card-seal i { font: 700 4.2cqw/1 var(--title, Georgia, serif); font-style: normal; margin-left: .2cqw; translate: 0 -2cqw; }
+.card-seal.founder {
+  left: 7.4%; height: 9.4cqw; line-height: 9.4cqw; padding: 0 2.4cqw; border-radius: 1.6cqw; rotate: -4deg; font-size: 5.6cqw; letter-spacing: .04em; color: #fff3cf;
+  background: linear-gradient(180deg,#3a1d52,#1a0e2b); box-shadow: 0 0 0 .5cqw #ffd27a, 0 0 2.6cqw #ffb23c, 0 .6cqw 1.4cqw #000a;
+}
+.card-seal.founder i { font-size: 3.6cqw; translate: 0; opacity: .8; }
+
+/* ── Around the card: aura and written labels ───────────────────────────────────────────────────────── */
+.grand-card { container-type: inline-size; }
+.grand-card > .game-card { container-type: inline-size; }
+.grand-aura { inset: -7%; filter: blur(7cqw); }
+.grand-card:is([data-rarity=epic],[data-rarity=legendary]) .grand-aura { filter: blur(8cqw); opacity: .75; }
+.grand-card[data-rarity=legendary] .grand-aura { inset: -3%; filter: blur(9cqw); }
+.grand-card[data-rarity=rare] .grand-aura { opacity: .45; background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--rarity) 55%, #0000) 0, #0000 66%); }
+.grand-card[data-finish=gold] .grand-aura { opacity: .85; background: radial-gradient(ellipse at 50% 50%, #ffc24dbb 0, #0000 68%); animation: none; }
+.grand-card[data-finish=premium] .grand-aura { opacity: .9; inset: -3%; background: conic-gradient(from var(--spin,0deg), #ff7ad999, #ffe66d99, #6dffd899, #6d9bff99, #d27bff99, #ff7ad999); animation: premium-spin 9s linear infinite, aura-breathe 4.2s ease-in-out infinite; }
+.grand-finish, .grand-stamp { font-size: clamp(8px, 4.6cqw, 17px); padding: .3em 1em; }
+.grand-stamp { font-size: clamp(7px, 3.9cqw, 14px); }
+.grand-card[data-edition=founder] .grand-stamp { color: #fff3cf; background: linear-gradient(180deg,#3a1d52,#1a0e2b); box-shadow: 0 0 0 1px #ffd27a, 0 0 10px #ffb23c99; }
+.grand-card.has-labels { margin-block: 4% 4%; }
+.grand-card:not([data-depth-host]) .grand-glare { display: none; }
+@media (prefers-reduced-motion: reduce) { .kc::before, .kc .mini-gem, .card-finish, .card-finish::after, .grand-aura { animation: none !important; } }
+
+/* ── Where the card sits ─────────────────────────────────────────────────────────────────────────────── */
+/* Pack reveals and the Guide */
+.collectible { filter: none !important; animation: none !important; container-type: normal; overflow: visible; }
+.collectible > .grand-card { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+.card-caption { position: absolute; left: -10%; right: -10%; top: 108%; display: grid; justify-items: center; gap: .35em; pointer-events: none; font-size: clamp(10px, 1.15vw, 17px); }
+.card-caption .card-kind { font: 700 1em/1 var(--display); letter-spacing: .16em; gap: .5em; }
+.card-caption .card-kind i { width: .7em; }
+.card-caption .card-ability { font: italic .95em/1.1 var(--display); color: #f3dbb7; }
+.collectible .card-badge { top: -3%; right: -6%; font-size: clamp(9px, .95vw, 14px); padding: .35em .8em; z-index: 5; }
+.unbox-peek .grand-aura { display: none; }
+/* Legends grid */
+.atlas-tile { aspect-ratio: 2 / 3; display: grid; place-items: center; }
+.atlas-tile > .grand-card { width: 94%; pointer-events: none; }
+.atlas-tile.atlas-locked { aspect-ratio: 2 / 3; }
+@media (min-width: 761px) {
+  .archive-dialog .archive-grid .atlas-tile { aspect-ratio: auto; }
+  .archive-dialog .archive-grid .atlas-tile > .grand-card { height: 94%; width: auto; aspect-ratio: 2 / 3; }
+}
+.atlas-tile[aria-pressed="true"] > .grand-card > .game-card { filter: drop-shadow(0 0 2px #fff3c4) drop-shadow(0 0 9px #ffd27a) !important; }
+.atlas-tile .tile-deck { right: 2%; top: 1%; z-index: 5; }
+.atlas-tile .tile-copies { right: 4%; bottom: 1%; z-index: 5; padding: .15em .45em; border-radius: 99px; background: #0b0d10e6; box-shadow: 0 0 0 1px #b08448; }
+.atlas-tile .tile-new { z-index: 5; }
+/* Deck builder */
+.deck-add { aspect-ratio: 2 / 3 !important; }
+.deck-add > .grand-card { position: absolute; inset: 0; pointer-events: none; }
+.deck-tile.missing .mini-top-name { visibility: hidden; }
+.deck-tile.picked .deck-add { filter: none; }
+.deck-tile.picked .deck-add > .grand-card > .game-card { filter: drop-shadow(0 0 2px #fff3c4) drop-shadow(0 0 8px var(--faction)) !important; }
+.deck-check { top: 36%; }
+.deck-info { bottom: 2%; right: -3%; }
+.tray-card { aspect-ratio: 2 / 3 !important; border: 0 !important; background: none !important; overflow: visible !important; box-shadow: none !important; border-radius: 0 !important; }
+.tray-card > .grand-card { position: absolute; inset: 0; pointer-events: none; }
+.tray-card.empty { border: 2px dashed #4a4334 !important; border-radius: 8px !important; background: #0b0d1080 !important; }
+/* Guide: the callouts point at the real card */
+.guide-card { padding-bottom: 42%; }
+.guide-card .collectible { width: 100%; }
+.guide-card .card-caption { display: none; }
+.guide-ability { position: absolute; left: 0; right: 0; top: 83.5%; margin: 0; display: grid; gap: .3em; text-align: center; padding: .55em .7em; border-radius: 8px; border-left: 3px solid var(--faction, #f6d08a); background: #0b0d10b8; }
+.guide-ability strong { font: 700 clamp(13px,1.2vw,19px)/1 var(--display); color: #fff1ca; }
+.guide-ability span { font: clamp(10px,.9vw,14px)/1.3 var(--display); color: #e7d5b3; }
+.spot-cost { left: 3%; top: 8.5%; } .spot-element { left: 97%; top: 8.5%; } .spot-power { left: 5%; top: 69.5%; } .spot-health { left: 95%; top: 69.5%; } .spot-rarity { left: 50%; top: 76.5%; } .spot-ability { left: 2%; top: 86%; }
+.guide-finishes { grid-template-columns: repeat(4, minmax(0, clamp(110px, 12vw, 180px))); justify-content: space-evenly; gap: clamp(10px,1.6vw,26px); margin-block: 1.2em 1.4em; }
+.guide-finishes figure { gap: 12px; }
+.guide-editions { grid-template-columns: repeat(2, minmax(0, clamp(110px, 12vw, 180px))); }
+.tray-card { height: clamp(66px, 12.5dvh, 132px); width: auto !important; justify-self: center; }
+@media (max-width: 760px) { .tray-card { height: auto; width: 100% !important; } }
+/* Battle: the card-info panel shows the same card */
+.hero-face { width: min(100%, 236px); margin: 10px auto 12px; }
+.hero-face.is-awake .game-card { filter: drop-shadow(0 0 6px #ffe2a0) drop-shadow(0 0 16px var(--faction)) !important; }
+.hero-face.wake-animation { animation: stone-wake .82s cubic-bezier(.22,.6,.35,1) both; }
+.hero-rule { text-align: left; } .hero-rule small { font: 600 10px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: #a8987c; }
+.hero-rule strong { font-size: 16px; } .hero-rule p { font-size: 13px; }
+.hero-tags { justify-content: center; } .hero-tags .sheet-tag { font-size: 11px; }
+.guide-card .grand-stamp { display: none; }
+.spot-rarity { top: 77%; }
+.tray-card { height: clamp(58px, 9.4dvh, 108px); }
+/* Battle board: the small name plates carry rarity and finish too */
+.battle-live .board-unit .mini-name { font-size: clamp(9px, calc(1.13vw * min(1, 7.5 / var(--len, 6))), 20px); white-space: nowrap; }
+.battle-live .board-unit .mini-card:not([data-rarity=common]) { box-shadow: inset 0 0 0 1.5px var(--rarity), 0 0 9px color-mix(in srgb, var(--rarity) 55%, #0000); }
+.battle-live .board-unit .mini-card:not([data-rarity=common]) .mini-gem {
+  display: block; position: absolute; right: 5px; top: 50%; width: 7px; aspect-ratio: 1; translate: 0 -50%; rotate: 45deg; background: var(--rarity); box-shadow: 0 0 5px var(--rarity);
+}
+.battle-live .board-unit .mini-card[data-rarity=legendary] { animation: plate-legend 2.6s ease-in-out infinite; }
+@keyframes plate-legend { 50% { box-shadow: inset 0 0 0 1.5px #ffe9b0, 0 0 18px #ffc861; } }
+.battle-live .board-unit .mini-card[data-rarity=legendary] .mini-name { color: #ffe9b0; text-shadow: 0 0 8px #ffb84d; }
+.battle-live .board-unit .mini-card[data-finish]:not([data-finish=standard]) { overflow: hidden; }
+.battle-live .board-unit .mini-card[data-finish]:not([data-finish=standard])::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color-dodge; opacity: .8;
+  background: linear-gradient(112deg,#0000 38%,#ff5ea855 44%,#ffe96a66 48%,#5effc866 52%,#6aa8ff55 56%,#0000 62%); background-size: 320% 100%; animation: foil-run 3.8s ease-in-out infinite alternate;
+}
+.battle-live .board-unit .mini-card[data-finish=gold]::before { background-image: linear-gradient(112deg,#0000 38%,#ffd66b88 47%,#fff6cfaa 50%,#ffd66b88 53%,#0000 62%); }
+.battle-live .board-unit .mini-card[data-finish=gold] .mini-name { color: #ffe08a; }
+.battle-live .board-unit .mini-card[data-finish=premium]::before { background-image: linear-gradient(112deg,#0000 30%,#ff7ad966 40%,#ffe66d77 46%,#6dffd877 52%,#6d9bff66 58%,#d27bff66 64%,#0000 72%); }
+@media (prefers-reduced-motion: reduce) { .battle-live .board-unit .mini-card, .battle-live .board-unit .mini-card::before { animation: none !important; } }
+.tray-card { height: clamp(64px, 11dvh, 124px); }

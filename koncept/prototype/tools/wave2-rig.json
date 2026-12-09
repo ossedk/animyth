@@ -1,0 +1,830 @@
+{
+ "pyrrit": [
+  "winged",
+  1.12,
+  {
+   "drop_low": 0.3
+  }
+ ],
+ "sootling": [
+  "biped",
+  1.12,
+  {}
+ ],
+ "flarrow": [
+  "winged",
+  1.12,
+  {
+   "drop_low": 0.6
+  }
+ ],
+ "kindra": [
+  "biped",
+  1.28,
+  {}
+ ],
+ "emberhorn": [
+  "quad",
+  1.28,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "scoriax": [
+  "blob",
+  1.45,
+  {
+   "cut_low": 0.125
+  }
+ ],
+ "tindertusk": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "ashwing": [
+  "winged",
+  1.12,
+  {}
+ ],
+ "forgepup": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "magmole": [
+  "quad",
+  1.28,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "cairnflare": [
+  "biped",
+  1.28,
+  {}
+ ],
+ "vulkit": [
+  "quad",
+  1.45,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "slagmaw": [
+  "biped",
+  1.12,
+  {}
+ ],
+ "pyrelisk": [
+  "blob",
+  1.28,
+  {}
+ ],
+ "furnax": [
+  "biped",
+  1.28,
+  {}
+ ],
+ "coalossus": [
+  "biped",
+  1.45,
+  {}
+ ],
+ "ignarok": [
+  "quad",
+  1.45,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "embermane": [
+  "quad",
+  1.28,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "solfurn": [
+  "winged",
+  1.45,
+  {}
+ ],
+ "calderon": [
+  "biped",
+  1.65,
+  {}
+ ],
+ "dribble": [
+  "blob",
+  1.12,
+  {}
+ ],
+ "murl": [
+  "blob",
+  1.12,
+  {}
+ ],
+ "skimmit": [
+  "winged",
+  1.28,
+  {}
+ ],
+ "brinket": [
+  "biped",
+  1.12,
+  {}
+ ],
+ "lapwyn": [
+  "winged",
+  1.28,
+  {}
+ ],
+ "ondeel": [
+  "blob",
+  1.45,
+  {
+   "drop_low": 0.3,
+   "cut_low": 0.1
+  }
+ ],
+ "coralump": [
+  "biped",
+  1.12,
+  {}
+ ],
+ "swashle": [
+  "blob",
+  1.12,
+  {}
+ ],
+ "mistrel": [
+  "winged",
+  1.12,
+  {}
+ ],
+ "tidewhisk": [
+  "quad",
+  1.28,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "pearlback": [
+  "quad",
+  1.45,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "keluma": [
+  "blob",
+  1.12,
+  {}
+ ],
+ "surgefin": [
+  "blob",
+  1.28,
+  {}
+ ],
+ "nautilux": [
+  "winged",
+  1.28,
+  {}
+ ],
+ "harbrook": [
+  "biped",
+  1.28,
+  {}
+ ],
+ "glacielle": [
+  "blob",
+  1.45,
+  {}
+ ],
+ "marrowave": [
+  "biped",
+  1.45,
+  {}
+ ],
+ "abyssoth": [
+  "blob",
+  1.45,
+  {}
+ ],
+ "thalmora": [
+  "blob",
+  1.65,
+  {}
+ ],
+ "leviarch": [
+  "blob",
+  1.65,
+  {}
+ ],
+ "spriggle": [
+  "blob",
+  1.12,
+  {}
+ ],
+ "mothlet": [
+  "winged",
+  1.12,
+  {
+   "drop_low": 0.3
+  }
+ ],
+ "budlow": [
+  "blob",
+  1.28,
+  {}
+ ],
+ "thornip": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "loamy": [
+  "biped",
+  1.12,
+  {}
+ ],
+ "fernwick": [
+  "biped",
+  1.28,
+  {}
+ ],
+ "burrowl": [
+  "winged",
+  1.28,
+  {}
+ ],
+ "petalynx": [
+  "quad",
+  1.45,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "barkbit": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "hollo": [
+  "blob",
+  1.12,
+  {}
+ ],
+ "mulchin": [
+  "biped",
+  1.12,
+  {}
+ ],
+ "briarback": [
+  "quad",
+  1.28,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "willowisp": [
+  "winged",
+  1.28,
+  {}
+ ],
+ "grumroot": [
+  "blob",
+  1.12,
+  {}
+ ],
+ "mosshorn": [
+  "quad",
+  1.28,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "thicketusk": [
+  "quad",
+  1.28,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "oldbough": [
+  "blob",
+  1.45,
+  {}
+ ],
+ "sylvara": [
+  "biped",
+  1.45,
+  {}
+ ],
+ "heartwood": [
+  "blob",
+  1.65,
+  {}
+ ],
+ "yggrum": [
+  "biped",
+  1.65,
+  {}
+ ],
+ "wispin": [
+  "winged",
+  1.12,
+  {
+   "drop_low": 0.3
+  }
+ ],
+ "noxlet": [
+  "winged",
+  1.12,
+  {
+   "drop_low": 0.3,
+   "cut_low": 0.19
+  }
+ ],
+ "lullamoth": [
+  "winged",
+  1.28,
+  {}
+ ],
+ "duskit": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "shadeling": [
+  "biped",
+  1.12,
+  {}
+ ],
+ "veilet": [
+  "winged",
+  1.12,
+  {}
+ ],
+ "hushwing": [
+  "winged",
+  1.28,
+  {
+   "drop_low": 0.3,
+   "cut_low": 0.125
+  }
+ ],
+ "mirrow": [
+  "biped",
+  1.45,
+  {}
+ ],
+ "gloamer": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "inkmaw": [
+  "blob",
+  1.12,
+  {
+   "drop_low": 0.3
+  }
+ ],
+ "umbrette": [
+  "biped",
+  1.12,
+  {}
+ ],
+ "phantusk": [
+  "quad",
+  1.28,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "somnol": [
+  "quad",
+  1.45,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "creptile": [
+  "blob",
+  1.12,
+  {}
+ ],
+ "eclipsa": [
+  "winged",
+  1.28,
+  {}
+ ],
+ "moonmask": [
+  "biped",
+  1.28,
+  {}
+ ],
+ "revenor": [
+  "blob",
+  1.45,
+  {}
+ ],
+ "noctilus": [
+  "blob",
+  1.45,
+  {}
+ ],
+ "umbralisk": [
+  "blob",
+  1.65,
+  {}
+ ],
+ "nihilune": [
+  "winged",
+  1.65,
+  {}
+ ],
+ "cobbit": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "rivvet": [
+  "biped",
+  1.12,
+  {}
+ ],
+ "tinkit": [
+  "winged",
+  1.28,
+  {}
+ ],
+ "gravlet": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "latchkin": [
+  "biped",
+  1.12,
+  {}
+ ],
+ "bulwink": [
+  "quad",
+  1.28,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "slabbo": [
+  "biped",
+  1.28,
+  {}
+ ],
+ "keystone": [
+  "biped",
+  1.45,
+  {}
+ ],
+ "mortarr": [
+  "biped",
+  1.12,
+  {}
+ ],
+ "gatelin": [
+  "biped",
+  1.28,
+  {}
+ ],
+ "anvilon": [
+  "biped",
+  1.28,
+  {}
+ ],
+ "gearling": [
+  "winged",
+  1.45,
+  {
+   "drop_low": 0.3
+  }
+ ],
+ "turrum": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "cragmaw": [
+  "quad",
+  1.28,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "buttress": [
+  "biped",
+  1.28,
+  {}
+ ],
+ "wardstone": [
+  "blob",
+  1.45,
+  {}
+ ],
+ "colossum": [
+  "biped",
+  1.45,
+  {}
+ ],
+ "rampor": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "bastior": [
+  "biped",
+  1.65,
+  {
+   "drop_low": 0.45
+  }
+ ],
+ "citadrel": [
+  "biped",
+  1.65,
+  {}
+ ],
+ "twinkit": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "lumlet": [
+  "biped",
+  1.12,
+  {}
+ ],
+ "zipzap": [
+  "winged",
+  1.28,
+  {}
+ ],
+ "dawnlet": [
+  "winged",
+  1.12,
+  {}
+ ],
+ "beamish": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ],
+   "drop_low": 0.3,
+   "cut_low": 0.33
+  }
+ ],
+ "prismew": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "voltik": [
+  "quad",
+  1.28,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "solette": [
+  "biped",
+  1.45,
+  {}
+ ],
+ "raylynx": [
+  "quad",
+  1.12,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "glintor": [
+  "biped",
+  1.12,
+  {
+   "drop_low": 0.3,
+   "cut_low": 0.17
+  }
+ ],
+ "stellit": [
+  "winged",
+  1.28,
+  {}
+ ],
+ "auroram": [
+  "quad",
+  1.45,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "lanternaut": [
+  "biped",
+  1.12,
+  {}
+ ],
+ "thundrum": [
+  "quad",
+  1.28,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "corusk": [
+  "blob",
+  1.28,
+  {}
+ ],
+ "heliora": [
+  "winged",
+  1.45,
+  {}
+ ],
+ "zenithar": [
+  "winged",
+  1.45,
+  {}
+ ],
+ "astralon": [
+  "biped",
+  1.65,
+  {}
+ ],
+ "solarch": [
+  "quad",
+  1.65,
+  {
+   "tail": true,
+   "head": [
+    0.45,
+    0.85
+   ]
+  }
+ ],
+ "novaryn": [
+  "winged",
+  1.65,
+  {}
+ ]
+}

@@ -1,0 +1,264 @@
+// The player's own Awakener. Built from choices only (never a photo, never typed text), painted by the image
+// model, and shown as a card of its own: on the player's side of the board, in Legends, on results and in the menu.
+(() => {
+  const KEY = 'animyth.awakener.v1', PAINTER = 'http://127.0.0.1:8766';
+  const A = (globalThis.Animyth ??= {});
+  const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(value) { try { localStorage.setItem(KEY, JSON.stringify(value)); return true; } catch { return false; } } };
+  const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+
+  const realms = ['ember', 'tide', 'grove', 'veil', 'bastion', 'lumen'];
+  const looks = {
+    skin: [['porcelain', '#f6dccb'], ['beige', '#e8bf9d'], ['tan', '#cf9a6b'], ['olive', '#a9774c'], ['brown', '#7b4f32'], ['ebony', '#4a2f22']],
+    hair: [['short', 'Short'], ['curly', 'Curls'], ['long', 'Long'], ['braids', 'Braids'], ['ponytail', 'Ponytail'], ['puffs', 'Puffs'], ['bun', 'Bun'], ['scarf', 'Headscarf']],
+    color: [['black', '#1d1a1c'], ['brown', '#4b2f22'], ['chestnut', '#8a4b2a'], ['blond', '#e8c66a'], ['copper', '#c8552a'], ['silver', '#e6e8ee'], ['blue', '#2f7fd0'], ['rose', '#e882ad']],
+  };
+  const firsts = ['Ember', 'Moon', 'Star', 'River', 'Storm', 'Thorn', 'Sun', 'Frost', 'Sky', 'Stone', 'Dawn', 'Shadow', 'Wild', 'Silver', 'Bright', 'Cloud', 'Iron', 'Spark', 'Tide', 'Leaf', 'Mist', 'Gold', 'Swift', 'Brave'];
+  const seconds = ['walker', 'keeper', 'heart', 'song', 'runner', 'whisper', 'guard', 'seeker', 'rider', 'weaver', 'finder', 'dancer', 'caller', 'watcher', 'wing', 'bloom', 'shield', 'light', 'wanderer', 'dreamer', 'friend', 'tamer', 'sage', 'spark'];
+  const sigils = {
+    star: 'M12 1.5c.9 5.6 3 7.7 8.6 8.6v.8c-5.6.9-7.7 3-8.6 8.6h-.8c-.9-5.6-3-7.7-8.6-8.6v-.8c5.6-.9 7.7-3 8.6-8.6Z',
+    moon: 'M15.5 2.5a9.5 9.5 0 1 0 6 13.2A8 8 0 0 1 15.500 2.5Z',
+    leaf: 'M20.500 3.500C10 3 4 8.500 4 15.500c0 1.400.300 2.700.800 3.800L3 21l1.400.700 1.700-1.800c1.200.700 2.600 1.100 4.100 1.100 7 0 11-6.500 10.300-17.500ZM7.500 17c2-4.500 5-7.500 9-9.500-3 3-5.500 6-7.500 10.500Z',
+    wave: 'M2 9c3-4 6-4 8 0s5 4 7 0c1.300-2.300 3-3 5-2v3c-1.500-.800-2.600-.300-3.500 1.200-3 5-7.500 5-10.200 0C7 9 5.500 9 4 11.300L2 13Zm0 7c3-4 6-4 8 0s5 4 7 0c1.300-2.300 3-3 5-2v3c-1.500-.800-2.600-.300-3.500 1.200-3 5-7.500 5-10.200 0C7 16 5.500 16 4 18.300L2 20Z',
+    flame: 'M12.500 1.500c.800 5-4.500 6.500-5.500 11.500-.800 4.500 2 8.500 5.500 8.500s6.500-2.800 6.500-7c0-3-1.800-4.800-2.800-5.800 0 2.800-1.700 3.800-1.700 3.800.300-4.500-.500-8.200-2-11Z',
+    peak: 'M12 3l4.200 7.200L18.500 7 23 20H1l6.500-11 2.300 3.200Z',
+    eye: 'M12 5.500C6.500 5.500 3 9.500 1.500 12c1.500 2.500 5 6.500 10.500 6.500s9-4 10.500-6.500C21 9.500 17.500 5.500 12 5.500Zm0 10.200a3.700 3.700 0 1 1 0-7.400 3.700 3.700 0 0 1 0 7.400Zm0-2a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400Z',
+    wing: 'M22 3C12 3 5 7.500 2.500 15.500l3.700-1.200L4 20.500l4.800-2.300.700 3.300C16 19.500 21 13 22 3ZM9 15c2.500-4 5.500-6.500 9.500-8.500C15 9.500 12.500 12 10.500 16Z',
+  };
+  const sigilMark = name => `<svg class="awk-sigil-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="${sigils[name] ?? sigils.star}"/></svg>`;
+  const nameOf = awakener => `${firsts[awakener.name?.[0]] ?? firsts[0]}${seconds[awakener.name?.[1]] ?? seconds[0]}`;
+  const keyOf = look => ['skin', 'hair', 'color', 'realm', 'companion'].map(key => look[key]).join('-');
+  const readyPath = look => `assets/awakener/ready/${keyOf(look)}.webp`;
+  let ready = [];
+  const readyLoaded = fetch('assets/awakener/ready.json').then(r => r.json()).then(list => { ready = list; }).catch(() => {});
+
+  // The layers that make the card alive (depth-card.js): ready-made heroes ship theirs, painted ones get theirs from the painter.
+  const layersOf = awakener => awakener.depth && awakener.blink ? { depth: awakener.depth, blink: awakener.blink }
+    : awakener.portrait?.startsWith('assets/awakener/ready/') ? { depth: awakener.portrait.replace('.webp', '-depth.webp'), blink: awakener.portrait.replace('.webp', '-blink.webp') } : null;
+  const choiceOf = awakener => ({ skin: awakener.skin, hair: awakener.hair, color: awakener.color, realm: awakener.realm, companion: awakener.companion, variant: awakener.variant ?? 0 });
+  // Asks the painter for the living layers of a painted portrait and stores them on the saved Awakener when they arrive.
+  const waking = new Set();
+  function wakePortrait(target, after) {
+    if (!target.painted || target.depth || waking.has(target.portrait)) return;
+    const portrait = target.portrait; waking.add(portrait);
+    fetch(`${PAINTER}/living`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(choiceOf(target)) })
+      .then(response => response.ok ? response.json() : null)
+      .then(made => {
+        waking.delete(portrait);
+        if (!made?.depth || !made?.blink) return;
+        if (target.portrait === portrait) Object.assign(target, made);
+        const saved = store.get();
+        if (saved && saved.portrait === portrait && !saved.depth) { if (!store.set({ ...saved, ...made })) store.set(saved); refresh(); }
+        after?.();
+      }).catch(() => waking.delete(portrait));
+  }
+
+  function card(awakener, { tilt = false, small = false } = {}) {
+    const faction = A.factions[awakener.realm] ?? A.factions.ember, name = nameOf(awakener);
+    const colours = `--faction:${faction.color};--rarity:${A.rarities?.legendary?.color ?? '#f3c672'}`;
+    const living = small ? null : layersOf(awakener);
+    return `<div class="grand-card awk-card${small ? ' awk-small' : ''}${living ? ' is-alive' : ''}"${tilt ? ' data-depth-host' : ''} data-rarity="legendary" data-finish="standard" data-edition="first" style="${colours}" role="img" aria-label="${name}, Awakener of ${faction.name}">
+      <span class="grand-aura" aria-hidden="true"></span>
+      <div class="mini-card framed game-card kc" data-rarity="legendary" data-finish="standard" style="${colours}">
+        <span class="artwork"${living ? ` data-depth="awakener" data-depth-map="${living.depth}" data-depth-blink="${living.blink}"` : ''} style="--portrait-anchor:50% 28%;--portrait-zoom:1" aria-hidden="true"><img alt="" src="${awakener.portrait}"></span>
+        <span class="card-finish" aria-hidden="true"></span>
+        <span class="mini-gem" aria-hidden="true"></span>
+        <span class="mini-top" aria-hidden="true"><span class="mini-cost awk-sigil">${sigilMark(awakener.sigil)}</span><span class="mini-top-name" style="--len:${name.length}">${name}</span>${icon(faction.mark)}</span>
+        <span class="mini-bottom" aria-hidden="true"><span class="awk-rank">Awakener <i>of ${faction.name}</i></span></span>
+        <span class="card-seal" aria-hidden="true"><b>1</b><i>st</i></span>
+        <span class="grand-glare" aria-hidden="true"></span>
+      </div>
+    </div>`;
+  }
+
+  // ---- The creator -------------------------------------------------------------------------------------------
+  function create({ companion, first = false, done } = {}) {
+    const pal = A.cards[companion] && ['ombi', 'mossum', 'rillik'].includes(companion) ? companion : (A.intro?.companion?.() && ['ombi', 'mossum', 'rillik'].includes(A.intro.companion()) ? A.intro.companion() : 'ombi');
+    const before = store.get();
+    const draft = before ? { ...before } : { skin: 'tan', hair: 'curly', color: 'chestnut', realm: A.cards[pal].faction, companion: pal, sigil: 'star', name: [Math.floor(Math.random() * firsts.length), Math.floor(Math.random() * seconds.length)], portrait: '' };
+    draft.companion = before?.companion ?? pal;
+    let step = 0, painter = false, painting = false, paints = 0, mode = 'gallery';
+    const root = document.createElement('section');
+    root.className = 'awk'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Create your Awakener'); root.tabIndex = -1;
+    root.innerHTML = `
+      <div class="awk-stage">
+        <div class="awk-preview"><div class="awk-holder"></div><p class="awk-painting" hidden><span></span>The chronicler is painting you…</p></div>
+        <div class="awk-panel">
+          <p class="awk-kicker"></p>
+          <h2></h2>
+          <div class="awk-body"></div>
+          <div class="awk-actions"><button type="button" class="quiet awk-back">Back</button><button type="button" class="awk-next">Next</button></div>
+        </div>
+      </div>
+      ${first ? '' : '<button type="button" class="quiet awk-close" aria-label="Close">Close</button>'}`;
+    document.body.append(root);
+    document.body.classList.add('awk-open');
+    const holder = root.querySelector('.awk-holder'), body = root.querySelector('.awk-body'), next = root.querySelector('.awk-next'), back = root.querySelector('.awk-back');
+    fetch(`${PAINTER}/health`).then(r => { painter = r.ok; if (step === 0) render(); }).catch(() => {});
+
+    const closest = () => {
+      const score = look => (look.realm === draft.realm ? 8 : 0) + (look.skin === draft.skin ? 4 : 0) + (look.companion === draft.companion ? 2 : 0) + (look.hair === draft.hair ? 1 : 0);
+      return [...ready].sort((a, b) => score(b) - score(a))[0];
+    };
+    const preview = () => {
+      root.style.setProperty('--faction', (A.factions[draft.realm] ?? A.factions.ember).color);
+      if (!draft.portrait) { const look = closest(); if (look) draft.portrait = readyPath(look); }
+      holder.innerHTML = draft.portrait ? card(draft, { tilt: true }) : '';
+    };
+    const swatches = (key, label) => `<fieldset class="awk-row"><legend>${label}</legend><div class="awk-swatches">${looks[key].map(([id, colour]) => `<button type="button" data-set="${key}" data-value="${id}" aria-pressed="${draft[key] === id}" aria-label="${id}" style="--swatch:${colour}"></button>`).join('')}</div></fieldset>`;
+    const chips = (key, label, list) => `<fieldset class="awk-row"><legend>${label}</legend><div class="awk-chips">${list.map(([id, text, colour]) => `<button type="button" data-set="${key}" data-value="${id}" aria-pressed="${draft[key] === id}"${colour ? ` style="--chip:${colour}"` : ''}>${text}</button>`).join('')}</div></fieldset>`;
+    const realmChips = () => chips('realm', 'Your realm', realms.map(id => [id, `${icon(A.factions[id].mark)}${A.factions[id].name}`, A.factions[id].color]));
+
+    function render() {
+      const titles = [['Step 1 of 3 · Your look', 'Who are you, Awakener?'], ['Step 2 of 3 · Your name', 'What do they call you?'], ['Step 3 of 3 · Your sigil', 'Choose your mark'], ['Your card', `Welcome, ${nameOf(draft)}`]];
+      root.dataset.step = step;
+      root.querySelector('.awk-kicker').textContent = titles[step][0];
+      root.querySelector('h2').textContent = titles[step][1];
+      back.hidden = step === 0 || step === 3;
+      next.textContent = step === 2 ? 'Make my card' : step === 3 ? (first ? 'Enter Kalyra' : 'Done') : 'Next';
+      preview();
+      next.disabled = painting || !draft.portrait;
+      if (step === 0 && mode === 'gallery') {
+        const list = ready.filter(look => look.realm === draft.realm);
+        body.innerHTML = `${realmChips()}
+          <div class="awk-gallery">${list.map(look => `<button type="button" data-ready="${keyOf(look)}" aria-pressed="${draft.portrait === readyPath(look)}"><img alt="" loading="lazy" src="${readyPath(look)}"></button>`).join('')}
+            <button type="button" class="awk-own" data-own ${painter ? '' : 'disabled'}><span>${sigilMark('star')}</span><strong>Paint my own</strong><em>${painter ? 'Choose every detail' : 'The painter is resting'}</em></button></div>`;
+      } else if (step === 0) {
+        body.innerHTML = `${realmChips()}${swatches('skin', 'Skin')}${chips('hair', 'Hair', looks.hair)}${draft.hair === 'scarf' ? '' : swatches('color', 'Hair colour')}
+          <div class="awk-paint"><button type="button" class="awk-next awk-paint-go" data-paint ${painting || paints >= 4 ? 'disabled' : ''}>${painting ? 'Painting…' : paints ? 'Paint again' : 'Paint my portrait'}</button><button type="button" class="quiet" data-gallery>Ready-made heroes</button></div>
+          <p class="awk-fine" data-status>${paints >= 4 ? 'That was the last painting for now. Pick the one you like.' : 'Painting takes about half a minute.'}</p>`;
+      } else if (step === 1) {
+        body.innerHTML = `<div class="awk-name"><div class="awk-wheel" data-wheel="0">${firsts.map((word, index) => `<button type="button" data-word="0" data-index="${index}" aria-pressed="${draft.name[0] === index}">${word}</button>`).join('')}</div>
+          <div class="awk-wheel" data-wheel="1">${seconds.map((word, index) => `<button type="button" data-word="1" data-index="${index}" aria-pressed="${draft.name[1] === index}">${word}</button>`).join('')}</div></div>
+          <div class="awk-paint"><button type="button" class="quiet" data-shuffle>Surprise me</button></div>`;
+        body.querySelectorAll('[aria-pressed="true"]').forEach(button => button.scrollIntoView({ block: 'center' }));
+      } else if (step === 2) {
+        body.innerHTML = `<div class="awk-sigils">${Object.keys(sigils).map(name => `<button type="button" data-sigil="${name}" aria-pressed="${draft.sigil === name}" aria-label="${name}">${sigilMark(name)}</button>`).join('')}</div>
+          <p class="awk-fine">Your sigil marks your card and your banner.</p>`;
+      } else {
+        body.innerHTML = `<p class="awk-welcome">Awakener of ${A.factions[draft.realm].name}, with ${A.cards[draft.companion].name} at your side.</p>
+          <ul class="awk-facts"><li><b>First Edition</b> card, made ${new Date(draft.born).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</li><li>It stands on your side of every battle</li><li>You can change your look any time</li></ul>`;
+      }
+    }
+
+    async function paint() {
+      if (painting) return;
+      painting = true; paints++;
+      root.classList.add('painting'); root.querySelector('.awk-painting').hidden = false;
+      render();
+      A.funnel?.mark?.('awakener_painted');
+      try {
+        const response = await fetch(`${PAINTER}/paint`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ skin: draft.skin, hair: draft.hair, color: draft.color, realm: draft.realm, companion: draft.companion, variant: paints - 1 }) });
+        if (!response.ok) throw new Error('painter');
+        const blob = await response.blob();
+        draft.portrait = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(blob); });
+        draft.painted = true; draft.variant = paints - 1; delete draft.depth; delete draft.blink;
+        wakePortrait(draft, () => { if (root.isConnected) preview(); });
+        root.classList.add('painted'); setTimeout(() => root.classList.remove('painted'), 1600);
+      } catch {
+        draft.portrait = ''; paints = Math.max(0, paints - 1);
+        setTimeout(() => { const status = root.querySelector('[data-status]'); if (status) status.textContent = 'The painter could not finish. Here is a hero close to yours.'; }, 0);
+      }
+      painting = false;
+      root.classList.remove('painting'); root.querySelector('.awk-painting').hidden = true;
+      render();
+    }
+
+    function finish() {
+      const saved = { ...draft };
+      if (!store.set(saved)) { const look = closest(); if (look) { saved.portrait = readyPath(look); store.set(saved); } }
+      A.funnel?.mark?.('awakener_made');
+      root.classList.add('leaving');
+      document.body.classList.remove('awk-open');
+      setTimeout(() => root.remove(), 600);
+      refresh();
+      done?.(saved);
+    }
+
+    root.addEventListener('click', event => {
+      const target = event.target.closest('button');
+      if (!target || target.disabled) return;
+      if (target.matches('.awk-close')) { root.remove(); document.body.classList.remove('awk-open'); return; }
+      if (target.dataset.set) {
+        draft[target.dataset.set] = target.dataset.value;
+        if (mode === 'gallery' || !draft.painted) { draft.portrait = ''; delete draft.depth; delete draft.blink; }
+        if (mode === 'gallery') draft.painted = false;
+        render(); return;
+      }
+      if (target.dataset.ready) {
+        const look = ready.find(item => keyOf(item) === target.dataset.ready);
+        Object.assign(draft, { skin: look.skin, hair: look.hair, color: look.color, realm: look.realm, portrait: readyPath(look), painted: false, depth: undefined, blink: undefined });
+        render(); return;
+      }
+      if ('own' in target.dataset) { mode = 'own'; render(); return; }
+      if ('gallery' in target.dataset) { mode = 'gallery'; render(); return; }
+      if ('paint' in target.dataset) { paint(); return; }
+      if (target.dataset.word) { draft.name[Number(target.dataset.word)] = Number(target.dataset.index); render(); return; }
+      if ('shuffle' in target.dataset) { draft.name = [Math.floor(Math.random() * firsts.length), Math.floor(Math.random() * seconds.length)]; render(); return; }
+      if (target.dataset.sigil) { draft.sigil = target.dataset.sigil; render(); return; }
+      if (target.matches('.awk-back')) { step = Math.max(0, step - 1); render(); return; }
+      if (target.matches('.awk-next')) {
+        if (step === 2) { draft.born ??= new Date().toISOString(); root.classList.add('reveal'); A.soundscape?.cue?.('pack-rarity-legendary'); }
+        if (step === 3) { finish(); return; }
+        step++; render();
+        root.querySelector('.awk-next:not(.awk-paint-go)').focus({ preventScroll: true });
+      }
+    });
+    readyLoaded.then(() => { render(); root.focus({ preventScroll: true }); });
+  }
+
+  // ---- Where the Awakener shows up ---------------------------------------------------------------------------
+  function showCard() {
+    const awakener = store.get();
+    if (!awakener) { create({}); return; }
+    const dialog = document.createElement('dialog');
+    dialog.className = 'awk-dialog';
+    dialog.innerHTML = `<div class="awk-holder">${card(awakener, { tilt: true })}</div>
+      <p class="awk-welcome">Awakener of ${A.factions[awakener.realm].name}, with ${A.cards[awakener.companion]?.name ?? 'a friend'} at your side.</p>
+      <div class="awk-actions"><button type="button" class="quiet" data-change>Change my look</button><button type="button" class="awk-next" data-close>Close</button></div>`;
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
+      if (event.target.closest('[data-change]')) { dialog.close(); create({}); }
+    });
+    dialog.addEventListener('close', () => dialog.remove());
+  }
+
+  function refresh() {
+    const awakener = store.get();
+    if (awakener) wakePortrait(awakener);
+    const chip = document.getElementById('openAwakener');
+    if (chip) chip.innerHTML = awakener
+      ? `<span class="awk-face"><img alt="" src="${awakener.portrait}"></span><span class="awk-chip-name">${nameOf(awakener)}</span>`
+      : `<span class="awk-face awk-face-empty">${sigilMark('star')}</span><span class="awk-chip-name">Create your Awakener</span>`;
+    const you = document.querySelector('.team-you');
+    if (you && awakener) {
+      const emblem = you.querySelector('.team-emblem'), title = you.querySelector('h2');
+      emblem.classList.add('team-awakener'); emblem.innerHTML = `<img alt="" src="${awakener.portrait}">`;
+      emblem.style.setProperty('--faction', A.factions[awakener.realm].color);
+      title.removeAttribute('data-text'); title.textContent = nameOf(awakener);
+    }
+    legendsTile();
+  }
+  function legendsTile() {
+    const grid = document.getElementById('archiveGrid'), awakener = store.get();
+    if (!grid || !awakener || grid.querySelector('.awk-tile')) return;
+    grid.insertAdjacentHTML('afterbegin', `<button type="button" class="atlas-tile awk-tile" aria-label="${nameOf(awakener)}, your Awakener card">${card(awakener, { small: true })}</button>`);
+  }
+
+  A.awakener = { get: () => store.get(), create, card, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
+  if (globalThis.document) window.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('openAwakener')?.addEventListener('click', showCard);
+    document.addEventListener('click', event => { if (event.target.closest('.awk-tile')) { event.stopPropagation(); showCard(); } }, true);
+    const grid = document.getElementById('archiveGrid');
+    if (grid) new MutationObserver(legendsTile).observe(grid, { childList: true });
+    const result = document.getElementById('resultDialog');
+    if (result) new MutationObserver(() => {
+      const awakener = store.get();
+      if (!result.open || !awakener || result.querySelector('.result-awakener')) return;
+      result.insertAdjacentHTML('afterbegin', `<div class="result-awakener" style="--faction:${A.factions[awakener.realm].color}"><span class="awk-face"><img alt="" src="${awakener.portrait}"></span><strong>${nameOf(awakener)}</strong></div>`);
+    }).observe(result, { attributes: true, attributeFilter: ['open'] });
+    setTimeout(refresh, 0);
+  });
+})();

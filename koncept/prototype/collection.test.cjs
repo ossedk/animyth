@@ -1,0 +1,126 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+require('./cards.js');
+
+const { cards, playable, starterDeck } = Animyth;
+
+function profile() {
+  const saved = new Map();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable:true,
+    value:{ getItem:key => saved.get(key) ?? null, setItem:(key, value) => saved.set(key,value) },
+  });
+  const reload = () => {
+    delete require.cache[require.resolve('./collection.js')];
+    require('./collection.js');
+    return Animyth.collection;
+  };
+  return { saved, reload };
+}
+const seeded = (seed = 5) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+
+test('six starter packs hand a new trainer each of the thirty cards once, rarest last', () => {
+  const { reload } = profile();
+  let collection = reload();
+  assert.ok(collection.needsStarter());
+  assert.equal(collection.deck(), null);
+  const seen = [];
+  for (let pack = 0; pack < 6; pack += 1) {
+    collection = reload();
+    const pulls = collection.openStarter(seeded());
+    assert.equal(pulls.length, 5);
+    assert.ok(pulls.every(pull => pull.isNew));
+    assert.ok(['epic', 'legendary'].includes(cards[pulls.at(-1).id].rarity));
+    assert.notEqual(pulls.at(-1).finish, 'standard');
+    seen.push(...pulls);
+  }
+  assert.deepEqual(seen.map(pull => pull.id).sort(), [...Animyth.starters].sort());
+  assert.equal(seen.slice(0, 5).some(pull => pull.id === 'ombi'), true);
+  const ombi = seen.find(pull => pull.id === 'ombi');
+  assert.deepEqual([ombi.finish, ombi.edition, ombi.serial >= 1 && ombi.serial <= 5000], ['premium', 'founder', true]);
+  assert.equal(seen.filter(pull => pull.finish === 'gold').length, 1);
+  assert.ok(seen.every(pull => pull.edition));
+  assert.equal(collection.openStarter(), null);
+  assert.equal(collection.needsStarter(), false);
+  assert.deepEqual(reload().deck(), starterDeck);
+});
+
+test('the first match and every win earn a pack; other results earn one mark of three', () => {
+  const { reload } = profile();
+  const collection = reload();
+  assert.equal(collection.openPack(), null);
+  assert.equal(collection.recordMatch(-1).packs, 1);
+  assert.equal(collection.recordMatch(-1).marks, 1);
+  assert.equal(collection.recordMatch(0).marks, 2);
+  assert.equal(collection.recordMatch(1).packs, 2);
+  assert.equal(collection.read().marks, 2);
+  assert.equal(collection.recordMatch(-1).packs, 3);
+  assert.equal(collection.read().wins, 1);
+  assert.equal(collection.keeper(), 1);
+});
+
+test('earned packs hold five cards, the best last, and duplicates raise the copy count', () => {
+  const { reload } = profile();
+  const collection = reload();
+  for (let pack = 0; pack < 6; pack += 1) collection.openStarter(seeded());
+  const random = seeded(11);
+  let legendaries = 0;
+  for (let index = 0; index < 40; index += 1) {
+    collection.recordMatch(1);
+    const pulls = collection.openPack(random);
+    assert.equal(pulls.length, 5);
+    // Within a rarity a card not yet owned always comes before a duplicate.
+    assert.ok(pulls.every(pull => pull.isNew ? pull.copies === 1 : pull.copies >= 2), 'pack ' + index);
+    for (const pull of pulls.filter(pull => !pull.isNew)) {
+      const owned = collection.read().cards;
+      assert.ok(playable.filter(id => cards[id].rarity === cards[pull.id].rarity).every(id => owned[id]), 'duplicate before the rarity was complete');
+    }
+    assert.notEqual(cards[pulls.at(-1).id].rarity, 'common');
+    legendaries += pulls.filter(pull => cards[pull.id].rarity === 'legendary').length;
+  }
+  assert.ok(legendaries >= 1, 'the pity counter guarantees a legendary within thirty packs');
+  assert.equal(collection.read().packs, 0);
+});
+
+test('the deck holds twelve owned cards and survives a reload', () => {
+  const { reload } = profile();
+  let collection = reload();
+  for (let pack = 0; pack < 6; pack += 1) collection.openStarter(seeded());
+  assert.equal(collection.toggleDeck('lunessa').deck.length, 12);
+  assert.equal(collection.toggleDeck('kazrith').deck.includes('kazrith'), false);
+  assert.ok(collection.toggleDeck('lunessa').deck.includes('lunessa'));
+  collection = reload();
+  assert.equal(collection.deck().length, 12);
+  assert.ok(collection.deck().includes('lunessa'));
+  // An unfinished deck is saved, and battles fall back to the last complete one.
+  const saved = collection.toggleDeck('ombi');
+  assert.equal(saved.deck.length, 11);
+  assert.equal(collection.deck().length, 12);
+  assert.ok(collection.deck().includes('ombi'));
+});
+
+test('deck slots keep their own cards, bond grows by battles, and packs avoid duplicates', () => {
+  const { reload } = profile();
+  let collection = reload();
+  for (let pack = 0; pack < 6; pack += 1) collection.openStarter(seeded());
+  const first = [...collection.read().deck];
+  collection.chooseSlot(1);
+  assert.equal(collection.read().deck.length, 0);
+  collection.setDeck(first.slice(0, 5));
+  collection.nameSlot('Sparks');
+  collection = reload();
+  assert.deepEqual(collection.read().decks.map(deck => deck.cards.length), [12, 5, 0]);
+  assert.equal(collection.read().decks[1].name, 'Sparks');
+  assert.equal(collection.deck().length, 12);
+  collection.chooseSlot(0);
+  assert.deepEqual(collection.read().deck, first);
+  assert.deepEqual(collection.addBond(['ombi', 'ombi', 'tuffel']), [{ id: 'ombi', level: 1 }, { id: 'tuffel', level: 1 }]);
+  assert.deepEqual(collection.addBond(['ombi']), []);
+  assert.equal(collection.addBond(['ombi'])[0].level, 2);
+  // With one copy of everything, a pack never holds the same card twice.
+  collection.award(3);
+  for (let pack = 0; pack < 3; pack += 1) {
+    const ids = collection.openPack(seeded(pack + 9)).map(pull => pull.id);
+    assert.equal(new Set(ids).size, ids.length);
+  }
+});

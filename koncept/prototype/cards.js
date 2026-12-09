@@ -1,0 +1,248 @@
+(() => {
+  // Generated card art, written by tools/generate-art.mjs into art-ready.js.
+  const ready = globalThis.AnimythArt ?? {};
+  // Each faction beats the next one in this cycle: +1 Power for the front unit in a clash.
+  const cycle = ['ember', 'grove', 'bastion', 'lumen', 'veil', 'tide'];
+  const factions = {
+    ember: { name: 'Ember', mark: 'ember', color: '#f19665' },
+    tide: { name: 'Tide', mark: 'tide', color: '#81cdc5' },
+    grove: { name: 'Grove', mark: 'grove', color: '#b0cd83' },
+    veil: { name: 'Veil', mark: 'veil', color: '#c4a0e3' },
+    bastion: { name: 'Bastion', mark: 'bastion', color: '#b0cbdf' },
+    lumen: { name: 'Lumen', mark: 'lumen', color: '#ebd59b' },
+  };
+  cycle.forEach((id, index) => { factions[id].beats = cycle[(index + 1) % cycle.length]; });
+
+  const rarities = {
+    common: { name: 'Common', color: '#b9b4a8', order: 0 },
+    rare: { name: 'Rare', color: '#6fb4ff', order: 1 },
+    epic: { name: 'Epic', color: '#c48bff', order: 2 },
+    legendary: { name: 'Legendary', color: '#ffc861', order: 3 },
+  };
+  // Cosmetic only. A finish never changes Power or Health.
+  const finishes = {
+    standard: { name: 'Standard', order: 0 },
+    foil: { name: 'Foil', order: 1 },
+    gold: { name: 'Gold', order: 2 },
+    premium: { name: 'Premium', order: 3 },
+  };
+  const editions = {
+    first: { name: 'First Edition' },
+    founder: { name: 'Founder Limited', limit: 5000 },
+  };
+
+  // The sixteen legends with finished art and 3D models keep their hand-tuned numbers.
+  const cards = {
+    ombi: { name: 'Ombi', faction: 'ember', cost: 1, power: 2, life: 2, rarity: 'rare', archetype: 'quad', art: 'duel-ombi-art.webp', signature: true, portrait: { x:.54, y:.45, zoom:1.04 }, ability: { id: 'gnist' } },
+    askefroe: { name: 'Ashfrog', faction: 'ember', cost: 1, power: 1, life: 3, rarity: 'common', archetype: 'quad', art: 'askefroe.webp', portrait: { x:.49, y:.30, zoom:1.04 } },
+    revling: { name: 'Reefling', faction: 'tide', cost: 2, power: 2, life: 3, rarity: 'common', archetype: 'swimmer', art: 'revling.webp', portrait: { x:.72, y:.36, zoom:1.09 } },
+    mossum: { name: 'Mossum', faction: 'grove', cost: 2, power: 3, life: 3, rarity: 'common', archetype: 'biped', art: 'mossum.webp', portrait: { x:.55, y:.32, zoom:1.04 }, ability: { id: 'rod' } },
+    plumm: { name: 'Plumm', faction: 'veil', cost: 2, power: 2, life: 2, rarity: 'rare', archetype: 'floater', art: 'plumm.webp', portrait: { x:.55, y:.31, zoom:1.03 }, ability: { id: 'maske' } },
+    skifer: { name: 'Shaleback', faction: 'bastion', cost: 2, power: 1, life: 5, rarity: 'common', archetype: 'quad', art: 'skifer.webp', portrait: { x:.58, y:.44, zoom:1 } },
+    bulo: { name: 'Bulo', faction: 'tide', cost: 3, power: 2, life: 4, rarity: 'rare', archetype: 'floater', art: 'bulo.webp', portrait: { x:.56, y:.40, zoom:1 }, ability: { id: 'boelge' } },
+    tuffel: { name: 'Lockstone', faction: 'bastion', cost: 3, power: 3, life: 5, rarity: 'epic', archetype: 'biped', art: 'tuffel.webp', signature: true, portrait: { x:.51, y:.38, zoom:1 }, ability: { id: 'mur' } },
+    olumo: { name: 'Olumo', faction: 'lumen', cost: 3, power: 2, life: 4, rarity: 'rare', archetype: 'floater', art: 'olumo.webp', portrait: { x:.56, y:.34, zoom:1.07 }, ability: { id: 'stjernekort' } },
+    agerly: { name: 'Elderleaf', faction: 'grove', cost: 4, power: 3, life: 6, rarity: 'rare', archetype: 'biped', art: 'agerly.webp', portrait: { x:.49, y:.10, zoom:1.25 }, ability: { id: 'heling' } },
+    vexara: { name: 'Vexara', faction: 'veil', cost: 4, power: 4, life: 4, rarity: 'epic', archetype: 'floater', art: 'vexara.webp', portrait: { x:.59, y:.19, zoom:1.12 }, ability: { id: 'sloer' } },
+    kazrith: { name: 'Kazrith', faction: 'ember', cost: 5, power: 5, life: 5, rarity: 'legendary', archetype: 'floater', art: 'kazrith.webp', portrait: { x:.52, y:.04, zoom:1.08 }, ability: { id: 'gloedeboelge' } },
+    rillik: { name: 'Rillik', faction: 'tide', cost: 2, power: 1, life: 3, rarity: 'common', archetype: 'swimmer', art: 'rillik.webp', portrait: { x:.52, y:.20, zoom:1.10 }, ability: { id: 'slipstream' } },
+    brontik: { name: 'Brontik', faction: 'lumen', cost: 3, power: 3, life: 3, rarity: 'common', archetype: 'quad', art: 'brontik.webp', portrait: { x:.50, y:.27, zoom:1.04 }, ability: { id: 'thunderhead' } },
+    glintfin: { name: 'Glintfin', faction: 'tide', cost: 2, power: 2, life: 3, rarity: 'rare', archetype: 'swimmer', art: 'glintfin.webp', portrait: { x:.50, y:.28, zoom:1.04 }, ability: { id: 'frostbite' } },
+    cindervale: { name: 'Cindervale', faction: 'grove', cost: 4, power: 3, life: 5, rarity: 'epic', archetype: 'floater', art: 'cindervale.webp', portrait: { x:.50, y:.25, zoom:1.04 }, ability: { id: 'emberdust' } },
+  };
+  // The first thirty are the starter set: every new player gets exactly these from the six starter packs.
+  for (const card of Object.values(cards)) { card.wave = 1; card.starter = true; }
+
+  // id | Name | cost | rarity | body | ability[:n] | ability name | look
+  // A leading * marks the fourteen designs that belong to the starter set. All 150 are playable.
+  const designs = {
+    ember: `
+*cindrel|Cindrel|1|C|quad|strike:1|Cinder Spit|a tiny ember fox kit with a coal-tipped tail and oversized ears
+pyrrit|Pyrrit|1|C|floater|||a drifting spark moth with paper-ash wings
+sootling|Sootling|2|C|biped|charge:1|Soot Rush|a round soot imp hugging a glowing pebble
+flarrow|Flarrow|2|C|floater|||a swift ember swallow trailing a ribbon of sparks
+*brazik|Brazik|2|C|quad|kindle:1|Stoke|a squat lizard carrying a lit brazier on its back
+kindra|Kindra|2|R|biped|rally:1|Warm Hands|a small round ash-grey salamander with a soot-puff tail, carrying a lantern of living flame in its mouth
+emberhorn|Emberhorn|2|R|quad|ambush:2|Open Ground|a young ram whose curled horns glow like molten glass
+scoriax|Scoriax|2|E|serpent|drain:1|Slag Bite|a slag serpent with cooling black scales and an orange underbelly
+tindertusk|Tindertusk|3|C|quad|||a stocky boar with smouldering bark tusks
+ashwing|Ashwing|3|C|floater|strike:1|Falling Ash|a grey owl shedding warm ash from its wings
+forgepup|Forgepup|3|C|quad|bulwark:1|Anvil Hide|a hound pup in riveted iron plates with a furnace glow in its chest
+magmole|Magmole|3|R|quad|charge:2|Tunnel Burst|a molten mole with obsidian claws
+cairnflare|Cairnflare|3|R|biped|inspire:1|Bonfire|a walking stack of hot stones around a fire heart
+vulkit|Vulkit|3|E|quad|lastlight:2|Last Ember|a fox with a tiny smoking volcano on its back
+slagmaw|Slagmaw|4|C|biped|||a broad-jawed lava toad standing upright
+pyrelisk|Pyrelisk|4|R|serpent|strike:2|Flame Lash|a crested fire lizard with a whip tail
+furnax|Furnax|4|R|biped|rally:2|Bellows|a furnace golem with bellows for lungs
+coalossus|Coalossus|4|E|biped|echo:2|Second Burn|a hulking coal giant veined with embers
+ignarok|Ignarok|4|E|quad|kindle:2|Wildfire|a maned beast whose mane is a rolling wildfire
+embermane|Embermane|5|R|quad|charge:2|Blazing Charge|a proud lion with a mane of slow flame
+solfurn|Solfurn|5|E|floater|strike:3|Sunfall|a phoenix chick grown too bright to look at
+calderon|Calderon|6|L|biped|storm:2|Eruption|a mountain-shouldered titan with a caldera crown`,
+    tide: `
+dribble|Dribble|1|C|swimmer|||a raindrop tadpole with one lantern eye
+*pipple|Pipple|1|C|quad|chill:1|Cold Splash|a tiny otter pup juggling a bead of water
+murl|Murl|1|C|swimmer|bolster:1|Tide Pool|a shy snail living in a tide-pool shell
+skimmit|Skimmit|1|R|floater|ambush:1|Skim|a pond-skater sprite on water-walking legs
+brinket|Brinket|2|C|biped|||a crab squire with a coral shield
+lapwyn|Lapwyn|2|R|floater|tempo|Sea Breeze|a gull-winged ray gliding on spray
+ondeel|Ondeel|2|E|serpent|drain:1|Undertow|a ribbon eel made of flowing current
+coralump|Coralump|3|C|biped|bulwark:1|Reef Skin|a lumpy coral golem with anemone hair
+swashle|Swashle|3|C|swimmer|charge:1|Breaker|a round pufferfish surfing its own wave
+mistrel|Mistrel|3|C|floater|chill:2|Sea Fog|a heron made of mist and sea foam
+tidewhisk|Tidewhisk|3|R|quad|rally:1|Pull of the Tide|a sea cat with long kelp whiskers
+pearlback|Pearlback|3|E|quad|bolster:2|Pearl Shell|a turtle carrying a glowing pearl in its shell
+keluma|Keluma|4|C|rooted|inspire:1|Kelp Song|a swaying kelp spirit with bell-shaped fronds
+surgefin|Surgefin|4|R|swimmer|strike:2|Riptide|a sleek shark pup with fins like breaking waves
+nautilux|Nautilux|4|R|floater|stjernekort|Deep Chart|a nautilus whose shell is a spiral star map
+harbrook|Harbrook|4|R|biped|||a walrus harbour-keeper with a rope beard
+glacielle|Glacielle|4|E|serpent|chill:3|Black Ice|an ice serpent with a clear glass body
+marrowave|Marrowave|5|E|biped|rally:2|High Tide|a towering living wave shaped like a great sea-horse, with foam for a mane and a calm fish-like face
+abyssoth|Abyssoth|5|E|swimmer|drain:2|Deep Pull|an anglerfish with a moon for a lure
+thalmora|Thalmora|5|L|serpent|bloom:2|Healing Rain|a sea dragon whose mane falls as rain
+leviarch|Leviarch|6|L|swimmer|strike:3|Tidal Crash|an ancient whale carrying a drowned bell tower`,
+    grove: `
+spriggle|Spriggle|1|C|rooted|||a two-leaf sprout with stubby root feet
+*nubbin|Nubbin|1|C|quad|bolster:1|Acorn Cap|a mouse wearing an acorn cap far too big for it
+mothlet|Mothlet|1|C|floater|ambush:1|Flutter|a leaf-winged moth with dandelion antennae
+budlow|Budlow|1|R|rooted|rod|Sprout|a closed flower bud that peeks with one eye
+thornip|Thornip|2|C|quad|strike:1|Thorn Flick|a hedgehog with rose thorns for spines
+loamy|Loamy|2|C|biped|||a cheerful clod of earth with mushroom ears
+fernwick|Fernwick|2|R|biped|heling|Green Touch|a fern-haired healer carrying a dew lantern
+burrowl|Burrowl|2|R|floater|tempo|Night Watch|a burrowing owl with bark feathers
+petalynx|Petalynx|2|E|quad|charge:2|Pounce|a lynx with a ruff of pink petals
+barkbit|Barkbit|3|C|quad|bulwark:1|Bark|a beaver armoured in curled birch bark
+hollo|Hollo|3|C|rooted|||a squat hollow tree stump on four stubby root legs, like a wooden tortoise, with fireflies glowing inside its hollow and no arms
+mulchin|Mulchin|3|C|biped|lastlight:1|Compost|a shaggy badger-shaped creature made of a heap of autumn leaves and soil, with seedlings sprouting along its back
+briarback|Briarback|3|R|quad|charge:1|Bramble Rush|a boar wrapped in flowering brambles
+willowisp|Willowisp|3|R|floater|inspire:1|Glowmoss|a floating willow seed carrying a moss light
+*verdantler|Verdantler|3|E|quad|rally:2|Herd Call|a stag whose antlers are budding branches
+grumroot|Grumroot|4|C|rooted|bolster:2|Deep Roots|a grumpy old root with a mossy beard
+mosshorn|Mosshorn|4|R|quad|rod|Overgrow|an ox with a meadow growing on its back
+thicketusk|Thicketusk|4|R|quad|||an elephant calf woven from living hedge
+oldbough|Oldbough|5|E|rooted|inspire:1|Canopy|a wide old tree that shelters smaller creatures
+sylvara|Sylvara|5|E|biped|bloom:2|Spring Tide|a single elegant forest doe spirit, alone, with antlers of budding branches and a flowing mantle of new leaves
+heartwood|Heartwood|5|L|rooted|bloom:3|World Seed|a colossal ancient tree-tortoise carrying a whole living tree on its shell, with a glowing golden seed set in its chest; four legs, reptilian head
+yggrum|Yggrum|6|L|biped|echo:3|Ancient Wake|a forest giant who wears a whole grove on his shoulders`,
+    veil: `
+wispin|Wispin|1|C|floater|||a small lilac wisp with a paper-lantern body
+*murkit|Murkit|1|C|quad|chill:1|Dim|a shadow kitten with two crescent-moon eyes
+noxlet|Noxlet|1|C|floater|ambush:1|Slip Past|a bat pup wrapped in its own dusk-coloured wings
+lullamoth|Lullamoth|1|R|floater|chill:2|Drowse|a moth whose wing dust puts things to sleep
+duskit|Duskit|2|C|quad|||a twilight fox with a tail that fades to smoke
+shadeling|Shadeling|2|C|biped|strike:1|Shadow Pinch|a mischievous shadow that has lost its owner
+veilet|Veilet|2|C|floater|bolster:1|Soft Veil|a jellyfish of drifting silk
+hushwing|Hushwing|2|R|floater|tempo|Whisper|a silent owl with a mask of moonlight
+mirrow|Mirrow|2|E|biped|maske|Reflection|a mirror-faced child spirit in a hooded cloak
+gloamer|Gloamer|3|C|quad|charge:1|Dusk Rush|a long-legged hare the colour of late evening
+inkmaw|Inkmaw|3|C|swimmer|drain:1|Ink Bite|an octopus that paints with its own ink
+umbrette|Umbrette|3|C|biped|||a parasol-shaped creature that walks on its handle
+*nyxie|Nyxie|3|R|floater|rally:1|Moonbeam|a small round fluffy moon-moth creature with a furry body and feathery antennae, perched on a glowing crescent moon like a swing
+phantusk|Phantusk|3|R|quad|ambush:2|Unseen|a ghostly boar that only shows its tusks
+somnol|Somnol|3|E|quad|chill:3|Deep Sleep|a drowsy bear cub trailing a blanket of night sky
+creptile|Creptile|4|C|serpent|strike:2|Night Strike|a gecko that walks on the dark side of things
+eclipsa|Eclipsa|4|R|floater|lastlight:2|Afterglow|a bird with a black sun on its chest
+moonmask|Moonmask|4|R|biped|bulwark:1|Pale Mask|a tall masked guardian with sleeves like curtains
+revenor|Revenor|4|E|serpent|drain:2|Dream Eater|a long dream serpent with star freckles
+noctilus|Noctilus|5|E|swimmer|echo:2|Midnight|a deep-night manta with constellations under its wings
+umbralisk|Umbralisk|5|L|serpent|strike:3|Shadow Fang|a crowned shadow serpent with a second, paler head
+*lunessa|Lunessa|5|L|biped|gloedeboelge|Night Court|a moon queen in a gown of falling dusk
+nihilune|Nihilune|6|L|floater|hush:2|Total Eclipse|a vast dark moon with a single patient eye`,
+    bastion: `
+*pebblo|Pebblo|1|C|biped|||a round pebble with stubby arms and a determined frown
+cobbit|Cobbit|1|C|quad|bulwark:1|Cobble Skin|a cobblestone armadillo
+rivvet|Rivvet|1|C|biped|bolster:1|Tighten|a tiny rivet-headed helper with a wrench
+tinkit|Tinkit|1|R|floater|kindle:1|Wind-up|a wind-up brass beetle with a key on its back
+gravlet|Gravlet|2|C|quad|||a gravel pup that rattles when it runs
+latchkin|Latchkin|2|C|biped|rally:1|Hold the Line|a gatekeeper child with a key ring belt
+bulwink|Bulwink|2|R|quad|bolster:2|Brace|a tortoise with a shell built like a small fort
+slabbo|Slabbo|2|R|biped|charge:1|Shoulder Check|a walking slab of slate with a chalk face
+keystone|Keystone|2|E|biped|inspire:1|Arch|a wedge-shaped stone spirit that holds others up
+*ironhide|Ironhide|3|C|quad|bulwark:1|Plate|a rhino calf in hammered iron plates
+mortarr|Mortarr|3|C|biped|||a brick golem with mortar still wet on its joints
+gatelin|Gatelin|3|R|biped|chill:2|Portcullis|a living gate with lantern eyes
+anvilon|Anvilon|3|R|biped|rally:2|Forge Beat|an anvil-headed smith spirit
+gearling|Gearling|3|E|floater|tempo|Clockwork|a hovering cluster of gears with one curious lens
+turrum|Turrum|4|C|quad|bulwark:1|Tower Shell|a snail carrying a watchtower
+cragmaw|Cragmaw|4|R|quad|strike:2|Rock Bite|a cliff-jawed bulldog of stone
+buttress|Buttress|4|R|biped|bolster:2|Shore Up|a broad stone figure shaped like a flying buttress
+wardstone|Wardstone|4|E|rooted|mur|Standing Stone|a rune-carved menhir with a sleepy face
+colossum|Colossum|4|E|biped|echo:2|Rise|a half-buried colossus pushing up from the ground
+rampor|Rampor|5|C|quad|||a rampart on four legs with banner tusks
+bastior|Bastior|5|L|biped|inspire:2|Banner of Stone|an armoured warden carrying a tower shield as tall as itself
+*aegisaur|Aegisaur|5|L|quad|bulwark:2|Unbroken|a great shield-backed saurian with a keyhole in its crest
+citadrel|Citadrel|6|L|biped|fortify:2|Last Wall|a walking citadel with lit windows for eyes`,
+    lumen: `
+*glimmo|Glimmo|1|C|floater|||a firefly with a round paper-lantern belly
+twinkit|Twinkit|1|C|quad|ambush:1|Twinkle|a star-nosed kitten that leaves glitter prints
+lumlet|Lumlet|1|C|biped|rally:1|Share Light|a candle sprite with a flame hairdo
+zipzap|Zipzap|1|R|floater|strike:1|Static|a spark hummingbird that never holds still
+dawnlet|Dawnlet|2|C|floater|||a sunrise-coloured songbird
+beamish|Beamish|2|C|quad|charge:1|Sunbeam|a puppy made of warm window light
+prismew|Prismew|2|C|quad|bolster:1|Soft Glow|a cat whose fur splits light into rainbows
+*halowl|Halowl|2|R|floater|stjernekort|Far Sight|an owl wearing a floating halo like a monocle
+voltik|Voltik|2|R|quad|strike:1|Jolt|a ferret with lightning-bolt whiskers
+solette|Solette|2|E|biped|kindle:1|Daybreak|a sun child carrying the morning in a jar
+raylynx|Raylynx|3|C|quad|charge:2|Flash|a lynx with ears tipped in sunrays
+glintor|Glintor|3|C|biped|bulwark:1|Mirror Shield|a knight of polished brass and glass
+stellit|Stellit|3|R|floater|tempo|Wish|a falling star with a long ribbon tail
+auroram|Auroram|3|E|quad|inspire:1|Northern Light|a ram whose horns are frozen aurora
+lanternaut|Lanternaut|4|C|biped|rally:2|Guide Light|a diver-helmeted wanderer with a lantern head
+thundrum|Thundrum|4|R|quad|strike:2|Thunderclap|a drum-bellied storm bear
+corusk|Corusk|4|R|serpent|chill:2|Blinding|a glass snake that scatters painful glare
+*prismane|Prismane|4|E|quad|echo:2|Spectrum|a horse with a mane of split light
+heliora|Heliora|4|E|floater|bloom:2|Warm Rain|a sunbird whose tail feathers are sunbeams
+zenithar|Zenithar|5|E|floater|strike:3|High Noon|a great eagle that flies in front of the sun
+astralon|Astralon|5|L|biped|gloedeboelge|Constellation|a star-armoured giant with a night sky inside its chest
+solarch|Solarch|5|L|quad|stjernekort|Morning Crown|a lion crowned with the rising sun
+novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a round body of white-gold starlight with a small beak and wide wings of solar flare`,
+  };
+
+  const rarityCode = { C: 'common', R: 'rare', E: 'epic', L: 'legendary' };
+  // Share of the stat budget that goes to Power.
+  const temper = { ember: .56, tide: .44, grove: .42, veil: .5, bastion: .3, lumen: .46 };
+  for (const [faction, block] of Object.entries(designs)) {
+    for (const line of block.trim().split('\n')) {
+      const [rawId, name, cost, rarity, archetype, abilityCode, abilityName, look] = line.split('|');
+      const id = rawId.replace('*', '');
+      const [abilityId, amount] = abilityCode.split(':');
+      const budget = Number(cost) * 2 + (abilityId ? 2 : 3);
+      const power = Math.max(1, Math.round(budget * temper[faction]));
+      const wave = 1, starter = rawId.startsWith('*');
+      cards[id] = {
+        name, faction, cost: Number(cost), power, life: Math.max(1, budget - power), rarity: rarityCode[rarity], archetype, look, wave, starter,
+        art: ready[id] ?? 'placeholder/' + id + '.svg', portrait: { x:.5, y:ready[id] ? .38 : .42, zoom:1 },
+        ...(abilityId ? { ability: { id: abilityId, name: abilityName, ...(amount ? { n: Number(amount) } : {}) } } : {}),
+      };
+    }
+  }
+
+  const playable = Object.keys(cards).filter(id => cards[id].wave === 1);
+  const starters = playable.filter(id => cards[id].starter);
+  const starterDeck = ['ombi', 'askefroe', 'cindrel', 'pipple', 'skifer', 'mossum', 'rillik', 'halowl', 'tuffel', 'bulo', 'agerly', 'kazrith'];
+
+  // Five Keepers, fought in order. Each deck has one plan.
+  const keepers = [
+    { id: 'ash', name: 'Keeper of Ash', deck: ['askefroe', 'cindrel', 'ombi', 'brazik', 'mossum', 'nubbin', 'revling', 'brontik', 'verdantler', 'agerly', 'cindervale', 'kazrith'] },
+    { id: 'tide', name: 'Warden of the Tide', deck: ['pipple', 'murkit', 'rillik', 'revling', 'glintfin', 'plumm', 'bulo', 'nyxie', 'olumo', 'vexara', 'agerly', 'lunessa'] },
+    { id: 'stone', name: 'Warden of Stone', deck: ['pebblo', 'nubbin', 'skifer', 'mossum', 'rillik', 'ironhide', 'tuffel', 'verdantler', 'agerly', 'cindervale', 'prismane', 'aegisaur'] },
+    { id: 'star', name: 'Keeper of Stars', deck: ['glimmo', 'murkit', 'ombi', 'halowl', 'plumm', 'brontik', 'olumo', 'nyxie', 'prismane', 'vexara', 'lunessa', 'kazrith'] },
+    { id: 'crown', name: 'The Shattered Crown', deck: ['cindrel', 'pipple', 'ombi', 'halowl', 'glintfin', 'mossum', 'tuffel', 'verdantler', 'vexara', 'prismane', 'aegisaur', 'kazrith'] },
+  ];
+
+  const lanes = ['west', 'bridge', 'east'];
+  // One trait per lane, revealed in rounds 1, 2 and 3.
+  const traits = {
+    highground: { name: 'High Ground', text: 'Front units here have +1 Power.' },
+    echo: { name: 'Echo Hall', text: 'Awakened units here have +2 Power.' },
+    smallfolk: { name: 'Narrow Pass', text: 'Units that cost 2 or less have +1 Power here.' },
+    giants: { name: 'Giant Steps', text: 'Units that cost 4 or more have +1 Power here.' },
+    crown: { name: 'Crown Stone', text: 'This lane is worth 1 extra point.' },
+    kinship: { name: 'Kindred Ground', text: 'Two units of the same faction here each have +1 Power.' },
+    ashfall: { name: 'Ashfall', text: 'Units here take 1 extra damage in a clash.' },
+    spring: { name: 'Clear Spring', text: 'Units here heal 1 Health at the start of each round.' },
+    lonewolf: { name: 'Lone Watch', text: 'A unit alone on its side here has +2 Power.' },
+  };
+
+  globalThis.Animyth = { cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
+})();

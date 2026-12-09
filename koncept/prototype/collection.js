@@ -1,0 +1,263 @@
+(() => {
+  const { cards, playable, starters, rarities, finishes, editions, starterDeck, keepers } = Animyth;
+  const storageKey = 'animyth.collection.v3';
+  const marksPerPack = 3;
+  const deckSlots = 3;
+  // Bond levels: battles fought beside a creature. They unlock memories and looks, never strength.
+  const bondSteps = [1, 3, 6, 10];
+  const packSize = 5;
+  const starterPackCount = starters.length / packSize;
+  const rank = id => rarities[cards[id].rarity].order;
+  // Published odds. Packs are only ever earned by playing.
+  const odds = {
+    slot: [['common', .8], ['rare', .2]],
+    chance: [['rare', .73], ['epic', .22], ['legendary', .05]],
+    finish: [['premium', .004], ['gold', .016], ['foil', .08]],
+    epicPity: 10,
+    legendaryPity: 30,
+  };
+
+  // The six starter packs are fixed: together they hold each of the thirty starter cards once.
+  function starterPacks() {
+    const byRank = [...starters].sort((a, b) => rank(b) - rank(a) || starterDeck.includes(b) - starterDeck.includes(a) || cards[a].cost - cards[b].cost);
+    const hits = byRank.slice(0, starterPackCount).reverse();
+    const rest = byRank.slice(starterPackCount);
+    const ombi = rest.indexOf('ombi');
+    // Ombi, the mascot, is always in the very first pack.
+    [rest[ombi], rest[starterPackCount]] = [rest[starterPackCount], rest[ombi]];
+    return hits.map((hit, pack) => {
+      const filler = [0, 1, 2, 3].map(step => rest[pack + step * starterPackCount]).reverse();
+      return [...filler, hit].map(id => ({
+        id,
+        finish: id === 'ombi' ? 'premium' : id === hits.at(-1) ? 'gold' : id === hit || id === 'tuffel' ? 'foil' : 'standard',
+        edition: id === 'ombi' ? 'founder' : 'first',
+      }));
+    });
+  }
+
+  function clean(value) {
+    const owned = {};
+    for (const id of playable) {
+      const entry = value?.cards?.[id];
+      if (!entry || !(entry.copies > 0)) continue;
+      owned[id] = {
+        copies: Math.floor(entry.copies),
+        finish: Object.hasOwn(finishes, entry.finish) ? entry.finish : 'standard',
+        edition: Object.hasOwn(editions, entry.edition) ? entry.edition : null,
+        ...(Number.isSafeInteger(entry.serial) ? { serial: entry.serial } : {}),
+      };
+    }
+    const number = (key, max = Infinity) => Math.max(0, Math.min(max, Number.isSafeInteger(value?.[key]) ? value[key] : 0));
+    const list = cards => Array.isArray(cards) ? [...new Set(cards.filter(id => owned[id]))].slice(0, 12) : [];
+    // Three deck slots. `deck` is always the cards of the chosen slot, so older saves keep working.
+    const slot = Math.min(deckSlots - 1, number('slot'));
+    const decks = Array.from({ length: deckSlots }, (_, index) => {
+      const saved = value?.decks?.[index];
+      return { name: typeof saved?.name === 'string' ? saved.name.slice(0, 18) : '', cards: list(index === slot && !value?.decks ? value?.deck : saved?.cards) };
+    });
+    if (value?.decks && Array.isArray(value.deck)) decks[slot].cards = list(value.deck);
+    const deck = decks[slot].cards;
+    const lastDeck = deck.length === 12 ? deck : list(value?.lastDeck).length === 12 ? list(value.lastDeck) : [];
+    const tally = source => Object.fromEntries(playable.filter(id => Number.isSafeInteger(source?.[id]) && source[id] > 0).map(id => [id, source[id]]));
+    return {
+      cards: owned,
+      starterOpened: number('starterOpened', starterPackCount),
+      deck, decks, slot, lastDeck,
+      // Battles fought beside each creature, and cards pulled but not yet looked at.
+      bond: tally(value?.bond),
+      fresh: Array.isArray(value?.fresh) ? [...new Set(value.fresh.filter(id => owned[id]))] : [],
+      builder: Boolean(value?.builder),
+      swaps: number('swaps'),
+      packs: number('packs'),
+      marks: number('marks', marksPerPack - 1),
+      matches: number('matches'),
+      wins: number('wins'),
+      sinceEpic: number('sinceEpic'),
+      sinceLegendary: number('sinceLegendary'),
+    };
+  }
+
+  const bondLevel = count => bondSteps.filter(step => count >= step).length;
+
+  function createCollection() {
+    let current = clean(null);
+    let persistent = true;
+
+    function read() {
+      if (persistent) {
+        try {
+          const raw = globalThis.localStorage.getItem(storageKey);
+          current = clean(raw ? JSON.parse(raw) : null);
+        } catch {
+          persistent = false;
+        }
+      }
+      return current;
+    }
+
+    function save(value) {
+      current = clean(value);
+      if (persistent) {
+        try {
+          globalThis.localStorage.setItem(storageKey, JSON.stringify(current));
+        } catch {
+          persistent = false;
+        }
+      }
+      return current;
+    }
+
+    // Adds pulled cards and reports, for each, whether it is new and whether its finish improved.
+    function grant(progress, pulls) {
+      const owned = structuredClone(progress.cards);
+      const results = pulls.map(pull => {
+        const before = owned[pull.id];
+        const better = !before || finishes[pull.finish].order > finishes[before.finish].order;
+        owned[pull.id] = {
+          copies: (before?.copies ?? 0) + 1,
+          finish: better ? pull.finish : before.finish,
+          edition: before?.edition ?? pull.edition ?? null,
+          ...(before?.serial ?? pull.serial ? { serial: before?.serial ?? pull.serial } : {}),
+        };
+        return { ...pull, isNew: !before, upgraded: Boolean(before) && better, copies: owned[pull.id].copies };
+      });
+      return { owned, results, fresh: [...new Set([...progress.fresh, ...results.filter(pull => pull.isNew).map(pull => pull.id)])] };
+    }
+
+    function pick(table, roll) {
+      let edge = 0;
+      for (const [value, share] of table) {
+        edge += share;
+        if (roll < edge) return value;
+      }
+      return table.at(-1)[0];
+    }
+
+    return {
+      read,
+      marksPerPack,
+      packSize,
+      odds,
+      starterPackCount,
+      get persistent() { return persistent; },
+      needsStarter: () => read().starterOpened < starterPackCount,
+      starterLeft: () => starterPackCount - read().starterOpened,
+      // Sealed packs the player can open now. The five remaining starter packs are the prize for the first battle.
+      waiting() {
+        const progress = read();
+        return progress.packs + (progress.starterOpened > 0 && progress.matches > 0 ? starterPackCount - progress.starterOpened : 0);
+      },
+      // The deck battles use: the chosen slot when it is complete, otherwise the last complete deck.
+      deck() {
+        const { deck, lastDeck } = read();
+        return deck.length === 12 ? deck : lastDeck.length === 12 ? lastDeck : null;
+      },
+      deckSlots, bondSteps,
+      setDeck(cards) {
+        const progress = read();
+        return save({ ...progress, deck: cards, swaps: progress.swaps + 1 });
+      },
+      chooseSlot(slot) {
+        const progress = read();
+        return save({ ...progress, slot, deck: progress.decks[slot]?.cards ?? [] });
+      },
+      nameSlot(name) {
+        const progress = read();
+        const decks = progress.decks.map((entry, index) => index === progress.slot ? { ...entry, name } : entry);
+        return save({ ...progress, decks });
+      },
+      openBuilder() { return save({ ...read(), builder: true }); },
+      seen(id) {
+        const progress = read();
+        return progress.fresh.includes(id) ? save({ ...progress, fresh: progress.fresh.filter(other => other !== id) }) : progress;
+      },
+      // Every creature that fought gains one bond, win or lose.
+      addBond(ids) {
+        const progress = read(), bond = { ...progress.bond }, before = {};
+        for (const id of new Set(ids)) { if (!progress.cards[id]) continue; before[id] = bondLevel(bond[id] ?? 0); bond[id] = (bond[id] ?? 0) + 1; }
+        save({ ...progress, bond });
+        return Object.keys(before).filter(id => bondLevel(bond[id]) > before[id]).map(id => ({ id, level: bondLevel(bond[id]) }));
+      },
+      bondLevel: id => bondLevel(read().bond[id] ?? 0),
+      bondNext(id) { const have = read().bond[id] ?? 0, next = bondSteps.find(step => step > have); return next ? { have, next, left: next - have } : null; },
+      keeper: () => Math.min(read().wins, keepers.length - 1),
+      openStarter(random = Math.random) {
+        const progress = read();
+        if (progress.starterOpened >= starterPackCount) return null;
+        const pulls = starterPacks()[progress.starterOpened].map(pull =>
+          pull.edition === 'founder' ? { ...pull, serial: 1 + Math.floor(random() * editions.founder.limit) } : pull);
+        const { owned, results, fresh } = grant(progress, pulls);
+        const starterOpened = progress.starterOpened + 1;
+        save({ ...progress, cards: owned, fresh, starterOpened, deck: starterOpened === starterPackCount ? starterDeck : progress.deck });
+        return results;
+      },
+      // Marks from quests. Three marks always make a pack.
+      addMarks(count) {
+        const progress = read(), total = progress.marks + Math.max(0, Math.floor(count));
+        return save({ ...progress, packs: progress.packs + Math.floor(total / marksPerPack), marks: total % marksPerPack });
+      },
+      // `soft` is the daily rest point: a win after today's packs are earned still pays one mark.
+      recordMatch(outcome, soft = false) {
+        const progress = read();
+        if (![1, 0, -1].includes(outcome)) return progress;
+        const total = progress.marks + (progress.matches === 0 || (outcome === 1 && !soft) ? marksPerPack : 1);
+        return save({
+          ...progress,
+          matches: progress.matches + 1,
+          wins: progress.wins + Number(outcome === 1),
+          packs: progress.packs + Math.floor(total / marksPerPack),
+          marks: total % marksPerPack,
+        });
+      },
+      openPack(random = Math.random) {
+        const progress = read();
+        if (!progress.packs) return null;
+        let { sinceEpic, sinceLegendary } = progress;
+        const taken = [];
+        const pulls = Array.from({ length: packSize }, (_, slot) => {
+          let rarity = pick(slot === packSize - 1 ? odds.chance : odds.slot, random());
+          if (slot === packSize - 1) {
+            if (sinceLegendary + 1 >= odds.legendaryPity) rarity = 'legendary';
+            else if (sinceEpic + 1 >= odds.epicPity && rarity === 'rare') rarity = 'epic';
+            sinceLegendary = rarity === 'legendary' ? 0 : sinceLegendary + 1;
+            sinceEpic = rarity === 'rare' ? sinceEpic + 1 : 0;
+          }
+          const all = playable.filter(id => cards[id].rarity === rarity);
+          // Duplicate protection: a card not yet owned comes first, then the one with the fewest copies.
+          const have = id => (progress.cards[id]?.copies ?? 0) + taken.filter(other => other === id).length;
+          const least = Math.min(...all.map(have));
+          const pool = all.filter(id => have(id) === least);
+          const roll = random();
+          let edge = 0;
+          const finish = odds.finish.find(([, share]) => roll < (edge += share))?.[0] ?? 'standard';
+          const id = pool[Math.floor(random() * pool.length)];
+          taken.push(id);
+          return { id, finish, edition: null };
+        }).sort((a, b) => rank(a.id) - rank(b.id) || finishes[a.finish].order - finishes[b.finish].order);
+        const { owned, results, fresh } = grant(progress, pulls);
+        save({ ...progress, cards: owned, fresh, packs: progress.packs - 1, sinceEpic, sinceLegendary });
+        return results;
+      },
+      // A woken Warden's card takes a gold finish, unless it already has a better one.
+      polish(id) {
+        const progress = read(), entry = progress.cards[id];
+        if (!entry || finishes[entry.finish].order >= finishes.gold.order) return progress;
+        return save({ ...progress, cards: { ...progress.cards, [id]: { ...entry, finish: 'gold' } } });
+      },
+      // Packs handed over by the story: a story beat or a woken Warden.
+      award(count) {
+        const progress = read();
+        return save({ ...progress, packs: progress.packs + count });
+      },
+      toggleDeck(id) {
+        const progress = read();
+        if (!progress.cards[id]) return progress;
+        const base = progress.deck;
+        const deck = base.includes(id) ? base.filter(other => other !== id) : base.length < 12 ? [...base, id] : base;
+        return save({ ...progress, deck, swaps: progress.swaps + 1 });
+      },
+    };
+  }
+
+  Animyth.collection = createCollection();
+})();

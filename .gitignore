@@ -1,0 +1,15 @@
+# Secrets and local files never leave this machine.
+.env
+.env.*
+.DS_Store
+.claude/
+node_modules/
+
+# Only the game is published: the prototype and the three.js copy it is built against.
+/reports/
+/research_notes/
+/koncept/*
+!/koncept/prototype/
+!/koncept/showcase/
+/koncept/showcase/*
+!/koncept/showcase/vendor/

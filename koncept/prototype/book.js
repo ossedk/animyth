@@ -1,0 +1,477 @@
+// The Legends book: the album, the deck builder and the card guide share one dialog with three tabs.
+(() => {
+  const { cards, factions, rarities, finishes, editions, playable, collection, deckTools, terms, memories, starterDecks, unbox } = Animyth;
+  const { icon, portraitFrame, cardText, refreshCollection, announce } = Animyth.ui;
+  const $ = id => document.getElementById(id);
+  const realmOrder = Object.keys(factions);
+  const cycle = realmOrder.filter(id => factions[id].beats);
+  const byNumber = realmOrder.flatMap(realm => Object.keys(cards).filter(id => cards[id].faction === realm)
+    .sort((a, b) => (cards[b].wave === 1) - (cards[a].wave === 1) || cards[a].cost - cards[b].cost));
+  const numberOf = id => byNumber.indexOf(id) + 1;
+  const pal = () => Animyth.intro?.companion?.() ?? 'ombi';
+  const points = { common: 1, rare: 2, epic: 3, legendary: 4 };
+
+  // Rarity reads by shape as well as colour: one, two, three or four points.
+  function gem(rarity) {
+    const n = points[rarity], color = rarities[rarity].color;
+    const star = Array.from({ length: n * 2 }, (_, i) => {
+      const angle = Math.PI * i / n - Math.PI / 2, reach = i % 2 ? (n === 1 ? 5 : n === 2 ? 2.6 : 3.4) : 8;
+      return `${(10 + Math.cos(angle) * reach).toFixed(1)},${(10 + Math.sin(angle) * reach).toFixed(1)}`;
+    }).join(' ');
+    const shape = n === 1 ? '<circle cx="10" cy="10" r="5.2"/>' : `<polygon points="${star}"/>`;
+    return `<svg class="gem gem-${rarity}" viewBox="0 0 20 20" style="--gem:${color}" role="img" aria-label="${rarities[rarity].name}">${shape}</svg>`;
+  }
+
+  // The element wheel: each element beats the next one round the ring.
+  function wheel(focus = null) {
+    const spot = index => { const angle = Math.PI * 2 * index / cycle.length - Math.PI / 2; return [50 + Math.cos(angle) * 36, 50 + Math.sin(angle) * 36]; };
+    const arrows = cycle.map((id, index) => {
+      const [x1, y1] = spot(index), [x2, y2] = spot((index + 1) % cycle.length), dx = x2 - x1, dy = y2 - y1, length = Math.hypot(dx, dy);
+      const from = [x1 + dx / length * 11, y1 + dy / length * 11], to = [x2 - dx / length * 12, y2 - dy / length * 12];
+      return `<line class="${focus === id ? 'on' : ''}" x1="${from[0].toFixed(1)}" y1="${from[1].toFixed(1)}" x2="${to[0].toFixed(1)}" y2="${to[1].toFixed(1)}" marker-end="url(#wheelTip${focus === id ? 'On' : ''})"/>`;
+    }).join('');
+    const marks = cycle.map((id, index) => {
+      const [x, y] = spot(index);
+      return `<span class="wheel-mark${focus === id ? ' on' : ''}${focus && factions[focus].beats === id ? ' hit' : ''}" style="left:${x}%;top:${y}%;--faction:${factions[id].color}" title="${factions[id].name} beats ${factions[factions[id].beats].name}">${icon(factions[id].mark)}<small>${factions[id].name}</small></span>`;
+    }).join('');
+    return `<div class="wheel" role="img" aria-label="${cycle.map(id => `${factions[id].name} beats ${factions[factions[id].beats].name}`).join('. ')}">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><defs>
+        <marker id="wheelTip" viewBox="0 0 10 10" refX="7" refY="5" markerUnits="userSpaceOnUse" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9b06a"/></marker>
+        <marker id="wheelTipOn" viewBox="0 0 10 10" refX="7" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#fff3c4"/></marker></defs>${arrows}</svg>
+      ${marks}<span class="wheel-core">beats<br>the next</span></div>`;
+  }
+
+  // Tap any word: known card words open a small explanation.
+  const termKeys = Object.keys(terms).filter(key => /^[A-Z]/.test(key)).sort((a, b) => b.length - a.length);
+  // One pass, longest word first, so a short word is never marked inside a longer one ("On Awakening").
+  const termPattern = new RegExp(`\\b(${termKeys.map(key => key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b(?![^<]*>)`, 'g');
+  const gloss = text => { const seen = new Set(); return (text ?? '').replace(termPattern, key => seen.has(key) ? key : (seen.add(key), `<button type="button" class="term" data-term="${key}">${key}</button>`)); };
+  function explain(key, anchor) {
+    document.querySelector('.term-card')?.remove();
+    const term = terms[key]; if (!term) return;
+    const card = document.createElement('div');
+    card.className = 'term-card'; card.setAttribute('role', 'status');
+    card.innerHTML = `<strong>${icon(term.icon)}${term.name}</strong><p>${term.text}</p><div class="term-steps"><span>${term.example[0]}</span>${icon('arrow')}<span>${term.example[1]}</span></div>`;
+    (anchor.closest('dialog') ?? document.body).append(card);
+    const box = anchor.getBoundingClientRect(), host = (anchor.closest('dialog') ?? document.body).getBoundingClientRect();
+    card.style.left = `${Math.max(8, Math.min(host.width - card.offsetWidth - 8, box.left - host.left + box.width / 2 - card.offsetWidth / 2))}px`;
+    const above = box.top - host.top - card.offsetHeight - 8;
+    card.style.top = `${above > 8 ? above : box.bottom - host.top + 8}px`;
+  }
+  document.addEventListener('click', event => {
+    const term = event.target.closest('[data-term]');
+    if (term) { event.stopPropagation(); explain(term.dataset.term, term); return; }
+    if (!event.target.closest('.term-card')) document.querySelector('.term-card')?.remove();
+  }, true);
+
+  // ---------- Album ----------
+  const album = { realm: 'all', owned: false };
+  function albumIds() {
+    const have = collection.read().cards;
+    const list = album.realm === 'all' ? byNumber.filter(id => cards[id].wave === 1) : byNumber.filter(id => cards[id].faction === album.realm);
+    return album.owned ? list.filter(id => have[id]) : list;
+  }
+  function albumBar() {
+    const have = collection.read().cards, fresh = collection.read().fresh;
+    const chip = (id, label, mark, color) => {
+      const all = id === 'all' ? byNumber : byNumber.filter(card => cards[card].faction === id);
+      const news = fresh.filter(card => id === 'all' || cards[card].faction === id).length;
+      return `<button type="button" class="chip" data-album="${id}" aria-pressed="${album.realm === id}" style="--faction:${color}" title="${label}">${icon(mark)}<span>${label}</span><small>${all.filter(card => have[card]).length}/${all.length}</small>${news ? '<i class="new-dot"></i>' : ''}</button>`;
+    };
+    let sets = '';
+    if (album.realm !== 'all') {
+      const first = byNumber.filter(id => cards[id].faction === album.realm && cards[id].starter), all = byNumber.filter(id => cards[id].faction === album.realm);
+      const got = first.filter(id => have[id]).length, total = all.filter(id => have[id]).length;
+      sets = `<div class="album-sets" style="--faction:${factions[album.realm].color}">
+        <span class="${got === first.length ? 'done' : ''}"><b>First Light</b> ${got}/${first.length}<i><u style="width:${got / first.length * 100}%"></u></i>${got === first.length ? `${icon('check')} Complete` : `${first.length - got} to go`}</span>
+        <span class="${total === all.length ? 'done' : ''}"><b>Whole realm</b> ${total}/${all.length}<i><u style="width:${total / all.length * 100}%"></u></i>${total === all.length ? `${icon('check')} Complete` : `${all.length - total} to go`}</span></div>`;
+    }
+    $('albumBar').innerHTML = `<div class="chips">${chip('all', 'Awake', 'stack', '#f6d08a')}${realmOrder.map(id => chip(id, factions[id].name, factions[id].mark, factions[id].color)).join('')}
+      <button type="button" class="chip toggle" data-album-owned aria-pressed="${album.owned}">${icon('check')}<span>Owned</span></button></div>${sets}`;
+  }
+  // Extra rows in a legend's detail panel: bond, memories, lore.
+  function detail(id) {
+    const progress = collection.read(), level = collection.bondLevel(id), next = collection.bondNext(id), have = progress.bond[id] ?? 0;
+    const lines = memories[id] ?? [];
+    const memory = lines.map((line, index) => index < level
+      ? `<li class="open">${line}</li>` : `<li class="shut">${icon('heart')} Fight ${collection.bondSteps[index] - have} more ${collection.bondSteps[index] - have === 1 ? 'battle' : 'battles'} together</li>`).join('');
+    return `<div class="atlas-bond"><button type="button" class="term" data-term="bond">Bond</button>
+        <span class="bond-pips">${collection.bondSteps.map((_, index) => `<i class="${index < level ? 'on' : ''}"></i>`).join('')}</span>
+        <small>${next ? `${next.have}/${next.next} battles` : 'Deepest bond'}</small></div>
+      ${lines.length ? `<ol class="atlas-memories" aria-label="Memories">${memory}</ol>` : ''}
+      <button type="button" class="quiet atlas-picture" data-picture="${id}">${icon('camera')} Save a picture of ${cards[id].name}</button>`;
+  }
+  // A picture of one legend to show a friend: the art, its name and number. No player name, nothing personal.
+  async function picture(id) {
+    const card = cards[id], faction = factions[card.faction], rarity = rarities[card.rarity];
+    const art = new Image();
+    art.src = `assets/${card.art}`;
+    await art.decode();
+    await document.fonts?.ready;
+    const W = 900, H = 1200, canvas = Object.assign(document.createElement('canvas'), { width: W, height: H }), c = canvas.getContext('2d');
+    const round = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+    const back = c.createLinearGradient(0, 0, 0, H); back.addColorStop(0, '#191b20'); back.addColorStop(1, '#08090b');
+    round(0, 0, W, H, 44); c.fillStyle = back; c.fill();
+    round(14, 14, W - 28, H - 28, 34); c.lineWidth = 6; c.strokeStyle = rarity.color; c.stroke();
+    round(26, 26, W - 52, H - 52, 26); c.lineWidth = 2; c.strokeStyle = '#d7b46a88'; c.stroke();
+    // Art, cover-fitted into the window.
+    const box = { x: 60, y: 150, w: W - 120, h: 760 }, scale = Math.max(box.w / art.naturalWidth, box.h / art.naturalHeight);
+    c.save(); round(box.x, box.y, box.w, box.h, 22); c.clip();
+    c.drawImage(art, box.x + (box.w - art.naturalWidth * scale) / 2, box.y + (box.h - art.naturalHeight * scale) / 2, art.naturalWidth * scale, art.naturalHeight * scale);
+    const shade = c.createLinearGradient(0, box.y + box.h - 220, 0, box.y + box.h); shade.addColorStop(0, '#0000'); shade.addColorStop(1, '#000c');
+    c.fillStyle = shade; c.fillRect(box.x, box.y, box.w, box.h); c.restore();
+    round(box.x, box.y, box.w, box.h, 22); c.lineWidth = 3; c.strokeStyle = faction.color; c.stroke();
+    const title = getComputedStyle(document.documentElement).getPropertyValue('--title').trim() || 'Georgia, serif';
+    c.textAlign = 'center'; c.fillStyle = '#f6e7c1'; c.font = `700 68px ${title}`; c.fillText(card.name, W / 2, 112);
+    c.font = `600 30px ${title}`; c.fillStyle = faction.color; c.fillText(`${faction.name.toUpperCase()}  ·  ${rarity.name.toUpperCase()}`, W / 2, 978);
+    c.fillStyle = '#e9dcbd'; c.font = 'italic 30px Georgia, serif';
+    const line = (memories[id] ?? [])[0] ?? '';
+    const words = line.split(' '); let row = '', y = 1036;
+    for (const word of words) { if (c.measureText(`${row} ${word}`).width > W - 180) { c.fillText(row, W / 2, y); row = word; y += 40; } else row = row ? `${row} ${word}` : word; }
+    if (row) c.fillText(row, W / 2, y);
+    c.font = `700 26px ${title}`; c.fillStyle = '#b9a67f';
+    c.textAlign = 'left'; c.fillText(`№ ${String(numberOf(id)).padStart(3, '0')} / 150`, 64, H - 58);
+    c.textAlign = 'right'; c.fillText('ANIMYTH', W - 64, H - 58);
+    return canvas;
+  }
+  async function savePicture(id) {
+    try {
+      const canvas = await picture(id);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `animyth-${id}.png` });
+      link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+      Animyth.ui.announce?.(`A picture of ${cards[id].name} was saved.`);
+    } catch { Animyth.ui.announce?.('The picture could not be made.'); }
+  }
+  function lockedDetail(id) {
+    const card = cards[id], faction = factions[card.faction];
+    return `<section class="atlas-detail atlas-detail-locked" style="--faction:${faction.color};--rarity:${rarities[card.rarity].color}">
+      <p class="atlas-number">№ ${String(numberOf(id)).padStart(3, '0')}</p>
+      <h3>???</h3>
+      <p class="atlas-faction">${icon(faction.mark)}${faction.name}</p>
+      <p class="atlas-rarity">${gem(card.rarity)}${rarities[card.rarity].name}</p>
+      <p class="atlas-lore">${card.wave === 1 ? 'Still asleep in a card. Win battles to earn packs and wake it.' : 'This legend sleeps deeper. It wakes with a later wave of cards.'}</p>
+    </section>`;
+  }
+
+  // ---------- Deck builder ----------
+  const build = { element: null, cost: null, rarity: null, owned: true, tip: 0 };
+  const foeAhead = () => {
+    const node = Animyth.campaign?.node();
+    if (!node) return null;
+    const boss = Animyth.campaign.paths[node.realm].at(-1).match().boss;
+    return node.kind === 'rival' ? cards[Animyth.campaign.rivalPal()].faction : boss ? cards[boss].faction : node.realm;
+  };
+  function deckTile(id, progress) {
+    const card = cards[id], owned = progress.cards[id], inDeck = progress.deck.includes(id), full = progress.deck.length >= deckTools.SIZE;
+    return `<div class="deck-tile${inDeck ? ' picked' : ''}${owned ? '' : ' missing'}" style="--faction:${factions[card.faction].color}" draggable="${Boolean(owned)}" data-drag="${id}">
+      <button type="button" class="deck-add" data-rarity="${card.rarity}" data-finish="${owned?.finish ?? 'standard'}" data-deck-card="${id}"${!owned || (!inDeck && full) ? ' disabled' : ''} aria-pressed="${inDeck}"
+        aria-label="${card.name}, costs ${card.cost}, ${card.power} Power, ${card.life} Health${inDeck ? ', in your deck' : ''}">
+        ${Animyth.cardFace(id, { finish: owned?.finish ?? 'standard', edition: owned?.edition ?? null, serial: owned?.serial, alive: false, lazy: true })}
+        ${inDeck ? `<span class="deck-check">${icon('check')}</span>` : ''}
+      </button>
+      ${owned ? `<button type="button" class="deck-info" data-deck-info="${id}" aria-label="About ${card.name}">i</button>` : ''}</div>`;
+  }
+  function renderDeck(focus) {
+    const progress = collection.read(), deck = [...progress.deck].sort((a, b) => cards[a].cost - cards[b].cost || playable.indexOf(a) - playable.indexOf(b));
+    const bars = deckTools.curve(deck), mix = deckTools.mix(deck), tall = Math.max(4, ...Object.values(bars));
+    const pool = playable.filter(id => (!build.owned || progress.cards[id]) && (!build.element || cards[id].faction === build.element)
+      && (!build.cost || Math.min(5, cards[id].cost) === build.cost) && (!build.rarity || cards[id].rarity === build.rarity))
+      .sort((a, b) => cards[a].cost - cards[b].cost || realmOrder.indexOf(cards[a].faction) - realmOrder.indexOf(cards[b].faction));
+    const filter = (kind, value, label, body, color = '#f6d08a') =>
+      `<button type="button" class="chip" data-filter="${kind}" data-value="${value}" aria-pressed="${build[kind] === value}" title="${label}" aria-label="${label}" style="--faction:${color}">${body}</button>`;
+    const slotTab = (entry, index) => {
+      const cover = entry.cards[0];
+      return `<button type="button" class="slot-tab" data-slot="${index}" aria-pressed="${index === progress.slot}">
+        ${cover ? `<img alt="" src="assets/${cards[cover].art}">` : `<span class="slot-empty">${icon('plus')}</span>`}
+        <span>${entry.name || `Deck ${index + 1}`}</span><small>${entry.cards.length}/12</small></button>`;
+    };
+    const hints = deckTools.hints(deck, foeAhead());
+    const playing = collection.deck();
+    const note = deck.length === deckTools.SIZE ? `${icon('check')} Ready for battle`
+      : `${deckTools.missing(deck)}${playing ? ' Battles use your last complete deck until then.' : ''}`;
+    // Redrawing must not move the player: remember where every scrolling part was and put it back.
+    const view = $('deckView'), kept = [];
+    for (const selector of ['.deck-grid', '.deck-side', '.deck-tray']) { const part = view.querySelector(selector); if (part) kept.push([selector, part.scrollTop, part.scrollLeft]); }
+    const outer = []; for (let node = view; node; node = node.parentElement) if (node.scrollTop || node.scrollLeft) outer.push([node, node.scrollTop, node.scrollLeft]);
+    const page = [scrollX, scrollY];
+    queueMicrotask(() => {
+      for (const [selector, top, left] of kept) { const part = view.querySelector(selector); if (part) { part.scrollTop = top; part.scrollLeft = left; } }
+      for (const [node, top, left] of outer) { node.scrollTop = top; node.scrollLeft = left; }
+      if (scrollY !== page[1]) scrollTo(page[0], page[1]);
+    });
+    $('deckView').innerHTML = `
+      <section class="deck-pool" aria-label="Your legends">
+        <div class="deck-filters">
+          <div class="chips">${realmOrder.map(id => filter('element', id, factions[id].name, icon(factions[id].mark), factions[id].color)).join('')}</div>
+          <div class="chips">${[1, 2, 3, 4, 5].map(cost => filter('cost', cost, `Costs ${cost}${cost === 5 ? ' or more' : ''}`, `${icon('bolt')}<b>${cost}${cost === 5 ? '+' : ''}</b>`)).join('')}</div>
+          <div class="chips">${Object.keys(rarities).map(id => filter('rarity', id, rarities[id].name, gem(id), rarities[id].color)).join('')}
+            <button type="button" class="chip toggle" data-filter="owned" data-value="true" aria-pressed="${build.owned}">${icon('check')}<span>Owned</span></button></div>
+        </div>
+        <div class="deck-grid" id="deckGrid">${pool.map(id => deckTile(id, progress)).join('') || '<p class="deck-none">No legends match. Clear a filter.</p>'}</div>
+      </section>
+      <aside class="deck-side" aria-label="Deck overview">
+        <div class="slot-tabs">${progress.decks.map(slotTab).join('')}</div>
+        <label class="deck-title"><span class="sr-only">Deck name</span><input id="deckName" maxlength="18" placeholder="Deck ${progress.slot + 1}" value="${(progress.decks[progress.slot].name ?? '').replace(/"/g, '&quot;')}"></label>
+        <p class="deck-count ${deck.length === deckTools.SIZE ? 'full' : ''}"><b>${deck.length}</b> of ${deckTools.SIZE}</p>
+        <div class="deck-curve" role="img" aria-label="Cost curve: ${Object.entries(bars).map(([cost, count]) => `${count} at cost ${cost}`).join(', ')}">
+          ${Object.entries(bars).map(([cost, count]) => `<span><i style="--h:${count / tall}" data-count="${count}"></i><b>${cost}${cost === '5' ? '+' : ''}</b></span>`).join('')}
+          <small>${icon('bolt')} cost</small></div>
+        <div class="deck-mix">${realmOrder.map(id => `<span class="${mix[id] ? 'on' : ''}" style="--faction:${factions[id].color}" title="${factions[id].name}: ${mix[id] ?? 0}">${icon(factions[id].mark)}${mix[id] ?? ''}</span>`).join('')}</div>
+        <div class="deck-ani"><img alt="" src="assets/voices/ani.webp"><p><strong>Ani</strong>${hints.join(' ')}</p></div>
+        <p class="deck-note ${deck.length === deckTools.SIZE ? 'ok' : ''}" role="status">${note}</p>
+        <div class="deck-actions">
+          <button type="button" class="primary kalyra-primary" data-deck="finish"${deck.length === deckTools.SIZE ? ' disabled' : ''}>Finish my deck</button>
+          <button type="button" class="quiet" data-deck="clear"${deck.length ? '' : ' disabled'}>Empty</button>
+          <button type="button" class="quiet" data-deck="borrow">Borrow a deck</button>
+          <button type="button" class="quiet" data-deck="share"${deck.length ? '' : ' disabled'}>Share</button>
+          <button type="button" class="quiet" data-deck="paste">Use a code</button>
+        </div>
+        <div class="deck-extra" id="deckExtra" hidden></div>
+      </aside>
+      <section class="deck-tray" id="deckTray" aria-label="Your deck, ${deck.length} of 12">
+        ${Array.from({ length: deckTools.SIZE }, (_, index) => {
+          const id = deck[index];
+          const mine = progress.cards[id] ?? {};
+          return id ? `<button type="button" class="tray-card" data-deck-card="${id}" style="--faction:${factions[cards[id].faction].color}" aria-label="Remove ${cards[id].name} from the deck" title="${cards[id].name} · tap to remove">
+            ${Animyth.cardFace(id, { finish: mine.finish ?? 'standard', edition: mine.edition ?? null, serial: mine.serial, alive: false })}</button>`
+            : `<span class="tray-card empty" aria-hidden="true">${index + 1}</span>`;
+        }).join('')}
+      </section>`;
+    if (focus) $('deckView').querySelector(focus)?.focus({ preventScroll: true });
+    guideSwap();
+  }
+  function setDeck(list, message) {
+    collection.setDeck(list);
+    refreshCollection();
+    renderDeck();
+    if (message) announce(message);
+  }
+  function extra(html) { const box = $('deckExtra'); box.hidden = !html; box.innerHTML = html ?? ''; }
+  function deckClick(event) {
+    const progress = collection.read();
+    const card = event.target.closest('[data-deck-card]');
+    if (card) {
+      const id = card.dataset.deckCard, was = progress.deck.includes(id);
+      collection.toggleDeck(id);
+      Animyth.soundscape?.placement?.(was ? 'lift' : 'land');
+      refreshCollection();
+      renderDeck(`.deck-add[data-deck-card="${id}"]`);
+      announce(`${cards[id].name} ${was ? 'removed from' : 'added to'} the deck. ${collection.read().deck.length} of 12.`);
+      if (swapGuide && !was) { swapGuide = false; collection.read(); Animyth.ui.say?.('ani', 'That is all there is to it. The deck is yours now.'); guideSwap(); }
+      return;
+    }
+    const info = event.target.closest('[data-deck-info]');
+    if (info) { Animyth.ui.inspectLegend(info.dataset.deckInfo); return; }
+    const filter = event.target.closest('[data-filter]');
+    if (filter) {
+      const kind = filter.dataset.filter, raw = filter.dataset.value, value = kind === 'cost' ? Number(raw) : kind === 'owned' ? true : raw;
+      build[kind] = kind === 'owned' ? !build.owned : build[kind] === value ? null : value;
+      renderDeck(`[data-filter="${kind}"][data-value="${raw}"]`);
+      return;
+    }
+    const slot = event.target.closest('[data-slot]');
+    if (slot) { collection.chooseSlot(Number(slot.dataset.slot)); refreshCollection(); renderDeck(`[data-slot="${slot.dataset.slot}"]`); return; }
+    const borrow = event.target.closest('[data-borrow]');
+    if (borrow) {
+      const starter = starterDecks.find(item => item.id === borrow.dataset.borrow), have = starter.cards.filter(id => progress.cards[id]);
+      setDeck(deckTools.finish(have, Object.keys(progress.cards), [cards[starter.pal].faction]), `${starter.name} is now in this deck slot.`);
+      return;
+    }
+    const action = event.target.closest('[data-deck]')?.dataset.deck;
+    if (action === 'finish') setDeck(deckTools.finish(progress.deck, Object.keys(progress.cards), [cards[pal()].faction]), 'Ani filled the empty slots. Your own picks stayed.');
+    if (action === 'clear') setDeck([], 'The deck is empty. Battles use your last complete deck.');
+    if (action === 'borrow') extra(`<p class="extra-title">Three decks to borrow. Each one has a simple plan.</p>${starterDecks.map(starter => {
+      const have = starter.cards.filter(id => progress.cards[id]).length;
+      return `<button type="button" class="borrow" data-borrow="${starter.id}"><img alt="" src="assets/${cards[starter.pal].art}"><span><strong>${starter.name}</strong>${starter.idea}<small>${have === 12 ? 'You have every card' : `You have ${have} of 12. The rest is filled from your legends.`}</small></span></button>`;
+    }).join('')}`);
+    if (action === 'share') {
+      const code = deckTools.encode(progress.deck), link = `${location.origin}${location.pathname}?deck=${code}`;
+      extra(`<p class="extra-title">Share this deck. Anyone can paste the code under "Use a code".</p>
+        <output class="share-code">${code}</output>
+        <div class="deck-actions"><button type="button" class="quiet" data-copy="${code}">Copy code</button><button type="button" class="quiet" data-copy="${link}">Copy link</button></div>`);
+    }
+    if (action === 'paste') {
+      extra(`<p class="extra-title">Paste a deck code or link.</p><input id="deckCode" class="share-input" placeholder="AM1-…" autocomplete="off" spellcheck="false">
+        <div class="deck-actions"><button type="button" class="primary kalyra-primary" data-deck="import">Use this deck</button></div><p class="extra-note" id="deckCodeNote" role="status"></p>`);
+      $('deckCode').focus();
+    }
+    if (action === 'import') importCode($('deckCode').value);
+    const copy = event.target.closest('[data-copy]');
+    if (copy) navigator.clipboard?.writeText(copy.dataset.copy).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select and copy it by hand'; });
+  }
+  // A shared deck is never blocked: cards the player lacks are named and the gaps are left to fill.
+  function importCode(text) {
+    const list = deckTools.decode(text), note = $('deckCodeNote');
+    if (!list) { if (note) note.textContent = 'That is not a deck code. It should start with AM1-.'; return false; }
+    const have = collection.read().cards, mine = list.filter(id => have[id]), lacking = list.filter(id => !have[id]);
+    setDeck(mine, `Deck loaded with ${mine.length} cards.`);
+    extra(lacking.length ? `<p class="extra-title">Loaded ${mine.length} cards. You do not have these yet:</p>
+      <div class="lacking">${lacking.map(id => `<span style="--faction:${factions[cards[id].faction].color}"><img alt="" src="assets/${cards[id].art}">${cards[id].name}</span>`).join('')}</div>
+      <p class="extra-note">Fill the gaps yourself, or tap Finish my deck.</p>` : `<p class="extra-title">${icon('check')} Deck loaded. You have every card.</p>`);
+    return true;
+  }
+  // The first visit to the builder is one guided swap, so it arrives as a reward and not as homework.
+  let swapGuide = false;
+  function guideSwap() {
+    $('deckView').toggleAttribute('data-guide', swapGuide);
+    let tip = $('deckView').querySelector('.deck-guide');
+    if (!swapGuide) { tip?.remove(); return; }
+    const progress = collection.read(), full = progress.deck.length === deckTools.SIZE;
+    if (!tip) { tip = document.createElement('p'); tip.className = 'deck-guide'; tip.setAttribute('role', 'status'); $('deckView').append(tip); }
+    tip.innerHTML = `<img alt="" src="assets/voices/ani.webp"><span><strong>Your first swap</strong>${full
+      ? 'Tap a legend in the row below to take it out of your deck.' : 'Now tap any legend above to put it in.'}</span><button type="button" class="quiet" data-guide-skip>Skip</button>`;
+  }
+
+  // ---------- Card guide ----------
+  const guide = { step: 0, timer: 0 };
+  const callouts = [
+    ['cost', 'How much energy it costs to play'], ['power', 'How hard it hits'], ['health', 'How much damage it can take'],
+    ['element', 'Its element'], ['ability', 'What makes it special'], ['rarity', 'How rare it is'],
+  ];
+  function renderGuide() {
+    const progress = collection.read(), id = progress.cards[pal()] ? pal() : Object.keys(progress.cards)[0] ?? 'ombi', owned = progress.cards[id] ?? {};
+    const card = cards[id], about = cardText(id), odds = collection.odds, percent = share => `${Math.round(share * 1000) / 10}%`;
+    const show = Object.keys(progress.cards).find(other => cards[other].rarity === 'epic') ?? id;
+    $('guideView').innerHTML = `
+      <nav class="guide-nav" aria-label="Guide sections">${[['read', 'Read a card'], ['elements', 'Elements'], ['rarity', 'Rarity'], ['finish', 'Finishes'], ['packs', 'Packs'], ['words', 'Words'], ['parents', 'For parents']]
+        .map(([key, label]) => `<a href="#guide-${key}" data-guide-jump="${key}">${label}</a>`).join('')}</nav>
+      <div class="guide-scroll" id="guideScroll">
+        <section id="guide-read" class="guide-read">
+          <h3>How to read a card</h3>
+          <div class="guide-card" data-step="${callouts[guide.step][0]}">
+            ${unbox.collectible(id, { finish: owned.finish ?? 'standard', edition: owned.edition ?? null, serial: owned.serial })}
+            ${about.ability ? `<p class="guide-ability"><strong>${about.ability.name}</strong><span>${about.ability.timing}: ${about.ability.text}</span></p>` : ''}
+            ${callouts.map(([key], index) => `<button type="button" class="spot spot-${key}" data-spot="${index}" aria-label="${terms[key].name}">${index + 1}</button>`).join('')}
+          </div>
+          <ol class="guide-steps">${callouts.map(([key], index) => `<li><button type="button" data-spot="${index}" aria-pressed="${guide.step === index}">
+            <b>${index + 1}</b><span><strong>${terms[key].name}${key === 'cost' ? ` · ${card.cost}` : key === 'power' ? ` · ${card.power}` : key === 'health' ? ` · ${card.life}` : key === 'element' ? ` · ${factions[card.faction].name}` : key === 'rarity' ? ` · ${rarities[card.rarity].name}` : about.ability ? ` · ${about.ability.name}` : ''}</strong>${terms[key].text}</span></button></li>`).join('')}</ol>
+        </section>
+        <section id="guide-elements">
+          <h3>The six elements</h3>
+          <div class="guide-split">${wheel(card.faction)}
+            <div><p>Each element beats the next one round the ring. When your front legend’s element beats the enemy in front of it, yours hits with <strong>+1 Power</strong>.</p>
+            <p class="guide-pal" style="--faction:${factions[card.faction].color}">${icon(factions[card.faction].mark)} ${card.name} is ${factions[card.faction].name}. ${factions[card.faction].name} beats <b style="color:${factions[factions[card.faction].beats].color}">${factions[factions[card.faction].beats].name}</b>, and loses to <b style="color:${factions[cycle.find(other => factions[other].beats === card.faction)].color}">${factions[cycle.find(other => factions[other].beats === card.faction)].name}</b>.</p></div></div>
+        </section>
+        <section id="guide-rarity">
+          <h3>Rarity</h3>
+          <p class="guide-lead">Rarer is not stronger. Rarer does more unusual things.</p>
+          <div class="guide-rarities">${Object.keys(rarities).map(key => `<div style="--rarity:${rarities[key].color}">${gem(key)}<strong>${rarities[key].name}</strong><span>${points[key]} ${points[key] === 1 ? 'point' : 'points'}</span></div>`).join('')}</div>
+          <p>The shape tells you the rarity even without the colour: count the points.</p>
+        </section>
+        <section id="guide-finish">
+          <h3>Finishes and stamps</h3>
+          <p class="guide-lead">Same card, different look. A finish never changes Power or Health.</p>
+          <div class="guide-finishes">${Object.keys(finishes).map(key => `<figure>${unbox.collectible(show, { finish: key, compact: true })}<figcaption>${finishes[key].name}</figcaption></figure>`).join('')}</div>
+          <div class="guide-finishes guide-editions">
+            <figure>${unbox.collectible(show, { edition: 'first', compact: true })}<figcaption>${editions.first.name}</figcaption></figure>
+            <figure>${unbox.collectible(show, { edition: 'founder', serial: 42, compact: true })}<figcaption>${editions.founder.name}</figcaption></figure>
+          </div>
+          <p>Two stamps mark when a card was found: <strong>${editions.first.name}</strong> for cards from your very first packs, and <strong>${editions.founder.name}</strong>, a numbered stamp out of ${editions.founder.limit}. If you find a card again with a better finish, your card takes the better look.</p>
+        </section>
+        <section id="guide-packs">
+          <h3>What’s in a pack</h3>
+          <p class="guide-lead">Packs are only earned by playing. They are never sold.</p>
+          <table class="guide-odds"><thead><tr><th>Card</th>${Object.keys(rarities).map(key => `<th>${gem(key)}${rarities[key].name}</th>`).join('')}</tr></thead><tbody>
+            <tr><th>Cards 1 to 4</th>${Object.keys(rarities).map(key => `<td>${percent(odds.slot.find(([name]) => name === key)?.[1] ?? 0)}</td>`).join('')}</tr>
+            <tr><th>Card 5</th>${Object.keys(rarities).map(key => `<td>${percent(odds.chance.find(([name]) => name === key)?.[1] ?? 0)}</td>`).join('')}</tr></tbody></table>
+          <ul class="guide-list">
+            <li>Every pack has ${collection.packSize} cards. The last card is always Rare or better.</li>
+            <li>If ${odds.epicPity} packs pass without an Epic, the next last card is Epic or better. After ${odds.legendaryPity} packs without a Legendary, it is Legendary.</li>
+            <li>A card you do not own yet always comes before one you already have.</li>
+            <li>Finish of each card: ${odds.finish.map(([name, share]) => `${finishes[name].name} ${percent(share)}`).reverse().join(', ')}, otherwise Standard.</li>
+            <li>You earn a pack for your first battle and for every win. A loss gives 1 of the ${collection.marksPerPack} marks that make a pack.</li>
+          </ul>
+        </section>
+        <section id="guide-words">
+          <h3>Words on cards</h3>
+          <div class="guide-words">${Object.entries(terms).filter(([key]) => !['cost', 'power', 'health', 'element', 'ability', 'rarity'].includes(key)).map(([, term]) =>
+            `<article><strong>${icon(term.icon)}${term.name}</strong><p>${term.text}</p><div class="term-steps"><span>${term.example[0]}</span>${icon('arrow')}<span>${term.example[1]}</span></div></article>`).join('')}</div>
+          <h4>Lane traits</h4>
+          <div class="guide-traits">${Object.values(Animyth.traits).map(trait => `<p><strong>${trait.name}</strong>${trait.text}</p>`).join('')}</div>
+        </section>
+        <section id="guide-parents">
+          <h3>For parents</h3>
+          <ul class="guide-list">
+            <li><strong>Nothing is sold.</strong> There is no shop, no paid currency and no adverts for purchases. Packs come only from playing.</li>
+            <li><strong>No chat.</strong> Players cannot write to each other. A shared deck is a short code of letters and numbers.</li>
+            <li><strong>No pressure to return.</strong> There are no streaks, countdowns or rewards that expire. Nothing is lost by staying away.</li>
+            <li><strong>No account.</strong> Progress is saved in this browser only. No name, email or other personal data is asked for.</li>
+            <li><strong>Published odds.</strong> The exact chances for every card are in the section above.</li>
+          </ul>
+        </section>
+      </div>`;
+    clearInterval(guide.timer);
+    guide.timer = setInterval(() => { if ($('guideView').hidden || !$('archiveDialog').open) { clearInterval(guide.timer); return; } spot((guide.step + 1) % callouts.length, false); }, 3200);
+  }
+  function spot(index, stop = true) {
+    guide.step = index;
+    if (stop) clearInterval(guide.timer);
+    const view = $('guideView');
+    view.querySelector('.guide-card').dataset.step = callouts[index][0];
+    view.querySelectorAll('.guide-steps button').forEach((button, at) => button.setAttribute('aria-pressed', String(at === index)));
+  }
+
+  // ---------- Tabs ----------
+  const titles = { album: ['Legends', 'Atlas of Kalyra'], deck: ['Deck', 'Build your twelve'], guide: ['Card guide', 'How it all works'] };
+  let tab = 'album';
+  function show(next = tab, options = {}) {
+    tab = next;
+    if (tab === 'deck' && !collection.read().builder) collection.openBuilder();
+    const dialog = $('archiveDialog');
+    dialog.dataset.view = tab;
+    for (const button of dialog.querySelectorAll('[data-book]')) button.toggleAttribute('aria-current', button.dataset.book === tab);
+    $('archiveHeading').textContent = titles[tab][0];
+    dialog.querySelector('.atlas-heading p').textContent = titles[tab][1];
+    dialog.querySelector('.archive-layout').hidden = tab !== 'album';
+    $('albumBar').hidden = tab !== 'album';
+    $('deckView').hidden = tab !== 'deck';
+    $('guideView').hidden = tab !== 'guide';
+    if (tab === 'album') { albumBar(); Animyth.ui.renderArchive(); }
+    if (tab === 'deck') { if (options.guide) swapGuide = true; renderDeck(); }
+    if (tab === 'guide') { renderGuide(); if (options.section) $(`guide-${options.section}`)?.scrollIntoView(); }
+    if (!dialog.open) dialog.showModal();
+  }
+  const dialog = $('archiveDialog');
+  dialog.addEventListener('click', event => {
+    const next = event.target.closest('[data-book]');
+    if (next) { show(next.dataset.book); return; }
+    const shot = event.target.closest('[data-picture]');
+    if (shot) { void savePicture(shot.dataset.picture); return; }
+    const realm = event.target.closest('[data-album]');
+    if (realm) { album.realm = realm.dataset.album; albumBar(); Animyth.ui.renderArchive(); return; }
+    if (event.target.closest('[data-album-owned]')) { album.owned = !album.owned; albumBar(); Animyth.ui.renderArchive(); return; }
+    if (event.target.closest('[data-guide-skip]')) { swapGuide = false; guideSwap(); return; }
+    const jump = event.target.closest('[data-guide-jump]');
+    if (jump) { event.preventDefault(); $(`guide-${jump.dataset.guideJump}`)?.scrollIntoView({ behavior: 'smooth' }); return; }
+    const at = event.target.closest('[data-spot]');
+    if (at) { spot(Number(at.dataset.spot)); return; }
+    if (tab === 'deck') deckClick(event);
+  });
+  dialog.addEventListener('change', event => { if (event.target.id === 'deckName') { collection.nameSlot(event.target.value.trim()); renderDeck(); } });
+  dialog.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.id === 'deckCode') importCode(event.target.value); });
+  dialog.addEventListener('close', () => { swapGuide = false; clearInterval(guide.timer); document.querySelector('.term-card')?.remove(); });
+  // Dragging works too, but is never required.
+  dialog.addEventListener('dragstart', event => { const tile = event.target.closest('[data-drag]'); if (tile) event.dataTransfer.setData('text/plain', tile.dataset.drag); });
+  dialog.addEventListener('dragover', event => { if (event.target.closest('#deckTray')) event.preventDefault(); });
+  dialog.addEventListener('drop', event => {
+    if (!event.target.closest('#deckTray')) return;
+    event.preventDefault();
+    const id = event.dataTransfer.getData('text/plain'), progress = collection.read();
+    if (cards[id] && progress.cards[id] && !progress.deck.includes(id) && progress.deck.length < deckTools.SIZE) { collection.toggleDeck(id); refreshCollection(); renderDeck(); }
+  });
+
+  // A deck link opens the builder with the code already filled in.
+  const shared = new URLSearchParams(location.search).get('deck');
+
+  Animyth.book = {
+    show, gem, wheel, gloss, numberOf, picture, albumIds, detail, lockedDetail, importCode,
+    shared: () => shared,
+    openShared() { show('deck'); extra('<p class="extra-title">A friend shared a deck with you.</p><div class="deck-actions"><button type="button" class="primary kalyra-primary" data-deck="import-shared">Use this deck</button></div>'); $('deckExtra').querySelector('button').addEventListener('click', () => importCode(shared)); },
+    get tab() { return tab; },
+  };
+  // A deck link from a friend opens the builder with their deck, once the player has cards of their own.
+  if (shared) window.addEventListener('load', () => setTimeout(() => {
+    if (Object.keys(Animyth.collection.read().cards).length && !document.body.classList.contains('intro-open')) Animyth.book.openShared();
+  }, 1500));
+})();

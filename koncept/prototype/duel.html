@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101216">
+  <title>Portvogterens prøve · Animyth</title>
+  <link rel="icon" href="../art/brand/emblem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="duel.css">
+  <script defer src="cards.js"></script>
+  <script defer src="sound.js?v=duel-2"></script>
+  <script defer src="duel-rules.js"></script>
+  <script defer src="duel.bundle.js?v=duel-3"></script>
+</head>
+<body>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="mark-ember" viewBox="0 0 24 24"><path d="M12 2c1 6-5 5-6 10-1 5 2 9 6 9s7-3 7-7c0-3-2-5-3-6 0 3-2 4-2 4 0-5-1-8-2-10Z"/><path d="M12 21c-3-2-2-5 1-7 0 2 3 4-1 7Z"/></symbol>
+    <symbol id="mark-bastion" viewBox="0 0 24 24"><path d="M12 2 4 6v7c0 4 4 7 8 9 4-2 8-5 8-9V6l-8-4Z"/><path d="M12 6v11m-4-7h8"/></symbol>
+    <symbol id="mark-sword" viewBox="0 0 24 24"><path d="m6 15 3 3m-6 3 5-5m1-3L18 4l3-1-1 4-9 9"/></symbol>
+    <symbol id="mark-spark" viewBox="0 0 24 24"><path d="m12 2 2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8L12 2Z"/></symbol>
+    <symbol id="mark-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3V9Zm13 0c2 2 2 4 0 6m3-9c4 4 4 8 0 12"/></symbol>
+    <symbol id="mark-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3V9Zm13 0 5 6m0-6-5 6"/></symbol>
+    <symbol id="mark-arrow" viewBox="0 0 24 24"><path d="M3 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="mark-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="mark-reset" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 1 6m-1-6V4m0 7h7"/></symbol>
+    <symbol id="mark-card" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="m12 7-3 5 3 5 3-5-3-5Z"/></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="duel.html"><img src="../art/brand/emblem.svg" alt="" width="34" height="34"><span>ANIMYTH</span></a>
+      <nav aria-label="Spilmenu">
+        <a class="top-action" href="index.html">12-korts kamp</a>
+        <button id="audio" class="top-action square" aria-pressed="true" aria-label="Lyd"><svg class="icon" aria-hidden="true"><use href="#mark-volume"/></svg></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="chapter">
+      <div>
+        <p class="location">Kalyra · Askekammeret</p>
+        <h1>Portvogterens prøve</h1>
+      </div>
+      <button id="reset" class="top-action" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#mark-reset"/></svg> Genstart</button>
+    </div>
+
+    <section class="encounter" aria-label="Ombi mod Tuffel">
+      <div class="stage" id="stage">
+        <canvas id="world" title="Træk for at dreje kameraet" aria-hidden="true"></canvas>
+        <div class="stage-vignette" aria-hidden="true"></div>
+        <div class="duel-hud" id="duelHud">
+          <div class="fighter-hud ember" id="ombiHud"></div>
+          <div class="duel-divider" aria-hidden="true">✦</div>
+          <div class="fighter-hud bastion" id="tuffelHud"></div>
+        </div>
+        <div class="impact-note" id="impactNote" aria-hidden="true"></div>
+        <div id="unsupported" class="fallback" hidden>3D-visningen kræver en browser med WebGL 2.</div>
+        <div class="result-cover" id="resultCover" hidden>
+          <p>Duellen er afgjort</p>
+          <h2 id="winner"></h2>
+          <button type="button" class="gold-button" id="replay">Spil igen <svg class="icon" aria-hidden="true"><use href="#mark-arrow"/></svg></button>
+        </div>
+      </div>
+
+      <div class="console">
+        <section id="intro" class="console-row" aria-label="Vælg din legende">
+          <div>
+            <p class="label">Vælg din legende</p>
+            <div class="picker">
+              <button type="button" data-pick="ombi" class="choice ember" aria-pressed="true"><span class="choice-icon">✦</span> Ombi</button>
+              <button type="button" data-pick="tuffel" class="choice bastion" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#mark-bastion"/></svg> Tuffel</button>
+            </div>
+          </div>
+          <button type="button" id="enter" class="gold-button">Kald dem frem <svg class="icon" aria-hidden="true"><use href="#mark-arrow"/></svg></button>
+        </section>
+
+        <section id="play" class="play-console" aria-label="Foretag en handling" hidden>
+          <div class="console-status"><span class="label" id="turn"></span><p id="actionPrompt"></p></div>
+          <div class="commands" id="commands">
+            <button type="button" data-action="attack" class="command gold-button"><svg class="icon" aria-hidden="true"><use href="#mark-sword"/></svg><span><strong></strong><small>Angreb</small></span></button>
+            <button type="button" data-action="guard" class="command"><svg class="icon" aria-hidden="true"><use href="#mark-bastion"/></svg><span><strong></strong><small>Forsvar</small></span></button>
+            <button type="button" data-action="wake" class="command"><svg class="icon" aria-hidden="true"><use href="#mark-spark"/></svg><span><strong></strong><small id="wakeLabel">Opvågning</small></span></button>
+          </div>
+        </section>
+      </div>
+    </section>
+    <p class="sr-only" id="announcement" role="status" aria-live="polite"></p>
+
+    <dialog id="cardDialog" class="card-dialog" aria-label="Kortinspektion">
+      <div class="dialog-row"><span>Kortinspektion</span><form method="dialog"><button class="top-action square" aria-label="Luk kortet" autofocus><svg class="icon" aria-hidden="true"><use href="#mark-close"/></svg></button></form></div>
+      <div id="cardDisplay"></div>
+    </dialog>
+  </main>
+</body>
+</html>

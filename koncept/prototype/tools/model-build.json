@@ -1,0 +1,972 @@
+{
+  "settings": {
+    "family": "hd",
+    "model_version": "v3.1-20260211",
+    "texture": true,
+    "pbr": true,
+    "face_limit": 30000,
+    "source": "assets/generated/<id>.jpeg"
+  },
+  "legends": {
+    "pyrrit": {
+      "archetype": "floater",
+      "key": "legend-wave2-pyrrit-1",
+      "task": "01a259dc-a0db-7be0-8896-a34f4203a9c6",
+      "model": "01a259dd-c43e-7f05-a7c6-b771d84a7ca5",
+      "state": "downloaded",
+      "size": 758890
+    },
+    "sootling": {
+      "archetype": "biped",
+      "key": "legend-wave2-sootling-1",
+      "task": "01a259dc-a485-7dcf-8bb7-5c549c591b6d",
+      "model": "01a259dd-b45d-72c3-aeed-a13db70a1c70",
+      "state": "downloaded",
+      "size": 686998
+    },
+    "flarrow": {
+      "archetype": "floater",
+      "key": "legend-wave2-flarrow-1",
+      "task": "01a259df-47a8-768b-82da-8425e2f11abb",
+      "model": "01a259e0-4098-74a3-84c9-fe2c002ca232",
+      "state": "downloaded",
+      "size": 682960
+    },
+    "kindra": {
+      "archetype": "biped",
+      "key": "legend-wave2-kindra-1",
+      "task": "01a259df-4e66-7720-8f7a-82c5ec114a49",
+      "model": "01a259e0-8f0d-7ce6-9141-d9ecb10822eb",
+      "state": "downloaded",
+      "size": 624788
+    },
+    "emberhorn": {
+      "archetype": "quad",
+      "key": "legend-wave2-emberhorn-1",
+      "task": "01a259dc-a809-7bee-b66e-d96b26bcad98",
+      "model": "01a259dd-fc40-7671-8b6c-099a7fc22ef8",
+      "state": "downloaded",
+      "size": 723443
+    },
+    "scoriax": {
+      "archetype": "serpent",
+      "key": "legend-wave2-scoriax-1",
+      "task": "01a259dc-aba8-75f4-affb-47eec6123b64",
+      "model": "01a259de-0823-76ad-96eb-b972414ca18a",
+      "state": "downloaded",
+      "size": 727714
+    },
+    "tindertusk": {
+      "archetype": "quad",
+      "key": "legend-wave2-tindertusk-1",
+      "task": "01a259df-51cc-738e-a8b5-e33cd158d637",
+      "model": "01a259e0-af61-756b-847b-d3ef05f8e84b",
+      "state": "downloaded",
+      "size": 727956
+    },
+    "ashwing": {
+      "archetype": "floater",
+      "key": "legend-wave2-ashwing-1",
+      "task": "01a259df-558f-7721-931a-8fbebb6337a7",
+      "model": "01a259e0-93c1-7776-b851-25c078a3ae34",
+      "state": "downloaded",
+      "size": 691870
+    },
+    "forgepup": {
+      "archetype": "quad",
+      "key": "legend-wave2-forgepup-1",
+      "task": "01a259df-59f1-7abc-93f9-6d62b4cafe09",
+      "model": "01a259e0-d071-7b31-84fc-6e366124c040",
+      "state": "downloaded",
+      "size": 683380
+    },
+    "magmole": {
+      "archetype": "quad",
+      "key": "legend-wave2-magmole-1",
+      "task": "01a259df-5dd5-7e4a-9e3e-669669a1cce5",
+      "model": "01a259e0-db85-704a-81a7-3f1e55162cf5",
+      "state": "downloaded",
+      "size": 752743
+    },
+    "cairnflare": {
+      "archetype": "biped",
+      "key": "legend-wave2-cairnflare-1",
+      "task": "01a259df-6178-7a31-8496-503cab0028ab",
+      "model": "01a259e0-93f6-7b7a-85fc-01a28a205e50",
+      "state": "downloaded",
+      "size": 755267
+    },
+    "vulkit": {
+      "archetype": "quad",
+      "key": "legend-wave2-vulkit-1",
+      "task": "01a259df-6509-7750-b2ca-4c191db0c36d",
+      "model": "01a259e0-d33d-7043-bdb9-2a3cd5c7f06b",
+      "state": "downloaded",
+      "size": 700922
+    },
+    "slagmaw": {
+      "archetype": "biped",
+      "key": "legend-wave2-slagmaw-1",
+      "task": "01a259df-69a8-77ee-ac3c-13cab5b8a02b",
+      "model": "01a259e0-d488-7522-8b0e-2183e7c5ef12",
+      "state": "downloaded",
+      "size": 710926
+    },
+    "pyrelisk": {
+      "archetype": "serpent",
+      "key": "legend-wave2-pyrelisk-1",
+      "task": "01a259df-6d8a-723d-8194-a3c193dbce77",
+      "model": "01a259e0-d6b9-7bc3-83a9-52dda92b8819",
+      "state": "downloaded",
+      "size": 747625
+    },
+    "furnax": {
+      "archetype": "biped",
+      "key": "legend-wave2-furnax-1",
+      "task": "01a259df-7162-7e10-8bdc-c86d703c5cd2",
+      "model": "01a259e0-d3f0-7acb-a4fd-f49104aac128",
+      "state": "downloaded",
+      "size": 792405
+    },
+    "coalossus": {
+      "archetype": "biped",
+      "key": "legend-wave2-coalossus-1",
+      "task": "01a259df-769f-7573-81da-28acb2d68793",
+      "model": "01a259e0-d89b-72d7-b2d6-ee444a72fa47",
+      "state": "downloaded",
+      "size": 772102
+    },
+    "ignarok": {
+      "archetype": "quad",
+      "key": "legend-wave2-ignarok-1",
+      "task": "01a259df-7a6d-7d16-8084-85f5152388fb",
+      "model": "01a259e0-d45f-7147-9af6-732af89dbcac",
+      "state": "downloaded",
+      "size": 733693
+    },
+    "embermane": {
+      "archetype": "quad",
+      "key": "legend-wave2-embermane-1",
+      "task": "01a259df-7e6f-7700-9db6-874c55d6e181",
+      "model": "01a259e0-82ce-71d6-9318-3259db989161",
+      "state": "downloaded",
+      "size": 684026
+    },
+    "solfurn": {
+      "archetype": "floater",
+      "key": "legend-wave2-solfurn-1",
+      "task": "01a259df-81cb-783d-bf45-92d76f8b9ab9",
+      "model": "01a259e0-c30d-78b0-be72-bf3c72518ebb",
+      "state": "downloaded",
+      "size": 711192
+    },
+    "calderon": {
+      "archetype": "biped",
+      "key": "legend-wave2-calderon-1",
+      "task": "01a259df-86e6-7774-bc3d-33ccf1fe1ec1",
+      "model": "01a259e0-bfeb-7232-84d8-a21279426e3f",
+      "state": "downloaded",
+      "size": 861873
+    },
+    "dribble": {
+      "archetype": "swimmer",
+      "key": "legend-wave2-dribble-1",
+      "task": "01a259dc-b061-7eb9-a7b6-fec966aa01c3",
+      "model": "01a259dd-d67e-72ac-8f88-835671036e3e",
+      "state": "downloaded",
+      "size": 631222
+    },
+    "murl": {
+      "archetype": "swimmer",
+      "key": "legend-wave2-murl-1",
+      "task": "01a259e0-c884-78e2-9a34-fcfc1ffec839",
+      "model": "01a259e2-85db-75f0-8448-ebbef4cea28d",
+      "state": "downloaded",
+      "size": 760861
+    },
+    "skimmit": {
+      "archetype": "floater",
+      "key": "legend-wave2-skimmit-1",
+      "task": "01a259e0-ccf0-7b64-92e1-a1a9629cf68e",
+      "model": "01a259e2-0fbf-7783-9c53-b39223cb8286",
+      "state": "downloaded",
+      "size": 730976
+    },
+    "brinket": {
+      "archetype": "biped",
+      "key": "legend-wave2-brinket-1",
+      "task": "01a259e0-d36e-784d-82f7-d2369405bfc7",
+      "model": "01a259e4-0187-7854-acdb-1769d1eeac3d",
+      "state": "downloaded",
+      "size": 751464
+    },
+    "lapwyn": {
+      "archetype": "floater",
+      "key": "legend-wave2-lapwyn-1",
+      "task": "01a259e0-d70e-7dee-aec7-a5136dce7711",
+      "model": "01a259e2-1105-77b3-9809-3913a0b521ac",
+      "state": "downloaded",
+      "size": 731386
+    },
+    "ondeel": {
+      "archetype": "serpent",
+      "key": "legend-wave2-ondeel-1",
+      "task": "01a259e0-db03-732e-b0f6-ced0799c2795",
+      "model": "01a259e2-278f-76b2-bb9a-b309738af123",
+      "state": "downloaded",
+      "size": 714623
+    },
+    "coralump": {
+      "archetype": "biped",
+      "key": "legend-wave2-coralump-1",
+      "task": "01a259e0-df0e-787f-8beb-cc76a5e7e125",
+      "model": "01a259e2-525d-7551-ab74-78641e90539c",
+      "state": "downloaded",
+      "size": 747487
+    },
+    "swashle": {
+      "archetype": "swimmer",
+      "key": "legend-wave2-swashle-1",
+      "task": "01a259e0-e328-72c9-a381-2f0b6b0e62c9",
+      "model": "01a259e2-12c8-7025-b767-381b6346dbbc",
+      "state": "downloaded",
+      "size": 709418
+    },
+    "mistrel": {
+      "archetype": "floater",
+      "key": "legend-wave2-mistrel-1",
+      "task": "01a259e0-e6a6-7705-8f78-69e97547a5e6",
+      "model": "01a259e2-32fc-739f-964f-1bc5485e994e",
+      "state": "downloaded",
+      "size": 721253
+    },
+    "tidewhisk": {
+      "archetype": "quad",
+      "key": "legend-wave2-tidewhisk-1",
+      "task": "01a259e0-ea1c-7519-8b44-af9237a364ef",
+      "model": "01a259e2-7e48-7dc9-9036-232daad569cb",
+      "state": "downloaded",
+      "size": 768610
+    },
+    "pearlback": {
+      "archetype": "quad",
+      "key": "legend-wave2-pearlback-1",
+      "task": "01a259e0-ef88-7827-bea9-14114e42ca0e",
+      "model": "01a259e2-6c17-7119-9c32-9ee047433aeb",
+      "state": "downloaded",
+      "size": 794149
+    },
+    "keluma": {
+      "archetype": "rooted",
+      "key": "legend-wave2-keluma-1",
+      "task": "01a259dc-b3d5-7d0a-97cf-828c62ba00dd",
+      "model": "01a259dd-f7f6-7e26-86f8-8a45f0914b7f",
+      "state": "downloaded",
+      "size": 774032
+    },
+    "surgefin": {
+      "archetype": "swimmer",
+      "key": "legend-wave2-surgefin-1",
+      "task": "01a259e0-f310-7ede-9f20-54d6633f3bfa",
+      "model": "01a259e2-4d47-7625-a407-f1d4a10675a5",
+      "state": "downloaded",
+      "size": 684582
+    },
+    "nautilux": {
+      "archetype": "floater",
+      "key": "legend-wave2-nautilux-1",
+      "task": "01a259e0-f6a4-7b86-83ef-0b3546bdff3d",
+      "model": "01a259e2-be07-75dd-ba9e-b8e0aa805391",
+      "state": "downloaded",
+      "size": 744086
+    },
+    "harbrook": {
+      "archetype": "biped",
+      "key": "legend-wave2-harbrook-1",
+      "task": "01a259e1-cc5e-7590-a097-596c31d217a3",
+      "model": "01a259e3-2fdd-7ba8-ad8f-d236510b53c7",
+      "state": "downloaded",
+      "size": 764184
+    },
+    "glacielle": {
+      "archetype": "serpent",
+      "key": "legend-wave2-glacielle-1",
+      "task": "01a259e1-d316-714f-8ec1-a462df591ee4",
+      "model": "01a259e3-724e-7c2f-af1f-e78edb0417b1",
+      "state": "downloaded",
+      "size": 793861
+    },
+    "marrowave": {
+      "archetype": "biped",
+      "key": "legend-wave2-marrowave-1",
+      "task": "01a259e1-d913-7de8-a365-eb7598942ff2",
+      "model": "01a259e2-ff0e-70a7-8878-6d1153b74052",
+      "state": "downloaded",
+      "size": 771933
+    },
+    "abyssoth": {
+      "archetype": "swimmer",
+      "key": "legend-wave2-abyssoth-1",
+      "task": "01a259e1-ded6-7d9d-9a3a-e43e92454104",
+      "model": "01a259e3-32e0-7395-ab07-07def5306c66",
+      "state": "downloaded",
+      "size": 829132
+    },
+    "thalmora": {
+      "archetype": "serpent",
+      "key": "legend-wave2-thalmora-1",
+      "task": "01a259e1-e323-7da1-83eb-abfba987af0d",
+      "model": "01a259e3-39ce-75bd-9c54-053ee3e1adfa",
+      "state": "downloaded",
+      "size": 815483
+    },
+    "leviarch": {
+      "archetype": "swimmer",
+      "key": "legend-wave2-leviarch-1",
+      "task": "01a259e1-e8c1-705c-ad09-a1513365a607",
+      "model": "01a259e3-331e-7435-9939-e0ab0cd619af",
+      "state": "downloaded",
+      "size": 772331
+    },
+    "spriggle": {
+      "archetype": "rooted",
+      "key": "legend-wave2-spriggle-1",
+      "task": "01a259e1-eca4-7d93-9a1c-e8a5dc5f056c",
+      "model": "01a259e3-1d73-7944-95ea-1cbd7cb663d9",
+      "state": "downloaded",
+      "size": 738728
+    },
+    "mothlet": {
+      "archetype": "floater",
+      "key": "legend-wave2-mothlet-1",
+      "task": "01a259e1-f022-709f-bddb-c9150e35745f",
+      "model": "01a259e3-7a0a-77c8-b583-00bd73bb6256",
+      "state": "downloaded",
+      "size": 820460
+    },
+    "budlow": {
+      "archetype": "rooted",
+      "key": "legend-wave2-budlow-1",
+      "task": "01a259e1-f3c7-7042-a3ac-870f4d154d41",
+      "model": "01a259e3-86bb-78c8-b96d-cdd8f75d9507",
+      "state": "downloaded",
+      "size": 813118
+    },
+    "thornip": {
+      "archetype": "quad",
+      "key": "legend-wave2-thornip-1",
+      "task": "01a259e1-f73b-78f4-9ded-03ef5424630c",
+      "model": "01a259e3-98b7-7c28-b290-ed6480fd9212",
+      "state": "downloaded",
+      "size": 726374
+    },
+    "loamy": {
+      "archetype": "biped",
+      "key": "legend-wave2-loamy-1",
+      "task": "01a259e1-fb14-7a20-8c05-5daa2935a5b8",
+      "model": "01a259e3-ad33-76fd-bbf0-a8e081899213",
+      "state": "downloaded",
+      "size": 813153
+    },
+    "fernwick": {
+      "archetype": "biped",
+      "key": "legend-wave2-fernwick-1",
+      "task": "01a259e2-0157-7065-a8b9-e0c6e3f5d5d3",
+      "model": "01a259e3-7174-7bfe-abaf-9c361704a8c6",
+      "state": "downloaded",
+      "size": 847508
+    },
+    "burrowl": {
+      "archetype": "floater",
+      "key": "legend-wave2-burrowl-1",
+      "task": "01a259e2-c6c9-7a5b-8c71-36002e3950c6",
+      "model": "01a259e4-46a1-763e-960b-b548ed364f4a",
+      "state": "downloaded",
+      "size": 757352
+    },
+    "petalynx": {
+      "archetype": "quad",
+      "key": "legend-wave2-petalynx-1",
+      "task": "01a259e2-ca67-7a1d-afb6-653dafe86ead",
+      "model": "01a259e3-e18b-72a7-b89e-4bd437e29e6c",
+      "state": "downloaded",
+      "size": 793654
+    },
+    "barkbit": {
+      "archetype": "quad",
+      "key": "legend-wave2-barkbit-1",
+      "task": "01a259e2-ce0d-704f-89c7-ccec17149294",
+      "model": "01a259e4-48b6-7abc-8c79-81ffe15d5cdf",
+      "state": "downloaded",
+      "size": 783777
+    },
+    "hollo": {
+      "archetype": "rooted",
+      "key": "legend-wave2-hollo-1",
+      "task": "01a259e2-d1fc-744a-ad79-8e1b306bcb08",
+      "model": "01a259e4-840f-7e1e-a187-00a5479640f1",
+      "state": "downloaded",
+      "size": 779883
+    },
+    "mulchin": {
+      "archetype": "biped",
+      "key": "legend-wave2-mulchin-1",
+      "task": "01a259e2-d624-7c49-9161-8c9e9e8fe548",
+      "model": "01a259e4-6288-763c-9f15-c2e91fa72cbf",
+      "state": "downloaded",
+      "size": 852160
+    },
+    "briarback": {
+      "archetype": "quad",
+      "key": "legend-wave2-briarback-1",
+      "task": "01a259e2-d9ed-7a2c-8f00-db88b059c51c",
+      "model": "01a259e4-af34-7930-b66a-fdc76138c7e6",
+      "state": "downloaded",
+      "size": 799705
+    },
+    "willowisp": {
+      "archetype": "floater",
+      "key": "legend-wave2-willowisp-1",
+      "task": "01a259e2-e029-74c0-8872-8dd625e17af4",
+      "model": "01a259e4-63bd-7dd3-9ee8-64d14f352825",
+      "state": "downloaded",
+      "size": 711119
+    },
+    "grumroot": {
+      "archetype": "rooted",
+      "key": "legend-wave2-grumroot-1",
+      "task": "01a259e2-e4bb-73df-b18e-aa19bc5ec700",
+      "model": "01a259e4-add6-7493-a500-1b1f6dcc5f23",
+      "state": "downloaded",
+      "size": 817973
+    },
+    "mosshorn": {
+      "archetype": "quad",
+      "key": "legend-wave2-mosshorn-1",
+      "task": "01a259e2-e806-7c25-9805-a22617cc74a6",
+      "model": "01a259e4-62e3-7089-af61-6f57b54ca914",
+      "state": "downloaded",
+      "size": 739125
+    },
+    "thicketusk": {
+      "archetype": "quad",
+      "key": "legend-wave2-thicketusk-1",
+      "task": "01a259e2-ebdf-75d7-bc96-d368932ba80a",
+      "model": "01a259e4-6fa5-708a-aad1-c77ae80d2605",
+      "state": "downloaded",
+      "size": 817535
+    },
+    "oldbough": {
+      "archetype": "rooted",
+      "key": "legend-wave2-oldbough-1",
+      "task": "01a259e2-efc1-7a33-8de4-a63fecddf780",
+      "model": "01a259e4-c23d-78d8-b77a-064965c4c469",
+      "state": "downloaded",
+      "size": 856528
+    },
+    "sylvara": {
+      "archetype": "biped",
+      "key": "legend-wave2-sylvara-1",
+      "task": "01a259e2-f602-731a-a666-0b4fa180cc7d",
+      "model": "01a259e4-7f97-76b9-b409-a2bbc6b87bf6",
+      "state": "downloaded",
+      "size": 752136
+    },
+    "heartwood": {
+      "archetype": "rooted",
+      "key": "legend-wave2-heartwood-1",
+      "task": "01a259e3-b3df-7612-a44c-7f7bc3e5435c",
+      "model": "01a259e5-529c-729e-9d42-40c024527c8c",
+      "state": "downloaded",
+      "size": 842934
+    },
+    "yggrum": {
+      "archetype": "biped",
+      "key": "legend-wave2-yggrum-1",
+      "task": "01a259e3-ba1b-7ec3-a8ba-a8f05f3e73ee",
+      "model": "01a259e5-34b6-758c-b4f0-628ff6c2a918",
+      "state": "downloaded",
+      "size": 839508
+    },
+    "wispin": {
+      "archetype": "floater",
+      "key": "legend-wave2-wispin-1",
+      "task": "01a259e3-bdfa-7749-b5ae-4dbea69a5603",
+      "model": "01a259e4-d0dc-7e8b-a143-edddc68730bc",
+      "state": "downloaded",
+      "size": 596271
+    },
+    "noxlet": {
+      "archetype": "floater",
+      "key": "legend-wave2-noxlet-1",
+      "task": "01a259e3-c280-7493-b0cd-f40f92f06862",
+      "model": "01a259e5-6ae7-73ff-97d0-24f114993d2d",
+      "state": "downloaded",
+      "size": 640263
+    },
+    "lullamoth": {
+      "archetype": "floater",
+      "key": "legend-wave2-lullamoth-1",
+      "task": "01a259e3-c9c7-7b92-a68c-2c3d421f0570",
+      "model": "01a259e5-7182-79ac-8ade-57cf418d5296",
+      "state": "downloaded",
+      "size": 753202
+    },
+    "duskit": {
+      "archetype": "quad",
+      "key": "legend-wave2-duskit-1",
+      "task": "01a259e3-cdbc-78a7-a3a2-d93c8c841a60",
+      "model": "01a259e5-2882-768f-924b-6eeb9d249a80",
+      "state": "downloaded",
+      "size": 674216
+    },
+    "shadeling": {
+      "archetype": "biped",
+      "key": "legend-wave2-shadeling-1",
+      "task": "01a259e3-d1ff-73d8-aa73-23ce89506091",
+      "model": "01a259e5-66de-7585-8f96-934bab835dd7",
+      "state": "downloaded",
+      "size": 603371
+    },
+    "veilet": {
+      "archetype": "floater",
+      "key": "legend-wave2-veilet-1",
+      "task": "01a259e3-d7c7-77cf-b1a5-6b8751ebf302",
+      "model": "01a259e4-f27b-752f-b40f-a5d957063663",
+      "state": "downloaded",
+      "size": 611876
+    },
+    "hushwing": {
+      "archetype": "floater",
+      "key": "legend-wave2-hushwing-1",
+      "task": "01a259e3-dbf4-72f6-9280-67d73fe38b77",
+      "model": "01a259e5-3c26-7e85-80df-d44efb5e80fc",
+      "state": "downloaded",
+      "size": 704789
+    },
+    "mirrow": {
+      "archetype": "biped",
+      "key": "legend-wave2-mirrow-1",
+      "task": "01a259e3-dfd0-78bf-8e4c-1466de958254",
+      "model": "01a259e5-38b5-7346-ba89-ef547e80c27d",
+      "state": "downloaded",
+      "size": 744468
+    },
+    "gloamer": {
+      "archetype": "quad",
+      "key": "legend-wave2-gloamer-1",
+      "task": "01a259e3-e6c2-7dda-8e8a-ca6a87737f18",
+      "model": "01a259e5-7e95-7886-b893-10b9ac53a373",
+      "state": "downloaded",
+      "size": 640892
+    },
+    "inkmaw": {
+      "archetype": "swimmer",
+      "key": "legend-wave2-inkmaw-1",
+      "task": "01a259e3-eb38-7479-9737-b28d8ee5a67b",
+      "model": "01a259e5-8d2b-7dc1-a376-e6fe36ebdf9c",
+      "state": "downloaded",
+      "size": 711073
+    },
+    "umbrette": {
+      "archetype": "biped",
+      "key": "legend-wave2-umbrette-1",
+      "task": "01a259e4-b427-741d-bcba-90a949fd3c65",
+      "model": "01a259e6-08a1-7525-bb23-a549fd8582e8",
+      "state": "downloaded",
+      "size": 609724
+    },
+    "phantusk": {
+      "archetype": "quad",
+      "key": "legend-wave2-phantusk-1",
+      "task": "01a259e4-b7d9-73c8-8b11-66aff0196f7a",
+      "model": "01a259e5-d3ab-7db6-86fa-202323fb7e98",
+      "state": "downloaded",
+      "size": 602720
+    },
+    "somnol": {
+      "archetype": "quad",
+      "key": "legend-wave2-somnol-1",
+      "task": "01a259e4-bb65-7c6b-8af0-cbcb98bc1c50",
+      "model": "01a259e6-3187-74f6-aeac-3aceb370fddb",
+      "state": "downloaded",
+      "size": 693163
+    },
+    "creptile": {
+      "archetype": "serpent",
+      "key": "legend-wave2-creptile-1",
+      "task": "01a259e4-bf3d-7b5e-b689-3dba3dd10c57",
+      "model": "01a259e6-3df5-7e1e-ad90-463430be5de7",
+      "state": "downloaded",
+      "size": 617151
+    },
+    "eclipsa": {
+      "archetype": "floater",
+      "key": "legend-wave2-eclipsa-1",
+      "task": "01a259e4-c37a-70c8-bc5c-82b41927847b",
+      "model": "01a259e6-2eb3-71f5-b47a-427f46cecc0b",
+      "state": "downloaded",
+      "size": 674158
+    },
+    "moonmask": {
+      "archetype": "biped",
+      "key": "legend-wave2-moonmask-1",
+      "task": "01a259e4-c70c-7347-b527-43cd05433c3a",
+      "model": "01a259e6-26a8-7754-b9d5-8fdabc5c3a77",
+      "state": "downloaded",
+      "size": 719426
+    },
+    "revenor": {
+      "archetype": "serpent",
+      "key": "legend-wave2-revenor-1",
+      "task": "01a259e4-cabc-7bae-84f4-bfc94cc36782",
+      "model": "01a259e6-3225-7776-b0be-c926a9d57c96",
+      "state": "downloaded",
+      "size": 783907
+    },
+    "noctilus": {
+      "archetype": "swimmer",
+      "key": "legend-wave2-noctilus-1",
+      "task": "01a259e4-ce11-7e99-beea-5c8ba9871333",
+      "model": "01a259e5-fad0-7673-bfbf-60007406bd1e",
+      "state": "downloaded",
+      "size": 695806
+    },
+    "umbralisk": {
+      "archetype": "serpent",
+      "key": "legend-wave2-umbralisk-1",
+      "task": "01a259e4-d19d-7065-929f-912d304b5844",
+      "model": "01a259e6-6365-7651-b4b6-2d1c3c4e3586",
+      "state": "downloaded",
+      "size": 725297
+    },
+    "nihilune": {
+      "archetype": "floater",
+      "key": "legend-wave2-nihilune-1",
+      "task": "01a259e4-d738-7d87-b419-8cf04f56e6ae",
+      "model": "01a259e6-abc0-7dfb-af9f-b8ab2b85e546",
+      "state": "downloaded",
+      "size": 674961
+    },
+    "cobbit": {
+      "archetype": "quad",
+      "key": "legend-wave2-cobbit-1",
+      "task": "01a259e4-daa8-7770-89e1-8ac5339a88ed",
+      "model": "01a259e6-7c5b-7e9c-83ef-b9ef7a787eb7",
+      "state": "downloaded",
+      "size": 730985
+    },
+    "rivvet": {
+      "archetype": "biped",
+      "key": "legend-wave2-rivvet-1",
+      "task": "01a259e4-df3d-779e-8632-57686859a74c",
+      "model": "01a259e6-34e6-71d1-afde-c997afa981d4",
+      "state": "downloaded",
+      "size": 666674
+    },
+    "tinkit": {
+      "archetype": "floater",
+      "key": "legend-wave2-tinkit-1",
+      "task": "01a259e5-b22f-7649-a2e6-4033fbf3e8c3",
+      "model": "01a259e7-2209-7457-b888-2459eca8ce18",
+      "state": "downloaded",
+      "size": 658741
+    },
+    "gravlet": {
+      "archetype": "quad",
+      "key": "legend-wave2-gravlet-1",
+      "task": "01a259e5-b816-7e74-88cc-e79b321b9c43",
+      "model": "01a259e7-15eb-7e40-9a50-1e9bff58796a",
+      "state": "downloaded",
+      "size": 684063
+    },
+    "latchkin": {
+      "archetype": "biped",
+      "key": "legend-wave2-latchkin-1",
+      "task": "01a259e5-bb9b-751f-a9dd-3d410a845e23",
+      "model": "01a259e7-1728-75e6-934d-d56bb20127cb",
+      "state": "downloaded",
+      "size": 689171
+    },
+    "bulwink": {
+      "archetype": "quad",
+      "key": "legend-wave2-bulwink-1",
+      "task": "01a259e5-bee5-7873-b522-81493c976ce1",
+      "model": "01a259e7-1fb9-7230-9f15-c324686487df",
+      "state": "downloaded",
+      "size": 733887
+    },
+    "slabbo": {
+      "archetype": "biped",
+      "key": "legend-wave2-slabbo-1",
+      "task": "01a259e5-c332-7087-a4b3-b4a9d5a6231b",
+      "model": "01a259e7-46db-7aa0-9aa6-e63ef56040c9",
+      "state": "downloaded",
+      "size": 729016
+    },
+    "keystone": {
+      "archetype": "biped",
+      "key": "legend-wave2-keystone-1",
+      "task": "01a259e5-c86a-7716-a69a-5653a6bcc3a4",
+      "model": "01a259e7-1da3-764b-a327-e0fd67f5dd68",
+      "state": "downloaded",
+      "size": 681970
+    },
+    "mortarr": {
+      "archetype": "biped",
+      "key": "legend-wave2-mortarr-1",
+      "task": "01a259e5-cc54-76aa-b7e3-c5bb737e8145",
+      "model": "01a259e7-6c64-749a-acd6-77dc732f7e72",
+      "state": "downloaded",
+      "size": 658291
+    },
+    "gatelin": {
+      "archetype": "biped",
+      "key": "legend-wave2-gatelin-1",
+      "task": "01a259e5-cf99-7893-9da0-d629bbecd872",
+      "model": "01a259e7-5070-713d-83d9-7ff15fe6c4fa",
+      "state": "downloaded",
+      "size": 685130
+    },
+    "anvilon": {
+      "archetype": "biped",
+      "key": "legend-wave2-anvilon-1",
+      "task": "01a259e5-d364-75e8-b549-69c07a37c31f",
+      "model": "01a259e7-468c-7d09-b2e9-c54fcaabd849",
+      "state": "downloaded",
+      "size": 684684
+    },
+    "gearling": {
+      "archetype": "floater",
+      "key": "legend-wave2-gearling-1",
+      "task": "01a259e5-d788-7791-a122-401d3a57b284",
+      "model": "01a259e7-72c4-7823-96c7-5b4d9b1949df",
+      "state": "downloaded",
+      "size": 660761
+    },
+    "turrum": {
+      "archetype": "quad",
+      "key": "legend-wave2-turrum-1",
+      "task": "01a259e5-db2f-765c-b62f-cc0ed2f7bb34",
+      "model": "01a259e7-6fe2-77de-b43f-2526befe55b2",
+      "state": "downloaded",
+      "size": 709941
+    },
+    "cragmaw": {
+      "archetype": "quad",
+      "key": "legend-wave2-cragmaw-1",
+      "task": "01a259e5-df56-78cf-a06b-969e42f575b6",
+      "model": "01a259e7-4a63-7c90-b539-d8668f7f7222",
+      "state": "downloaded",
+      "size": 673571
+    },
+    "buttress": {
+      "archetype": "biped",
+      "key": "legend-wave2-buttress-1",
+      "task": "01a259e5-e2db-7e55-ba47-fcd77909e1f9",
+      "model": "01a259e7-5d37-7769-9b28-a93aecb3b316",
+      "state": "downloaded",
+      "size": 736625
+    },
+    "wardstone": {
+      "archetype": "rooted",
+      "key": "legend-wave2-wardstone-1",
+      "task": "01a259e6-b222-7377-8551-84a74f6e941f",
+      "model": "01a259e7-fc68-7de5-a3a4-a27c84bc3215",
+      "state": "downloaded",
+      "size": 767219
+    },
+    "colossum": {
+      "archetype": "biped",
+      "key": "legend-wave2-colossum-1",
+      "task": "01a259e6-b602-7753-8323-fa32d3507ec7",
+      "model": "01a259e8-202c-7882-a19c-300909f773e5",
+      "state": "downloaded",
+      "size": 746795
+    },
+    "rampor": {
+      "archetype": "quad",
+      "key": "legend-wave2-rampor-1",
+      "task": "01a259e6-b9d8-7cbf-9b23-3ab0ad6ec04e",
+      "model": "01a259e8-2ebc-76d6-8ef5-68c0b5cab0c8",
+      "state": "downloaded",
+      "size": 667174
+    },
+    "bastior": {
+      "archetype": "biped",
+      "key": "legend-wave2-bastior-1",
+      "task": "01a259e6-bd83-77e0-b674-335edeb066e0",
+      "model": "01a259e8-44bf-7f23-ab87-139881dabdf7",
+      "state": "downloaded",
+      "size": 703163
+    },
+    "citadrel": {
+      "archetype": "biped",
+      "key": "legend-wave2-citadrel-1",
+      "task": "01a259e6-c0f1-71cc-a236-87ffa6f5d54b",
+      "model": "01a259e8-709f-710a-9185-f68b967b2a6a",
+      "state": "downloaded",
+      "size": 727401
+    },
+    "twinkit": {
+      "archetype": "quad",
+      "key": "legend-wave2-twinkit-1",
+      "task": "01a259e6-c493-7338-83fb-be2ace5c95f5",
+      "model": "01a259e8-15d7-7919-84ee-121cb1a104d8",
+      "state": "downloaded",
+      "size": 684215
+    },
+    "lumlet": {
+      "archetype": "biped",
+      "key": "legend-wave2-lumlet-1",
+      "task": "01a259e6-c82c-7735-a17f-651e5ea48b0e",
+      "model": "01a259e7-f216-7c2a-b845-37c92cbf8722",
+      "state": "downloaded",
+      "size": 617486
+    },
+    "zipzap": {
+      "archetype": "floater",
+      "key": "legend-wave2-zipzap-1",
+      "task": "01a259e6-cbb0-7ce5-b933-4f9bf178331f",
+      "model": "01a259e8-1522-703b-a015-44c60bacb62e",
+      "state": "downloaded",
+      "size": 718251
+    },
+    "dawnlet": {
+      "archetype": "floater",
+      "key": "legend-wave2-dawnlet-1",
+      "task": "01a259e6-cf60-7112-8e74-a2d21d38e475",
+      "model": "01a259e8-4428-789b-9e60-13d7c029fb5f",
+      "state": "downloaded",
+      "size": 586890
+    },
+    "beamish": {
+      "archetype": "quad",
+      "key": "legend-wave2-beamish-1",
+      "task": "01a259e6-d2fb-7cdd-8b62-b6ab82c9c364",
+      "model": "01a259e8-6c87-72bc-8e3f-8798d357509f",
+      "state": "downloaded",
+      "size": 649537
+    },
+    "prismew": {
+      "archetype": "quad",
+      "key": "legend-wave2-prismew-1",
+      "task": "01a259e6-d65f-7eb1-a5d4-861e6a84c9a8",
+      "model": "01a259e8-9745-73bf-8cc4-140a4c114b24",
+      "state": "downloaded",
+      "size": 632883
+    },
+    "voltik": {
+      "archetype": "quad",
+      "key": "legend-wave2-voltik-1",
+      "task": "01a259e6-d9ed-7baf-b353-ae8624937a5e",
+      "model": "01a259e8-3f79-7c41-a3c1-4ce95b90df50",
+      "state": "downloaded",
+      "size": 629022
+    },
+    "solette": {
+      "archetype": "biped",
+      "key": "legend-wave2-solette-1",
+      "task": "01a259e6-ddb4-750e-9594-34533b72512d",
+      "model": "01a259e8-69bc-747f-9764-7716bec58848",
+      "state": "downloaded",
+      "size": 803108
+    },
+    "raylynx": {
+      "archetype": "quad",
+      "key": "legend-wave2-raylynx-1",
+      "task": "01a259e7-afe4-787b-8c01-b6a9e61f2c04",
+      "model": "01a259e8-f7a3-79bb-8bb1-0a4457e8ee5d",
+      "state": "downloaded",
+      "size": 663059
+    },
+    "glintor": {
+      "archetype": "biped",
+      "key": "legend-wave2-glintor-1",
+      "task": "01a259e7-b427-70f5-af1d-702045306ce1",
+      "model": "01a259e8-fc7e-7b84-9dac-6c6813c8cb33",
+      "state": "downloaded",
+      "size": 655633
+    },
+    "stellit": {
+      "archetype": "floater",
+      "key": "legend-wave2-stellit-1",
+      "task": "01a259e7-b7cd-7665-9fd6-227981e25488",
+      "model": "01a259e8-d57f-7228-827b-3d9343ca5d7d",
+      "state": "downloaded",
+      "size": 716547
+    },
+    "auroram": {
+      "archetype": "quad",
+      "key": "legend-wave2-auroram-1",
+      "task": "01a259e7-bd4c-7a24-9b6b-259a61f069d1",
+      "model": "01a259e9-3b06-7586-8dd3-80a0cb842e6e",
+      "state": "downloaded",
+      "size": 778893
+    },
+    "lanternaut": {
+      "archetype": "biped",
+      "key": "legend-wave2-lanternaut-1",
+      "task": "01a259e7-c0db-781e-9fa7-c9ea24c47365",
+      "model": "01a259e9-1f80-775c-b7c6-435e8924c316",
+      "state": "downloaded",
+      "size": 712405
+    },
+    "thundrum": {
+      "archetype": "quad",
+      "key": "legend-wave2-thundrum-1",
+      "task": "01a259e7-c4b0-7ab8-bf63-7f1281bdfd4b",
+      "model": "01a259e9-512a-7489-92f5-c3bd50cf769f",
+      "state": "downloaded",
+      "size": 759217
+    },
+    "corusk": {
+      "archetype": "serpent",
+      "key": "legend-wave2-corusk-1",
+      "task": "01a259e7-c81a-7d87-bbab-6711cab1933a",
+      "model": "01a259e9-255d-7695-ae3d-9fee38aaf40c",
+      "state": "downloaded",
+      "size": 660339
+    },
+    "heliora": {
+      "archetype": "floater",
+      "key": "legend-wave2-heliora-1",
+      "task": "01a259e7-cbb1-79ab-a753-8740316d025c",
+      "model": "01a259e9-2a4b-7491-b172-6abf95692b8d",
+      "state": "downloaded",
+      "size": 750038
+    },
+    "zenithar": {
+      "archetype": "floater",
+      "key": "legend-wave2-zenithar-1",
+      "task": "01a259e7-d226-78f2-acfe-0e78a9ef33d3",
+      "model": "01a259e9-510d-7b7b-890a-b78e9d4380b7",
+      "state": "downloaded",
+      "size": 736404
+    },
+    "astralon": {
+      "archetype": "biped",
+      "key": "legend-wave2-astralon-1",
+      "task": "01a259e7-d65e-7733-99cc-f3bb9e267204",
+      "model": "01a259e9-31bb-7eb7-968d-f1fc9161e344",
+      "state": "downloaded",
+      "size": 762534
+    },
+    "solarch": {
+      "archetype": "quad",
+      "key": "legend-wave2-solarch-1",
+      "task": "01a259e7-da91-7c00-afa6-7fdb5b16ddf2",
+      "model": "01a259e9-71ac-79c2-91b9-ed95375ed0f6",
+      "state": "downloaded",
+      "size": 770814
+    },
+    "novaryn": {
+      "archetype": "floater",
+      "key": "legend-wave2-novaryn-1",
+      "task": "01a259e7-de8a-7a45-959a-f3aa4ccff582",
+      "model": "01a259e9-1236-7b53-ab4a-449854326f18",
+      "state": "downloaded",
+      "size": 587411
+    }
+  }
+}

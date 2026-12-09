@@ -1,0 +1,107 @@
+{
+ "cues": {
+  "awaken": [
+   "awaken.mp3"
+  ],
+  "card-land": [
+   "card-land.mp3"
+  ],
+  "card-lift": [
+   "card-lift.mp3"
+  ],
+  "card-play": [
+   "card-play.mp3"
+  ],
+  "clash-heavy": [
+   "clash-heavy.mp3"
+  ],
+  "clash-light": [
+   "clash-light.mp3"
+  ],
+  "cry-bastion-large": [
+   "cry-bastion-large.mp3"
+  ],
+  "cry-bastion-small": [
+   "cry-bastion-small.mp3"
+  ],
+  "cry-ember-large": [
+   "cry-ember-large.mp3"
+  ],
+  "cry-ember-small": [
+   "cry-ember-small.mp3"
+  ],
+  "cry-grove-large": [
+   "cry-grove-large.mp3"
+  ],
+  "cry-grove-small": [
+   "cry-grove-small.mp3"
+  ],
+  "cry-lumen-large": [
+   "cry-lumen-large.mp3"
+  ],
+  "cry-lumen-small": [
+   "cry-lumen-small.mp3"
+  ],
+  "cry-tide-large": [
+   "cry-tide-large.mp3"
+  ],
+  "cry-tide-small": [
+   "cry-tide-small.mp3"
+  ],
+  "cry-veil-large": [
+   "cry-veil-large.mp3"
+  ],
+  "cry-veil-small": [
+   "cry-veil-small.mp3"
+  ],
+  "faint": [
+   "faint.mp3"
+  ],
+  "finish-draw": [
+   "finish-draw.mp3"
+  ],
+  "finish-lose": [
+   "finish-lose.mp3"
+  ],
+  "finish-win": [
+   "finish-win.mp3"
+  ],
+  "pack-charge": [
+   "pack-charge.mp3"
+  ],
+  "pack-rarity-common": [
+   "pack-rarity-common.mp3"
+  ],
+  "pack-rarity-epic": [
+   "pack-rarity-epic.mp3"
+  ],
+  "pack-rarity-legendary": [
+   "pack-rarity-legendary.mp3"
+  ],
+  "pack-rarity-rare": [
+   "pack-rarity-rare.mp3"
+  ],
+  "pack-tear": [
+   "pack-tear.mp3"
+  ],
+  "pack-turn": [
+   "pack-turn.mp3"
+  ],
+  "pack-wake": [
+   "pack-wake.mp3"
+  ],
+  "score": [
+   "score.mp3"
+  ],
+  "trait-reveal": [
+   "trait-reveal.mp3"
+  ],
+  "world-dive": [
+   "world-dive.mp3"
+  ]
+ },
+ "music": {
+  "battle": "music-battle.mp3",
+  "menu": "music-menu.mp3"
+ }
+}
