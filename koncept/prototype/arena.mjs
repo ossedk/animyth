@@ -1125,7 +1125,7 @@ function duelPlan(hit) {
     at += hitMoment(hit.ids[side])*seconds+.5;
   }
   // When one of them is left standing over the other, the camera stays for its moment of triumph.
-  const triumph = hit.fallen[0] !== hit.fallen[1] && hit.ids.every(hasRig) ? .95 : 0;
+  const triumph = hit.fallen[0] !== hit.fallen[1] && hit.ids.every(hasRig) ? 1.25 : 0;
   return { order, starts, length: end+.15+triumph };
 }
 // What the blow itself looks like where it lands.
@@ -1803,7 +1803,15 @@ function updatePiece(piece) {
       motes(heart,hue,34,1.25,{ spread:.55, rise:1.5, gravity:-.5 });
       motes(heart,0xffffff,12,.9,{ spread:.3, rise:2.1, gravity:-.8, size:.07 });
     }
-    applyRig(piece,piece.home,action,action === 'fall' ? down : cheering ? glad : seen,1-fade,undefined,fade*.5+(cheering ? Math.abs(Math.sin(glad*Math.PI*2))*.2*(1-glad*.5) : 0));
+    applyRig(piece,piece.home,action,action === 'fall' ? down : cheering ? glad : seen,1-fade,undefined,fade*.5+(cheering ? Math.abs(Math.sin(glad*Math.PI*2))*.34*(1-glad*.45) : 0));
+    if (cheering && !piece.cheered) {
+      piece.cheered = true;
+      const hue = fightStyle(piece.id).hue;
+      ripple(piece.home,hue,1.4,.6);
+      motes(worldPoint(piece),fightStyle(piece.id).echo,26,1.1,{ spread:.7, rise:1.8, gravity:2.2, size:.09 });
+      streaks(worldPoint(piece),hue,few(10),1.4,.4,.6);
+      noise('awake',piece.id);
+    }
   } else {
     contact.position.copy(piece.home).add(v(0,.013,0));
     contact.scale.setScalar(.77);
@@ -1914,7 +1922,7 @@ function processPhase(phase,score) {
         begin(piece,'attack',delay,enemy,hit);
         piece.motion.close = Boolean(duel);
         piece.motion.seconds = attackSeconds(piece.id,Boolean(duel));
-        piece.doomed = null; piece.cheer = null;
+        piece.doomed = null; piece.cheer = null; piece.cheered = false;
         // The last blow of the last duel of the last round gets the finishing-blow camera.
         piece.motion.finale = lastRound && Boolean(duel) && duel === duels.at(-1) && side === duel.plan.order.at(-1);
       }
@@ -2200,7 +2208,9 @@ function viewCamera() {
   const entranceTarget = arrival
     ? arrival.entrance.origin.clone().lerp(arrival.piece.home,.52+.29*smooth((time-arrival.start-.97)/.69))
     : null;
-  const duelTarget = duelists.length === 2 ? duelists[0].current.clone().lerp(duelists[1].current,.5) : null;
+  // When one of them is left standing, the camera goes to it for its moment.
+  const victor = duelists.find(piece => piece.cheer && time >= piece.cheer-.25 && time < piece.cheer+1.1 && !piece.hit?.fallen) ?? null;
+  const duelTarget = victor ? victor.current.clone() : duelists.length === 2 ? duelists[0].current.clone().lerp(duelists[1].current,.5) : null;
   const focusX = entranceTarget?.x ?? duelTarget?.x ?? (observed || focusNow ? laneCenters[lane]*(narrow ? .99 : .94) : 0);
   focus += (focusX-focus)*response;
   const sweep = close && !observed ? smooth(age/(duel?.length ?? 2.62)) : 0;
@@ -2218,8 +2228,8 @@ function viewCamera() {
   // On tablet-shaped screens the hand covers more of the lower board, so the overview steps back until the whole field sits between the scoreboard and the hand.
   const squarish = narrow ? 0 : clamp((1.72-aspect)/.36);
   const overview = (narrow ? (aspect < .85 ? tune('w',15.1) : 13.45) : aspect > 2.05 ? 16.3 : arenaOverview.fieldWidth)*(1+.30*squarish);
-  const push = duelTarget ? smooth((age-.37)/.93)*(1-.83*smooth((age-((duel?.length ?? 3.1)-1.2))/1.1)) : 0;
-  const separation = duelTarget ? duelists[0].current.clone().sub(duelists[1].current) : null;
+  const push = victor ? smooth((time-victor.cheer+.25)/.35) : duelTarget ? smooth((age-.37)/.93)*(1-.83*smooth((age-((duel?.length ?? 3.1)-1.2))/1.1)) : 0;
+  const separation = duelTarget && !victor ? duelists[0].current.clone().sub(duelists[1].current) : null;
   const projectedSpan = separation ? Math.abs(separation.x*Math.cos(yaw)-separation.z*Math.sin(yaw)) : 0;
   // Before and after the blow the frame holds everyone in the lane, so a supporter is never cut in half at the edge.
   let laneSpan = 0;
@@ -2228,7 +2238,7 @@ function viewCamera() {
     const at = piece.current ?? piece.home;
     laneSpan = Math.max(laneSpan,Math.abs((at.x-duelTarget.x)*Math.cos(yaw)-(at.z-duelTarget.z)*Math.sin(yaw)));
   }
-  const combatWidth = Math.max(narrow ? 5.85-1.28*push : 6.75-1.97*push, projectedSpan+(narrow ? 2.92 : 3.12),
+  const combatWidth = Math.max(narrow ? 5.85-2.25*push : 6.75-2.3*push, projectedSpan+(narrow ? 2.3 : 3.0),
     (1-push)*(laneSpan*2+(narrow ? 1.5 : 1.9)));
   const cut = arrival ? (narrow ? 4.65 : 5.5) : close ? combatWidth : (narrow ? 6.70 : 8.00);
   const viewWidth = (overview - shot*(overview-cut))*(1-.055*punch*punch);
