@@ -244,5 +244,10 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     lonewolf: { name: 'Lone Watch', text: 'A unit alone on its side here has +2 Power.' },
   };
 
-  globalThis.Animyth = { ...globalThis.Animyth, cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
+  // A place can bend one rule for both sides. The rule is told in one sentence and shown in the place itself.
+  const placeRules = {
+    grove: { name: 'Everything Grows', icon: 'leaf', lanes: ['West Root', 'Rootbridge', 'East Root'], text: 'A legend that lives through a round gains 1 Health.' },
+  };
+
+  globalThis.Animyth = { ...globalThis.Animyth, placeRules, cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
 })();

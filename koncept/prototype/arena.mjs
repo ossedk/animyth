@@ -2032,6 +2032,8 @@ window.Animyth.arena = {
   stats: () => renderer ? { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, tier: lite ? 'light' : 'full' } : null,
   // Developer aid for the performance budget: what the scene is made of, grouped by its top-level parts.
   // Which realm the arena stands in. Asked for before the arena is built, it is applied the moment it stands.
+  // A place's rule made visible: a ring of the place's light rises under every legend standing on the board.
+  bloom(hue = 0xb9f08a) { if (renderer && !restored) for (const piece of pieces.values()) if (piece.home) { ripple(piece.home,hue,1.25,.9); ripple(piece.home,0xffffff,.7,.5); } },
   setPlace(id) { wantedPlace = id; terrain?.setPlace(id); return places[id]?.name ?? places.ember.name; },
   // Called when a battle is set up: every creature that is not in it gives its graphics memory back.
   rest(keep) { restLegends(keep); },

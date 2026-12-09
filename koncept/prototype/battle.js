@@ -47,6 +47,8 @@
       rounds: lesson ? 3 : stage.rounds ?? energyByRound.length,
       openLanes: lesson ? [1] : stage.lanes ?? null,
       boss, rule,
+      // The place the battle is fought in, when it bends a rule (see placeRules).
+      place: lesson ? null : options.place ?? null,
       // How many cards the Keeper may play in a round, when a campaign step sets it.
       pace: options.pace ?? null,
       keeper,
@@ -435,6 +437,8 @@
             unit.buff += 1;
           }
           if (traitActive(state, lane) === 'spring') heal(unit, 1);
+          // The Rootway: everything grows. A legend that lived through the round gains 1 Health.
+          if (state.place === 'grove') { unit.maxLife += 1; unit.life += 1; unit.grown = (unit.grown ?? 0) + 1; }
         }
       }
     }

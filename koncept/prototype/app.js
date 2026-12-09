@@ -28,7 +28,10 @@
   // Developer aid: index.html?try=id,id,… fields those legends in a free battle (give 24: the first twelve are yours, the rest the opponent's), without touching the save.
   const tryout = (new URLSearchParams(location.search).get('try') ?? '').split(',').filter(id => cards[id]);
   const twelve = (ids, shift) => Array.from({ length: 12 }, (_, index) => ids[(index + shift) % ids.length]);
-  const matchOptions = () => {
+  let homeLanes = null;
+  const askedPlace = () => new URLSearchParams(location.search).get('place') ?? (tryout.length ? 'ember' : step?.realm);
+  const matchOptions = () => { const options = chooseMatch(); return { ...options, place: askedPlace() }; };
+  const chooseMatch = () => {
     if (tryout.length) return { deck: twelve(tryout, 0), foe: twelve(tryout, 12), keeper: 0 };
     const base = { deck: collection.deck() ?? starterDeck, keeper: collection.keeper() };
     step = campaign.node();
@@ -163,7 +166,7 @@
     void Animyth.arena?.warm?.(bodies);
   }
   function standInPlace() {
-    const asked = new URLSearchParams(location.search).get('place') ?? (tryout.length ? 'ember' : step?.realm);
+    const asked = askedPlace();
     const place = placeNames[asked] ? asked : 'ember';
     Animyth.place = place;
     Animyth.arena?.setPlace(place);
@@ -176,6 +179,11 @@
     }
     for (const label of document.querySelectorAll('[data-text="chamber"]')) label.textContent = placeNames[place];
     document.title = `${placeNames[place]} · Animyth`;
+    homeLanes ??= [...lanes];
+    lanes.splice(0, lanes.length, ...(Animyth.placeRules[place]?.lanes ?? homeLanes));
+    const bend = typeof state !== 'undefined' && state?.place ? Animyth.placeRules[state.place] : null, plate = $('placeRule');
+    plate.hidden = !bend; plate.open = false;
+    if (bend) plate.innerHTML = `<summary>${icon(bend.icon)}<span>${bend.name}</span></summary><p>${bend.text}</p>`;
   }
   let state = battle.createMatch(matchIndex, matchOptions());
   standInPlace();
@@ -983,6 +991,13 @@
       announce(t('roundComplete', { round: round.round, score: roundSummary(round), next: state.round }));
       if (step && !state.lesson && round.round % 2 === 1 && round.scored[0] !== round.scored[1]) {
         say('pal', campaign.pick(round.scored[0] > round.scored[1] ? campaign.lines.roundWon : campaign.lines.roundLost), 3200);
+      }
+      // The place's rule happens where the player can see it: its plate pulses and light rises under every legend.
+      if (state.place && Animyth.placeRules[state.place]) {
+        const plate = $('placeRule');
+        plate.classList.remove('bloom'); void plate.offsetWidth; plate.classList.add('bloom');
+        Animyth.arena?.bloom?.();
+        if (round.round === 1) say('ani', Animyth.placeRules[state.place].text, 4200);
       }
       if (focusCommit) $('commit').focus({ preventScroll: true });
     }

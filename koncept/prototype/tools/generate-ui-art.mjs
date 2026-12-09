@@ -334,6 +334,28 @@ Object.assign(pieces, {
     + 'its warm light on their faces; a small friendly ember fox cub made of soft light sits on the arm of the sofa beside them. A lamp, a window with a starry sky. Gentle and safe.'),
 });
 
+
+// Studies for image-to-3D of the Rootway's own structures (the Grove realm's battle place).
+const study = what => ({
+  aspect: '1:1',
+  prompt: 'One single 3D game asset on a plain flat light grey studio background: ' + what
+    + ' Three-quarter view from slightly above, the entire object centred and fully inside the frame with clear empty space on every side, nothing cropped. '
+    + 'Stylised hand-painted fantasy game style with realistic weathered materials, chunky readable shapes, rich bark, moss and stone detail, soft even lighting, '
+    + 'no cast shadow on the background. No creatures, no people, no other objects, no ground plane, no backdrop, no frame, no text.',
+});
+Object.assign(pieces, {
+  'grove-bridge': study('one long, straight, narrow footbridge, about three times as long as it is wide. The walkway on top is perfectly flat and level from end to end, '
+    + 'paved with large worn mossy flagstones. Along both long sides runs a low railing woven of thick twisted living tree roots, knee high, with a few small leaves and tiny white flowers. '
+    + 'Underneath, colossal gnarled ancient roots grow down from the deck as three tall arches and thick pillars that hold the bridge up, with hanging moss and ferns. '
+    + 'Both short ends of the bridge are open and cut clean. No lamps.'),
+  'grove-gate': study('a monumental forest gateway. Two colossal ancient tree trunks stand on old carved mossy stone footings, and their huge roots and branches weave together overhead '
+    + 'into one tall pointed arch crowned with a dense round canopy of green leaves. The opening under the arch is large, completely empty and see-through. '
+    + 'Low broken mossy stone walls wrapped in roots run out to the left and to the right of the trunks, and three wide worn stone steps lead up to the opening. '
+    + 'Carved spiral leaf patterns in the stone, small ferns, a few pale mushrooms on the bark.'),
+  'grove-lantern': study('a forest lantern post, waist high. A short thick twisted living root grows straight up out of a small round mossy stone base and curls over at the top like a shepherd\'s crook. '
+    + 'From the curl hangs one large round seed pod lantern on a short vine: a cage of woven twigs around a softly glowing warm golden-green core. A few leaves and one small fern at the base.'),
+});
+
 mkdirSync(raw, { recursive: true });
 const named = process.argv.slice(2);
 const todo = named.length ? named : Object.keys(pieces).filter(name => !['png', 'jpeg', 'webp'].some(ext => existsSync(join(raw, `${name}.${ext}`))));

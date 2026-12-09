@@ -221,6 +221,17 @@ test('campaign stages: closed lanes, shorter matches and a Warden on the field',
   assert.equal(boss.pace, 1);
 });
 
+test('the Rootway grows every legend that lives through a round', () => {
+  const pass = match => battle.resolveRound(match, [{ plays: [], wake: null }, { plays: [], wake: null }]).state;
+  const grove = battle.createMatch(0, { boss: 'cindervale', place: 'grove', random: seeded(), traits: ['highground', 'highground', 'highground'] });
+  const before = grove.sides[1].board.flat()[0];
+  const after = pass(grove).sides[1].board.flat()[0];
+  assert.equal(after.maxLife, before.maxLife + 1); assert.equal(after.life, before.life + 1);
+  const plain = battle.createMatch(0, { boss: 'cindervale', random: seeded(), traits: ['highground', 'highground', 'highground'] });
+  assert.equal(pass(plain).sides[1].board.flat()[0].maxLife, plain.sides[1].board.flat()[0].maxLife, 'no growth elsewhere');
+  assert.equal(battle.createMatch(0, { lesson: true, place: 'grove' }).place, null, 'the first lesson has no place rule');
+});
+
 test('each Warden bends one rule', () => {
   const start = rule => battle.createMatch(0, { boss: { id: 'cindervale', rule }, random: seeded(), traits: ['highground', 'highground', 'highground'] });
   const warden = match => match.sides[1].board.flat().find(unit => unit.boss);

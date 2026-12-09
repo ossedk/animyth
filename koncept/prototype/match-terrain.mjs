@@ -212,7 +212,7 @@ function tintModel(model,tint,detail) {
   });
 }
 
-function installBridges(scene,asset,stoneDetail) {
+function installBridges(scene,asset,stoneDetail,dress = (model,lane) => tintModel(model,[0xdbbc8f,0xc8beac,0xadc3d6][lane],stoneDetail)) {
   const oriented = new T.Group();
   oriented.add(asset);
   const dimensions = new T.Box3().setFromObject(asset).getSize(new T.Vector3());
@@ -225,8 +225,9 @@ function installBridges(scene,asset,stoneDetail) {
     const dx = near[0]-far[0], dz = near[1]-far[1];
     const model = oriented.clone(true);
     model.rotation.y = lane === 1 ? 0 : Math.PI;
-    tintModel(model,[0xdbbc8f,0xc8beac,0xadc3d6][lane],stoneDetail);
+    dress(model,lane);
     const bridge = new T.Group();
+    bridge.userData.live = true;
     bridge.add(fitObject(model,v(width,3.98,Math.hypot(dx,dz)),v(0,-3.93,0)));
     bridge.position.set((near[0]+far[0])*.5,0,(near[1]+far[1])*.5);
     bridge.rotation.y = Math.atan2(dx,dz);
@@ -250,7 +251,13 @@ function installBridges(scene,asset,stoneDetail) {
     return heights;
   });
 
-  function heightAt(x,z) {
+  return { profiles,foundations };
+}
+
+// The deck height under a point, read from the bridges that stand right now.
+function deckHeight(profiles,x,z) {
+  const sampleCount = profiles[0].length-1;
+  {
     let lane = 0;
     for (let i=1;i<bridges.length;i++) {
       if (Math.abs(bridgeX(bridges[i],z)-x)<Math.abs(bridgeX(bridges[lane],z)-x)) lane = i;
@@ -260,7 +267,44 @@ function installBridges(scene,asset,stoneDetail) {
     const index = Math.floor(coordinate);
     return T.MathUtils.lerp(profiles[lane][index],profiles[lane][Math.min(sampleCount,index+1)],coordinate-index);
   }
-  return { heightAt,foundations };
+}
+
+// Wood, bark and leaves keep their own painted surface; they only need shadows and sharp texture at a slant.
+function dressLiving(model,shade = 1,cast = true) {
+  model.traverse(object => {
+    if (!object.isMesh) return;
+    object.castShadow = cast; object.receiveShadow = true;
+    object.material.roughness = Math.max(object.material.roughness,.82);
+    object.material.metalness = 0;
+    object.material.color.multiplyScalar(shade);
+    if (object.material.map) object.material.map.anisotropy = 8;
+  });
+  return model;
+}
+
+// A place's own structures, fetched the first time a battle stands there.
+const structures = {
+  grove: { bridge:'assets/places/grove-bridge.glb?v=1', gate:'assets/places/grove-gate.glb?v=1', lantern:'assets/places/grove-lantern.glb?v=1' },
+};
+const fetched = new Map();
+function loadStructures(id) {
+  if (!structures[id]) return null;
+  if (!fetched.has(id)) {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    fetched.set(id,Promise.all(Object.entries(structures[id]).map(async ([name,file]) => [name,fitTextures((await loader.loadAsync(file)).scene)]))
+      .then(Object.fromEntries,() => { fetched.delete(id); return null; }));
+  }
+  return fetched.get(id);
+}
+
+// Sets a model down whole (its own proportions), a given height tall, standing on a point.
+function standWhole(parent,model,height,position,turn = 0) {
+  const holder = new T.Group(), bounds = new T.Box3().setFromObject(model), size = bounds.getSize(v(0,0,0)), middle = bounds.getCenter(v(0,0,0));
+  const scale = height/size.y;
+  model.position.set(-middle.x,-bounds.min.y,-middle.z);
+  holder.add(model); holder.scale.setScalar(scale); holder.position.copy(position); holder.rotation.y = turn;
+  parent.add(holder);
+  return holder;
 }
 
 const waterTint = { value:new T.Color(1,1,1) };
@@ -372,34 +416,51 @@ function archPortal(scene,glow,location) {
   return { veil, light, aperture };
 }
 
-function addBanner(scene, x, y, z, cold, hanging = false) {
+// Banner cloth: the realm's colours and its mark (a flame for Ember, a leaf for the Grove).
+const bannerCloth = {
+  ember: { warm:['#361713','#78321c','#291211'], cold:['#173148','#304754','#152c43'], trim:'#b59159', mark:'#d7aa69', heart:['#672b1c','#304754'] },
+  grove: { warm:['#12301a','#2f6a34','#0e2414'], cold:['#1c3324','#3f6048','#142a1c'], trim:'#c9b46a', mark:'#e4dd8a', heart:['#2f6a34','#3f6048'], leaf:true },
+};
+function paintBanner(place,cold) {
+  const look = bannerCloth[place] ?? bannerCloth.ember, shades = cold ? look.cold : look.warm;
   const cloth = document.createElement('canvas');
   cloth.width = 128;
   cloth.height = 192;
   const ink = cloth.getContext('2d');
   const gradient = ink.createLinearGradient(0,0,128,20);
-  gradient.addColorStop(0,cold ? '#173148' : '#361713');
-  gradient.addColorStop(.50,cold ? '#304754' : '#78321c');
-  gradient.addColorStop(1,cold ? '#152c43' : '#291211');
+  shades.forEach((shade,i) => gradient.addColorStop(i*.5,shade));
   ink.fillStyle = gradient;
   ink.fillRect(0,0,128,192);
-  ink.strokeStyle = '#b59159';
+  ink.strokeStyle = look.trim;
   ink.lineWidth = 3;
   ink.strokeRect(9,8,110,175);
-  ink.fillStyle = '#d7aa69';
+  ink.fillStyle = look.mark;
   ink.beginPath();
-  ink.moveTo(64,51);
-  ink.bezierCurveTo(93,92,95,118,64,142);
-  ink.bezierCurveTo(34,116,32,93,64,51);
-  ink.fill();
-  ink.fillStyle = cold ? '#304754' : '#672b1c';
-  ink.beginPath();
-  ink.moveTo(65,75);
-  ink.quadraticCurveTo(85,106,64,128);
-  ink.quadraticCurveTo(50,103,65,75);
-  ink.fill();
+  if (look.leaf) {
+    ink.moveTo(64,44); ink.bezierCurveTo(104,72,100,122,64,150); ink.bezierCurveTo(28,122,24,72,64,44); ink.fill();
+    ink.strokeStyle = look.heart[cold ? 1 : 0]; ink.lineWidth = 4; ink.lineCap = 'round';
+    ink.beginPath(); ink.moveTo(64,58); ink.lineTo(64,160);
+    for (const [y,reach] of [[82,17],[102,21],[122,16]]) { ink.moveTo(64,y+9); ink.lineTo(64-reach,y-5); ink.moveTo(64,y+9); ink.lineTo(64+reach,y-5); }
+    ink.stroke();
+  } else {
+    ink.moveTo(64,51);
+    ink.bezierCurveTo(93,92,95,118,64,142);
+    ink.bezierCurveTo(34,116,32,93,64,51);
+    ink.fill();
+    ink.fillStyle = look.heart[cold ? 1 : 0];
+    ink.beginPath();
+    ink.moveTo(65,75);
+    ink.quadraticCurveTo(85,106,64,128);
+    ink.quadraticCurveTo(50,103,65,75);
+    ink.fill();
+  }
   const texture = new T.CanvasTexture(cloth);
   texture.colorSpace = T.SRGBColorSpace;
+  return texture;
+}
+
+function addBanner(scene, x, y, z, cold, hanging = false) {
+  const cloths = { ember:paintBanner('ember',cold) }, texture = cloths.ember;
   const width = hanging ? .66 : .83;
   const height = hanging ? 1.36 : 1.48;
   const shape = new T.PlaneGeometry(width,height,10,16);
@@ -419,7 +480,7 @@ function addBanner(scene, x, y, z, cold, hanging = false) {
   mesh(rig,iron,new T.SphereGeometry(.068,8,6),postX,height*.52,-.05);
 
   const positions = shape.attributes.position;
-  return time => {
+  const wave = time => {
     for (let i=0;i<positions.count;i++) {
       const flex = .5-positions.getY(i)/height;
       const wind = Math.sin(time*2.3+positions.getX(i)*3.1+flex*2.8);
@@ -428,6 +489,8 @@ function addBanner(scene, x, y, z, cold, hanging = false) {
     positions.needsUpdate = true;
     shape.computeVertexNormals();
   };
+  wave.dye = place => { const id = bannerCloth[place] ? place : 'ember'; fabric.map = cloths[id] ??= paintBanner(id,cold); };
+  return wave;
 }
 
 const flameGeometry = new T.PlaneGeometry(.89,1.075);
@@ -744,7 +807,7 @@ export const places = {
     gate:[0x37a6ff,0x011b52,0x064fe6], seam:[0xff9a27,0xff3920], motes:[0xf6c48c,1,.075] },
   grove:   { id:'grove', name:'The Rootway', horizon:'assets/skyline-grove.webp?v=1', gain:.92, back:0x15301f, fog:[0x47604f,.021],
     sky:[0x0d2016,0x04110b], mist:0xb9f0b4, water:0x9fe6a2, ambient:[0xd6e6c8,0x7a6238,1.5], sun:[0xffe3a0,3.5], rim:[0x9fe88a,2.0],
-    gate:[0x4fe08a,0x03381a,0x1fd65c], seam:[0xd8ff7a,0x58e03a], motes:[0xd8ff9a,.45,.09] },
+    gate:[0x4fe08a,0x03381a,0x1fd65c], seam:[0xd8ff7a,0x58e03a], motes:[0xd8ff9a,.45,.09], lamp:0xe9ff8a },
   bastion: { id:'bastion', name:'The High Wall', horizon:'assets/skyline-bastion.webp?v=1', gain:.62, back:0x2a3a4c, fog:[0x6f8498,.024],
     sky:[0x1b2836,0x0a121d], mist:0xe6f0ff, water:0xd8e6f6, ambient:[0xd6e6f8,0x6c6f78,1.55], sun:[0xf2f5ff,3.3], rim:[0xbfe3ff,2.3],
     gate:[0x8fd0ff,0x0a2c52,0x5fb4ff], seam:[0xd6f0ff,0x4aa8ff], motes:[0xffffff,-1.6,.07] },
@@ -774,7 +837,12 @@ export function buildMatchTerrain(scene, glow, source) {
   detail.wrapS = detail.wrapT = T.RepeatWrapping;
   detail.anisotropy = 8;
   const rock = ruinStone(texture,detail);
-  const {heightAt,foundations} = installBridges(scene,source.bridge,detail);
+  const {profiles:emberDeck,foundations} = installBridges(scene,source.bridge,detail);
+  let deck = emberDeck;
+  const heightAt = (x,z) => deckHeight(deck,x,z);
+  // What belongs to the Ash Chamber alone stands in groups of its own, so another place can set its own structures there.
+  const emberOnly = [...foundations], fittings = new T.Group();
+  fittings.userData.live = true; scene.add(fittings); emberOnly.push(fittings);
   source.world.traverse(object => {
     if (!object.isMesh) return;
     object.material = rock;
@@ -791,7 +859,8 @@ export function buildMatchTerrain(scene, glow, source) {
   tintModel(source.gate,0xa9bacd,detail);
   source.gate.rotation.y = -Math.PI/2;
   const gatePosition = v(3.64,-.19,-8.74);
-  mountRuin(scene,source.gate,v(7.46,5.08,3.79),gatePosition);
+  const emberGate = mountRuin(scene,source.gate,v(7.46,5.08,3.79),gatePosition);
+  emberGate.userData.live = true; emberOnly.push(emberGate);
   source.masonry.colorSpace = T.SRGBColorSpace;
   buildSurveyMasonry(scene,rock,source.masonry);
   void source.rampart?.then(wall => {
@@ -901,23 +970,23 @@ export function buildMatchTerrain(scene, glow, source) {
         support.scale.set(.55+.16*course,.52,.52+.11*course);
       }
     }
-    mesh(scene,rock,stand,x,floor,z);
-    mesh(scene,brass,pedestal,x,floor+.24,z);
+    mesh(fittings,rock,stand,x,floor,z);
+    mesh(fittings,brass,pedestal,x,floor+.24,z);
     const lantern = new T.PointLight(hue,cold ? 12 : 23,cold ? 4.1 : 7,1.73);
     lantern.position.set(x,floor+(cold ? .64 : .77),z);
     scene.add(lantern);
     if (cold) {
-      buildEastLantern(scene,lanternIron,lanternGlass,x,floor+.38,z);
+      buildEastLantern(fittings,lanternIron,lanternGlass,x,floor+.38,z);
     } else {
-      mesh(scene,brass,bowl,x,floor+.34,z);
-      mesh(scene,brass,lip,x,floor+.397,z).rotation.x = -Math.PI/2;
-      mesh(scene,coalsMaterial,coalsGeometry,x,floor+.392,z,false).rotation.x = -Math.PI/2;
+      mesh(fittings,brass,bowl,x,floor+.34,z);
+      mesh(fittings,brass,lip,x,floor+.397,z).rotation.x = -Math.PI/2;
+      mesh(fittings,coalsMaterial,coalsGeometry,x,floor+.392,z,false).rotation.x = -Math.PI/2;
     }
     const aura = glowSprite(glow,hue,cold ? .56 : 1.16,cold ? .22 : .25);
     aura.position.copy(lantern.position);
     scene.add(aura);
-    const flame = cold ? undefined : brazierFlame(scene,x,floor+.38,z,seed,[1,.90,.96,1,.79,.79][i]);
-    torches.push({lantern,aura,flame,seed,cold});
+    const flame = cold ? undefined : brazierFlame(fittings,x,floor+.38,z,seed,[1,.90,.96,1,.79,.79][i]);
+    torches.push({lantern,aura,flame,seed,cold,hue,at:v(x,floor,z)});
   }
   const flakes = 95;
   const motes = new T.BufferGeometry();
@@ -927,7 +996,27 @@ export function buildMatchTerrain(scene, glow, source) {
   dust.frustumCulled = false;
   scene.add(dust);
   const welded = bakeStatic(scene);
-  let drift = 1;
+  let drift = 1, lamp = null;
+  // A place with structures of its own: its bridges, gate and lamps take the Ash Chamber's spots.
+  const raised = {};
+  function raise(id,models) {
+    const group = new T.Group();
+    group.userData.live = true;
+    const set = installBridges(group,dressLiving(models.bridge,.62),detail,model => model);
+    standWhole(group,dressLiving(models.gate,.9,false),5.7,v(gatePosition.x,-.62,gatePosition.z-.35),Math.PI/2);
+    for (const [i,{at}] of torches.entries()) standWhole(group,dressLiving(i ? models.lantern.clone(true) : models.lantern,1,false),1.55,at,i*2.1+.4);
+    scene.add(group);
+    return raised[id] = { group,profiles:set.profiles };
+  }
+  function settle() {
+    const own = raised[current];
+    for (const piece of emberOnly) piece.visible = !own;
+    for (const [id,{group}] of Object.entries(raised)) group.visible = id === current;
+    deck = own?.profiles ?? emberDeck;
+    for (const wave of cloth) wave.dye(own ? current : 'ember');
+    lamp = own ? places[current].lamp ?? null : null;
+    for (const {lantern,aura,hue} of torches) { lantern.color.set(lamp ?? hue); aura.material.color.set(lamp ?? hue); }
+  }
   // The same stones under another sky: each realm has its own horizon, light, water, mist, glowing seams and weather.
   function setPlace(id) {
     const look = places[id] ?? places.ember;
@@ -947,6 +1036,12 @@ export function buildMatchTerrain(scene, glow, source) {
     dust.material.color.set(look.motes[0]); dust.material.size = look.motes[2];
     drift = look.motes[1];
     current = look.id;
+    settle();
+    if (structures[look.id] && !raised[look.id]) void loadStructures(look.id)?.then(models => {
+      if (!models || raised[look.id]) return;
+      raise(look.id,models);
+      settle();
+    });
     if (horizons[look.id]) { air.skyline.value = horizons[look.id]; return; }
     new T.TextureLoader().load(look.horizon,texture => {
       texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 4;
@@ -977,8 +1072,8 @@ export function buildMatchTerrain(scene, glow, source) {
       for (const {lantern,aura,flame,seed,cold} of torches) {
         if (flame) flame.value = time+seed;
         const flicker = Math.sin(time*7.7+seed)*1.8+Math.cos(time*10.2+seed)*.86;
-        lantern.intensity = cold ? 12 : 23+flicker;
-        aura.material.opacity = cold ? .29 : .26+flicker*.026;
+        lantern.intensity = lamp ? 15+Math.sin(time*1.3+seed)*2.4 : cold ? 12 : 23+flicker;
+        aura.material.opacity = lamp ? .34+Math.sin(time*1.3+seed)*.05 : cold ? .29 : .26+flicker*.026;
       }
     },
   };
