@@ -163,7 +163,8 @@ body.intro-open .topbar { visibility: hidden; }
 .awk-chip-name { font: 700 13px/1 var(--title); letter-spacing: .06em; color: #ffeac1; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team-emblem.team-awakener { overflow: hidden; border-radius: 50%; border: 2px solid var(--faction, #f3c672) !important; background: #10141b !important; aspect-ratio: 1; height: auto; box-shadow: 0 0 12px color-mix(in srgb,var(--faction, #f3c672),transparent 50%); display: grid !important; }
 .team-emblem.team-awakener img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; scale: 1.5; transform-origin: 50% 24%; }
-.battle-live .scoreboard .team-emblem.team-awakener { display: grid !important; width: clamp(30px,3vw,46px); }
+/* Round in the scoreboard too: the board's own emblem box is a fixed rectangle, which squashed the portrait's crop. */
+.battle-live .scoreboard .team-emblem.team-awakener { display: grid !important; width: clamp(34px,2.6vw,46px); height: auto; aspect-ratio: 1; border-radius: 50%; }
 .awk-tile { all: unset; cursor: pointer; display: block; aspect-ratio: 2 / 3; }
 .awk-tile .grand-card { width: 100%; height: 100%; }
 .awk-dialog { border: 0; padding: clamp(18px,3vw,34px); border-radius: 18px; background: linear-gradient(170deg,#161b23,#0b0e13); color: #fff3d2; box-shadow: 0 0 0 2px #7c5223, 0 30px 80px #000; max-width: min(92vw,460px); text-align: center; }
@@ -235,7 +236,7 @@ body.intro-open .topbar { visibility: hidden; }
 }
 
 /* Laptop widths: the scoreboard hangs below the top bar, where the name and menu buttons cannot cover it. */
-@media (min-width: 1060px) and (max-width: 1699px) and (min-height: 650px) {
+@media (min-width: 1060px) and (max-width: 1899px) and (min-height: 650px) {
   .battle-live .scoreboard { top: 56px; }
 }
 
