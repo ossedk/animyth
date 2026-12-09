@@ -283,7 +283,7 @@ function build(root) {
         tag.addEventListener('click', () => inspect(id));
         labels.append(tag); entry.tag = tag;
         creatures.push(entry);
-        loader.loadAsync(`assets/${id}-tripo.glb?v=roster-7`).then(({ scene: model }) => {
+        loader.loadAsync(`assets/${id}-tripo.glb?v=roster-8`).then(({ scene: model }) => {
           const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
           const body = new T.Group(), holder = new T.Group();
           model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);

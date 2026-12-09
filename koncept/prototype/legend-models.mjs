@@ -30,8 +30,6 @@ for (const id of ['coalossus', 'mirrow', 'colossum']) fullRigs[id] = { ...fullRi
 const fullLegends = new Map();
 // Legends that stand on a real skeleton (shoulders, elbows, wrists, hips, knees, hocks, a spine, a neck, a tail),
 // rigged by the model service and moved here by hand-keyed motion instead of recorded clips.
-export const boneRigs = new Set(['anvilon','astralon','auroram','barkbit','bastior','briarback','brinket','bulwink','buttress','cairnflare','calderon','citadrel','coalossus','cobbit','colossum','coralump','cragmaw','duskit','emberhorn','embermane','fernwick','forgepup','furnax','gatelin','glintor','gravlet','harbrook','ignarok','keystone','kindra','lanternaut','latchkin','loamy','lumlet','magmole','marrowave','mirrow','moonmask','mortarr','mosshorn','mulchin','pearlback','petalynx','phantusk','prismew','rampor','raylynx','rivvet','shadeling','slabbo','slagmaw','solarch','solette','somnol','sootling','sylvara','thicketusk','thornip','thundrum','tidewhisk','tindertusk','twinkit','umbrette','voltik','vulkit','yggrum']);
-const boneLegends = new Map();
 const wantFull = (() => {
   try { return new URLSearchParams(location.search).get('rig') ?? localStorage.getItem('animyth.rig') ?? 'full'; } catch { return 'full'; }
 })() !== 'classic';
@@ -39,14 +37,13 @@ const wantFull = (() => {
 function loadLegend(id) {
   if (legendReady(id)) return Promise.resolve();
   if (!pending.has(id)) {
-    pending.set(id,loader.loadAsync('assets/' + id + '-tripo.glb?v=roster-7').then(({scene})=>{
+    pending.set(id,loader.loadAsync('assets/' + id + '-tripo.glb?v=roster-8').then(({scene})=>{
+      // A legend whose file carries a real skeleton needs nothing else.
+      if (scene.userData.bones) { legends.set(id,fitTextures(scene)); return; }
       if (!scene.getObjectByName('head')?.isBone || !scene.getObjectByName('fore_L')?.isBone) {
         throw new Error('Missing combat joints: ' + id);
       }
       legends.set(id,fitTextures(scene));
-      if (wantFull && boneRigs.has(id)) return loader.loadAsync('assets/' + id + '-bones.glb?v=bones-2').then(full => {
-        fitTextures(full.scene); boneLegends.set(id, full);
-      }, () => {});
       if (!wantFull || !fullRigs[id]) return;
       return loader.loadAsync('assets/' + id + '-full.glb?v=full-6').then(full => {
         if (full.animations.some(clip => clip.name === 'idle') && full.animations.some(clip => clip.name === 'attack')) { fitTextures(full.scene); fullLegends.set(id, full); }
@@ -282,9 +279,11 @@ export function buildLegendModel(id, { classic = false } = {}) {
     object.castShadow = true;
     object.receiveShadow = true;
   });
-  if (boneLegends.has(id) && !classic) {
-    const boned = boneRig(id, model, heat, breath, threshold, [...ownMaterials.values()]);
-    if (boned) return boned;
+  if (model.userData.bones) {
+    const boned = boneRig(id, model, heat, ownMaterials);
+    if (boned) return { ...boned, threshold };
+    const still = new T.Group(); still.add(model);
+    return { root: still, threshold, scale: fighters[id]?.scale ?? 1, full: true, pose() {} };
   }
   if (fullLegends.has(id) && !classic) return fullRig(id, model, heat, breath, threshold);
   const root = new T.Group();
@@ -439,18 +438,8 @@ function fullRig(id, classic, heat, breath, threshold) {
 // joint, tail, ears and other loose ends) from their names and where they sit, and then moved by the same keyed
 // moves the simple skeleton uses, spread over every joint: legs fold at elbow, knee and hock, the spine arches,
 // the neck carries the head, the tail follows late.
-function boneRig(id, classic, heat, breath, threshold, skins) {
-  const source = boneLegends.get(id);
-  const model = cloneSkinned(source.scene);
-  // The skeleton file carries no pictures of its own: it wears the painted skin of the model it replaces,
-  // which is the same sculpt with the same unwrapping, so nothing is downloaded twice.
-  const materials = new Map(skins.map(material => [material, material]));
-  model.traverse(object => {
-    if (!object.isMesh) return;
-    object.material = skins[0];
-    object.castShadow = true; object.receiveShadow = true; object.frustumCulled = false;
-  });
-  model.updateWorldMatrix(true, true);
+function boneRig(id, model, heat, materials) {
+  model.traverse(object => { if (object.isMesh) object.frustumCulled = false; });
   const bones = [];
   model.traverse(object => { if (object.isBone) bones.push(object); });
   const at = bone => bone.getWorldPosition(new T.Vector3());
@@ -465,10 +454,9 @@ function boneRig(id, classic, heat, breath, threshold, skins) {
   const neck = human ? pick(['NeckTwist01', 'NeckTwist02', 'Head']) : chainOf(/Head_\d+$/), tail = chainOf(/Tail_\d+$/);
   const hipsAt = at(spine[0] ?? bones[0]);
   const up = new T.Vector3(0, 1, 0);
-  // The service hands every model over facing +X. A sculpt posed at an angle is followed, a wild reading is not.
-  const fwd = at(neck.at(-1) ?? spine.at(-1) ?? bones[0]).sub(hipsAt).setY(0);
-  if (human) fwd.crossVectors(at(named('L_Thigh')).sub(at(named('R_Thigh'))).setY(0).normalize(), up).normalize();
-  else if (fwd.lengthSq() < 1e-6 || fwd.normalize().x < .64) fwd.set(1, 0, 0);
+  // The file is already turned to face +Z, as every model in the game does. The heading is never measured:
+  // a sculpt with its head turned or its legs mid-stride would only mislead.
+  const fwd = new T.Vector3(0, 0, 1);
   const right = new T.Vector3().crossVectors(up, fwd);
   const groups = new Map();
   for (const bone of bones) {
@@ -511,11 +499,10 @@ function boneRig(id, classic, heat, breath, threshold, skins) {
   const loose = bones.filter(bone => !sorted.has(bone) && /bone_\d+$/.test(bone.name) && under(bone,/Head_\d+$/) && !under(bone,/Limb_\d+$/) && !bone.children.some(child => sorted.has(child)));
   const rest = new Map(bones.map(bone => [bone, { q: bone.quaternion.clone(), w: bone.getWorldQuaternion(new T.Quaternion()) }]));
 
-  const was = new T.Box3().setFromObject(classic), now = new T.Box3().setFromObject(model);
+  const now = new T.Box3().setFromObject(model);
   const fit = new T.Group();
-  fit.rotation.y = -Math.atan2(fwd.x, fwd.z);
   fit.add(model);
-  const size = (was.max.y - was.min.y) / (now.max.y - now.min.y);
+  const size = model.userData.height / (now.max.y - now.min.y);
   fit.scale.setScalar(size);
   const centre = now.getCenter(new T.Vector3());
   model.position.set(-centre.x, -now.min.y, -centre.z);
@@ -537,9 +524,9 @@ function boneRig(id, classic, heat, breath, threshold, skins) {
   const seed = [...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
 
   return {
-    root, threshold, scale, full: true, bones: true,
+    root, scale, full: true, bones: true,
     // How far the muzzle reaches ahead of where the creature stands, so an attacker stops before it runs its target through.
-    nose: (now.max.x - now.min.x) * .5 * size,
+    nose: (now.max.z - now.min.z) * .5 * size,
     about: { forward: fwd.toArray().map(n => +n.toFixed(2)), legs: legs.map(leg => (leg.front ? 'F' : 'H')+(leg.side < 0 ? 'L' : 'R')+leg.chain.length+':'+leg.length.toFixed(2)), spine: spine.length, neck: neck.length, tail: tail.length, loose: loose.length, size: +size.toFixed(3) },
     pose({ t, action, progress: p = 0, charged, recoil = 0, look = 0, tilt = 0, style = null, hand = 1, power = .4 }) {
       for (const [bone, { q }] of rest) bone.quaternion.copy(q);
