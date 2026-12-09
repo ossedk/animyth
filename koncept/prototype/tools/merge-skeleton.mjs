@@ -4,7 +4,7 @@
 // and bones, wearing the earlier file's pictures and material, turned to face +Z as the earlier model did, and marked
 // with the height it must stand at. The -bones.glb is then removed.
 //
-//   node tools/merge-skeleton.mjs <id> <height> [<id> <height> ...]
+//   node tools/merge-skeleton.mjs <id> <height> [<id> <height> ...]        (KIND=avian in the environment marks flyers)
 //
 // Height is the standing height of the earlier model in game units (the skeleton is scaled to it when it is built).
 import { readFileSync, writeFileSync, unlinkSync, existsSync } from 'node:fs';
@@ -43,7 +43,7 @@ for (let index = 0; index < args.length; index += 2) {
   const scene = json.scenes[json.scene ?? 0];
   json.nodes.push({ name: 'facing', rotation: [0, -Math.SQRT1_2, 0, Math.SQRT1_2], children: scene.nodes });
   scene.nodes = [json.nodes.length - 1];
-  scene.extras = { bones: true, height };
+  scene.extras = { bones: true, height, ...(process.env.KIND ? { kind: process.env.KIND } : {}) };
   json.buffers[0].byteLength = offset;
 
   const text = Buffer.from(JSON.stringify(json)), padded = Buffer.concat([text, Buffer.alloc(pad(text.length) - text.length, 0x20)]);

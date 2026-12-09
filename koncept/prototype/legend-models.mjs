@@ -492,7 +492,14 @@ function boneRig(id, model, heat, materials) {
   // sculpt often has just its front pair, and that is enough, as long as there is a spine and a neck to carry the rest.
   const every = legs.flatMap(leg => leg.chain);
   legs.splice(0, legs.length, ...ordered.filter(pair => pair.length === 2 && pair.every(leg => leg.chain.length >= 2)).flat());
-  if (!legs.length || !spine.length || !neck.length) return null;
+  // On a flyer a pair that reaches out to the sides is a pair of wings; a pair that hangs down is its legs.
+  const flyer = model.userData.kind === 'avian', wings = [];
+  if (flyer) for (const leg of [...legs]) {
+    const top = at(leg.chain[0]), end = at(leg.chain.at(-1));
+    if (Math.abs(end.clone().sub(top).dot(right)) > Math.abs(end.y - top.y) * .8) { wings.push(leg); legs.splice(legs.indexOf(leg), 1); }
+  }
+  for (const leg of legs) if (flyer) leg.front = false;
+  if (!spine.length || !(flyer ? wings.length || neck.length : legs.length && neck.length)) return null;
   const sorted = new Set([...spine, ...neck, ...tail, ...every]);
   // Ears, tufts, horns: whatever hangs off the head or body and is none of the above.
   const under = (bone, pattern) => { for (let above = bone.parent; above && above !== model; above = above.parent) if (pattern.test(above.name)) return true; return false; };
@@ -510,7 +517,7 @@ function boneRig(id, model, heat, materials) {
   const root = new T.Group(), tip = new T.Group();
   tip.add(fit); root.add(tip);
 
-  const { scale = 1.05, pace = 1 } = fighters[id];
+  const { scale = 1.05, pace = 1, hover = 0 } = fighters[id];
   const spin = new T.Quaternion(), inverse = new T.Quaternion(), pitched = new Map();
   // Turn a bone about an axis of the creature (not of the bone), on top of what it already has this frame.
   const turn = (bone, axis, angle) => {
@@ -547,9 +554,10 @@ function boneRig(id, model, heat, materials) {
 
       // The body: how high it rides, and how the spine arches and turns.
       // A body with legs the skeleton cannot fold stays up: it would only sink into the ground if it ducked.
-      const duck = legs.length < 4 ? .15 : 1;
-      const lift = Math.max(0, k('y')) + Math.min(0, k('y')) * duck + flare * .1 - fall * .3 - hit * .03 * duck + cheer * .04 + run * Math.abs(Math.sin(gait)) * .03 + breathe * .006;
-      const crouch = (Math.max(0, -k('y')) + hit * .06) * duck + fall * .25 + still * (.012 + .008 * breathe) * duck;
+      const duck = flyer ? 1 : legs.length < 4 ? .15 : 1;
+      const aloft = flyer ? (hover + Math.sin(t * 2.1 * pace) * .035) * (1 - fall) : 0;
+      const lift = aloft + Math.max(0, k('y')) + Math.min(0, k('y')) * duck + flare * .1 - fall * .3 - hit * .03 * duck + cheer * .04 + run * Math.abs(Math.sin(gait)) * .03 + breathe * .006;
+      const crouch = flyer ? 0 : (Math.max(0, -k('y')) + hit * .06) * duck + fall * .25 + still * (.012 + .008 * breathe) * duck;
       model.position.y = ground + lift / size;
       const arch = k('bx') - flare * .14 - hit * .22 - stagger * .28 - cheer * .34 + run * Math.sin(gait * 2) * .07 + shake * .012;
       const twist = hand * k('by') + still * shift * .03;
@@ -584,6 +592,19 @@ function boneRig(id, model, heat, materials) {
         turn(chain[0], fwd, -side * (k('fs') * (front ? .32 : .08) + flare * .12 + fall * .3 + hit * .1));
         if (chain.length > 2) { pitch(chain[1], -zig * fold); pitch(chain[2], zig * fold * .5 - (front ? arm * .15 : 0)); }
         else if (chain[1]) pitch(chain[1], -zig * fold * .7);
+      }
+
+      // Wings beat all the time a flyer is aloft: the stroke runs out along the wing joint after joint, so the tip trails
+      // the shoulder. They sweep back before a blow and snap forward with it, spread high in triumph, and fold when it falls.
+      for (const wing of wings) {
+        const { chain, side } = wing, joints = Math.min(chain.length, 4);
+        const rate = 6.4 * pace * (1 + run * .6 + cheer * .5), reach = k('fa') * .5 - strike * .55 + hit * .35;
+        for (let index = 0; index < joints; index++) {
+          const share = index === 0 ? .5 : .5 / (joints - 1);
+          const beat = Math.sin(t * rate - index * .55) * (.42 + run * .2 + cheer * .25) * (1 - fall);
+          turn(chain[index], fwd, side * ((beat + cheer * .5 - fall * 1.1 - hit * .3) * share));
+          turn(chain[index], up, side * reach * share);
+        }
       }
 
       // The tail follows the body a moment late, joint after joint, and wags when it is pleased.
