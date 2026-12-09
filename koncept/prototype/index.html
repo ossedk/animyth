@@ -7,45 +7,45 @@
   <title data-text="title">The Ash Chamber · Animyth</title>
   <link rel="icon" href="assets/brand/icon-128.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/brand/icon-192.png">
-  <link rel="stylesheet" href="style.css?v=world-142">
-  <link rel="stylesheet" href="match.css?v=world-142">
-  <link rel="stylesheet" href="collection.css?v=world-142">
-  <link rel="stylesheet" href="unbox.css?v=world-142">
-  <link rel="stylesheet" href="polish.css?v=world-142">
-  <link rel="stylesheet" href="world.css?v=world-142">
-  <link rel="stylesheet" href="intro.css?v=world-142">
-  <link rel="stylesheet" href="book.css?v=world-142">
-  <link rel="stylesheet" href="card-face.css?v=world-142">
-  <link rel="stylesheet" href="opening.css?v=world-142">
-  <link rel="stylesheet" href="card-lesson.css?v=world-142">
-  <link rel="stylesheet" href="phone.css?v=world-142">
-  <link rel="stylesheet" href="teach.css?v=world-142">
-  <script defer src="portal.js?v=world-142"></script>
-  <script defer src="locale.js?v=world-142"></script>
-  <script defer src="locale-en.js?v=world-142"></script>
-  <script defer src="art-ready.js?v=world-142"></script>
-  <script defer src="cards.js?v=world-142"></script>
-  <script defer src="battle.js?v=world-142"></script>
-  <script defer src="collection.js?v=world-142"></script>
-  <script defer src="funnel.js?v=world-142"></script>
-  <script defer src="campaign.js?v=world-142"></script>
-  <script defer src="daily.js?v=world-142"></script>
-  <script defer src="lore.js?v=world-142"></script>
-  <script defer src="deck-tools.js?v=world-142"></script>
-  <script defer src="sound.js?v=world-142"></script>
-  <script defer src="card-face.js?v=world-142"></script>
-  <script defer src="awakener.js?v=world-142"></script>
-  <script defer src="card-lesson.js?v=world-142"></script>
-  <script defer src="unbox.js?v=world-142"></script>
-  <script defer src="intro.js?v=world-142"></script>
-  <script defer src="placement.js?v=world-142"></script>
-  <script defer src="app.js?v=world-142"></script>
-  <script defer src="book.js?v=world-142"></script>
-  <script defer src="rules.js?v=world-142"></script>
-  <script defer src="ghost.js?v=world-142"></script>
-  <script defer src="living-portraits.js?v=world-142"></script>
-  <script defer src="depth-card.js?v=world-142"></script>
-  <script defer src="stage.js?v=world-142"></script>
+  <link rel="stylesheet" href="style.css?v=world-145">
+  <link rel="stylesheet" href="match.css?v=world-145">
+  <link rel="stylesheet" href="collection.css?v=world-145">
+  <link rel="stylesheet" href="unbox.css?v=world-145">
+  <link rel="stylesheet" href="polish.css?v=world-145">
+  <link rel="stylesheet" href="world.css?v=world-145">
+  <link rel="stylesheet" href="intro.css?v=world-145">
+  <link rel="stylesheet" href="book.css?v=world-145">
+  <link rel="stylesheet" href="card-face.css?v=world-145">
+  <link rel="stylesheet" href="opening.css?v=world-145">
+  <link rel="stylesheet" href="card-lesson.css?v=world-145">
+  <link rel="stylesheet" href="phone.css?v=world-145">
+  <link rel="stylesheet" href="teach.css?v=world-145">
+  <script defer src="portal.js?v=world-145"></script>
+  <script defer src="locale.js?v=world-145"></script>
+  <script defer src="locale-en.js?v=world-145"></script>
+  <script defer src="art-ready.js?v=world-145"></script>
+  <script defer src="cards.js?v=world-145"></script>
+  <script defer src="battle.js?v=world-145"></script>
+  <script defer src="collection.js?v=world-145"></script>
+  <script defer src="funnel.js?v=world-145"></script>
+  <script defer src="campaign.js?v=world-145"></script>
+  <script defer src="daily.js?v=world-145"></script>
+  <script defer src="lore.js?v=world-145"></script>
+  <script defer src="deck-tools.js?v=world-145"></script>
+  <script defer src="sound.js?v=world-145"></script>
+  <script defer src="card-face.js?v=world-145"></script>
+  <script defer src="awakener.js?v=world-145"></script>
+  <script defer src="card-lesson.js?v=world-145"></script>
+  <script defer src="unbox.js?v=world-145"></script>
+  <script defer src="intro.js?v=world-145"></script>
+  <script defer src="placement.js?v=world-145"></script>
+  <script defer src="app.js?v=world-145"></script>
+  <script defer src="book.js?v=world-145"></script>
+  <script defer src="rules.js?v=world-145"></script>
+  <script defer src="ghost.js?v=world-145"></script>
+  <script defer src="living-portraits.js?v=world-145"></script>
+  <script defer src="depth-card.js?v=world-145"></script>
+  <script defer src="stage.js?v=world-145"></script>
 </head>
 <body class="opening">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -177,6 +177,7 @@
               <button type="button" class="primary" id="commit"></button>
               <button type="button" class="quiet inspect-launch" id="openInspector"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg><span data-text="cardInfo">Card info</span></button>
               <button type="button" class="quiet clear-button" id="clear" hidden data-text="cancel">Cancel</button>
+              <button type="button" class="quiet give-up" id="giveUp" aria-label="Give up" data-label="giveUp"><svg class="icon" aria-hidden="true"><use href="#i-replay"/></svg><span data-text="giveUp">Give up</span></button>
             </div>
           </div>
         </section>
@@ -244,6 +245,15 @@
         </div>
       </div>
       <div class="archive-inspect" id="archiveInspect"></div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog give-up-dialog" id="giveUpDialog" aria-labelledby="giveUpHeading">
+    <h2 id="giveUpHeading" data-text="giveUpTitle">Give up this battle?</h2>
+    <p id="giveUpText"></p>
+    <div class="give-up-actions">
+      <form method="dialog"><button class="primary" autofocus data-text="giveUpStay">Keep playing</button></form>
+      <button type="button" class="quiet" id="giveUpConfirm" data-text="giveUpConfirm">Give up and start again</button>
     </div>
   </dialog>
 

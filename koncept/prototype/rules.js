@@ -29,8 +29,8 @@
         `<span class="rules-element" style="--faction:${factions[id].color}">${icon(factions[id].mark)}<small>${factions[id].name}</small></span>`).join(icon('arrow'))}${icon('arrow')}<span class="rules-element again" style="--faction:${factions.ember.color}">${icon(factions.ember.mark)}<small>${factions.ember.name}</small></span></div>`,
       fine: 'rule3' },
     { key: 'score', icon: 'crown', tab: 'Score', title: 'Win the lanes',
-      text: 'After each round, the side with the most Power in a lane wins that lane. Most points after six rounds wins.',
-      chips: [['crown', 'Most Power takes the lane'], ['globe', 'Every lane has its own trait']],
+      text: 'Points are given at the end of every round, after the fight. Each lane is counted on its own: the side with more Power still standing there takes that lane’s points. Most points after the last round wins.',
+      chips: [['sword', 'First the fight, then the count'], ['crown', 'More Power left in a lane takes its points'], ['check', 'Points you score are kept'], ['close', 'A tied lane gives nothing'], ['globe', 'Every lane has its own trait']],
       ribbon: () => `<strong>A lane is worth more later</strong><div class="rules-row">${[['1–2', 1], ['3–4', 2], ['5–6', 3]].map(([rounds, worth]) =>
         `<span class="rules-worth"><b>${worth}</b><small>${worth === 1 ? 'point' : 'points'} · rounds ${rounds}</small></span>`).join('')}</div>`,
       fine: 'rule4' },

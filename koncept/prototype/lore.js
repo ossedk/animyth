@@ -48,7 +48,7 @@
     'Round Start': { name: 'Round Start', icon: 'replay', text: 'Happens at the start of every round while it is on the board.', example: ['A new round begins', 'The ability fires'] },
     'When defeated': { name: 'When defeated', icon: 'moon', text: 'Happens when the legend runs out of Health.', example: ['Health reaches 0', 'The ability fires'] },
     Awakening: { name: 'Awakening', icon: 'awaken', text: 'Once or twice a match you can Awaken a legend on the board: +2 Power and +2 Health, and some legends do something extra.', example: ['3 Power · 3 Health', '5 Power · 5 Health'] },
-    lane: { name: 'Lane', icon: 'stack', text: 'One of the three bridges. Whoever has more Power on a lane wins that lane’s points for the round.', example: ['You 5 · Them 3', 'You win the lane'] },
+    lane: { name: 'Lane', icon: 'stack', text: 'One of the three bridges. At the end of every round, after the fight, each lane is counted. Whoever has more Power left on it scores that lane’s points and keeps them. A tie scores nothing.', example: ['You 5 · Them 3', 'You win the lane'] },
     front: { name: 'Front and back', icon: 'sword', text: 'The first card you place in a lane stands in front and fights. The second stands behind and still adds its Power.', example: ['Front fights', 'Back supports'] },
     trait: { name: 'Lane trait', icon: 'globe', text: 'A special rule for one lane. Tap the lane’s name in battle to read it.', example: ['High Ground', 'Front units +1 Power'] },
     marks: { name: 'Marks', icon: 'pack', text: 'Every battle gives marks. Three marks make a pack. A win gives a whole pack.', example: ['A loss · 1 mark', 'A win · 1 pack'] },

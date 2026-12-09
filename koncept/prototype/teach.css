@@ -307,3 +307,33 @@
 .place-rule.bloom summary { animation: place-bloom 1.5s ease-out; }
 @keyframes place-bloom { 0% { box-shadow: 0 0 0 0 #b9f08a; scale: 1; } 30% { scale: 1.12; } 100% { box-shadow: 0 0 0 26px #b9f08a00; scale: 1; } }
 @media (prefers-reduced-motion: reduce) { .place-rule.bloom summary { animation: none; } }
+
+/* Score reading: the tally under each lane always shows who leads and what that is worth, and each score
+   carries what the round would add as the board stands. */
+.lane-power { align-items:center; font-size:clamp(12px,1.05vw,17px); border:1px solid #c79a5270; }
+.lane-power em { font-style:normal; margin-left:.35em; padding:.1em .5em; border-radius:99px; font-size:.82em; letter-spacing:.04em; color:#1d1408; background:#b9ad94; }
+.lane-power[data-lead="you"] em { background:#ffc55e; } .lane-power[data-lead="bot"] em { background:#9ccdf0; }
+.lane-power[data-lead="you"] b:first-child, .lane-power[data-lead="bot"] b:last-child { font-size:1.2em; }
+.battle-live .scoreboard .team strong { position:relative; }
+.battle-live .scoreboard .team strong[data-gain]:not([data-gain=""])::after {
+  content:attr(data-gain); position:absolute; bottom:calc(100% - .5em); font:700 .4em/1 var(--display); padding:.2em .45em; border-radius:99px; color:#1d1408; white-space:nowrap;
+}
+.battle-live .scoreboard #playerScore::after { right:-.3em; background:#ffc55e; } .battle-live .scoreboard #botScore::after { left:-.3em; background:#9ccdf0; }
+/* The open lane rule lies over the cards, never under them. */
+.lane-hud:has(details.lane-trait[open]) { position:relative; z-index:60; }
+.battle-live .lanes .lane:has(details.lane-trait[open]) { z-index:60; }
+/* The round plate sits beside the score, not under it, so the far legends are never hidden behind it. */
+@media (min-width: 900px) {
+  .battle-live .scoreboard .rounds { inset: 50% calc(100% + 10px) auto auto; translate: 0 -50%; }
+}
+.give-up-dialog { width:min(92vw,420px); text-align:center; padding:22px 24px 20px; } .give-up-dialog h2 { font-size:26px; margin:0 0 8px; } .give-up-dialog p { margin:0 0 18px; }
+.give-up-actions { display:grid; gap:10px; justify-items:center; }
+.battle-live .turn-buttons .give-up { opacity:.8; }
+@media (max-width: 700px) {
+  .lane-meta { flex-direction:column; align-items:center; gap:3px; }
+  .lane-power { font-size:12px; white-space:nowrap; }
+  /* The hand lies over the lower board on a phone, so the lane rule opens upward, over the bridge. */
+  .trait-description { top:auto; bottom:calc(100% + 34px); max-width:62vw; font-size:13px; }
+  .battle-live .turn-buttons .give-up span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .battle-live .turn-buttons .give-up { flex:none; min-width:44px; padding-inline:10px; }
+}

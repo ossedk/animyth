@@ -379,7 +379,7 @@
         <div class="lane-hud" data-anchor="lane-${lane}">
           <div class="lane-divider"><h3>${name}</h3><span class="lane-points" aria-label="${t('lanePoints', { value: worth })}">${worth}</span></div>
           <div class="lane-meta">${laneTrait(view, lane, name)}
-            ${totals.some(Boolean) && (selected || plans.length) && !resolving ? `<span class="lane-power" aria-label="${t('yourPower', { power: totals[0] })} · ${t('keeperPower', { power: totals[1] })}"><b>${totals[0]}</b><span aria-hidden="true">–</span><b>${totals[1]}</b></span>` : ''}
+            ${totals.some(Boolean) && !closed ? `<span class="lane-power" data-lead="${totals[0] > totals[1] ? 'you' : totals[1] > totals[0] ? 'bot' : 'tie'}" aria-label="${t('yourPower', { power: totals[0] })} · ${t('keeperPower', { power: totals[1] })}"><b>${totals[0]}</b><span aria-hidden="true">–</span><b>${totals[1]}</b><em>${totals[0] > totals[1] ? t('laneLeadYou', { value: worth }) : totals[1] > totals[0] ? t('laneLeadBot', { value: worth, name: $('botName').textContent }) : t('laneTied')}</em></span>` : ''}
           </div>
         </div>
         ${battleSide(view, 0, lane, phase)}
@@ -425,9 +425,9 @@
     else if (phase) prompt = t({ reveal: 'phaseReveal', awaken: 'phaseAwaken', clash: 'phaseClash', score: 'phaseScore' }[phase.name]);
     else if (selectedCard) {
       crest = factions[selectedCard.faction].mark;
-      const ability = cardText(selected).ability?.name;
-      title = selectedCard.name + (ability ? ' · ' + ability : '');
-      prompt = t('chooseLane');
+      const ability = cardText(selected).ability;
+      title = selectedCard.name + (ability ? ' · ' + ability.name : '');
+      prompt = ability ? ability.timing + ': ' + ability.text : t('chooseLane');
     } else if (hasPlanned) {
       crest = plans.length ? 'check' : 'awaken';
       title = plans.length ? t(plans.length === 1 ? 'plannedOne' : 'plannedCount', { count: plans.length }) : t('awake', { card: nameOf(wake) });
@@ -538,6 +538,18 @@
       `<i class="${index + 1 < view.round ? 'past' : index + 1 === view.round ? 'current' : ''}"></i>`).join('')}</div>`;
     $('playerScore').textContent = player.points;
     $('botScore').textContent = bot.points;
+    // What the round would give as the board stands, so nobody has to add up three lanes in their head.
+    const gain = [0, 0];
+    if (!resolving && state.outcome === null) lanes.forEach((_, lane) => {
+      if (view.openLanes?.includes(lane) === false) return;
+      const lead = Math.sign(battle.lanePower(view, 0, lane) - battle.lanePower(view, 1, lane));
+      if (lead) gain[lead === 1 ? 0 : 1] += battle.laneValue(view, lane);
+    });
+    const showGain = !resolving && state.outcome === null && gain.some(Boolean);
+    $('playerScore').dataset.gain = showGain ? '+' + gain[0] : '';
+    $('botScore').dataset.gain = showGain ? '+' + gain[1] : '';
+    $rounds.title = showGain ? t('scoreNow', { you: gain[0], bot: gain[1], name: $('botName').textContent }) : '';
+    $('giveUp').hidden = state.outcome !== null || resolving || document.body.classList.contains('lesson-open');
     $('playerDeck').textContent = t('yourDeckName');
     $('botDeck').textContent = bot.deckName;
     $('botName').textContent = step?.kind === 'rival' && step.realm !== 'veil' ? campaign.rival.name : step?.kind === 'warden' ? step.name : step ? 'The Hollowed' : t('keeper');
@@ -1046,6 +1058,12 @@
     $('commit').focus({ preventScroll: true });
   });
   $('restart').addEventListener('click', () => reset());
+  $('giveUp').addEventListener('click', () => {
+    if (resolving || state.outcome !== null) return;
+    $('giveUpText').textContent = t('giveUpText', { you: state.sides[0].points, bot: state.sides[1].points });
+    $('giveUpDialog').showModal();
+  });
+  $('giveUpConfirm').addEventListener('click', () => { $('giveUpDialog').close(); track('battle_give_up'); reset(); });
   // After a result: any story step first, then the next battle, or the globe when a realm has just healed.
   function onward() {
     const healed = campaign.fresh();
