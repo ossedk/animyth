@@ -1585,7 +1585,8 @@ function attack(piece,motion,p) {
   const hitAt = ranged ? .74 : .59;
   const separation = Math.max(.01,piece.home.distanceTo(enemy.home));
   // In a duel only one of them moves at a time, so the attacker crosses the bridge and stops a body's width short.
-  const reach = ranged ? .07 : motion.close ? 1-(style.gap*(style.staged ? 1.12 : 1)+(fighters[id]?.scale ?? 1)*.12)/separation
+  const long = Math.max(0,(piece.rig?.nose ?? .5)-.5)*.8+Math.max(0,(enemy.rig?.nose ?? .5)-.5)*.5;
+  const reach = ranged ? .07 : motion.close ? 1-(style.gap*(style.staged ? 1.12 : 1)+(fighters[id]?.scale ?? 1)*.12+long)/separation
     : id === 'ombi' ? .40 : id === 'tuffel' ? .11 : (fighters[id]?.reach ?? .24)*.81;
   // Each body type attacks its own way: a straight jab, a curving dash, a low ram, a spinning sweep, a tumble, a dive, a slam from above.
   const move = attackMoves[style.kind] ?? attackMoves[fighters[id]?.profile] ?? attackMoves.core;
@@ -2412,6 +2413,41 @@ window.Animyth.arena = {
     return { seconds: duration(phase)/1000, plan: duelPlan(phase.events[0]), styles: [a,b].map(id => fightStyle(id).kind) };
   },
   style: id => fightStyle(id),
+  // Developer aid: one legend alone, seen from the side, through every beat of an action. Rows are actions.
+  async poses(id,actions = ['attack','hit','fall','cheer','idle'],{ frames = 8, classic = false, turn = Math.PI/2, from = 0, to = 1 } = {}) {
+    await this.prepare([id]);
+    const rig = buildLegendModel(id,{ classic }), studio = new T.Scene();
+    studio.background = new T.Color(0x2a2f3a);
+    studio.add(new T.HemisphereLight(0xffffff,0x8a8f99,6));
+    const sun = new T.DirectionalLight(0xffffff,7); sun.position.set(2,4,3); studio.add(sun);
+    studio.add(rig.root);
+    rig.root.rotation.y = turn;
+    const lens = new T.OrthographicCamera(-1.5,1.5,1.55,-.45,.1,30);
+    lens.position.set(0,.6,8); lens.lookAt(0,.6,0);
+    const cell = 240, sheet = document.createElement('canvas');
+    sheet.width = cell*frames; sheet.height = cell*actions.length;
+    const pen = sheet.getContext('2d'), style = fightStyle(id), kind = style.kind+(style.combo ? '+' : '');
+    const target = new T.WebGLRenderTarget(cell*2,cell*2), pixels = new Uint8Array(cell*cell*16), image = pen.createImageData(cell*2,cell*2);
+    const stamp = document.createElement('canvas'); stamp.width = stamp.height = cell*2;
+    for (const [row,action] of actions.entries()) for (let index = 0; index < frames; index++) {
+      const progress = action === 'idle' ? 0 : from+(to-from)*index/(frames-1);
+      rig.pose({ t: action === 'idle' ? index*.9 : 1, action, progress, charged:false, facing:1, style:kind, hand:style.side, power:.7 });
+      renderer.setRenderTarget(target); renderer.render(studio,lens);
+      renderer.readRenderTargetPixels(target,0,0,cell*2,cell*2,pixels); renderer.setRenderTarget(null);
+      for (let y = 0; y < cell*2; y++) image.data.set(pixels.subarray((cell*2-1-y)*cell*8,(cell*2-y)*cell*8),y*cell*8);
+      stamp.getContext('2d').putImageData(image,0,0);
+      pen.drawImage(stamp,index*cell,row*cell,cell,cell);
+      pen.fillStyle = '#fff'; pen.font = '12px sans-serif'; pen.fillText(action+' '+progress.toFixed(2),index*cell+5,row*cell+14);
+    }
+    target.dispose();
+    document.getElementById('filmSheet')?.remove();
+    const shown = new Image();
+    shown.id = 'filmSheet'; shown.src = sheet.toDataURL('image/jpeg',.9);
+    shown.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:99999';
+    shown.onclick = () => shown.remove();
+    document.body.append(shown);
+    return { kind, bones: Boolean(rig.bones), about: rig.about };
+  },
   // Developer aid: a contact sheet of one duel, frame by frame, laid over the page until it is clicked.
   async film(a,b,{ frames = 12, cols = 4, from = .3, to = null, crop = 1, ...options } = {}) {
     const told = await this.rehearse(a,b,options);

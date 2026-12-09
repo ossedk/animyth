@@ -28,6 +28,10 @@ for (const id of ['calderon', 'yggrum', 'astralon']) fullRigs[id] = { ...fullRig
 // Same motions, punch at .625 s. Rejected: Marrowave (no limbs), Sylvara and Keystone (four-legged), Solette (jar stretches between the hands).
 for (const id of ['coalossus', 'mirrow', 'colossum']) fullRigs[id] = { ...fullRigs.askefroe };
 const fullLegends = new Map();
+// Legends that stand on a real skeleton (shoulders, elbows, wrists, hips, knees, hocks, a spine, a neck, a tail),
+// rigged by the model service and moved here by hand-keyed motion instead of recorded clips.
+export const boneRigs = new Set(['vulkit','magmole','emberhorn','embermane','forgepup','tindertusk']);
+const boneLegends = new Map();
 const wantFull = (() => {
   try { return new URLSearchParams(location.search).get('rig') ?? localStorage.getItem('animyth.rig') ?? 'full'; } catch { return 'full'; }
 })() !== 'classic';
@@ -40,6 +44,9 @@ function loadLegend(id) {
         throw new Error('Missing combat joints: ' + id);
       }
       legends.set(id,fitTextures(scene));
+      if (wantFull && boneRigs.has(id)) return loader.loadAsync('assets/' + id + '-bones.glb?v=bones-2').then(full => {
+        fitTextures(full.scene); boneLegends.set(id, full);
+      }, () => {});
       if (!wantFull || !fullRigs[id]) return;
       return loader.loadAsync('assets/' + id + '-full.glb?v=full-6').then(full => {
         if (full.animations.some(clip => clip.name === 'idle') && full.animations.some(clip => clip.name === 'attack')) { fitTextures(full.scene); fullLegends.set(id, full); }
@@ -275,6 +282,10 @@ export function buildLegendModel(id, { classic = false } = {}) {
     object.castShadow = true;
     object.receiveShadow = true;
   });
+  if (boneLegends.has(id) && !classic) {
+    const boned = boneRig(id, model, heat, breath, threshold, [...ownMaterials.values()]);
+    if (boned) return boned;
+  }
   if (fullLegends.has(id) && !classic) return fullRig(id, model, heat, breath, threshold);
   const root = new T.Group();
   root.add(model);
@@ -418,6 +429,162 @@ function fullRig(id, classic, heat, breath, threshold) {
       fit.rotation.set(0, tune.yaw ?? 0, 0);
       tip.rotation.z = falls * .76;
       heat.value = .29 + flare * 1.12 + strike * .35 + Number(charged) * .17;
+      for (const material of materials.values()) material.emissiveIntensity = .015 + flare * .15 + strike * .033 + Number(charged) * .026;
+    },
+  };
+}
+
+
+// A creature on a real skeleton. The bones are sorted into what they are (spine, neck, the four legs joint by
+// joint, tail, ears and other loose ends) from their names and where they sit, and then moved by the same keyed
+// moves the simple skeleton uses, spread over every joint: legs fold at elbow, knee and hock, the spine arches,
+// the neck carries the head, the tail follows late.
+function boneRig(id, classic, heat, breath, threshold, skins) {
+  const source = boneLegends.get(id);
+  const model = cloneSkinned(source.scene);
+  // The skeleton file carries no pictures of its own: it wears the painted skin of the model it replaces,
+  // which is the same sculpt with the same unwrapping, so nothing is downloaded twice.
+  const materials = new Map(skins.map(material => [material, material]));
+  model.traverse(object => {
+    if (!object.isMesh) return;
+    object.material = skins[0];
+    object.castShadow = true; object.receiveShadow = true; object.frustumCulled = false;
+  });
+  model.updateWorldMatrix(true, true);
+  const bones = [];
+  model.traverse(object => { if (object.isBone) bones.push(object); });
+  const at = bone => bone.getWorldPosition(new T.Vector3());
+  const chainOf = pattern => bones.filter(bone => pattern.test(bone.name)).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  const spine = chainOf(/Spine_\d+$/), neck = chainOf(/Head_\d+$/), tail = chainOf(/Tail_\d+$/);
+  const hipsAt = at(spine[0] ?? bones[0]);
+  const up = new T.Vector3(0, 1, 0);
+  // The service hands every model over facing +X. A sculpt posed at an angle is followed, a wild reading is not.
+  const fwd = at(neck.at(-1) ?? spine.at(-1) ?? bones[0]).sub(hipsAt).setY(0);
+  if (fwd.lengthSq() < 1e-6 || fwd.normalize().x < .64) fwd.set(1, 0, 0);
+  const right = new T.Vector3().crossVectors(up, fwd);
+  const groups = new Map();
+  for (const bone of bones) {
+    const found = bone.name.match(/(\d+)_(Left|Right)_Limb_(\d+)$/);
+    if (!found) continue;
+    const key = found[1] + found[2];
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(bone);
+  }
+  const legs = [...groups.values()].map(chain => {
+    chain.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+    const top = at(chain[0]), foot = at(chain.at(-1));
+    return { chain, along: top.clone().sub(hipsAt).dot(fwd), side: Math.sign(foot.clone().sub(hipsAt).dot(right)) || 1, length: Math.max(.01, top.y - foot.y) };
+  });
+  const middle = legs.reduce((sum, leg) => sum + leg.along, 0) / Math.max(1, legs.length);
+  for (const leg of legs) leg.front = leg.along > middle;
+  // Only a skeleton that makes sense is used: four legs with a joint to fold at, a spine and a neck.
+  const sound = legs.length === 4 && legs.every(leg => leg.chain.length >= 3) && legs.filter(leg => leg.front).length === 2
+    && legs.filter(leg => leg.side < 0).length === 2 && spine.length >= 2 && neck.length >= 1;
+  if (!sound) return null;
+  const sorted = new Set([...spine, ...neck, ...tail, ...legs.flatMap(leg => leg.chain)]);
+  // Ears, tufts, horns: whatever hangs off the head or body and is none of the above.
+  const under = (bone, pattern) => { for (let above = bone.parent; above && above !== model; above = above.parent) if (pattern.test(above.name)) return true; return false; };
+  const loose = bones.filter(bone => !sorted.has(bone) && /bone_\d+$/.test(bone.name) && under(bone,/Head_\d+$/) && !under(bone,/Limb_\d+$/) && !bone.children.some(child => sorted.has(child)));
+  const rest = new Map(bones.map(bone => [bone, { q: bone.quaternion.clone(), w: bone.getWorldQuaternion(new T.Quaternion()) }]));
+
+  const was = new T.Box3().setFromObject(classic), now = new T.Box3().setFromObject(model);
+  const fit = new T.Group();
+  fit.rotation.y = -Math.atan2(fwd.x, fwd.z);
+  fit.add(model);
+  const size = (was.max.y - was.min.y) / (now.max.y - now.min.y);
+  fit.scale.setScalar(size);
+  const centre = now.getCenter(new T.Vector3());
+  model.position.set(-centre.x, -now.min.y, -centre.z);
+  const ground = model.position.y;
+  const root = new T.Group(), tip = new T.Group();
+  tip.add(fit); root.add(tip);
+
+  const { scale = 1.05, pace = 1 } = fighters[id];
+  const spin = new T.Quaternion(), inverse = new T.Quaternion(), pitched = new Map();
+  // Turn a bone about an axis of the creature (not of the bone), on top of what it already has this frame.
+  const turn = (bone, axis, angle) => {
+    if (!bone || !angle) return;
+    const { w } = rest.get(bone);
+    spin.setFromAxisAngle(axis, angle);
+    bone.quaternion.multiply(inverse.copy(w).invert()).multiply(spin).multiply(w);
+  };
+  const pitch = (bone, angle) => { if (bone) { turn(bone, right, angle); pitched.set(bone, (pitched.get(bone) ?? 0) + angle); } };
+  const carried = bone => { let sum = 0; for (let above = bone.parent; above && above !== model; above = above.parent) sum += pitched.get(above) ?? 0; return sum; };
+  const seed = [...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
+
+  return {
+    root, threshold, scale, full: true, bones: true,
+    // How far the muzzle reaches ahead of where the creature stands, so an attacker stops before it runs its target through.
+    nose: (now.max.x - now.min.x) * .5 * size,
+    about: { forward: fwd.toArray().map(n => +n.toFixed(2)), legs: legs.map(leg => (leg.front ? 'F' : 'H')+(leg.side < 0 ? 'L' : 'R')+leg.chain.length+':'+leg.length.toFixed(2)), spine: spine.length, neck: neck.length, tail: tail.length, loose: loose.length, size: +size.toFixed(3) },
+    pose({ t, action, progress: p = 0, charged, recoil = 0, look = 0, tilt = 0, style = null, hand = 1, power = .4 }) {
+      for (const [bone, { q }] of rest) bone.quaternion.copy(q);
+      pitched.clear();
+      const keyed = action === 'attack' ? moves[style] ?? moves.core : null;
+      const k = (name, when = p) => keyed?.[name]?.(when) ?? 0;
+      const strike = action === 'attack' ? strikeSnap(p) : 0;
+      const flare = action === 'wake' ? pulse(p, .57, .45) : 0;
+      const step = action === 'enter' ? Math.sin(Math.PI * p) : 0;
+      const fall = action === 'fall' ? p : 0;
+      const stagger = fall ? Math.sin(Math.PI * Math.min(1, p * 1.7)) : 0;
+      const hit = action === 'hit' ? struck(p) * (.75 + .9 * power) : recoil;
+      const cheer = action === 'cheer' ? Math.sin(Math.PI * p) ** .6 : 0;
+      const breathe = Math.sin(t * 2.7 * pace), shift = Math.sin(t * .83 + seed);
+      const shake = k('shake') * Math.sin(p * 190);
+      const run = k('run') + step, gait = action === 'attack' ? p * 58 : p * 24 * pace;
+      const still = action === 'idle' ? 1 : 0;
+
+      // The body: how high it rides, and how the spine arches and turns.
+      const lift = k('y') + flare * .1 - fall * .3 - hit * .03 + cheer * .04 + run * Math.abs(Math.sin(gait)) * .03 + breathe * .006;
+      const crouch = Math.max(0, -k('y')) + hit * .06 + fall * .25 + still * (.012 + .008 * breathe);
+      model.position.y = ground + lift / size;
+      const arch = k('bx') - flare * .14 - hit * .22 - stagger * .28 - cheer * .34 + run * Math.sin(gait * 2) * .07 + shake * .012;
+      const twist = hand * k('by') + still * shift * .03;
+      pitch(spine[0], arch * .55); pitch(spine[1] ?? spine[0], arch * .45 + breathe * .012);
+      turn(spine[0], up, twist * .4); turn(spine[1] ?? spine[0], up, twist * .6);
+      turn(spine[0], fwd, hand * hit * .1 + still * shift * .015);
+
+      // The neck shares the head's movement out over its joints and keeps the head from following the body blindly.
+      const nod = k('hx') - flare * .19 - hit * .36 + fall * .5 - cheer * .2 - arch * .45 + breathe * .015;
+      const turnHead = hand * k('hy') + look + shake * .05 - hand * hit * .12 + still * Math.sin(t * 1.41 * pace) * .05;
+      for (const [index, bone] of neck.entries()) {
+        const share = 1 / neck.length, late = k('hx', p - .02 * index) - k('hx');
+        pitch(bone, (nod + late) * share); turn(bone, up, turnHead * share);
+        if (index === neck.length - 1) turn(bone, fwd, tilt + hit * .14);
+      }
+
+      // Legs: swing from the shoulder or hip, fold at the joints below, and stay under the body when it tips.
+      for (const leg of legs) {
+        const { chain, side, front, length } = leg;
+        const leads = (side < 0) === (hand === 1);
+        const beat = gait + (front ? 0 : Math.PI * .6) + (side < 0 ? 0 : Math.PI);
+        const gallop = run * Math.sin(beat) * .5, tuck = run * Math.max(0, Math.cos(beat)) * .5;
+        const arm = front ? k(leads ? 'fa' : 'fb') : 0, kick = front ? 0 : k('hd');
+        const swing = front ? arm * .8 + gallop - cheer * .9 + hit * .2 + fall * .3 : kick * .85 - gallop + hit * .1 - fall * .25;
+        const depth = Math.min(.92, crouch / (1.15 * length * size));
+        const fold = Math.acos(1 - depth) * .9 + tuck + fall * .7 + (front ? Math.max(0, arm) * .55 + cheer * .5 : Math.max(0, -kick) * .5)
+          + (still && leg === legs[seed % Math.max(1, legs.length)] ? Math.max(0, Math.sin(t * .31 + seed) - .93) * 5 : 0);
+        const zig = front ? 1 : -1;
+        pitch(chain[0], swing - carried(chain[0]) * .88 + zig * fold * .5);
+        turn(chain[0], fwd, -side * (k('fs') * (front ? .32 : .08) + flare * .12 + fall * .3 + hit * .1));
+        if (chain.length > 2) { pitch(chain[1], -zig * fold); pitch(chain[2], zig * fold * .5 - (front ? arm * .15 : 0)); }
+        else if (chain[1]) pitch(chain[1], -zig * fold * .7);
+      }
+
+      // The tail follows the body a moment late, joint after joint, and wags when it is pleased.
+      for (const [index, bone] of tail.entries()) {
+        const late = p - .03 * (index + 1), reach = (index + 1) / tail.length;
+        turn(bone, up, Math.sin(t * (3.2 + cheer * 9) * pace - index * .62) * (.07 + cheer * .22 + still * .03) + hand * k('ty', late) * (.25 + reach * .3) - twist * .3 + shake * .05);
+        pitch(bone, k('tx', late) * .35 + hit * .14 * reach - fall * .2 - arch * .25 * (index === 0 ? 1 : 0) + breathe * .012);
+      }
+      // Ears and tufts lag behind every sudden movement.
+      for (const [index, bone] of loose.entries()) {
+        const flick = Math.max(0, Math.sin(t * .9 + index * 2.3 + seed) - .96) * 9;
+        pitch(bone, hit * .45 + strike * .28 - cheer * .2 + flick * .25 + Math.sin(t * 2.1 + index) * .02);
+      }
+
+      tip.rotation.z = fall * .76;
+      heat.value = .29 + flare * 1.12 + strike * .35 + Number(charged) * .17 + cheer * .25;
       for (const material of materials.values()) material.emissiveIntensity = .015 + flare * .15 + strike * .033 + Number(charged) * .026;
     },
   };
