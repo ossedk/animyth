@@ -37,7 +37,7 @@ const wantFull = (() => {
 function loadLegend(id) {
   if (legendReady(id)) return Promise.resolve();
   if (!pending.has(id)) {
-    pending.set(id,loader.loadAsync('assets/' + id + '-tripo.glb?v=roster-8').then(({scene})=>{
+    pending.set(id,loader.loadAsync('assets/' + id + '-tripo.glb?v=roster-9').then(({scene})=>{
       // A legend whose file carries a real skeleton needs nothing else.
       if (scene.userData.bones) { legends.set(id,fitTextures(scene)); return; }
       if (!scene.getObjectByName('head')?.isBone || !scene.getObjectByName('fore_L')?.isBone) {

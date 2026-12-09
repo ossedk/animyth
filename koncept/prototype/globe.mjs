@@ -283,7 +283,7 @@ function build(root) {
         tag.addEventListener('click', () => inspect(id));
         labels.append(tag); entry.tag = tag;
         creatures.push(entry);
-        loader.loadAsync(`assets/${id}-tripo.glb?v=roster-8`).then(({ scene: model }) => {
+        loader.loadAsync(`assets/${id}-tripo.glb?v=roster-9`).then(({ scene: model }) => {
           const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
           const body = new T.Group(), holder = new T.Group();
           model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
@@ -589,8 +589,8 @@ function build(root) {
     frame = requestAnimationFrame(tick);
     const delta = Math.min(clock.getDelta(), .05), time = clock.elapsedTime, ease = 1 - Math.exp(-delta * 3.2);
     if (state.dive !== null) {
-      // The dive into battle: swing over the Ember realm, where the Ash Chamber lies, then fall through the clouds.
-      const fall = time - state.dive > .75, home = realms[0], turn = Math.PI / 2 - home.u * Math.PI * 2;
+      // The dive into battle: swing over the realm where the next battle lies, then fall through the clouds.
+      const fall = time - state.dive > .75, home = realms.find(realm => realm.id === state.next) ?? realms[0], turn = Math.PI / 2 - home.u * Math.PI * 2;
       state.target.yaw = state.yaw + Math.atan2(Math.sin(turn - state.yaw), Math.cos(turn - state.yaw));
       state.target.pitch = (.5 - home.v) * Math.PI - .12;
       state.target.distance = fall ? 1.16 : 2.5;
@@ -694,7 +694,7 @@ function build(root) {
       setTimeout(() => banner.remove(), 6200);
     },
     arrive() { state.dive = null; root.removeAttribute('data-diving'); state.distance = 9; state.target.distance = 4.45; },
-    dive() { overview(); state.dive = clock.elapsedTime; state.spin = 0; root.toggleAttribute('data-diving', true); },
+    dive() { overview(); state.next = campaign?.node()?.realm ?? null; state.dive = clock.elapsedTime; state.spin = 0; root.toggleAttribute('data-diving', true); },
   };
 }
 
