@@ -99,9 +99,52 @@ dialog > .card-lesson { z-index: 5; }
 @property --tilt-x { syntax: '<number>'; inherits: true; initial-value: 0; }
 @keyframes cl-drift { 0%,100% { --tilt-x: -.8; } 50% { --tilt-x: .8; } }
 
+/* ---- The ring of elements ---- */
+.cl-ring { position: relative; width: min(80vw, 52vh, 460px); aspect-ratio: 1; }
+.cl-ring[hidden], .cl-duel[hidden] { display: none; }
+.cl-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cl-ring line { stroke: #ffffff3d; stroke-width: 1.1; stroke-linecap: round; transition: stroke .3s ease, stroke-width .3s ease; }
+.cl-ring line.lit { stroke: #ffd98a; stroke-width: 2.4; filter: drop-shadow(0 0 3px #ffc861); animation: cl-flow 1s ease-in-out infinite; }
+@keyframes cl-flow { 50% { stroke: #fff3cf; } }
+.cl-element { all: unset; position: absolute; width: 21%; aspect-ratio: 1; transform: translate(-50%,-50%); display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--faction);
+  border: 2px solid color-mix(in srgb, var(--faction) 75%, #0000); background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--faction) 30%, #10141a), #090c10 75%); box-shadow: 0 4px 14px #000a, inset 0 0 12px #000;
+  transition: scale .3s cubic-bezier(.3,1.5,.5,1), opacity .3s ease, box-shadow .3s ease; -webkit-tap-highlight-color: transparent; }
+.cl-element .icon { width: 50%; height: 50%; fill: currentColor; }
+.cl-element em { position: absolute; top: 104%; left: 50%; translate: -50% 0; font: 600 clamp(10px,1.7vh,14px)/1 var(--title, var(--display)); font-style: normal; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 6px #000; }
+.cl-element:focus-visible { outline: 3px solid #d6fff5; outline-offset: 4px; }
+.cl-element.cl-mine-element { scale: 1.22; box-shadow: 0 0 0 3px #fff2cf, 0 0 26px var(--faction), inset 0 0 12px #000; z-index: 2; }
+.cl-element.cl-prey { scale: 1.12; box-shadow: 0 0 0 2px #ffd98a, 0 0 20px #ffc861aa, inset 0 0 12px #000; }
+.cl-element.cl-ask { animation: cl-bob-ring 1.4s ease-in-out infinite; }
+@keyframes cl-bob-ring { 50% { translate: 0 -7%; filter: drop-shadow(0 0 12px var(--faction)); } }
+.cl-element.cl-no { animation: cl-shake .5s linear; }
+[data-step="ring"] .cl-element:not(.cl-mine-element):not(.cl-prey), .cl-asking .cl-element:not(.cl-mine-element):not(.cl-choice) { opacity: .5; }
+.cl-duel { display: flex; align-items: flex-end; justify-content: center; gap: clamp(14px,5vw,90px); width: 100%; }
+.cl-plus { position: absolute; left: 50%; bottom: 110%; translate: -50% 0; font: 700 1.5em/1 var(--display); color: #ffe07a; text-shadow: 0 0 10px #ffb53c, 0 2px 4px #000; white-space: nowrap; animation: cl-drop .6s cubic-bezier(.4,0,.8,.4) both; z-index: 8; }
+@keyframes cl-drop { from { translate: -50% -220%; scale: 2.2; opacity: 0; } 35% { opacity: 1; } to { translate: -50% 60%; scale: .7; opacity: .4; } }
+.card-lesson .stat-piece { position: relative; }
+.card-lesson .stat-piece.cl-raised { color: #ffe07a; text-shadow: 0 0 8px #ffb53c; }
+
+/* ---- Awakening ---- */
+.lesson-awaken .cl-hero { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cl-asleep > .grand-card { filter: grayscale(.75) brightness(.5); transition: filter 1s ease-in; }
+.cl-asleep.cl-charging > .grand-card { filter: grayscale(0) brightness(1.25) drop-shadow(0 0 26px #ffd98a); }
+.cl-asleep.cl-charging { animation: cl-tremble .12s linear infinite; scale: 1.05; transition: scale 1s ease-in; }
+@keyframes cl-tremble { 25% { translate: .6% 0; } 75% { translate: -.6% 0; } }
+.cl-charge { position: absolute; inset: -9%; border-radius: 12%; pointer-events: none; opacity: 0; background: radial-gradient(closest-side, #ffe6a866, #0000); transition: opacity 1s ease-in; }
+.cl-charging .cl-charge { opacity: 1; }
+.cl-hero.cl-awake { animation: cl-awake .9s cubic-bezier(.2,.9,.3,1) both; }
+.cl-hero.cl-awake > .grand-card { filter: drop-shadow(0 0 10px #ffe2a0) drop-shadow(0 0 34px var(--faction, #ffc861)); }
+@keyframes cl-awake { 0% { scale: 1.05; filter: brightness(3.2); } 40% { scale: 1.16; filter: brightness(1.7); } 100% { scale: 1.08; filter: brightness(1); } }
+.cl-spark { display: grid; place-items: center; width: clamp(46px,7.6vh,64px); aspect-ratio: 1; border-radius: 50%; color: #3a2606; border: 2px solid #fff1c9;
+  background: radial-gradient(circle at 35% 30%, #fff0bd, #e0a640 60%, #9a6416); box-shadow: 0 0 20px #ffcf6a99; animation: cl-pop .4s cubic-bezier(.3,1.6,.5,1) both; }
+.cl-spark:nth-child(2) { animation-delay: .12s; } .cl-spark:nth-child(3) { animation-delay: .24s; }
+.cl-spark .icon { width: 56%; height: 56%; fill: currentColor; }
+.cl-spark.spent { color: #6f6a5e; border-color: #5a554a; background: #15181d; box-shadow: none; }
+
 @media (max-width: 700px) {
   .cl-stage { --card: min(43vw, 30vh); gap: 4vw; }
   .cl-words strong { font-size: clamp(20px,3.4vh,30px); }
+  .cl-ring { width: min(84vw, 44vh); }
   .cl-row { display: grid; grid-template-columns: repeat(2, auto); gap: 10px 16px; }
   .cl-tier { width: min(34vw, 21vh); }
   .card-lesson:not([data-step="power"]):not([data-step="health"]):not([data-step="quiz"]) .cl-stage { --card: min(62vw, 38vh); }

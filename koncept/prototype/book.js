@@ -339,7 +339,7 @@
       <div class="guide-scroll" id="guideScroll">
         <section id="guide-read" class="guide-read">
           <h3>How to read a card</h3>
-          <p class="guide-replay"><button type="button" class="quiet" data-lesson="play">Play the card lesson</button><button type="button" class="quiet" data-lesson="packs">Play rarity, edition and foil</button></p>
+          <p class="guide-replay"><button type="button" class="quiet" data-lesson="play">Play the card lesson</button><button type="button" class="quiet" data-lesson="packs">Play rarity, edition and foil</button><button type="button" class="quiet" data-lesson="elements">Play the element ring</button><button type="button" class="quiet" data-lesson="awakening">Play Awakening</button></p>
           <div class="guide-card" data-step="${callouts[guide.step][0]}">
             ${unbox.collectible(id, { finish: owned.finish ?? 'standard', edition: owned.edition ?? null, serial: owned.serial })}
             ${about.ability ? `<p class="guide-ability"><strong>${about.ability.name}</strong><span>${about.ability.timing}: ${about.ability.text}</span></p>` : ''}

@@ -734,6 +734,17 @@
     render();
   }
 
+  // Before the first battle that needs them, the spoken lessons on elements and on Awakening (card-lesson.js).
+  function teachBeforeBattle(tries = 0) {
+    const lesson = Animyth.cardLesson;
+    if (!lesson || state.lesson || state.outcome !== null) return;
+    const which = !lesson.elementsSeen() && !state.openLanes ? 'elements' : lesson.elementsSeen() && !lesson.awakeningSeen() && state.sides[0].wakes > 0 ? 'awakening' : null;
+    if (!which) return;
+    // A result or story dialog may still be closing; the lesson waits for a clear screen.
+    if (document.querySelector('dialog[open]') || document.body.classList.contains('opening')) { if (tries < 40) setTimeout(() => teachBeforeBattle(tries + 1), 250); return; }
+    lesson[which](campaign.companion(), () => $('hand').querySelector('button')?.focus({ preventScroll: true }), { label: t('enterChamber'), wakes: state.sides[0].wakes });
+  }
+
   function reset(newMatch = false) {
     if (resolving) return;
     coachEnabled = false;
@@ -744,6 +755,7 @@
     wakesAtStart = state.sides[0].wakes; today = null; bonded = [];
     track('battle_start');
     openingLines();
+    teachBeforeBattle();
     Animyth.arena?.preferLane(0);
     if (document.body.classList.contains('opening')) dismissOpening();
     inspection = { id: 'ombi', side: 0 };
@@ -836,6 +848,7 @@
     plans = [];
     dismissOpening();
     openingLines();
+    teachBeforeBattle();
     $('hand').querySelector('button')?.focus({ preventScroll: true });
   }
   $('skipOpening').textContent = t(collection.read().starterOpened === 0 ? 'becomeTrainer' : 'introFree');

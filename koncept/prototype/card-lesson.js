@@ -4,7 +4,7 @@
   // then pick the harder hitter of two cards. Every line is spoken; the words on screen are only a support.
   // Nothing here can be failed, and Skip always leaves.
   const Animyth = (globalThis.Animyth ??= {});
-  const SEEN = 'animyth.cardLesson.v1', PACKS = 'animyth.packLesson.v1';
+  const SEEN = 'animyth.cardLesson.v1', PACKS = 'animyth.packLesson.v1', ELEMENTS = 'animyth.elementLesson.v1', AWAKE = 'animyth.awakenLesson.v1';
   const store = {
     get: key => { try { return localStorage.getItem(key); } catch { return null; } },
     set: (key, value) => { try { localStorage.setItem(key, value); } catch {} },
@@ -30,15 +30,25 @@
     editionDone: ['First Edition', 'You were here from the start'],
     foil: ['Foil · it shines', 'Slide across the card'],
     foilDone: ['Just for show', 'Shiny cards hit the same'],
+    ring: ['Elements · a ring', 'Tap yours'],
+    beats: ['{mine} beats {theirs}', 'Follow the arrow'],
+    edge: ['Beat their element: +1', 'Tap your card'],
+    edgeDone: ['Plus one!', 'It can win a clash'],
+    ringQuiz: ['What does {mine} beat?', 'Tap it'],
+    ringWrong: ['Not quite', 'Follow the arrow'],
+    ringRight: ['{mine} beats {theirs}', 'Look for it in battle'],
+    awaken: ['Awakening', 'Press and hold your card'],
+    awakenDone: ['Awake! +2 and +2', 'More Power, more Health'],
+    awakenFew: ['Only a few each battle', 'Save them for the big moment'],
   };
 
   // The shared frame of a lesson: backdrop, Skip, spoken lines with their few words, progress dots, the way out.
   // host: lessons shown over an open dialog live inside it, since a modal dialog covers the rest of the page.
-  function frame({ name, seen, mark, stage, dots, label, host = document.body, after }) {
+  function frame({ name, title: title0, seen, mark, stage, dots, label, host = document.body, after, names = {} }) {
     const { soundscape } = Animyth;
     const root = document.createElement('section');
     root.className = `card-lesson lesson-${name}`;
-    root.setAttribute('aria-label', name === 'card' ? 'How to read a card' : 'Rarity, edition and shine');
+    root.setAttribute('aria-label', title0);
     root.innerHTML = `
       <button type="button" class="cl-skip">Skip</button>
       ${stage}
@@ -56,7 +66,7 @@
     const cue = (file, volume = .7) => { if (!audible() || state.over) return; const sound = new Audio(`assets/audio/${file}.mp3`); sound.volume = volume; sound.play().catch(() => {}); };
     // Says a line and shows its few words. Resolves when the voice has finished (or after a fair reading time).
     function say(line, file) {
-      const [head, tail] = words[line];
+      const [head, tail] = words[line].map(text => text.replace(/\{(\w+)\}/g, (_, key) => names[key] ?? ''));
       title.textContent = head; hint.textContent = tail;
       root.dataset.line = line;
       voice.pause();
@@ -64,9 +74,11 @@
       if (!audible() || state.over) return reading;
       return new Promise(resolve => {
         const done = () => { voice.onended = voice.onerror = null; resolve(); };
-        voice.onended = voice.onerror = done;
+        // A line without a recording still gets its reading time.
+        const silent = () => { voice.onended = voice.onerror = null; reading.then(resolve); };
+        voice.onended = done; voice.onerror = silent;
         voice.src = `assets/audio/lesson/${file ?? line}.mp3`;
-        voice.play().catch(done);
+        voice.play().catch(silent);
         setTimeout(done, 12000);
       });
     }
@@ -90,35 +102,13 @@
     return { root, $, state, cue, say, step, tap, ready, tray: $('.cl-tray') };
   }
 
-  function play(hero, after, { label = 'Into the chamber', host } = {}) {
-    const { cards, cardFace } = Animyth;
-    if (!cards?.[hero] || !cardFace || document.querySelector('.card-lesson')) { after?.(); return; }
-    const mine = cards[hero];
-    // The sparring partner survives the strike and cannot knock the hero out; the quiz card clearly hits harder.
-    const partner = ['skifer', 'askefroe', 'rillik', 'pebblo', 'pipple', 'ombi']
-      .find(id => id !== hero && cards[id] && cards[id].power < mine.life && cards[id].life > mine.power) ?? 'skifer';
-    const strong = ['tuffel', 'agerly', 'halowl', 'kazrith'].find(id => id !== hero && cards[id]?.power >= mine.power + 2) ?? 'kazrith';
-    const foe = cards[partner];
-    const { root, $, state, cue, say, step, tap, ready, tray } = frame({
-      name: 'card', seen: SEEN, mark: 'card_lesson_done', dots: 4, label, host, after,
-      stage: `<div class="cl-stage">
-        <div class="cl-side cl-mine">
-          <div class="cl-hearts" aria-hidden="true"></div>
-          <button type="button" class="cl-card cl-hero" aria-label="${mine.name}, your card">${cardFace(hero, { edition: 'first', alive: false })}</button>
-        </div>
-        <div class="cl-side cl-foe" hidden>
-          <div class="cl-hearts" aria-hidden="true"></div>
-          <button type="button" class="cl-card cl-rival" aria-label="${foe.name}">${cardFace(partner, { alive: false })}</button>
-        </div>
-      </div>`,
-    });
-    const heroSide = $('.cl-mine'), foeSide = $('.cl-foe'), heroCard = $('.cl-hero'), rivalCard = $('.cl-rival');
+  // Hearts above a card, and one blow: the attacker lunges, the target shakes, and as many hearts as the blow's
+  // Power fly off. hero is the card on the left, so the lunge knows which way to go.
+  function blows(cue, hero) {
     const hearts = (side, count) => { side.querySelector('.cl-hearts').innerHTML = Array.from({ length: count }, () => `<b>${icon('heart')}</b>`).join(''); };
     const lifeOf = card => card.querySelector('.stat-piece.health span');
-    // One blow: the attacker lunges, the target shakes, and as many hearts as the attacker's Power fly off.
     async function strike(attacker, targetSide, targetCard, power) {
-      const toward = attacker === heroCard ? 1 : -1;
-      attacker.style.setProperty('--lunge', toward);
+      attacker.style.setProperty('--lunge', attacker === hero ? 1 : -1);
       attacker.classList.add('cl-lunge');
       await wait(calm() ? 60 : 300);
       cue('clash-light', .8);
@@ -133,6 +123,33 @@
       await wait(350);
       attacker.classList.remove('cl-lunge'); targetCard.classList.remove('cl-hit');
     }
+    return { hearts, lifeOf, strike };
+  }
+
+  function play(hero, after, { label = 'Into the chamber', host } = {}) {
+    const { cards, cardFace } = Animyth;
+    if (!cards?.[hero] || !cardFace || document.querySelector('.card-lesson')) { after?.(); return; }
+    const mine = cards[hero];
+    // The sparring partner survives the strike and cannot knock the hero out; the quiz card clearly hits harder.
+    const partner = ['skifer', 'askefroe', 'rillik', 'pebblo', 'pipple', 'ombi']
+      .find(id => id !== hero && cards[id] && cards[id].power < mine.life && cards[id].life > mine.power) ?? 'skifer';
+    const strong = ['tuffel', 'agerly', 'halowl', 'kazrith'].find(id => id !== hero && cards[id]?.power >= mine.power + 2) ?? 'kazrith';
+    const foe = cards[partner];
+    const { root, $, state, cue, say, step, tap, ready, tray } = frame({
+      name: 'card', title: 'How to read a card', seen: SEEN, mark: 'card_lesson_done', dots: 4, label, host, after,
+      stage: `<div class="cl-stage">
+        <div class="cl-side cl-mine">
+          <div class="cl-hearts" aria-hidden="true"></div>
+          <button type="button" class="cl-card cl-hero" aria-label="${mine.name}, your card">${cardFace(hero, { edition: 'first', alive: false })}</button>
+        </div>
+        <div class="cl-side cl-foe" hidden>
+          <div class="cl-hearts" aria-hidden="true"></div>
+          <button type="button" class="cl-card cl-rival" aria-label="${foe.name}">${cardFace(partner, { alive: false })}</button>
+        </div>
+      </div>`,
+    });
+    const heroSide = $('.cl-mine'), foeSide = $('.cl-foe'), heroCard = $('.cl-hero'), rivalCard = $('.cl-rival');
+    const { hearts, lifeOf, strike } = blows(cue, heroCard);
 
     (async () => {
       // 1 · Meet the card.
@@ -229,7 +246,7 @@
     };
     const tiers = Object.keys(rarities).sort((a, b) => rarities[a].order - rarities[b].order).map(rarity => ({ rarity, id: example(rarity) })).filter(tier => tier.id);
     const { root, $, state, cue, say, step, ready, tray } = frame({
-      name: 'packs', seen: PACKS, mark: 'pack_lesson_done', dots: 3, label, host, after,
+      name: 'packs', title: 'Rarity, edition and shine', seen: PACKS, mark: 'pack_lesson_done', dots: 3, label, host, after,
       stage: `<div class="cl-stage">
         <div class="cl-row">${tiers.map(({ rarity, id }) => `<button type="button" class="cl-card cl-tier" data-rarity="${rarity}" style="--rarity:${rarities[rarity].color}" aria-label="${rarities[rarity].name}">
           ${cardFace(id, { alive: false })}<em>${rarities[rarity].name}</em></button>`).join('')}</div>
@@ -314,5 +331,151 @@
     })();
   }
 
-  Animyth.cardLesson = { play, packs, seen: () => store.get(SEEN) === '1', packsSeen: () => store.get(PACKS) === '1' };
+  // "The ring of elements": before the first battle on all three lanes. The six elements stand in their ring with
+  // the arrows between them; the child finds their own, sees the +1 land on the sword, and answers one question.
+  function elements(hero, after, { label = 'Into the chamber', host } = {}) {
+    const { cards, cardFace, factions } = Animyth;
+    if (!cards?.[hero] || !cardFace || document.querySelector('.card-lesson')) { after?.(); return; }
+    const mine = cards[hero], home = mine.faction, prey = factions[home].beats;
+    const ring = [home]; while (ring.length < Object.keys(factions).length && factions[ring.at(-1)].beats !== home) ring.push(factions[ring.at(-1)].beats);
+    const hunter = ring.at(-1);
+    // The sparring card is a small legend of the element the hero beats, tough enough to survive the blow.
+    const ids = Object.keys(cards).filter(id => cards[id].faction === prey && cards[id].art);
+    const partner = ids.find(id => cards[id].rarity === 'common' && cards[id].life > mine.power + 1) ?? ids.find(id => cards[id].life > mine.power + 1) ?? ids[0];
+    const foe = cards[partner];
+    const spot = index => { const angle = (index / ring.length) * Math.PI * 2 - Math.PI / 2; return [50 + Math.cos(angle) * 39, 50 + Math.sin(angle) * 39]; };
+    const arrows = ring.map((id, index) => {
+      const [x1, y1] = spot(index), [x2, y2] = spot((index + 1) % ring.length);
+      const dx = x2 - x1, dy = y2 - y1, length = Math.hypot(dx, dy), ux = dx / length, uy = dy / length;
+      return `<line data-from="${id}" x1="${(x1 + ux * 13).toFixed(1)}" y1="${(y1 + uy * 13).toFixed(1)}" x2="${(x2 - ux * 14.5).toFixed(1)}" y2="${(y2 - uy * 14.5).toFixed(1)}" marker-end="url(#clArrow)"/>`;
+    }).join('');
+    const { root, $, state, cue, say, step, tap, ready } = frame({
+      name: 'elements', title: 'The ring of elements', seen: ELEMENTS, mark: 'element_lesson_done', dots: 3, label, host, after,
+      names: { mine: factions[home].name, theirs: factions[prey].name },
+      stage: `<div class="cl-stage">
+        <div class="cl-ring">
+          <svg viewBox="0 0 100 100" aria-hidden="true"><defs><marker id="clArrow" viewBox="0 0 10 10" refX="7" refY="5" markerUnits="userSpaceOnUse" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="context-stroke"/></marker></defs>${arrows}</svg>
+          ${ring.map((id, index) => { const [x, y] = spot(index); return `<button type="button" class="cl-element" data-element="${id}" style="--faction:${factions[id].color};left:${x.toFixed(1)}%;top:${y.toFixed(1)}%" aria-label="${factions[id].name}">${icon(factions[id].mark)}<em>${factions[id].name}</em></button>`; }).join('')}
+        </div>
+        <div class="cl-duel" hidden>
+          <div class="cl-side cl-mine"><div class="cl-hearts" aria-hidden="true"></div>
+            <button type="button" class="cl-card cl-hero" aria-label="${mine.name}, your card">${cardFace(hero, { edition: 'first', alive: false })}</button></div>
+          <div class="cl-side cl-foe"><div class="cl-hearts" aria-hidden="true"></div>
+            <div class="cl-card cl-rival">${cardFace(partner, { alive: false })}</div></div>
+        </div>
+      </div>`,
+    });
+    const circle = $('.cl-ring'), duel = $('.cl-duel'), node = id => circle.querySelector(`[data-element="${id}"]`);
+    const heroCard = $('.cl-hero'), rivalCard = $('.cl-rival');
+    const { hearts, strike } = blows(cue, heroCard);
+
+    (async () => {
+      // 1 · Find your own element; its arrow then lights up toward the one it beats.
+      step('ring', 0);
+      node(home).classList.add('cl-mine-element');
+      say('ring', 'el-ring');
+      await tap(node(home));
+      if (state.over) return;
+      cue('card-lift', .7);
+      circle.querySelector(`line[data-from="${home}"]`).classList.add('lit');
+      node(prey).classList.add('cl-prey');
+      await say('beats', 'el-beats');
+      if (state.over) return;
+
+      // 2 · The +1 lands on the sword, and one more heart flies than the card's own Power.
+      step('edge', 1);
+      circle.hidden = true; duel.hidden = false;
+      hearts($('.cl-foe'), foe.life);
+      heroCard.dataset.point = 'power';
+      cue('card-land', .6);
+      say('edge', 'el-edge');
+      await tap(heroCard);
+      if (state.over) return;
+      const sword = heroCard.querySelector('.stat-piece:not(.health)');
+      sword.insertAdjacentHTML('beforeend', '<span class="cl-plus">+1</span>');
+      cue('score', .6);
+      await wait(calm() ? 100 : 650);
+      sword.lastElementChild.remove();
+      sword.lastChild.textContent = mine.power + 1;
+      sword.classList.add('cl-raised');
+      await strike(heroCard, $('.cl-foe'), rivalCard, mine.power + 1);
+      await say('edgeDone', 'el-edge-done');
+      if (state.over) return;
+
+      // 3 · One question on the ring, with the arrows still there to follow.
+      step('ringQuiz', 2);
+      duel.hidden = true; circle.hidden = false;
+      circle.classList.add('cl-asking');
+      node(prey).classList.remove('cl-prey');
+      circle.querySelector('line.lit').classList.remove('lit');
+      say('ringQuiz', 'el-quiz');
+      await new Promise(resolve => {
+        const wrong = async () => { node(hunter).classList.add('cl-no'); circle.querySelector(`line[data-from="${home}"]`).classList.add('lit'); say('ringWrong', 'el-wrong'); await wait(600); node(hunter).classList.remove('cl-no'); };
+        for (const id of [prey, hunter]) node(id).classList.add('cl-ask', 'cl-choice');
+        node(hunter).addEventListener('click', wrong);
+        node(prey).addEventListener('click', function right() { node(prey).removeEventListener('click', right); node(hunter).removeEventListener('click', wrong); resolve(); });
+      });
+      if (state.over) return;
+      for (const id of [prey, hunter]) node(id).classList.remove('cl-ask');
+      node(prey).classList.add('cl-prey');
+      circle.querySelector(`line[data-from="${home}"]`).classList.add('lit');
+      root.classList.add('cl-won');
+      cue('pack-rarity-rare', .7);
+      ready();
+      say('ringRight', 'el-right');
+    })();
+  }
+
+  // "Awakening": before the first battle that has it. The child presses and holds their own card until it wakes,
+  // watches +2 land on Power and Health, and hears that there are only a few each battle.
+  function awakening(hero, after, { label = 'Into the chamber', host, wakes = 2 } = {}) {
+    const { cards, cardFace } = Animyth;
+    if (!cards?.[hero] || !cardFace || document.querySelector('.card-lesson')) { after?.(); return; }
+    const mine = cards[hero], bonus = Animyth.battle?.awakenBonus ?? 2;
+    const { root, $, state, cue, say, step, ready, tray } = frame({
+      name: 'awaken', title: 'Awakening', seen: AWAKE, mark: 'awaken_lesson_done', dots: 2, label, host, after,
+      stage: `<div class="cl-stage"><div class="cl-side cl-mine">
+        <button type="button" class="cl-card cl-hero cl-asleep cl-ask" aria-label="${mine.name}. Press and hold to awaken">${cardFace(hero, { edition: 'first', alive: false })}<span class="cl-charge" aria-hidden="true"></span></button>
+      </div></div>`,
+    });
+    const heroCard = $('.cl-hero');
+
+    (async () => {
+      step('awaken', 0);
+      say('awaken', 'aw-intro');
+      await new Promise(resolve => {
+        let timer = 0;
+        const done = () => { clearTimeout(timer); heroCard.classList.remove('cl-charging', 'cl-ask'); resolve(); };
+        const stop = () => { clearTimeout(timer); heroCard.classList.remove('cl-charging'); };
+        heroCard.addEventListener('pointerdown', () => { heroCard.classList.add('cl-charging'); cue('pack-charge', .6); timer = setTimeout(done, calm() ? 200 : 1000); });
+        for (const type of ['pointerup', 'pointerleave', 'pointercancel']) heroCard.addEventListener(type, stop);
+        heroCard.addEventListener('contextmenu', event => event.preventDefault());
+        // Keyboard and switch users press once.
+        heroCard.addEventListener('click', event => { if (event.detail === 0) done(); });
+      });
+      if (state.over) return;
+      heroCard.classList.remove('cl-asleep');
+      heroCard.classList.add('cl-awake');
+      root.classList.add('cl-won');
+      cue('awaken', .8);
+      for (const [piece, value] of [[heroCard.querySelector('.stat-piece:not(.health)'), mine.power + bonus], [heroCard.querySelector('.stat-piece.health'), mine.life + bonus]]) {
+        piece.insertAdjacentHTML('beforeend', `<span class="cl-plus">+${bonus}</span>`);
+        await wait(calm() ? 80 : 520);
+        piece.lastElementChild.remove();
+        (piece.querySelector('span') ?? piece.lastChild).textContent = value;
+        piece.classList.add('cl-raised');
+      }
+      await say('awakenDone', 'aw-done');
+      if (state.over) return;
+
+      // The sparks: one is spent, the rest wait.
+      step('awakenFew', 1);
+      tray.hidden = false;
+      tray.innerHTML = Array.from({ length: Math.max(2, wakes) }, (_, at) => `<span class="cl-spark${at === 0 ? ' spent' : ''}">${icon('awaken')}</span>`).join('');
+      ready();
+      say('awakenFew', 'aw-few');
+    })();
+  }
+
+  Animyth.cardLesson = { play, packs, elements, awakening, elementsSeen: () => store.get(ELEMENTS) === '1', awakeningSeen: () => store.get(AWAKE) === '1', seen: () => store.get(SEEN) === '1', packsSeen: () => store.get(PACKS) === '1' };
 })();
