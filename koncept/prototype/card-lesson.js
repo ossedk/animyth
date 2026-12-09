@@ -10,6 +10,16 @@
     set: (key, value) => { try { localStorage.setItem(key, value); } catch {} },
   };
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  // An Energy crystal: a cut shard with nine faces, lit from the upper left, with a spark of light inside.
+  const crystalArt = `<svg class="cl-shard" viewBox="0 0 48 64" aria-hidden="true">
+      <polygon points="24,2 10,18 18,14" fill="#f2feff"/><polygon points="24,2 18,14 30,14" fill="#c9f6ff"/><polygon points="24,2 30,14 38,18" fill="#7fdcf7"/>
+      <polygon points="10,18 18,14 18,50 12,46" fill="#8fe8ff"/><polygon points="18,14 30,14 30,50 18,50" fill="#35bdee"/><polygon points="30,14 38,18 36,46 30,50" fill="#1583bb"/>
+      <polygon points="24,62 12,46 18,50" fill="#4bbfe6"/><polygon points="24,62 18,50 30,50" fill="#1b86ba"/><polygon points="24,62 30,50 36,46" fill="#0d5f8c"/>
+      <polygon points="24,2 10,18 12,46 24,62 36,46 38,18" fill="none" stroke="#e9fdff" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M18 14v36M30 14v36M10 18l8-4h12l8 4M12 46l6 4h12l6-4" fill="none" stroke="#ffffff" stroke-opacity=".4" stroke-width=".8"/>
+      <polygon class="cl-shard-glint" points="20,17 23,17 21,40 19.5,40" fill="#fff" opacity=".85"/>
+      <path class="cl-shard-star" d="M14 9l1.200 3.300L18.500 13.500 15.200 14.700 14 18l-1.200-3.300L9.500 13.500l3.300-1.200Z" fill="#fff"/>
+    </svg>`;
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -184,7 +194,7 @@
       step('energy', 0);
       point(heroCard, 'cost', 'Energy');
       tray.hidden = false;
-      tray.innerHTML = `<em class="cl-tray-label">Your Energy</em>${Array.from({ length: mine.cost }, (_, at) => `<button type="button" class="cl-crystal" aria-label="Energy crystal ${at + 1}">${icon('bolt')}</button>`).join('')}`;
+      tray.innerHTML = `<em class="cl-tray-label">Your Energy</em>${Array.from({ length: mine.cost }, (_, at) => `<button type="button" class="cl-crystal" aria-label="Energy crystal ${at + 1}">${crystalArt}</button>`).join('')}`;
       say('energy');
       await new Promise(resolve => {
         let paid = 0;
