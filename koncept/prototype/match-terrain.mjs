@@ -120,7 +120,7 @@ export async function loadTripoTerrain() {
 function weatheredStone(material,detail,coarse) {
   material.onBeforeCompile = shader => {
     shader.uniforms.stoneDetail = { value:detail };
-    if (coarse) shader.uniforms.ruinAtlas = { value:coarse };
+    if (coarse) { shader.uniforms.ruinAtlas = { value:coarse }; Object.assign(shader.uniforms,material.userData.growth); }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>','#include <common>\nvarying vec3 vStonePosition;\nvarying vec3 vStoneNormal;')
       .replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -135,7 +135,7 @@ vStoneNormal = normalize(mat3(transpose(inverse(modelMatrix)))*localNormal);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>',`#include <common>
 uniform sampler2D stoneDetail;
-${coarse ? 'uniform sampler2D ruinAtlas;' : ''}
+${coarse ? 'uniform sampler2D ruinAtlas;\nuniform sampler2D growthAtlas;\nuniform float growth;' : ''}
 varying vec3 vStonePosition;
 varying vec3 vStoneNormal;
 
@@ -163,6 +163,10 @@ ${coarse ? `
 vec3 coarseRock = stoneSample(ruinAtlas,vStonePosition*.61,axis);
 float seams = .87+.15*sin(vStonePosition.x*.81+vStonePosition.z*.73)+.08*sin(vStonePosition.y*1.22);
 diffuseColor.rgb *= (coarseRock*.73+grain*.80+vec3(.025,.027,.032))*seams;
+// A place can let the ground grow over: its own painted floor on everything that faces up, a green cast on the rest.
+float lying = growth*smoothstep(.30,.72,normalize(vStoneNormal).y);
+vec3 floorPaint = texture2D(growthAtlas,vStonePosition.xz*.19).rgb;
+diffuseColor.rgb = mix(diffuseColor.rgb*mix(vec3(1.0),vec3(.66,.86,.52),growth),floorPaint*(.62+relief*.55),lying);
 ` : `
 vec3 weather = clamp(grain*3.85+vec3(.55),.55,1.43);
 diffuseColor.rgb *= mix(vec3(1.0),weather,.68);
@@ -178,6 +182,7 @@ normal = chipNormal(-vViewPosition,normal,relief*${coarse ? '.056' : '.048'});`)
 
 function ruinStone(texture,detail) {
   const material = new T.MeshStandardMaterial({ color:0xb1a396,roughness:.89,metalness:.035,side:T.DoubleSide });
+  material.userData.growth = { growthAtlas:{ value:texture }, growth:{ value:0 } };
   return weatheredStone(material,detail,texture);
 }
 
@@ -284,14 +289,15 @@ function dressLiving(model,shade = 1,cast = true) {
 
 // A place's own structures, fetched the first time a battle stands there.
 const structures = {
-  grove: { bridge:'assets/places/grove-bridge.glb?v=1', gate:'assets/places/grove-gate.glb?v=1', lantern:'assets/places/grove-lantern.glb?v=1' },
+  grove: { bridge:'assets/places/grove-bridge.glb?v=1', gate:'assets/places/grove-gate.glb?v=1', lantern:'assets/places/grove-lantern.glb?v=1',
+    tree:'assets/places/grove-tree.glb?v=1', mushrooms:'assets/places/grove-mushrooms.glb?v=1', roots:'assets/places/grove-roots.glb?v=1', ground:'assets/places/grove-ground.webp?v=1' },
 };
 const fetched = new Map();
 function loadStructures(id) {
   if (!structures[id]) return null;
   if (!fetched.has(id)) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    fetched.set(id,Promise.all(Object.entries(structures[id]).map(async ([name,file]) => [name,fitTextures((await loader.loadAsync(file)).scene)]))
+    fetched.set(id,Promise.all(Object.entries(structures[id]).map(async ([name,file]) => [name,await (file.includes('.glb') ? loader.loadAsync(file).then(model => fitTextures(model.scene)) : new T.TextureLoader().loadAsync(file)).catch(() => null)]))
       .then(Object.fromEntries,() => { fetched.delete(id); return null; }));
   }
   return fetched.get(id);
@@ -853,8 +859,11 @@ export function buildMatchTerrain(scene, glow, source) {
     [v(21,7.92,12),v(16,-5.65,-25),-.38],
     [v(35,9.5,17),v(-8,-8,-38),.39],
   ];
+  // The Ash Chamber's ruins, walls and chains: welded among themselves, then free to step aside as one.
+  const scenery = new T.Group();
+  scene.add(scenery);
   for (const [size,position,rotation] of ruins) {
-    mountRuin(scene,source.world.clone(true),size,position,rotation);
+    mountRuin(scenery,source.world.clone(true),size,position,rotation);
   }
   tintModel(source.gate,0xa9bacd,detail);
   source.gate.rotation.y = -Math.PI/2;
@@ -862,15 +871,15 @@ export function buildMatchTerrain(scene, glow, source) {
   const emberGate = mountRuin(scene,source.gate,v(7.46,5.08,3.79),gatePosition);
   emberGate.userData.live = true; emberOnly.push(emberGate);
   source.masonry.colorSpace = T.SRGBColorSpace;
-  buildSurveyMasonry(scene,rock,source.masonry);
+  buildSurveyMasonry(scenery,rock,source.masonry);
   void source.rampart?.then(wall => {
     if (!wall) return;
     const span = new T.Box3().setFromObject(wall).getSize(new T.Vector3());
     if (span.z>span.x) wall.rotation.y = -Math.PI/2;
     tintModel(wall,0xb0a99b,detail);
-    mountRuin(scene,wall.clone(true),v(12.1,5.6,3.4),v(-5.4,-3.3,-22.2),-.24);
-    mountRuin(scene,wall.clone(true),v(10.9,5.1,3.7),v(15.1,-2.22,-14.5),.76);
-    mountRuin(scene,wall,v(15.1,6.45,3.8),v(-19.1,-3.69,-28.1),.34);
+    mountRuin(scenery,wall.clone(true),v(12.1,5.6,3.4),v(-5.4,-3.3,-22.2),-.24);
+    mountRuin(scenery,wall.clone(true),v(10.9,5.1,3.7),v(15.1,-2.22,-14.5),.76);
+    mountRuin(scenery,wall,v(15.1,6.45,3.8),v(-19.1,-3.69,-28.1),.34);
   });
   const portal = archPortal(scene,glow,gatePosition), veil = portal.veil;
 
@@ -881,9 +890,9 @@ export function buildMatchTerrain(scene, glow, source) {
     shore.scale.z = depth;
   }
   dressFloor(scene,rock,gatePosition.x);
-  buildBridgeMasonry(scene,rock);
+  buildBridgeMasonry(scenery,rock);
   layEdgeRubble(scene,rock,foundations);
-  chainAcrossCliff(scene);
+  chainAcrossCliff(scenery);
   for (const side of [-1,1]) {
     const stack = cutStone(polygon(.49,.31,7),.23,.10);
     for (let i=0;i<11;i++) {
@@ -995,7 +1004,9 @@ export function buildMatchTerrain(scene, glow, source) {
   const dust = new T.Points(motes,new T.PointsMaterial({ size:.075,color:0xf6c48c,map:glow,transparent:true,opacity:.73,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false }));
   dust.frustumCulled = false;
   scene.add(dust);
-  const welded = bakeStatic(scene);
+  const welded = bakeStatic(scenery);
+  scenery.userData.live = true; emberOnly.push(scenery);
+  bakeStatic(scene);
   let drift = 1, lamp = null;
   // A place with structures of its own: its bridges, gate and lamps take the Ash Chamber's spots.
   const raised = {};
@@ -1005,14 +1016,30 @@ export function buildMatchTerrain(scene, glow, source) {
     const set = installBridges(group,dressLiving(models.bridge,.62),detail,model => model);
     standWhole(group,dressLiving(models.gate,.9,false),5.7,v(gatePosition.x,-.62,gatePosition.z-.35),Math.PI/2);
     for (const [i,{at}] of torches.entries()) standWhole(group,dressLiving(i ? models.lantern.clone(true) : models.lantern,1,false),1.55,at,i*2.1+.4);
+    // Around the bridges: great trees where the ruins stood, root tangles where the walls were, glowing mushrooms along the banks.
+    if (models.tree) for (const [i,[x,y,z,height,turn]] of [[-17,-6.4,-23,17,.4],[16,-6.2,-25,16,2.3],[-10.6,-.9,-3.4,8.6,1.2],[10.4,-1.2,-4.6,9.4,3.5]].entries())
+      standWhole(group,dressLiving(i ? models.tree.clone(true) : models.tree,.92,false),height,v(x,y,z),turn);
+    if (models.roots) for (const [i,[x,y,z,height,turn]] of [[.1,-2.3,4.45,2.5,0],[8.7,-.5,-.9,2.1,1.4],[-8.9,-.4,1.3,1.9,2.6]].entries())
+      standWhole(group,dressLiving(i ? models.roots.clone(true) : models.roots,.85,false),height,v(x,y,z),turn);
+    if (models.mushrooms) for (const [i,[x,y,z,height,turn]] of [[-7.6,.1,-4.6,1.5,0],[7.3,-.1,-6.3,1.7,2],[-3.0,.05,-9.0,1.3,4],[7.7,-.25,2.1,1.2,1],[-6.9,-.5,3.6,1.1,3.3]].entries()) {
+      standWhole(group,dressLiving(i ? models.mushrooms.clone(true) : models.mushrooms,.8,false),height,v(x,y,z),turn);
+      const shine = glowSprite(glow,0x9fe8b0,height*1.1,.11);
+      shine.position.set(x,y+height*.62,z);
+      group.add(shine);
+    }
+    if (models.ground) {
+      models.ground.colorSpace = T.SRGBColorSpace; models.ground.wrapS = models.ground.wrapT = T.RepeatWrapping; models.ground.anisotropy = 8;
+    }
     scene.add(group);
-    return raised[id] = { group,profiles:set.profiles };
+    return raised[id] = { group,profiles:set.profiles,ground:models.ground };
   }
   function settle() {
     const own = raised[current];
     for (const piece of emberOnly) piece.visible = !own;
     for (const [id,{group}] of Object.entries(raised)) group.visible = id === current;
     deck = own?.profiles ?? emberDeck;
+    rock.userData.growth.growth.value = own?.ground ? 1 : 0;
+    if (own?.ground) rock.userData.growth.growthAtlas.value = own.ground;
     for (const wave of cloth) wave.dye(own ? current : 'ember');
     lamp = own ? places[current].lamp ?? null : null;
     for (const {lantern,aura,hue} of torches) { lantern.color.set(lamp ?? hue); aura.material.color.set(lamp ?? hue); }
@@ -1038,7 +1065,7 @@ export function buildMatchTerrain(scene, glow, source) {
     current = look.id;
     settle();
     if (structures[look.id] && !raised[look.id]) void loadStructures(look.id)?.then(models => {
-      if (!models || raised[look.id]) return;
+      if (!models?.bridge || !models.gate || !models.lantern || raised[look.id]) return;
       raise(look.id,models);
       settle();
     });

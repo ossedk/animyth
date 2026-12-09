@@ -356,6 +356,21 @@ Object.assign(pieces, {
     + 'From the curl hangs one large round seed pod lantern on a short vine: a cage of woven twigs around a softly glowing warm golden-green core. A few leaves and one small fern at the base.'),
 });
 
+
+// More of the Rootway: what stands around the bridges, and the ground itself.
+Object.assign(pieces, {
+  'grove-tree': study('one colossal ancient forest tree, far taller than a house. An enormously thick gnarled trunk with deep bark furrows, a dark hollow at its foot, '
+    + 'huge roots spreading wide over mossy boulders, heavy twisting branches carrying a broad dense canopy of deep green leaves. A spiral of small glowing golden-green lanterns hangs along the trunk, '
+    + 'shelf mushrooms and hanging moss on the bark.'),
+  'grove-mushrooms': study('a cluster of five giant fantasy mushrooms of different heights growing from one mossy rock with ferns, the tallest as tall as a person. '
+    + 'Thick pale stems, wide teal-green caps with softly glowing pale golden spots and softly glowing gills underneath.'),
+  'grove-roots': study('a great low tangle of colossal ancient tree roots rising out of the ground as two thick arches that cross each other, wrapped around three big mossy boulders, '
+    + 'with ferns, small white flowers and patches of bright moss. Wider than it is tall.'),
+  'grove-ground': { aspect: '1:1', prompt: 'Seamless tileable top-down game texture of an ancient forest floor: flat worn mossy stone slabs almost swallowed by thick deep green moss, thin winding tree roots, '
+    + 'small ferns, fallen leaves and a few tiny pale flowers. Even flat lighting, no strong shadows, no perspective, viewed exactly from straight above, uniform detail across the whole image so it tiles. '
+    + 'Hand-painted fantasy game style, rich detail. No text, no border, no objects standing up.' },
+});
+
 mkdirSync(raw, { recursive: true });
 const named = process.argv.slice(2);
 const todo = named.length ? named : Object.keys(pieces).filter(name => !['png', 'jpeg', 'webp'].some(ext => existsSync(join(raw, `${name}.${ext}`))));
