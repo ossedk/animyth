@@ -22,6 +22,8 @@ export const fullRigs = {
 for (const id of ['brazik', 'pipple', 'pebblo', 'agerly']) fullRigs[id] = { ...fullRigs.askefroe };
 // Mossum and Tuffel were rebuilt from their card art and rigged the same way as Ashfrog.
 for (const id of ['mossum', 'tuffel']) fullRigs[id] = { ...fullRigs.askefroe };
+// Legendaries on the same five motions (punch lands at .625 s for all three). Bastior and Citadrel were rejected.
+for (const id of ['calderon', 'yggrum', 'astralon']) fullRigs[id] = { ...fullRigs.askefroe };
 const fullLegends = new Map();
 const wantFull = (() => {
   try { return new URLSearchParams(location.search).get('rig') ?? localStorage.getItem('animyth.rig') ?? 'full'; } catch { return 'full'; }
