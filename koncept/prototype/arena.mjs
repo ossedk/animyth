@@ -61,8 +61,6 @@ function jolt(amount, zoom = amount * .6) {
 const clockStart = now();
 const phaseFallback = { reveal: 580, awaken: 820, clash: 820, score: 510 };
 const phaseHero = { reveal: 1850, awaken: 1480, clash: 1340, score: 510 };
-const closeDuration = 3180;
-const clashInterval = 2.56;
 let lastRound = false;
 const signaturePairs = [['ombi','tuffel'],['skifer','mossum']];
 const signaturePair = hit => hit && signaturePairs.find(pair => pair.every(id => hit.ids.includes(id)));
@@ -141,7 +139,7 @@ function duration(phase) {
 
 function baseDuration(phase) {
   const duels = pairedClashes(phase);
-  if (duels.length) return (duels.length-1)*clashInterval*1000 + (signaturePair(duels.at(-1)) ? 3470 : closeDuration);
+  if (duels.length) return (duels.reduce((sum,hit) => sum+duelPlan(hit).length,0) + (signaturePair(duels.at(-1)) ? 1.2 : .9))*1000;
   if (phase.name === 'reveal') {
     const last = cardArrivals(phase).at(-1);
     if (last) return (last.offset + entryProfiles[last.event.id].seconds + .23) * 1000;
@@ -576,18 +574,20 @@ function scatterStone(position) {
   } });
 }
 
+const flashLights = [0,1].map(() => { const light = new T.PointLight(0xffffff,0,4.2,1.7); scene.add(light); return light; });
 function flash(point, hue, size, seconds) {
   const object = glowSprite(glow,hue,size,.83);
   object.position.copy(point);
   scene.add(object);
-  const source = new T.PointLight(hue,12,4.2,1.7);
+  // The lights wait in the scene at zero strength: adding one mid-fight would make every surface rebuild its shader.
+  const source = flashLights.reduce((dimmest,light) => light.intensity < dimmest.intensity ? light : dimmest);
+  source.color.set(hue);
   source.position.copy(point);
-  scene.add(source);
   progress({ duration: seconds, render(p) {
     object.scale.setScalar(size * (.36 + .64 * p));
     object.material.opacity = .74 * (1 - p) ** 2;
     source.intensity = 14 * (1 - p) ** 2;
-  }, clear() { object.removeFromParent(); source.removeFromParent(); object.material.dispose(); } });
+  }, clear() { object.removeFromParent(); source.intensity = 0; object.material.dispose(); } });
 }
 
 function sparks(point, hue, count, reach, seconds) {
@@ -897,6 +897,296 @@ function scorch(ground, hue, size) {
   }, clear() { for (const object of [dark,heat]) { object.removeFromParent(); object.material.dispose(); } } });
 }
 
+
+// A crescent of light where a blade, claw or tail cuts the air.
+const slashTexture = (() => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const pen = canvas.getContext('2d');
+  pen.translate(128,128);
+  pen.shadowColor = '#fff'; pen.shadowBlur = 16; pen.fillStyle = '#fff';
+  pen.beginPath();
+  pen.arc(0,44,104,Math.PI*1.16,Math.PI*1.84);
+  pen.arc(0,70,118,Math.PI*1.79,Math.PI*1.21,true);
+  pen.closePath(); pen.fill();
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  return texture;
+})();
+const ringTexture = (() => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const pen = canvas.getContext('2d');
+  pen.shadowColor = '#fff'; pen.shadowBlur = 14; pen.strokeStyle = '#fff'; pen.lineWidth = 9;
+  pen.beginPath(); pen.arc(128,128,96,0,Math.PI*2); pen.stroke();
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  return texture;
+})();
+function slash(point, hue, size, roll, seconds = .26, sweep = .8) {
+  if (reduce.matches) return;
+  const arc = glowSprite(slashTexture,hue,size,1), core = glowSprite(slashTexture,0xffffff,size*.84,1);
+  for (const sprite of [arc,core]) { sprite.position.copy(point); sprite.renderOrder = 7; scene.add(sprite); }
+  progress({ duration: seconds, render(p) {
+    const open = 1-(1-p)**3;
+    arc.scale.setScalar(size*(.55+.62*open)); core.scale.setScalar(size*.84*(.55+.55*open));
+    arc.material.rotation = core.material.rotation = roll+sweep*(open-.5);
+    arc.material.opacity = (1-p)**1.5; core.material.opacity = (1-p)**3;
+  }, clear() { for (const sprite of [arc,core]) { sprite.removeFromParent(); sprite.material.dispose(); } } });
+}
+function shockRing(point, hue, size, seconds = .34) {
+  if (reduce.matches) return;
+  const ring = glowSprite(ringTexture,hue,size,1), core = glowSprite(ringTexture,0xffffff,size,1);
+  for (const sprite of [ring,core]) { sprite.position.copy(point); sprite.renderOrder = 7; scene.add(sprite); }
+  progress({ duration: seconds, render(p) {
+    const open = 1-(1-p)**3;
+    ring.scale.setScalar(size*(.2+.8*open)); core.scale.setScalar(size*(.14+.7*open));
+    ring.material.opacity = (1-p)**1.4; core.material.opacity = .8*(1-p)**3;
+  }, clear() { for (const sprite of [ring,core]) { sprite.removeFromParent(); sprite.material.dispose(); } } });
+}
+// Light drawn in from all sides before something is thrown.
+function gather(point, hue, seconds, reach = .9) {
+  if (reduce.matches) return;
+  const count = few(22);
+  const from = Array.from({ length: count }, (_,i) => { const turn = i*2.4, lift = (Math.random()-.3)*reach; return v(Math.cos(turn)*reach,lift,Math.sin(turn)*reach); });
+  const attr = new T.BufferAttribute(new Float32Array(count*3),3);
+  const geometry = new T.BufferGeometry().setAttribute('position',attr);
+  const material = sparksMaterial.clone();
+  material.color.set(hue); material.size = .085;
+  const object = new T.Points(geometry,material);
+  object.frustumCulled = false;
+  const heart = glowSprite(glow,hue,.3,0);
+  scene.add(object,heart);
+  progress({ duration: seconds, render(p) {
+    from.forEach((offset,i) => { const near = 1-((p*1.6+i/count)%1)**.7; attr.setXYZ(i,point.x+offset.x*near,point.y+offset.y*near,point.z+offset.z*near); });
+    attr.needsUpdate = true;
+    material.opacity = Math.min(1,p*6)*(1-p**4);
+    heart.position.copy(point); heart.scale.setScalar(.25+.75*p); heart.material.opacity = .85*p*(1-p**6);
+  }, clear() { object.removeFromParent(); heart.removeFromParent(); geometry.dispose(); material.dispose(); heart.material.dispose(); } });
+}
+// Something thrown: a bright head, a tail that follows its path, and for stone an actual rock.
+const shardMaterial = new T.MeshStandardMaterial({ color:0x8d98a6, roughness:.86, metalness:.12, flatShading:true });
+function projectile(from, to, hue, seconds, { arc = .5, bend = 0, wobble = 0, size = .5, delay = 0, rock = false, tail = 18 } = {}) {
+  if (reduce.matches) return;
+  const head = glowSprite(glow,hue,size,0), core = glowSprite(starTexture,0xffffff,size*.75,0);
+  const across = v(to.z-from.z,0,-(to.x-from.x)).normalize();
+  const attr = new T.BufferAttribute(new Float32Array(tail*3),3);
+  const geometry = new T.BufferGeometry().setAttribute('position',attr);
+  const material = sparksMaterial.clone();
+  material.color.set(hue); material.size = size*.36; material.opacity = 0;
+  const trail = new T.Points(geometry,material);
+  trail.frustumCulled = false;
+  const stone = rock ? new T.Mesh(debrisGeometry,shardMaterial) : null;
+  if (stone) { stone.scale.setScalar(size*3.2); stone.castShadow = false; }
+  head.renderOrder = core.renderOrder = 7;
+  scene.add(head,core,trail);
+  if (stone) scene.add(stone);
+  const begins = time+delay, at = v();
+  let flying = false;
+  progress({ start: begins, duration: seconds, render(p) {
+    if (time < begins) return;
+    const e = p*p*(1.6-.6*p), swell = Math.sin(e*Math.PI);
+    at.copy(from).lerp(to,e);
+    at.y += swell*arc;
+    at.addScaledVector(across,swell*bend+Math.sin(e*Math.PI*3)*wobble*(1-e));
+    if (!flying) { flying = true; for (let i = 0; i < tail; i++) attr.setXYZ(i,at.x,at.y,at.z); }
+    attr.array.copyWithin(3,0,(tail-1)*3);
+    attr.setXYZ(0,at.x,at.y,at.z);
+    attr.needsUpdate = true;
+    head.position.copy(at); core.position.copy(at);
+    core.material.rotation += .35;
+    head.scale.setScalar(size*(1+.25*swell)); core.scale.setScalar(size*.75*(.8+.4*swell));
+    head.material.opacity = .95; core.material.opacity = rock ? .35 : .9; material.opacity = .85;
+    if (stone) { stone.position.copy(at); stone.rotation.set(p*9,p*7,p*5); }
+  }, clear() {
+    for (const object of [head,core,trail,stone]) object?.removeFromParent();
+    geometry.dispose(); material.dispose(); head.material.dispose(); core.material.dispose();
+  } });
+}
+// A breath: a widening stream that keeps pouring until it lands.
+function breath(from, to, hue, echo, seconds) {
+  if (reduce.matches) return;
+  const count = few(46);
+  const grains = Array.from({ length: count }, () => ({ phase: Math.random(), side: (Math.random()-.5)*2, lift: (Math.random()-.5)*2 }));
+  const across = v(to.z-from.z,0,-(to.x-from.x)).normalize();
+  const attr = new T.BufferAttribute(new Float32Array(count*3),3);
+  const geometry = new T.BufferGeometry().setAttribute('position',attr);
+  const material = sparksMaterial.clone();
+  material.color.set(hue); material.size = .15;
+  const object = new T.Points(geometry,material);
+  object.frustumCulled = false;
+  scene.add(object);
+  energyRibbon(from,to,echo,.12,.07,seconds+.2,.12);
+  energyRibbon(from,to,hue,.05,.045,seconds+.12,-.14);
+  progress({ duration: seconds+.25, render(p) {
+    const front = Math.min(1,p*(seconds+.25)/seconds);
+    grains.forEach((grain,i) => {
+      const along = ((p*2.4+grain.phase)%1)*front, wide = .06+.34*along;
+      attr.setXYZ(i,from.x+(to.x-from.x)*along+across.x*grain.side*wide,from.y+(to.y-from.y)*along+grain.lift*wide*.7,from.z+(to.z-from.z)*along+across.z*grain.side*wide);
+    });
+    attr.needsUpdate = true;
+    material.opacity = Math.min(1,p*8)*(1-smooth((p-.8)/.2));
+  }, clear() { object.removeFromParent(); geometry.dispose(); material.dispose(); } });
+}
+// Roots, rock or crystal that break up through the stone under a fighter and sink back.
+const spikeGeometry = new T.ConeGeometry(.15,1,5);
+spikeGeometry.translate(0,.5,0);
+const spikeLooks = { grove:[0x4d3a22,0x2f5a1c], bastion:[0x7f8c99,0x1c2a36], ember:[0x3a2018,0xb8380c], tide:[0x9fdcf2,0x1f6f93], lumen:[0xf3e3b0,0xa87a14], veil:[0x3a2a5c,0x4a2aa0] };
+function spikes(ground, faction, seconds = 1.15) {
+  if (reduce.matches) return;
+  const [body,heat] = spikeLooks[faction] ?? spikeLooks.bastion;
+  const material = new T.MeshStandardMaterial({ color:body, emissive:heat, emissiveIntensity:.9, roughness:.7, flatShading:true });
+  const floor = terrain.heightAt(ground.x,ground.z);
+  const thorns = Array.from({ length: 6 }, (_,i) => {
+    const turn = i*1.05+Math.random()*.5, far = i ? .22+Math.random()*.36 : 0;
+    const object = new T.Mesh(spikeGeometry,material);
+    object.position.set(ground.x+Math.cos(turn)*far,floor-.02,ground.z+Math.sin(turn)*far);
+    object.rotation.set(Math.sin(turn)*far*.9,turn,-Math.cos(turn)*far*.9);
+    object.castShadow = false;
+    scene.add(object);
+    return { object, tall: i ? .55+Math.random()*.5 : 1.25, wait: i*.035 };
+  });
+  progress({ duration: seconds, render(p) {
+    const t = p*seconds;
+    for (const { object, tall, wait } of thorns) {
+      const up = clamp((t-wait)/.11), spring = 1+.22*Math.sin(up*Math.PI);
+      const down = smooth((p-.62)/.38);
+      object.scale.set(1+.3*(1-up),Math.max(.001,tall*up*spring*(1-down)),1+.3*(1-up));
+    }
+  }, clear() { for (const { object } of thorns) object.removeFromParent(); material.dispose(); } });
+}
+// Something travelling under the stone: the ground breaks in a line towards its mark.
+function groundRunner(from, to, hue, seconds, faction) {
+  if (reduce.matches) return;
+  const steps = 5;
+  let done = 0;
+  progress({ duration: seconds, render(p) {
+    while (done < steps && p >= done/steps) {
+      const spot = from.clone().lerp(to,(done+.5)/steps);
+      spot.y = terrain.heightAt(spot.x,spot.z)+.04;
+      ripple(spot,hue,.5+.08*done,.4);
+      if (faction === 'grove') leafBurst(spot.clone().add(v(0,.2,0)),.35);
+      else if (done%2 === 0) scatterStone(spot);
+      done += 1;
+    }
+  }, clear() {} });
+}
+
+// How each legend fights. The body type and its attack profile choose the move, the realm chooses what it is made of,
+// and the legend's own name turns the angle, the side it comes from and its colour, so no two fight quite alike.
+const rangedKinds = new Set(['cast','volley','breath','erupt']);
+const meleeGap = { jab:1.02, dash:.88, ram:.78, sweep:.94, roll:.74, dive:.76, slam:.84, blink:.86, pounce:.8, core:.88 };
+const seedOf = (id,salt = '') => { let hash = 2166136261; for (const letter of id+salt) hash = Math.imul(hash^letter.charCodeAt(0),16777619); return (hash>>>0)/4294967296; };
+const styles = new Map();
+function fightStyle(id) {
+  if (styles.has(id)) return styles.get(id);
+  const card = cards[id], fighter = fighters[id] ?? {}, a = seedOf(id), b = seedOf(id,'*');
+  const staged = Boolean(entryProfiles[id]?.motion && !entryProfiles[id].auto);
+  const pace = fighter.pace ?? 1;
+  let kind = fighter.profile ?? 'core';
+  if (!staged && !grand[id]) {
+    if (card.archetype === 'rooted') kind = 'erupt';
+    else if (card.archetype === 'serpent' && a < .56) kind = 'breath';
+    else if (card.archetype === 'floater' && kind !== 'dive') kind = b < .45 ? 'volley' : 'cast';
+    else if (kind === 'ram' && card.archetype === 'quad' && a < .42) kind = 'pounce';
+    else if (kind === 'ram' && card.archetype === 'biped' && a < .5) kind = 'slam';
+    else if (card.faction === 'veil' && (kind === 'dash' || kind === 'jab')) kind = 'blink';
+  }
+  const tint = new T.Color(unitColor(id)).offsetHSL((a-.5)*.07,0,(b-.5)*.08);
+  const style = { kind, staged, ranged: rangedKinds.has(kind), side: a < .5 ? -1 : 1, roll: (b-.5)*2.2,
+    combo: !staged && (kind === 'jab' || kind === 'dash') && pace >= 1.28,
+    heavy: kind === 'ram' || kind === 'slam' || kind === 'roll', gap: meleeGap[kind] ?? .88,
+    grade: { common:1, rare:1.1, epic:1.25, legendary:1.42 }[card.rarity] ?? 1,
+    hue: tint.getHex(), echo: tint.clone().lerp(white,.55).getHex() };
+  styles.set(id,style);
+  return style;
+}
+const attackSeconds = (id,close) => !hasRig(id) ? .73 : fightStyle(id).ranged ? 1.7 : close ? 1.5 : 1.14;
+const hitMoment = id => hasRig(id) && fightStyle(id).ranged ? .74 : .59;
+// A duel is an exchange, not a collision: one strikes, the other answers. Whoever is about to fall strikes first,
+// so the blow that ends it comes last. Otherwise the quicker legend leads.
+function duelPlan(hit) {
+  const order = [0,1].filter(side => hit.damage[1-side] > 0);
+  if (order.length === 2) {
+    const pace = side => fighters[hit.ids[side]]?.pace ?? 1;
+    const first = hit.fallen[0] !== hit.fallen[1] ? (hit.fallen[0] ? 0 : 1) : pace(1) > pace(0) ? 1 : 0;
+    if (first === 1) order.reverse();
+  }
+  const starts = [];
+  let at = .46, end = at;
+  for (const side of order) {
+    const seconds = attackSeconds(hit.ids[side],true);
+    starts[side] = at;
+    end = at+seconds;
+    at += hitMoment(hit.ids[side])*seconds+.5;
+  }
+  return { order, starts, length: end+.15 };
+}
+// What the blow itself looks like where it lands.
+function strikeMark(piece, enemy, style, weight) {
+  const heart = worldPoint(enemy), size = (1.25+weight*.7)*style.grade;
+  const point = heart.clone().lerp(worldPoint(piece),style.ranged ? .08 : .22);
+  switch (style.kind) {
+    case 'jab':
+      streaks(point,style.echo,few(12),1.5*style.grade,.26,.15);
+      slash(point,style.hue,size*.8,style.roll+1.57,.2,.3);
+      break;
+    case 'dash': case 'blink':
+      slash(point,style.hue,size,style.roll+.8,.24);
+      slash(point,style.echo,size*.92,style.roll-.8,.3,-.8);
+      break;
+    case 'pounce':
+      for (const offset of [-.16,0,.16]) slash(point.clone().add(v(0,offset,0)),offset ? style.hue : style.echo,size*.9,style.roll+.5,.24,.5);
+      break;
+    case 'sweep':
+      slash(point,style.hue,size*1.35,style.roll*.25,.32,1.5*style.side);
+      shockRing(point,style.echo,size*.9,.3);
+      break;
+    case 'ram': case 'roll':
+      shockRing(point,style.hue,size*1.25,.34);
+      shockRing(point,0xffffff,size*.8,.24);
+      motes(enemy.home.clone().add(v(0,.12,0)),0xd8cfc0,14,.7,{ spread:.7, rise:.7, gravity:2.2, size:.12 });
+      break;
+    case 'slam': case 'dive':
+      ripple(enemy.home,style.hue,1.5*style.grade,.5);
+      ripple(enemy.home,0xffffff,2.1*style.grade,.42);
+      shockRing(point,style.echo,size,.3);
+      scatterStone(enemy.home);
+      break;
+    case 'erupt':
+      spikes(enemy.home,cards[piece.id].faction);
+      pillar(enemy.home,style.hue,.5);
+      break;
+    case 'cast': case 'volley': case 'breath':
+      shockRing(point,style.hue,size*1.1,.36);
+      streaks(point,style.echo,few(14),1.6*style.grade,.32,.4);
+      break;
+    default:
+      slash(point,style.hue,size,style.roll,.26);
+  }
+  if (style.grade > 1.2) { slash(point,0xffffff,size*1.5,style.roll+2.2,.36,-1.1); streaks(point,style.hue,few(16),2.2,.4,.3); }
+}
+// What leaves the attacker when it throws, breathes or sends something through the ground.
+function loose(piece, enemy, style, seconds) {
+  const faction = cards[piece.id].faction;
+  const muzzle = worldPoint(piece).add(v(0,.18,0)).lerp(worldPoint(enemy),.12), mark = worldPoint(enemy);
+  flash(muzzle,style.hue,.8*style.grade,.25);
+  if (style.kind === 'breath') return breath(muzzle,mark,style.hue,style.echo,seconds);
+  if (style.kind === 'erupt') {
+    ripple(piece.home,style.hue,1.3,.5);
+    return groundRunner(piece.home,enemy.home,style.hue,seconds,faction);
+  }
+  const shape = { ember:{ arc:.42 }, tide:{ arc:.95 }, grove:{ arc:.3, bend:.55*style.side }, bastion:{ arc:.7, rock:true },
+    lumen:{ arc:.04 }, veil:{ arc:.2, wobble:.42 } }[faction] ?? {};
+  if (style.kind === 'volley') {
+    for (const [index,turn] of [-1,1,0].entries()) projectile(muzzle,mark,index === 2 ? style.hue : style.echo,seconds-index*.07-(2-index)*.02,
+      { ...shape, bend:(shape.bend ?? 0)+turn*.6, size:.34, delay:index*.07, tail:12 });
+    return;
+  }
+  projectile(muzzle,mark,style.hue,seconds,{ ...shape, size:.5*style.grade });
+  if (faction === 'lumen') energyRibbon(muzzle,mark,style.echo,.04,.03,seconds+.1);
+}
+
 // Each element answers a blow in its own material.
 function elementImpact(faction, point, ground, weight, hue) {
   switch (faction) {
@@ -929,10 +1219,10 @@ function elementImpact(faction, point, ground, weight, hue) {
 }
 
 // One clash, layered: a hard white core, fast streaks, a ground ring, the element's own debris and a mark that stays.
-function impact(piece, enemy, dealt, fallen) {
+function impact(piece, enemy, dealt, fallen, near = .3) {
   const hue = unitColor(piece.id);
   const weight = clamp((dealt+(fallen ? 2 : 0))/5);
-  const point = worldPoint(enemy).lerp(worldPoint(piece),.3);
+  const point = worldPoint(enemy).lerp(worldPoint(piece),near);
   burst(point,hue,1.0+weight*1.1,.2+weight*.08);
   flash(point,hue,1.0+weight*.5,.3);
   streaks(point,hue,10+Math.round(weight*10),1.1+weight*.9,.3);
@@ -943,7 +1233,7 @@ function impact(piece, enemy, dealt, fallen) {
   scorch(enemy.home,hue,.7+weight*.5);
 }
 
-function impactUi(hit, side) {
+function impactUi(hit, side, standing = false) {
   const unit = stage.querySelector('[data-pawn="' + side + '-' + hit.ids[side] + '"]');
   if (!unit) return;
   const current = unit.querySelector('[data-hp]');
@@ -951,7 +1241,7 @@ function impactUi(hit, side) {
   const flag = unit.querySelector('.damage-flag');
   if (flag) flag.hidden = false;
   unit.classList.toggle('unit-hit',hit.damage[side] > 0);
-  unit.classList.toggle('unit-lost',hit.fallen[side]);
+  unit.classList.toggle('unit-lost',hit.fallen[side] && !standing);
 }
 
 function trigger(segment,key,durationReached,action) {
@@ -1145,12 +1435,14 @@ function applyRig(piece, point, mode, at, size = 1, direction = baseDirection(pi
     const seen = (time-piece.hit.start)/.5;
     if (seen >= 0 && seen < 1) {
       // The blow squashes the body, which springs back past its rest shape.
-      const spring = Math.exp(-6*seen)*Math.cos(17*seen);
+      const force = piece.hit.soft ? .4 : 1;
+      const spring = Math.exp(-6*seen)*Math.cos(17*seen)*force;
       sz *= 1-.20*spring; sy *= 1+.11*spring; sx *= 1+.07*spring;
-      glare = 1-clamp(seen/.17);
+      glare = (1-clamp(seen/.17))*force;
       if (piece.hit.from) {
         const away = point.clone().sub(piece.hit.from).setY(0).normalize();
-        rig.root.position.addScaledVector(away,.20*Math.exp(-7*seen)*Math.sin(Math.min(1,seen*9)*Math.PI/2));
+        // Heavier blows shove the body further back along the bridge before it steps in again.
+        rig.root.position.addScaledVector(away,(piece.hit.soft ? .07 : .18+.34*(piece.hit.power ?? 0))*Math.exp(-5.5*seen)*Math.sin(Math.min(1,seen*9)*Math.PI/2));
       }
       // During the freeze the struck fighter shudders in place.
       if (realNow() < frozenUntil) {
@@ -1249,6 +1541,8 @@ const attackMoves = {
   sweep: { pull:.15, side:-.30, spin:true },
   roll:  { pull:.20, tumble:true },
   dive:  { pull:.12, lift:2.3, pitch:.70 },
+  blink: { pull:.10 },
+  pounce: { pull:.24, lift:1.5, pitch:.52 },
   slam:  { pull:.22, lift:2.7, pitch:.38 },
 };
 
@@ -1277,22 +1571,28 @@ function arrival(piece) {
 function attack(piece,motion,p) {
   const enemy = motion.target;
   const id = piece.id;
+  const style = fightStyle(id);
   const hue = unitColor(id);
-  const staged = name => entryProfiles[name]?.motion && !entryProfiles[name].auto;
-  const starterDuel = staged(id) || staged(enemy.id);
-  // Keep the silhouettes apart at contact, including when both fighters lunge.
-  const separation = piece.home.distanceTo(enemy.home);
-  const clearance = starterDuel ? .19 : 0;
-  const reach = motion.close ? .5+(((fighters[id]?.reach ?? .18)-.5)*2.67-clearance)/separation
+  const ranged = style.ranged && Boolean(piece.rig);
+  const hitAt = ranged ? .74 : .59;
+  const separation = Math.max(.01,piece.home.distanceTo(enemy.home));
+  // In a duel only one of them moves at a time, so the attacker crosses the bridge and stops a body's width short.
+  const reach = ranged ? .07 : motion.close ? 1-(style.gap*(style.staged ? 1.12 : 1)+(fighters[id]?.scale ?? 1)*.12)/separation
     : id === 'ombi' ? .40 : id === 'tuffel' ? .11 : (fighters[id]?.reach ?? .24)*.81;
   // Each body type attacks its own way: a straight jab, a curving dash, a low ram, a spinning sweep, a tumble, a dive, a slam from above.
-  const move = attackMoves[fighters[id]?.profile] ?? attackMoves.core;
-  // Anticipation, a fast launch, a held contact pose with a little overshoot, then recovery.
+  const move = attackMoves[style.kind] ?? attackMoves[fighters[id]?.profile] ?? attackMoves.core;
+  // Anticipation, a fast launch, a held contact pose with a little overshoot, then recovery. Heavy bodies start their charge earlier.
+  const from = ranged ? .40 : style.heavy ? .36 : .46;
   const pull = smooth(p/.30);
-  const launch = clamp((p-.46)/.13);
-  const drive = launch*launch*(3-2*launch)*launch;
-  const hold = Math.sin(clamp((p-.59)/.09)*Math.PI);
-  const recover = smooth((p-.68)/.30);
+  const launch = clamp((p-from)/(hitAt-.59+.59-from));
+  let drive = launch*launch*(3-2*launch)*launch;
+  // Quick fighters land a light first touch, draw back half a step and then strike for real.
+  if (style.combo && motion.close) {
+    const first = smooth((p-.33)/.09), back = smooth((p-.43)/.06), second = smooth((p-.50)/.09);
+    drive = first*.93-back*.24+second*.31;
+  }
+  const hold = Math.sin(clamp((p-hitAt)/.09)*Math.PI);
+  const recover = smooth((p-hitAt-.09)/.30);
   const approach = (drive*(1+.06*hold) - move.pull*pull*(1-drive))*(1-recover);
   const displacement = reduce.matches ? 0 : reach * approach;
   const flight = Math.sin(launch*Math.PI);
@@ -1301,27 +1601,44 @@ function attack(piece,motion,p) {
     1-.12*pull*(1-launch)-.07*flight+.07*hold,
     1+.05*pull*(1-launch)+.24*flight-.15*hold];
   const point = piece.home.clone().lerp(enemy.home,displacement);
-  point.y = terrain.heightAt(point.x,point.z)+.023;
   const bearing = Math.atan2(enemy.home.x-piece.home.x,enemy.home.z-piece.home.z);
   if (id === 'ombi' && !reduce.matches) {
     point.x += Math.cos(bearing)*approach*.27;
     point.z -= Math.sin(bearing)*approach*.27;
   }
   if (move.side && !reduce.matches) {
-    const curve = Math.sin(clamp((p-.40)/.22)*Math.PI)*move.side*(piece.side ? -1 : 1);
+    // The curve of a dash or a sweep comes from the legend's own side.
+    const curve = Math.sin(clamp((p-.40)/.22)*Math.PI)*move.side*(style.staged ? (piece.side ? -1 : 1) : style.side);
     point.x += Math.cos(bearing)*curve;
     point.z -= Math.sin(bearing)*curve;
   }
+  let size = 1, aim = bearing;
+  if (style.kind === 'blink' && motion.close && !reduce.matches) {
+    // Gone from where it stood, back at the enemy's shoulder, and gone again before the answer comes.
+    const out = smooth((p-.28)/.10)*(1-smooth((p-.46)/.07)), home = smooth((p-.70)/.08)*(1-smooth((p-.84)/.09));
+    size = Math.max(.001,1-Math.max(out,home));
+    if (p > .40 && p < .80) {
+      point.copy(piece.home).lerp(enemy.home,reach);
+      point.x += Math.cos(bearing)*.42*style.side;
+      point.z -= Math.sin(bearing)*.42*style.side;
+      aim = Math.atan2(enemy.home.x-point.x,enemy.home.z-point.z);
+    } else point.copy(piece.home);
+  }
+  point.y = terrain.heightAt(point.x,point.z)+.023;
   const rest = baseDirection(piece);
-  const aimAtEnemy = smooth(p/.30)*(1-smooth((p-.67)/.33));
-  const delta = Math.atan2(Math.sin(bearing-rest),Math.cos(bearing-rest));
+  const aimAtEnemy = smooth(p/.30)*(1-smooth((p-hitAt-.08)/.33));
+  const delta = Math.atan2(Math.sin(aim-rest),Math.cos(aim-rest));
   const orientation = rest + delta*aimAtEnemy;
   if (piece.rig) {
-    const leap = reduce.matches ? 0 : Math.sin(clamp((p-.43)/.24)*Math.PI)*Math.max(fighters[id].leap,move.lift ? .16 : 0)*(move.lift ?? 1);
+    // The body's own attack animation snaps at .59 of its length; a thrower lets go there and the blow lands later.
+    const beat = ranged ? (p < .5 ? p*1.18 : .59+(p-.5)*.82) : p;
+    const rise = ranged ? .22*smooth(p/.42)*(1-smooth((p-.5)/.12)) : 0;
+    const leap = reduce.matches ? 0 : rise + (ranged ? 0 : Math.sin(clamp((p-.43)/.24)*Math.PI)*Math.max(fighters[id].leap,move.lift ? .16 : 0)*(move.lift ?? 1));
     const turnOver = smooth(launch);
-    piece.spin = reduce.matches || !move.spin ? 0 : Math.PI*2*turnOver*(piece.side ? -1 : 1);
-    const lean = reduce.matches ? 0 : (move.pitch ?? 0)*flight - .10*pull*(1-launch) + (move.tumble ? Math.PI*2*turnOver : 0);
-    applyRig(piece,point,'attack',p,1,orientation,leap,lean);
+    piece.spin = reduce.matches || !move.spin || ranged ? 0 : Math.PI*2*turnOver*(style.staged ? (piece.side ? -1 : 1) : style.side);
+    const lean = reduce.matches ? 0 : ranged ? -.16*smooth(p/.40)*(1-smooth((p-.47)/.06))+.2*Math.sin(clamp((p-.47)/.2)*Math.PI)
+      : (move.pitch ?? 0)*flight - .10*pull*(1-launch) + (move.tumble ? Math.PI*2*turnOver : 0);
+    applyRig(piece,point,'attack',beat,size,orientation,leap,lean);
   } else {
     piece.card.group.position.copy(point);
     piece.card.group.rotation.x = .03 + approach*.46 * (piece.side ? 1 : -1);
@@ -1329,6 +1646,26 @@ function attack(piece,motion,p) {
   trigger(motion,'swing',p>=.24,()=>{
     if (piece.rig) noise('swing',id);
     if (id !== 'tuffel' && id !== 'skifer' && !motion.close) trace(worldPoint(piece),worldPoint(enemy),hue);
+    if (ranged) gather(worldPoint(piece).add(v(0,.2,0)),style.hue,(.5-.24)*motion.seconds);
+  });
+  trigger(motion,'loose',ranged&&p>=.5,()=>{
+    loose(piece,enemy,style,(hitAt-.5)*motion.seconds);
+    noise('strike-accent',id);
+  });
+  trigger(motion,'vanish',style.kind==='blink'&&motion.close&&p>=.30,()=>{
+    wisps(worldPoint(piece),style.hue,5,.6,.6);
+    burst(worldPoint(piece),style.echo,.9,.25);
+  });
+  trigger(motion,'appear',style.kind==='blink'&&motion.close&&p>=.46,()=>{
+    burst(worldPoint(piece),style.hue,1.1,.25);
+    motes(worldPoint(piece),style.echo,14,.6,{ spread:.5, rise:.6, gravity:-.4, size:.08 });
+  });
+  trigger(motion,'touch',style.combo&&motion.close&&p>=.42,()=>{
+    // The first touch of a two-beat attack: a flick, a flinch, no harm done yet.
+    enemy.hit = { start: time, fallen: false, from: piece.home.clone(), soft: true };
+    slash(worldPoint(enemy).lerp(worldPoint(piece),.25),style.echo,.9*style.grade,style.roll-1.2,.18,.5);
+    hitStop(.03);
+    noise('swing',id);
   });
   trigger(motion,'slam',p>=.56&&id==='tuffel',()=>{
     ripple(point,hue,1.77,.63);
@@ -1347,23 +1684,7 @@ function attack(piece,motion,p) {
     const impact = point.clone().lerp(enemy.current,.45).add(v(0,.64,0));
     leafBurst(impact,1.04);
   });
-  trigger(motion,'signature',p>=.49&&Boolean(fighters[id]?.profile),()=>{
-    if (entryProfiles[id]?.motion && !entryProfiles[id].auto) {
-      strikeEffect(piece,enemy);
-      return;
-    }
-    const profile = fighters[id].profile;
-    const contact = worldPoint(piece);
-    if (profile==='roll' || profile==='slam') {
-      ripple(point,hue,profile==='slam' ? 1.73 : 1.32,.68);
-      sparks(contact,hue,29,1.31,.66);
-      noise('slam',id);
-    } else if (id==='agerly') {
-      leafBurst(contact,1.04);
-    } else {
-      trace(contact,worldPoint(enemy),hue);
-    }
-  });
+  trigger(motion,'signature',p>=.49&&style.staged,()=>strikeEffect(piece,enemy));
   trigger(motion,'grand',p>=.30&&Boolean(grand[id])&&piece.rig,()=>{
     // A Warden gathers itself: the board dims and time slows before the blow.
     if (!reduce.matches) { stage.dataset.awakening = ''; dimUntil = realNow()+1.15; }
@@ -1371,8 +1692,14 @@ function attack(piece,motion,p) {
     pillar(piece.home,hue,.9);
     ripple(piece.home,hue,1.5,.6);
   });
-  trigger(motion,'contact',p>=.59,()=>{
-    enemy.hit = { start: time, fallen: motion.hit.fallen[enemy.side], from: piece.home.clone() };
+  trigger(motion,'contact',p>=hitAt,()=>{
+    const dealt = motion.hit.damage[enemy.side];
+    const weight = clamp((dealt+(motion.hit.fallen[enemy.side] ? 2 : 0))/5);
+    // A fighter that still owes its own blow takes this one standing, and falls once it has answered.
+    const owes = motion.close && enemy.motion?.type === 'attack' && enemy.motion.target === piece && !enemy.motion.events.has('contact');
+    const falls = motion.hit.fallen[enemy.side] && !owes;
+    enemy.hit = { start: time, fallen: falls, from: piece.home.clone(), power: clamp(dealt/4) };
+    if (motion.hit.fallen[enemy.side] && owes) enemy.doomed = { from: piece.home.clone(), hit: motion.hit };
     if (grand[id] && piece.rig) { grand[id](piece,enemy,hue); jolt(.45,.5); }
     if (motion.finale) {
       // The decisive blow: a long breath of slow motion, a hard push in, and the light drains from the board.
@@ -1384,15 +1711,15 @@ function attack(piece,motion,p) {
       ripple(enemy.home,0xffffff,2.6,.6);
     }
     // Both fighters freeze for a few frames on contact; heavier blows hold longer and shake the camera.
-    const dealt = motion.hit.damage[enemy.side];
-    hitStop(enemy.hit.fallen ? .13 : dealt >= 3 ? .09 : .06);
-    jolt(enemy.hit.fallen ? .8 : .22 + dealt*.13, enemy.hit.fallen ? .9 : .25 + dealt*.12);
-    impact(piece,enemy,dealt,enemy.hit.fallen);
-    window.Animyth.soundscape?.impactLayer?.(clamp((dealt+(enemy.hit.fallen ? 2 : 0))/5));
+    hitStop(falls ? .13 : dealt >= 3 ? .09 : .06);
+    jolt(falls ? .8 : .22 + dealt*.13, falls ? .9 : .25 + dealt*.12);
+    impact(piece,enemy,dealt,falls,ranged ? .08 : .3);
+    if (piece.rig && !reduce.matches) strikeMark(piece,enemy,style,weight);
+    window.Animyth.soundscape?.impactLayer?.(clamp((dealt+(falls ? 2 : 0))/5));
     if (move.lift > 2.5) { jolt(.35); scatterStone(enemy.home); }
-    if (piece.rig) noise('impact',id);
-    if (enemy.rig && enemy.hit.fallen) noise('fall',enemy.id);
-    impactUi(motion.hit,enemy.side);
+    if (piece.rig) noise(style.heavy || style.kind === 'erupt' ? 'slam' : 'impact',id);
+    if (enemy.rig && falls) noise('fall',enemy.id);
+    impactUi(motion.hit,enemy.side,owes);
   });
 }
 
@@ -1472,13 +1799,22 @@ function updatePiece(piece) {
   }
   if (!motion || time < motion.start) return;
   const age = time - motion.start;
-  const d = motion.type==='enter' ? (motion.entrance ? motion.entrance.profile.seconds : 1.63) : motion.type==='attack' ? (rig ? (motion.close ? 1.50 : 1.14) : .73) : rig ? 1.28 : .70;
+  const d = motion.type==='enter' ? (motion.entrance ? motion.entrance.profile.seconds : 1.63) : motion.type==='attack' ? (rig ? motion.seconds ?? (motion.close ? 1.50 : 1.14) : .73) : rig ? 1.28 : .70;
   const p = reduce.matches ? 1 : clamp(age/d);
   if (motion.entrance) signatureEntry(piece,motion,p);
   else if (motion.type==='enter') entry(piece,motion,p);
   if (motion.type==='attack') attack(piece,motion,p);
   if (motion.type==='wake') awake(piece,motion,p);
-  if (p>=1) piece.motion = null;
+  if (p>=1) {
+    piece.motion = null;
+    // It was struck down before its own blow; now that the blow is given, it falls.
+    if (piece.doomed) {
+      piece.hit = { start: time, fallen: true, from: piece.doomed.from, power: 1 };
+      impactUi(piece.doomed.hit,piece.side);
+      if (piece.rig) noise('fall',piece.id);
+      piece.doomed = null;
+    }
+  }
 }
 
 function processPhase(phase,score) {
@@ -1543,10 +1879,13 @@ function processPhase(phase,score) {
     if (actor) phaseLabel(cards[actor.id].name + ' · ' + move(actor.id,'wake'));
   } else if (phase.name === 'clash') {
     // The rules resolve all lanes together. The camera visits each active duel in turn.
-    duels = (reduce.matches ? [] : pairedClashes(phase)).map((hit,index)=>({
-      hit, start:time+index*clashInterval,
-      pieces:hit.ids.map((id,side)=>pieces.get(side+'-'+id)).filter(Boolean),
-    }));
+    let opens = time;
+    duels = (reduce.matches ? [] : pairedClashes(phase)).map(hit => {
+      const plan = duelPlan(hit), duel = { hit, plan, start:opens, length:plan.length,
+        pieces:hit.ids.map((id,side)=>pieces.get(side+'-'+id)).filter(Boolean) };
+      opens += plan.length;
+      return duel;
+    });
     const heroes = duels[0]?.hit ?? phase.events.find(hit => hit.ids.some(hasRig));
     if (heroes) {
       featuredLane = heroes.lane;
@@ -1559,11 +1898,13 @@ function processPhase(phase,score) {
         if (reduce.matches || !hit.damage[1-side]) impactUi(hit,1-side);
         if (!piece || !enemy || !hit.damage[1-side]) continue;
         const duel = duels.find(item => item.hit===hit);
-        const delay = reduce.matches ? 0 : (duel ? duel.start-time+.46 : 0) + (piece.rig && piece.id==='ombi' ? .04 : 0);
+        const delay = reduce.matches ? 0 : (duel ? duel.start-time+duel.plan.starts[side] : 0) + (piece.rig && piece.id==='ombi' ? .04 : 0);
         begin(piece,'attack',delay,enemy,hit);
         piece.motion.close = Boolean(duel);
-        // The last duel of the last round gets the finishing-blow camera.
-        piece.motion.finale = lastRound && Boolean(duel) && duel === duels.at(-1);
+        piece.motion.seconds = attackSeconds(piece.id,Boolean(duel));
+        piece.doomed = null;
+        // The last blow of the last duel of the last round gets the finishing-blow camera.
+        piece.motion.finale = lastRound && Boolean(duel) && duel === duels.at(-1) && side === duel.plan.order.at(-1);
       }
     }
   } else if (phase.name === 'score') {
@@ -1850,7 +2191,7 @@ function viewCamera() {
   const duelTarget = duelists.length === 2 ? duelists[0].current.clone().lerp(duelists[1].current,.5) : null;
   const focusX = entranceTarget?.x ?? duelTarget?.x ?? (observed || focusNow ? laneCenters[lane]*(narrow ? .99 : .94) : 0);
   focus += (focusX-focus)*response;
-  const sweep = close && !observed ? smooth(age/2.62) : 0;
+  const sweep = close && !observed ? smooth(age/(duel?.length ?? 2.62)) : 0;
   const shotYaw = observed ? orbitYaw : arrival ? arrival.entrance.angle-.25+.30*smooth((time-arrival.start)/1.9)
     : close ? (bridgeDuel ? -1.39-.16*sweep : lane===2 ? -1.01-.32*sweep : .80+.69*sweep)
     : focusNow && cinematic.phase==='clash' ? (lane === 2 ? -.53 : .58)
@@ -1865,7 +2206,7 @@ function viewCamera() {
   // On tablet-shaped screens the hand covers more of the lower board, so the overview steps back until the whole field sits between the scoreboard and the hand.
   const squarish = narrow ? 0 : clamp((1.72-aspect)/.36);
   const overview = (narrow ? (aspect < .85 ? tune('w',15.1) : 13.45) : aspect > 2.05 ? 16.3 : arenaOverview.fieldWidth)*(1+.30*squarish);
-  const push = duelTarget ? smooth((age-.37)/.93)*(1-.83*smooth((age-1.83)/1.20)) : 0;
+  const push = duelTarget ? smooth((age-.37)/.93)*(1-.83*smooth((age-((duel?.length ?? 3.1)-1.2))/1.1)) : 0;
   const separation = duelTarget ? duelists[0].current.clone().sub(duelists[1].current) : null;
   const projectedSpan = separation ? Math.abs(separation.x*Math.cos(yaw)-separation.z*Math.sin(yaw)) : 0;
   // Before and after the blow the frame holds everyone in the lane, so a supporter is never cut in half at the edge.
@@ -2001,6 +2342,14 @@ async function initializeArena() {
     new ResizeObserver(measureDock).observe(handPanel);
     resize();
     if (latest) sync(latest.view,latest.phase,latest.score,latest.planned);
+    try {
+      // Every effect is shown once far under the board and its shaders built now, so none is built in the middle of a fight.
+      const deep = v(0,-60,0), deeper = v(1.5,-60,0);
+      ripple(deep,0xffffff,1,.1); flash(deep,0xffffff,1,.1); sparks(deep,0xffffff,4,1,.1); burst(deep,0xffffff,1,.1); streaks(deep,0xffffff,4,1,.1);
+      motes(deep,0xffffff,4,.1); pillar(deep,0xffffff,.1); energyRibbon(deep,deeper,0xffffff,.2,.04,.1); slash(deep,0xffffff,1,0,.1); shockRing(deep,0xffffff,1,.1);
+      gather(deep,0xffffff,.1); projectile(deep,deeper,0xffffff,.1,{ rock:true }); spikes(deep,'grove',.1); scatterStone(deep); leafBurst(deep,.5); trace(deep,deeper,0xffffff);
+      renderer.compile(scene,camera);
+    } catch(error) { console.warn('Effects could not be prepared ahead.',error); }
     frame = requestAnimationFrame(animate);
   } catch(error) {
     renderer = undefined;
@@ -2026,6 +2375,18 @@ window.Animyth.arena = {
     for (const load of loads) if (load.status==='rejected') console.warn('Could not load a combat model.',load.reason);
   },
   duration: phase => renderer && !restored ? duration(phase) : phaseFallback[phase.name],
+  // Developer aid: stand two legends on a lane and play their duel, to look at one pairing without playing up to it.
+  async rehearse(a,b,{ lane = 1, damage = [2,2], fallen = [false,false] } = {}) {
+    await this.prepare([a,b]);
+    const board = id => [0,1,2].map(index => index === lane ? [{ id, awake:false, life:3, power:2 }] : []);
+    const view = { round:1, rounds:4, outcome:null, sides:[{ board:board(a) },{ board:board(b) }] };
+    sync(view);
+    await new Promise(done => setTimeout(done,700));
+    const phase = { name:'clash', events:[{ lane, ids:[a,b], damage, fallen }] };
+    sync(view,phase);
+    return { seconds: duration(phase)/1000, plan: duelPlan(phase.events[0]), styles: [a,b].map(id => fightStyle(id).kind) };
+  },
+  style: id => fightStyle(id),
   setSpeed(value) { speed = 1.25 * value; },
   tier: () => lite ? 'light' : 'full',
   // Numbers for the performance budget: draw calls and triangles of the last frame.
