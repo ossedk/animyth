@@ -149,7 +149,18 @@
   let wakesAtStart = 0;
   let roster = [];
   const track = (name, data) => Animyth.funnel?.mark(name, data);
+  // The battle is fought where the story stands: each realm has its own place. (?place=grove tries one.)
+  const placeNames = { ember: 'The Ash Chamber', grove: 'The Rootway', bastion: 'The High Wall', lumen: 'The Sun Stair', veil: 'The Moon Court', tide: 'The Reef Gate' };
+  function standInPlace() {
+    const asked = new URLSearchParams(location.search).get('place') ?? (tryout.length ? 'ember' : step?.realm);
+    const place = placeNames[asked] ? asked : 'ember';
+    Animyth.place = place;
+    Animyth.arena?.setPlace(place);
+    for (const label of document.querySelectorAll('[data-text="chamber"]')) label.textContent = placeNames[place];
+    document.title = `${placeNames[place]} · Animyth`;
+  }
   let state = battle.createMatch(matchIndex, matchOptions());
+  standInPlace();
   roster = [...state.sides[0].hand, ...state.sides[0].deck];
   wakesAtStart = state.sides[0].wakes;
   let selected = null;
@@ -751,6 +762,7 @@
     if (newMatch) matchIndex += 1;
     soundscape.scene('battle');
     state = battle.createMatch(matchIndex, matchOptions());
+    standInPlace();
     roster = [...state.sides[0].hand, ...state.sides[0].deck];
     wakesAtStart = state.sides[0].wakes; today = null; bonded = [];
     track('battle_start');
@@ -841,6 +853,7 @@
   function enterChamber() {
     soundscape.scene('battle');
     state = battle.createMatch(matchIndex, matchOptions());
+    standInPlace();
     roster = [...state.sides[0].hand, ...state.sides[0].deck];
     wakesAtStart = state.sides[0].wakes; today = null; bonded = [];
     track('battle_start');

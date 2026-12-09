@@ -18,10 +18,17 @@ const cloudNoise = `
   }
 `;
 
+// The colours of the air, shared by every shader here so a realm can change them while the arena stands.
+export const air = {
+  skyLow:{value:new T.Color(.045,.079,.123)}, skyTop:{value:new T.Color(.012,.036,.076)},
+  mist:{value:new T.Color(1,1,1)}, skyline:{value:null}, gain:{value:1.07},
+};
+
 export function installRuinSky(scene,texture) {
   const sky = new T.Mesh(new T.SphereGeometry(77,32,14),new T.ShaderMaterial({
     side:T.BackSide,
     depthWrite:false,
+    uniforms:{ skyLow:air.skyLow, skyTop:air.skyTop },
     vertexShader:`
       varying vec3 direction;
       void main() {
@@ -31,9 +38,11 @@ export function installRuinSky(scene,texture) {
     `,
     fragmentShader:`
       varying vec3 direction;
+      uniform vec3 skyLow;
+      uniform vec3 skyTop;
       void main() {
         float sky = smoothstep(-.05,.53,normalize(direction).y);
-        vec3 color = mix(vec3(.045,.079,.123),vec3(.012,.036,.076),sky);
+        vec3 color = mix(skyLow,skyTop,sky);
         gl_FragColor = vec4(color,1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -47,12 +56,13 @@ export function installRuinSky(scene,texture) {
   // The matte sits behind every mesh on a distant arc and reads at the overview angle.
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 4;
+  air.skyline.value = texture;
   const geometry = new T.CylinderGeometry(56,56,30,44,1,true,Math.PI*.61,Math.PI*.78);
   const city = new T.Mesh(geometry,new T.ShaderMaterial({
     side:T.BackSide,
     transparent:true,
     depthWrite:false,
-    uniforms:{ skyline:{value:texture} },
+    uniforms:{ skyline:air.skyline, gain:air.gain },
     vertexShader:`
       varying vec2 mural;
       void main() {
@@ -62,13 +72,14 @@ export function installRuinSky(scene,texture) {
     `,
     fragmentShader:`
       uniform sampler2D skyline;
+      uniform float gain;
       varying vec2 mural;
       void main() {
         vec3 distant = texture2D(skyline,mural).rgb;
         float vignette = smoothstep(0.0,.13,mural.x)*(1.0-smoothstep(.87,1.0,mural.x));
         float bottom = smoothstep(.045,.32,mural.y);
         float top = 1.0-smoothstep(.94,1.0,mural.y);
-        gl_FragColor = vec4(distant*1.07,vignette*bottom*top);
+        gl_FragColor = vec4(distant*gain,vignette*bottom*top);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -94,6 +105,7 @@ function addCascadeSpray(parent,time) {
       uniforms:{
         time,
         breath:{value:opacity},
+        tint:air.mist,
         showSize:{value:new T.Vector2(wide,tall)},
         seed:{value:index*1.72},
       },
@@ -111,6 +123,7 @@ function addCascadeSpray(parent,time) {
         }
       `,
       fragmentShader:`
+        uniform vec3 tint;
         uniform float time;
         uniform float seed;
         uniform float breath;
@@ -122,7 +135,7 @@ function addCascadeSpray(parent,time) {
           float billow = clouds(wind+vec2(clouds(wind*.67),clouds(wind*.75+5.4)));
           float radial = clamp(1.0-dot(stretch,stretch),0.0,1.0);
           float alpha = pow(radial,1.7)*smoothstep(.15,.80,billow)*breath;
-          vec3 spray = mix(vec3(.18,.36,.51),vec3(.46,.60,.71),billow);
+          vec3 spray = mix(vec3(.18,.36,.51),vec3(.46,.60,.71),billow)*tint;
           gl_FragColor = vec4(spray,alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -160,6 +173,7 @@ export function installRavineMist(scene) {
           seed:{value:index*1.41+layer*.183},
           glow:{value:height},
           strength:{value:density*.67/count},
+          tint:air.mist,
         },
         vertexShader:`
           varying vec2 mistUV;
@@ -176,6 +190,7 @@ export function installRavineMist(scene) {
           uniform float seed;
           uniform float glow;
           uniform float strength;
+          uniform vec3 tint;
           varying vec2 mistUV;
           varying vec3 mistPosition;
           ${cloudNoise}
@@ -190,7 +205,7 @@ export function installRavineMist(scene) {
             float blue = smoothstep(-1.5,4.0,mistPosition.x);
             vec3 bottom = mix(vec3(.11,.18,.24),vec3(.073,.20,.31),blue);
             vec3 crest = mix(vec3(.32,.44,.55),vec3(.21,.41,.62),blue);
-            vec3 color = mix(bottom,crest,cloud*.74+glow*.19);
+            vec3 color = mix(bottom,crest,cloud*.74+glow*.19)*tint;
             gl_FragColor = vec4(color,min(.33,cloud*falloff*strength*4.6));
             #include <tonemapping_fragment>
             #include <colorspace_fragment>

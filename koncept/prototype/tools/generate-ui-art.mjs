@@ -221,6 +221,37 @@ const pieces = {
   },
 };
 
+// Distant horizons for the battle arena, one per realm. Each follows the layout of the Ash Chamber's skyline:
+// landmarks on a ridge across the middle, open sky above, and the lower third lost in soft mist so it fades into the ravine.
+const horizon = (what, light) => ({
+  aspect: '21:9',
+  reference: 'askekammeret-skyline.webp',
+  prompt: 'Matte painting for the far background of a premium fantasy game battle arena, extremely wide panorama. Keep exactly the '
+    + 'composition and painting style of the reference image: a chain of distant landmarks on misty ridges across the middle band, '
+    + 'the tallest right of centre, a broad sky with layered clouds above, and the whole lower third dissolving into soft even mist '
+    + 'with no detail, so the bottom edge is one calm colour. The left and right edges are calm and darker. '
+    + `Replace the ruined blue city with this place: ${what} Light and colour: ${light} `
+    + 'Atmospheric perspective, hand-painted, ultra detailed, cinematic depth, slightly dark overall so it sits behind a lit foreground. '
+    + 'No creatures, no people, no text, no letters, no interface, no watermark, no border.',
+});
+Object.assign(pieces, {
+  'skyline-grove': horizon('a primeval forest realm of colossal ancient trees as tall as mountains, a hollow world-tree with tiny warm '
+    + 'windows, rope bridges and hanging gardens between trunks, mossy stone arches, waterfalls threading through the canopy.',
+    'deep emerald and moss green dusk with warm golden shafts of light breaking through leaves, pale green mist, drifting fireflies.'),
+  'skyline-bastion': horizon('a mountain fortress realm: grey snow-dusted peaks crowned with huge curtain walls, a great citadel with a '
+    + 'monumental gate, watchtowers, aqueducts and banners, beacon fires on the battlements.',
+    'cold steel blue and slate grey under a high pale winter sky, a band of pale dawn light behind the citadel, drifting snow haze.'),
+  'skyline-lumen': horizon('a realm of light: tall golden crystal spires and slender observatory towers on pale dunes and mesas, '
+    + 'one great tower sending a soft beam into the sky, floating shards of crystal, arched sun-bridges.',
+    'warm gold, amber and ivory against a deep indigo evening sky with the first stars, luminous pale gold mist.'),
+  'skyline-veil': horizon('a moonlit realm of secrets: a crescent-crowned moon temple on a crag, twisted violet night forest, '
+    + 'tall thin towers with lantern windows, hanging bridges vanishing into fog, a huge pale moon low behind thin cloud.',
+    'deep violet, plum and midnight blue with rose-pink moonlight on the edges, lilac mist, a few tiny pink lantern lights.'),
+  'skyline-tide': horizon('a sea realm: a tall coral lighthouse on a reef, turquoise islands with domed shell-roofed towers, '
+    + 'sea arches, great waterfalls pouring from the island edges, a distant standing wave and sea spray.',
+    'teal, turquoise and deep sea blue under a bright stormy sky with shafts of aqua light, pale sea-foam mist.'),
+});
+
 async function generate(name) {
   const piece = pieces[name];
   const parts = [{ text: piece.prompt }];

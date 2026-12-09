@@ -9,7 +9,7 @@ import { coreFighters, fighters } from './roster-moves.mjs';
 import './live-card.mjs';
 import { entryProfiles } from './card-entrances.mjs';
 import { placementFields } from './placement-fields.mjs';
-import { approachAnchor, bankColor, buildMatchTerrain, cutStone, glowSprite, haloTexture, laneCenters, loadTripoTerrain, mesh, polygon, seat, shadowTexture, v } from './match-terrain.mjs';
+import { approachAnchor, bankColor, buildMatchTerrain, places, cutStone, glowSprite, haloTexture, laneCenters, loadTripoTerrain, mesh, polygon, seat, shadowTexture, v } from './match-terrain.mjs';
 
 const stage = document.getElementById('arenaStage');
 const canvas = document.getElementById('arenaCanvas');
@@ -105,7 +105,7 @@ const rippleGeometry = new T.RingGeometry(.69,1,80);
 const sparksMaterial = new T.PointsMaterial({ size: .10, map: glow, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false });
 let renderer;
 let composer;
-let terrain;
+let terrain, wantedPlace;
 let overlay = [];
 let lastPhase;
 let planPreview;
@@ -1948,6 +1948,7 @@ async function initializeArena() {
     composer.addPass(new UnrealBloomPass(new T.Vector2(320,180),.29,.50,.92));
     composer.addPass(new OutputPass());
     terrain = buildMatchTerrain(scene,glow,source);
+    terrain.setPlace(wantedPlace ?? window.Animyth.place ?? 'ember');
     for (const id of modelIds) {
       cardTexture(id);
       for (const side of [0,1]) {
@@ -2008,6 +2009,8 @@ window.Animyth.arena = {
   // Numbers for the performance budget: draw calls and triangles of the last frame.
   stats: () => renderer ? { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, tier: lite ? 'light' : 'full' } : null,
   // Developer aid for the performance budget: what the scene is made of, grouped by its top-level parts.
+  // Which realm the arena stands in. Asked for before the arena is built, it is applied the moment it stands.
+  setPlace(id) { wantedPlace = id; terrain?.setPlace(id); return places[id]?.name ?? places.ember.name; },
   census() {
     const groups = {};
     scene?.traverseVisible(object => {

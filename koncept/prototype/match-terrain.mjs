@@ -1,7 +1,7 @@
 import * as T from '../showcase/vendor/three/build/three.module.min.js';
 import { GLTFLoader } from '../showcase/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../showcase/vendor/three/addons/libs/meshopt_decoder.module.js';
-import { installRavineMist, installRuinSky } from './ravine-fog.mjs';
+import { air, installRavineMist, installRuinSky } from './ravine-fog.mjs';
 import { buildSurveyMasonry } from './ruin-masonry.mjs';
 import { mergeGeometries } from '../showcase/vendor/three/addons/utils/BufferGeometryUtils.js';
 
@@ -260,13 +260,14 @@ function installBridges(scene,asset,stoneDetail) {
   return { heightAt,foundations };
 }
 
+const waterTint = { value:new T.Color(1,1,1) };
 function waterMaterial(fall) {
   return new T.ShaderMaterial({
     transparent: fall,
     depthWrite: !fall,
     side: T.DoubleSide,
     fog: true,
-    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), time: { value: 0 } },
+    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), time: { value: 0 }, tint: waterTint },
     vertexShader: `
       varying vec2 surface;
       #include <fog_pars_vertex>
@@ -280,6 +281,7 @@ function waterMaterial(fall) {
     fragmentShader: `
       #include <fog_pars_fragment>
       uniform float time;
+      uniform vec3 tint;
       varying vec2 surface;
       float waterHash(vec2 p) {
         vec3 n=fract(vec3(p.xyx)*.1031);
@@ -313,7 +315,7 @@ function waterMaterial(fall) {
         base += vec3(.031,.080,.108)*(.32 + ripples*.23);
         base += vec3(.10,.17,.22)*pow(max(0.0,ripples),8.0)*.23;
         `}
-        gl_FragColor = vec4(base,alpha);
+        gl_FragColor = vec4(base*tint,alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -332,6 +334,7 @@ function archPortal(scene,glow,location) {
   portal.closePath();
   const aperture = new T.ShaderMaterial({
     side: T.DoubleSide,
+    uniforms: { deep:{value:new T.Color(.004,.105,.32)}, bright:{value:new T.Color(.025,.31,.90)} },
     vertexShader: `
       varying vec2 surface;
       void main() {
@@ -340,12 +343,14 @@ function archPortal(scene,glow,location) {
       }
     `,
     fragmentShader: `
+      uniform vec3 deep;
+      uniform vec3 bright;
       varying vec2 surface;
       void main() {
         float beam=exp(-abs(surface.x)*2.8);
         float columns=pow(sin(surface.x*132.0+surface.y*2.3)*.5+.5,5.0)*.36;
         float pool=exp(-surface.y*1.72);
-        vec3 blue=vec3(.004,.105,.32)+vec3(.025,.31,.90)*(beam+columns+pool*.83);
+        vec3 blue=deep+bright*(beam+columns+pool*.83);
         gl_FragColor=vec4(blue,1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -361,7 +366,7 @@ function archPortal(scene,glow,location) {
   const light = new T.PointLight(0x37a6ff,75,11,1.8);
   light.position.set(location.x,.92,location.z+1.49);
   scene.add(light);
-  return veil;
+  return { veil, light, aperture };
 }
 
 function addBanner(scene, x, y, z, cold, hanging = false) {
@@ -646,6 +651,7 @@ function buildEastLantern(scene,frame,glass,x,y,z) {
 }
 
 function lavaFissures(scene,glow,rock) {
+  const streaks = [];
   const hot = new T.MeshBasicMaterial({ color:0xff9a27,toneMapped:false });
   const crust = new T.MeshStandardMaterial({ color:0x402a22,emissive:0xff3920,emissiveIntensity:1.55,roughness:.72 });
   const brim = cutStone([[-1,-.38],[-.59,-.76],[.71,-.68],[.98,-.25],[.64,.63],[-.55,.60]],.18,.081);
@@ -662,10 +668,12 @@ function lavaFissures(scene,glow,rock) {
     streak.scale.y = .46;
     streak.position.copy(seam.getPoint(.55));
     scene.add(streak);
+    streaks.push(streak);
   }
   const bounce = new T.PointLight(0xff6e1d,40,6.6,1.83);
   bounce.position.set(-6.07,-.49,2.4);
   scene.add(bounce);
+  return { hot, crust, streaks, bounce };
 }
 
 
@@ -725,11 +733,35 @@ function bakeStatic(scene) {
   return saved;
 }
 
+// One place per realm. Colours: [low sky, high sky], fog [colour, density], ambient [sky, ground, strength], sun and rim
+// [colour, strength], gate [glow, deep, bright], seam [core, glow], motes [colour, drift (below zero falls), size].
+export const places = {
+  ember:   { id:'ember', name:'The Ash Chamber', horizon:'assets/askekammeret-skyline.webp', gain:1.07, back:0x1a324e, fog:[0x405e7a,.023],
+    sky:[0x0b141f,0x030913], mist:0xffffff, water:0xffffff, ambient:[0xb8cdef,0x8c6347,1.51], sun:[0xffd5a4,3.45], rim:[0x82baff,2.05],
+    gate:[0x37a6ff,0x011b52,0x064fe6], seam:[0xff9a27,0xff3920], motes:[0xf6c48c,1,.075] },
+  grove:   { id:'grove', name:'The Rootway', horizon:'assets/skyline-grove.webp?v=1', gain:.92, back:0x15301f, fog:[0x47604f,.021],
+    sky:[0x0d2016,0x04110b], mist:0xb9f0b4, water:0x9fe6a2, ambient:[0xd6e6c8,0x7a6238,1.5], sun:[0xffe3a0,3.5], rim:[0x9fe88a,2.0],
+    gate:[0x4fe08a,0x03381a,0x1fd65c], seam:[0xd8ff7a,0x58e03a], motes:[0xd8ff9a,.45,.09] },
+  bastion: { id:'bastion', name:'The High Wall', horizon:'assets/skyline-bastion.webp?v=1', gain:.62, back:0x2a3a4c, fog:[0x6f8498,.024],
+    sky:[0x1b2836,0x0a121d], mist:0xe6f0ff, water:0xd8e6f6, ambient:[0xd6e6f8,0x6c6f78,1.55], sun:[0xf2f5ff,3.3], rim:[0xbfe3ff,2.3],
+    gate:[0x8fd0ff,0x0a2c52,0x5fb4ff], seam:[0xd6f0ff,0x4aa8ff], motes:[0xffffff,-1.6,.07] },
+  lumen:   { id:'lumen', name:'The Sun Stair', horizon:'assets/skyline-lumen.webp?v=1', gain:.6, back:0x1d2148, fog:[0x6b6470,.021],
+    sky:[0x1a1b3c,0x080a22], mist:0xffe9b8, water:0xe8ecc8, ambient:[0xfff0c8,0x7d6b48,1.55], sun:[0xffe7a6,3.7], rim:[0xfff3c2,2.1],
+    gate:[0xffd86a,0x4a2c04,0xffb83a], seam:[0xfff3b0,0xffc23a], motes:[0xfff6c9,.7,.085] },
+  veil:    { id:'veil', name:'The Moon Court', horizon:'assets/skyline-veil.webp?v=1', gain:.85, back:0x1d1736, fog:[0x4f4278,.025],
+    sky:[0x151029,0x070414], mist:0xd9c4ff, water:0xc9a8ff, ambient:[0xcbbcf2,0x5c4160,1.5], sun:[0xead6ff,3.15], rim:[0xff9ad5,2.2],
+    gate:[0xb06aff,0x22064e,0x9a3cf0], seam:[0xf0b4ff,0xa03cff], motes:[0xff9ad5,.3,.085] },
+  tide:    { id:'tide', name:'The Reef Gate', horizon:'assets/skyline-tide.webp?v=1', gain:.9, back:0x0f3942, fog:[0x377780,.023],
+    sky:[0x0a2a31,0x03131a], mist:0xb4f4ee, water:0x9ff2e6, ambient:[0xb8f4ec,0x556e62,1.52], sun:[0xfff0d2,3.4], rim:[0x9fe6e8,2.1],
+    gate:[0x2fd8dc,0x013a40,0x14d6dc], seam:[0xb5fff4,0x1fc7c0], motes:[0xc8fff6,-.9,.07] },
+};
+
 export function buildMatchTerrain(scene, glow, source) {
   scene.background = new T.Color(0x1a324e);
   scene.fog = new T.FogExp2(0x405e7a,.023);
   installRuinSky(scene,source.skyline);
   const mistTime = installRavineMist(scene);
+  const horizons = { ember:source.skyline };
   const texture = new T.TextureLoader().load('assets/battle-terrain.webp');
   texture.colorSpace = T.SRGBColorSpace;
   texture.wrapS = texture.wrapT = T.RepeatWrapping;
@@ -768,7 +800,7 @@ export function buildMatchTerrain(scene, glow, source) {
     mountRuin(scene,wall.clone(true),v(10.9,5.1,3.7),v(15.1,-2.22,-14.5),.76);
     mountRuin(scene,wall,v(15.1,6.45,3.8),v(-19.1,-3.69,-28.1),.34);
   }
-  const veil = archPortal(scene,glow,gatePosition);
+  const portal = archPortal(scene,glow,gatePosition), veil = portal.veil;
 
   // The channels stay physically open through the front. Irregular shores join the bridges.
   const shoreOutline = [[-8.0,-2.14],[7.81,-2.14],[8.65,-.31],[7.51,2.18],[-7.35,2.10],[-8.23,.54]];
@@ -818,8 +850,9 @@ export function buildMatchTerrain(scene, glow, source) {
     scene.add(foam);
   }
 
-  lavaFissures(scene,glow,rock);
-  scene.add(new T.HemisphereLight(0xb8cdef,0x8c6347,1.51));
+  const seams = lavaFissures(scene,glow,rock);
+  const ambient = new T.HemisphereLight(0xb8cdef,0x8c6347,1.51);
+  scene.add(ambient);
   const overhead = new T.DirectionalLight(0xffd5a4,3.45);
   overhead.position.set(-7.3,7.7,4.27);
   overhead.castShadow = true;
@@ -891,9 +924,39 @@ export function buildMatchTerrain(scene, glow, source) {
   dust.frustumCulled = false;
   scene.add(dust);
   const welded = bakeStatic(scene);
+  let drift = 1;
+  // The same stones under another sky: each realm has its own horizon, light, water, mist, glowing seams and weather.
+  function setPlace(id) {
+    const look = places[id] ?? places.ember;
+    scene.background.set(look.back);
+    scene.fog.color.set(look.fog[0]); scene.fog.density = look.fog[1];
+    air.skyLow.value.setHex(look.sky[0],T.LinearSRGBColorSpace); air.skyTop.value.setHex(look.sky[1],T.LinearSRGBColorSpace);
+    air.mist.value.setHex(look.mist,T.LinearSRGBColorSpace); air.gain.value = look.gain;
+    waterTint.value.setHex(look.water,T.LinearSRGBColorSpace);
+    ambient.color.set(look.ambient[0]); ambient.groundColor.set(look.ambient[1]); ambient.intensity = look.ambient[2];
+    overhead.color.set(look.sun[0]); overhead.intensity = look.sun[1];
+    rim.color.set(look.rim[0]); rim.intensity = look.rim[1];
+    eastFill.color.set(look.gate[0]);
+    portal.aperture.uniforms.deep.value.setHex(look.gate[1],T.LinearSRGBColorSpace); portal.aperture.uniforms.bright.value.setHex(look.gate[2],T.LinearSRGBColorSpace);
+    portal.veil.material.color.set(look.gate[0]); portal.light.color.set(look.gate[0]);
+    seams.hot.color.set(look.seam[0]); seams.crust.emissive.set(look.seam[1]); seams.bounce.color.set(look.seam[1]);
+    for (const streak of seams.streaks) streak.material.color.set(look.seam[1]);
+    dust.material.color.set(look.motes[0]); dust.material.size = look.motes[2];
+    drift = look.motes[1];
+    current = look.id;
+    if (horizons[look.id]) { air.skyline.value = horizons[look.id]; return; }
+    new T.TextureLoader().load(look.horizon,texture => {
+      texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 4;
+      horizons[look.id] = texture;
+      if (current === look.id) air.skyline.value = texture;
+    });
+  }
+  let current = 'ember';
   return {
     heightAt,
     welded,
+    setPlace,
+    get place() { return current; },
     update(time,reduce) {
       dust.visible = !reduce;
       if (reduce) return;
@@ -904,7 +967,8 @@ export function buildMatchTerrain(scene, glow, source) {
       for (const wave of cloth) wave(time);
       scatter.forEach((start,i)=>{
         const t = time*(.043+hash(i,2)*.24);
-        motes.attributes.position.setXYZ(i,start.x+Math.sin(t+i)*.59,(start.y+t*.56)%5.1,start.z+Math.cos(t*.32)*1.07);
+        const rise = (start.y+t*.56*Math.abs(drift))%5.1;
+        motes.attributes.position.setXYZ(i,start.x+Math.sin(t+i)*.59,drift<0 ? 5.1-rise : rise,start.z+Math.cos(t*.32)*1.07);
       });
       motes.attributes.position.needsUpdate = true;
       for (const {lantern,aura,flame,seed,cold} of torches) {
