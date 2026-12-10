@@ -280,7 +280,7 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
       kindle: { name: 'Kindled', icon: 'bolt', text: 'You have 1 more Energy in round 1.' },
       scout: { name: 'Scout', icon: 'stack', text: 'You start with 1 more card in your hand.' },
       caller: { name: 'Caller', icon: 'awaken', text: 'You start with 1 more Awakening, and the first legend you awaken has 1 more Power.' },
-      warded: { name: 'Warded', icon: 'heart', text: 'The first legend you play in a match has 2 more Health.' },
+      warded: { name: 'Warded', icon: 'heart', text: 'The first legend you play in a match has 1 more Health.' },
       bold: { name: 'Bold', icon: 'sword', text: 'The first legend you play in a match has 1 more Power and 1 more Health.' },
     },
     heart: {

@@ -96,7 +96,7 @@
       kes: { start: ['{rival}: It does not know me. Please. You have done this before.', '{rival}: I will hold the lantern. You wake it.'], won: ['{rival}: It knows me! It KNOWS me. Thank you. I owe you a realm.'], lost: ['{rival}: Not yet. Please, again. It flinched. That means it heard.'] },
     },
     tide: {
-      traits: ['spring', 'smallfolk', 'crown'], rule: 'tide', title: 'Warden of the Tide', pace: 2, late: 3,
+      traits: ['spring', 'smallfolk', 'crown'], rule: 'tide', title: 'Warden of the Tide', late: 1.5,
       ruleText: 'The tide is rising: Bulo gains 1 Power at the start of every round. End it early, or it carries the lane away.',
       steps: ['The Lantern Boats', 'The Shallow Reef', 'What the Sea Remembers', 'Kes', 'The Hungry Whirlpool', 'High Tide'],
       tips: ['Veil beats Tide. Shadows slip under the water.', 'Small legends are strong in the Narrow Pass. Play wide.', 'One last race. She is as good as you now.', 'Clear Spring heals 1 each round. Park your toughest legend there.', 'It grows every round. Beat it early, before the tide comes in.'],
@@ -117,7 +117,7 @@
       { kind: 'story', name: chapter.steps[2], art: `story/${realm}.webp`, lines: chapter.story },
       { kind: 'rival', name: chapter.steps[3], teach: chapter.tips[2],
         match: () => ({ traits: chapter.traits, pace: depth < 2 ? 1 : 1.5, foe: rivalDeck(depth), foeName: realm === 'veil' ? 'Kes’s hollowed companion' : 'Kes' }) },
-      battle(4, { pace: chapter.late ? 2 : 1.5 }),
+      battle(4, { pace: 1.5 }),
       battle(5, { pace: chapter.late ?? (depth < 4 ? 1.5 : 2) }),
       { kind: 'warden', name: cards[boss].name, title: chapter.title, rule: chapter.ruleText,
         match: () => ({ boss: { id: boss, rule: chapter.rule }, pace: chapter.pace ?? 1, traits: chapter.traits, foe: realmDeck(realm), foeName: `${cards[boss].name}, ${chapter.title}` }) },

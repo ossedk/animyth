@@ -106,7 +106,7 @@
     // Veil: the first time the Warden falls it was only its shadow. It returns next round at half Health.
     shadow: { power: 3, life: 0 },
     // Tide: the Warden gains 1 Power at the start of each round.
-    tide: { power: 3, life: 4 },
+    tide: { power: 2, life: 2 },
   };
   const wardenOf = state => state.sides[1].board.flat().find(unit => unit.boss) ?? null;
 
@@ -234,7 +234,7 @@
     const own = cards[id].faction === side.realm, first = !side.played, final = lastRound(state);
     // Health a gift adds on the way in.
     const more = Number(gifted(side, 'kin') && own) + Number(gifted(side, 'steadfast') && !side.board[lane].length && cards[id].cost >= 3)
-      + (gifted(side, 'warded') && first ? 2 : 0) + Number(gifted(side, 'bold') && first) + Number(gifted(side, 'encore') && final);
+      + (gifted(side, 'warded') && first ? 1 : 0) + Number(gifted(side, 'bold') && first) + Number(gifted(side, 'encore') && final);
     // Power a gift adds for as long as the legend stands.
     const edge = Number(gifted(side, 'bold') && first) + Number(gifted(side, 'kin') && own && !side.kin) + 2 * Number(gifted(side, 'encore') && final);
     if (edge) unit.bold = edge;

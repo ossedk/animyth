@@ -310,7 +310,7 @@ test("an Awakener's gifts shape the match without lessons getting any", () => {
   const [first, second] = Object.keys(cards).filter(id => cards[id].faction === 'ember' && cards[id].cost === 1);
   side.hand = [first, second]; side.energy = 7;
   const played = battle.resolveRound(match, [{ plays: [{ id: first, lane: 0 }, { id: second, lane: 0 }] }, {}]).state.sides[0].board[0];
-  assert.equal(played[0].maxLife, cards[first].life + 2 + 1 + 1);
+  assert.equal(played[0].maxLife, cards[first].life + 1 + 1 + 1);
   assert.equal(played[0].bold, 2);
   assert.equal(played[1].maxLife, cards[second].life + 1);
   assert.equal(played[1].bold, undefined);

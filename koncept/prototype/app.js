@@ -60,7 +60,7 @@
   const rivalCalls = [null, null, 'gale', 'guard', 'twin'];
   const matchOptions = () => {
     const options = chooseMatch(), mine = Animyth.awakener?.get?.();
-    const rival = step?.match ? Math.min(4, (step.chapter ?? 1) - 1 + Number(step.kind === 'warden')) : options.keeper ?? 0;
+    const rival = step?.match ? Math.min(4, (step.chapter ?? 1) - 1) : options.keeper ?? 0;
     return { ...options, place: askedPlace(), gifts: [Animyth.awakener?.build?.() ?? [], rivalBuilds[rival] ?? []], calls: [Animyth.awakener?.call?.() ?? null, rivalCalls[rival] ?? null], realms: [mine?.realm ?? null, step?.realm ?? null] };
   };
   const chooseMatch = () => {
@@ -994,6 +994,7 @@
     const edgeLost = history.flatMap(round => round.events).filter(event => event.type === 'hit' && battle.advantage(event.ids[1], event.ids[0])).length;
     const emptyGiven = history.reduce((total, round) => total + round.lanes.filter((lane, index) => lane.winner === -1 && lane.totals[0] === 0 && state.openLanes?.includes(index) !== false).length, 0);
     const tip = state.outcome === 1 ? null
+      : state.boss ? t('tipWarden')
       : mine.wakes > 0 && !state.lesson ? t('tipWake', { count: mine.wakes })
       : emptyGiven >= 3 ? t('tipSpread')
       : edgeLost >= 2 ? t('tipEdge')

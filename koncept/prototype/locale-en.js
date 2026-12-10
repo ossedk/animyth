@@ -167,6 +167,7 @@ AnimythLocale.register('en', {
     recapTurn: 'Round {round} turned it', recapBest: 'Round {round} won it',
     recapTry: 'Next time, try this',
     tipWake: 'You still had {count} Awakening(s). Awaken early: +2 Power and +2 Health lasts the whole match.',
+    tipWarden: 'A Warden is strongest in its own lane. Leave it there, and win the two other lanes.',
     tipSpread: 'An empty lane gives its points away. Put at least one legend in every lane.',
     tipEdge: 'Their element beat yours in front. Put a legend whose element beats theirs in front for +1 Power.',
     tipLate: 'Rounds 5 and 6 are worth the most. Keep a strong legend for the end.',
