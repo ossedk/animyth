@@ -410,3 +410,7 @@ body.intro-open .topbar { visibility: hidden; }
 .result-artifact img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #000; border: 1.5px solid #f6d08a; box-shadow: 0 0 12px #f6d08a77; }
 .awk-got .awk-actions button { white-space: nowrap; } .awk-got .awk-next { font-size: clamp(14px,3.6vw,18px); padding-inline: clamp(18px,5vw,34px); }
 @media (min-width: 701px) { .awk-outfits { flex-wrap: wrap; overflow: visible; } }
+.awk-sewing { display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border-radius: 50%; border: 2px solid #f6d08a55; border-top-color: #ffe2a0; animation: awk-sew .8s linear infinite; }
+@keyframes awk-sew { to { rotate: 360deg; } }
+.awk-holder.is-sewing { animation: awk-sewing-glow 1.6s ease-in-out infinite; }
+@keyframes awk-sewing-glow { 50% { filter: brightness(1.18) drop-shadow(0 0 22px #ffd98a88); } }

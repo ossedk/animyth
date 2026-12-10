@@ -3,6 +3,18 @@
   "awaken": [
    "awaken.mp3"
   ],
+  "call-gale": [
+   "call-gale.mp3"
+  ],
+  "call-guard": [
+   "call-guard.mp3"
+  ],
+  "call-restore": [
+   "call-restore.mp3"
+  ],
+  "call-twin": [
+   "call-twin.mp3"
+  ],
   "card-land": [
    "card-land.mp3"
   ],
@@ -65,6 +77,15 @@
   ],
   "finish-win": [
    "finish-win.mp3"
+  ],
+  "forge-born": [
+   "forge-born.mp3"
+  ],
+  "forge-strike": [
+   "forge-strike.mp3"
+  ],
+  "outfit-found": [
+   "outfit-found.mp3"
   ],
   "pack-charge": [
    "pack-charge.mp3"

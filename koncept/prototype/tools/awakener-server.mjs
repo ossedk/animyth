@@ -11,7 +11,7 @@ import { options, valid, keyOf, prompt } from './awakener-prompt.mjs';
 import sharp from 'sharp';
 import { layers } from './living-layers.mjs';
 import { awakened } from './awakened.mjs';
-import { dressed, outfits } from './outfits.mjs';
+import { dressedTrue, outfits } from './outfits.mjs';
 
 const PORT = Number(process.env.PAINTER_PORT) || 8766, CACHE = 'assets/awakener/cache', DAILY_LIMIT = 200, EACH_LIMIT = 8, HOSTED = Boolean(process.env.PAINTER_HOSTED);
 const art = { ombi: 'assets/duel-ombi-art.webp', mossum: 'assets/mossum.webp', rillik: 'assets/rillik.webp' };
@@ -61,8 +61,9 @@ createServer(async (request, response) => {
     if (!Object.hasOwn(outfits, outfit) || outfit === clean.realm) { response.writeHead(400, headers).end(); return; }
     const out = file.replace(/\.webp$/, `-o-${outfit}.webp`), prefix = out.slice(0, -5), key = `${prefix}-job`;
     if (!existsSync(`${prefix}-blink.webp`) && !running.has(key) && painted >= DAILY_LIMIT) { response.writeHead(503, headers).end(); return; }
-    if (!running.has(key)) { if (!existsSync(out)) painted++; running.set(key, dressed(file, outfit, out, clean.hair === 'scarf').finally(() => running.delete(key))); }
-    if (!await running.get(key)) { response.writeHead(503, headers).end(); return; }
+    if (!running.has(key)) { if (!existsSync(out)) painted++; running.set(key, dressedTrue(file, outfit, out, clean.hair === 'scarf').finally(() => running.delete(key))); }
+    // 422: painted, but never true enough to the child to be shown.
+    if (!await running.get(key)) { response.writeHead(422, headers).end(); return; }
     const data = name => `data:image/webp;base64,${readFileSync(name).toString('base64')}`;
     response.writeHead(200, { ...headers, 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ portrait: data(out), depth: data(`${prefix}-depth.webp`), blink: data(`${prefix}-blink.webp`) }));
     return;

@@ -95,9 +95,11 @@
       .then(made => {
         dressing.delete(id);
         const now = store.get();
-        if (made?.portrait && now?.portrait === saved.portrait && now.outfit === id) store.set({ ...now, worn: { id, ...made } });
+        if (made?.portrait && now?.portrait === saved.portrait && now.outfit === id) { if (!store.set({ ...now, worn: { id, ...made } })) store.set({ ...now, worn: { id, portrait: made.portrait } }); }
+        // Not sewn true to the child: they keep the look they had, and the outfit stays theirs to try again.
+        else if (!made?.portrait && now?.outfit === id) store.set({ ...now, outfit: now.worn?.id ?? null });
         after?.(Boolean(made?.portrait));
-      }).catch(() => { dressing.delete(id); after?.(false); });
+      }).catch(() => { dressing.delete(id); const now = store.get(); if (now?.outfit === id) store.set({ ...now, outfit: now.worn?.id ?? null }); after?.(false); });
   }
   const tierName = { rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
   function outfitRows(awakener, fresh = null) {
@@ -120,7 +122,7 @@
     dialog.innerHTML = `<p class="awk-got-tier">${tierName[item.rarity]} outfit</p><h3>${item.name}</h3><div class="awk-got-art">${art ? `<img alt="" src="${art}">` : `<img alt="" src="${awakener.portrait}"><span>Your painter is sewing it…</span>`}</div>
       <div class="awk-actions"><button type="button" class="quiet" data-close>Keep it for later</button><button type="button" class="awk-next" data-wear>Wear it</button></div>`;
     document.body.append(dialog); dialog.showModal();
-    A.soundscape?.finish?.(1);
+    if (!A.soundscape?.cue?.('outfit-found')) A.soundscape?.finish?.(1);
     dialog.addEventListener('click', event => {
       if (event.target.closest('[data-wear]')) {
         store.set({ ...store.get(), outfit: id });
@@ -363,10 +365,10 @@
         striking = true;
         dialog.classList.add('is-striking');
         const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        for (const at of quick ? [] : [0, 420, 840]) setTimeout(() => A.soundscape?.placement?.('land'), at);
+        for (const at of quick ? [] : [0, 420, 840]) setTimeout(() => { if (!A.soundscape?.cue?.('forge-strike')) A.soundscape?.placement?.('land'); }, at);
         setTimeout(() => {
           store.set({ ...store.get(), artifact: draft });
-          dialog.classList.remove('is-striking'); dialog.classList.add('is-forged');
+          dialog.classList.remove('is-striking'); dialog.classList.add('is-forged'); if (!A.soundscape?.cue?.('forge-born')) A.soundscape?.finish?.(1);
           dialog.querySelector('.awk-actions').innerHTML = '<button type="button" class="awk-next" data-close>It is mine</button>';
           striking = false; after?.(true);
         }, quick ? 60 : 1500);
@@ -402,7 +404,12 @@
           store.set({ ...saved, outfit: id === saved.realm ? null : id });
           dialog.querySelector('[data-awaken]')?.setAttribute('aria-pressed', 'false'); holder.classList.remove('is-awake');
           holder.classList.add('is-turning'); setTimeout(() => { show(); holder.classList.remove('is-turning'); }, 240);
-          if (saved.painted && id !== saved.realm) dressPainted(id, show);
+          if (saved.painted && id !== saved.realm && saved.worn?.id !== id) {
+            // The painter sews it from the child's own portrait; that takes about a minute.
+            const say = text => { const told = dialog.querySelector('.awk-outfit-told'); if (told) told.innerHTML = text; };
+            setTimeout(() => { say(`<span class="awk-sewing"></span>Your painter is sewing the <strong>${A.outfits[id].name}</strong> for you. It takes about a minute.`); holder.classList.add('is-sewing'); }, 260);
+            dressPainted(id, done => { holder.classList.remove('is-sewing'); show(); if (!done) say(`The <strong>${A.outfits[id].name}</strong> did not come out true to you this time, so you keep your look. It is still yours: try again later.`); });
+          }
           A.soundscape?.cue?.('ui-select');
         }
       }

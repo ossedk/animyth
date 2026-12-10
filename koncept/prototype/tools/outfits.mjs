@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import sharp from 'sharp';
 import { layers } from './living-layers.mjs';
+import { likeness } from './likeness.mjs';
 export const outfits = {
   ember: 'an ember-orange and charcoal battle coat with glowing coal clasps, a short flame-edged cape and bronze bracers',
   tide: 'a teal and pearl sea-coat with wave embroidery, a spiral shell clasp and strings of small pearls',
@@ -19,7 +20,20 @@ export const outfitPrompt = (outfit, covered = false) => `This exact picture, wi
   + `Only the clothes change. The child now wears ${outfits[outfit]}${covered ? ', with the headscarf in a colour that matches it' : ''}. `
   + `Same rendering style as the picture: richly detailed, stylised, painterly 3D look, cinematic rim light. Vertical 2:3 portrait, the child's face in the upper middle, nothing important at the very edges. Friendly, heroic and wholesome, suitable for young children. No text, no letters, no numbers, no frame, no border, no watermark.`;
 const run = (command, args) => new Promise(done => spawn(command, args, { stdio: 'ignore' }).on('close', code => done(code === 0)));
-export async function dressed(portrait, outfit, out = portrait.replace(/\.webp$/, `-o-${outfit}.webp`), covered = portrait.split('/').pop().split('-')[1] === 'scarf') {
+// For a child's own painted hero: the outfit is only kept when a second look says it is still the same child and companion.
+// Up to three sewings; after that the hero keeps the look they had.
+export async function dressedTrue(portrait, outfit, out, covered) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    rmSync(out, { force: true });
+    if (!await dressed(portrait, outfit, out, covered, false)) continue;
+    const seen = await likeness(portrait, out);
+    console.log(`outfit ${outfit}, sewing ${attempt}: ${seen ? JSON.stringify(seen) : 'no answer'}`);
+    if (seen?.same) return layers(out, out.replace(/\.webp$/, ''));
+  }
+  rmSync(out, { force: true });
+  return false;
+}
+export async function dressed(portrait, outfit, out = portrait.replace(/\.webp$/, `-o-${outfit}.webp`), covered = portrait.split('/').pop().split('-')[1] === 'scarf', alive = true) {
   if (!outfits[outfit]) return false;
   if (!existsSync(out)) {
     const raw = out.replace(/\.webp$/, '.raw.png');
@@ -28,7 +42,7 @@ export async function dressed(portrait, outfit, out = portrait.replace(/\.webp$/
     rmSync(raw, { force: true });
     if (!ok) return false;
   }
-  return layers(out, out.replace(/\.webp$/, ''));
+  return alive ? layers(out, out.replace(/\.webp$/, '')) : true;
 }
 if (process.argv[1]?.endsWith('outfits.mjs')) {
   const [at, which, ...files] = process.argv.slice(2);

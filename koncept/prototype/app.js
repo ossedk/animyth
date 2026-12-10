@@ -517,6 +517,20 @@
   }
 
   // The Call's showpiece: the hero rises beside the board, the emblem flares and the banner names the Call.
+  // The match opens with the hero walking in, their artifact at their side. It never blocks play.
+  function showEntry() {
+    document.querySelector('.entry-show')?.remove();
+    const hero = Animyth.awakener?.get?.(), relic = Animyth.awakener?.artifact?.();
+    if (!hero?.portrait || state.lesson) return;
+    const show = document.createElement('div');
+    show.className = 'entry-show'; show.setAttribute('aria-hidden', 'true');
+    show.style.setProperty('--glow', Animyth.factions[relic?.realm ?? hero.realm]?.color ?? '#f3c672');
+    show.innerHTML = `<span class="entry-face"><img alt="" src="${hero.portrait}"></span>${relic ? `<span class="entry-relic"><img alt="" src="${relic.art}"></span>` : ''}
+      <span class="entry-words"><strong>${Animyth.awakener.name?.() ?? ''}</strong>${relic ? `<small>with ${relic.title}</small>` : ''}</span>`;
+    document.body.append(show);
+    setTimeout(() => show.remove(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 1800 : 3000);
+  }
+
   function showCall(event) {
     const info = Animyth.calls[event.kind], mine = event.side === 0, hero = mine ? Animyth.awakener?.get?.() : null;
     const who = mine ? Animyth.awakener?.name?.() ?? t('you') : $('botName').textContent;
@@ -889,6 +903,7 @@
     roster = [...state.sides[0].hand, ...state.sides[0].deck];
     wakesAtStart = state.sides[0].wakes; today = null; bonded = [];
     track('battle_start');
+    showEntry();
     openingLines();
     teachBeforeBattle();
     Animyth.arena?.preferLane(0);
@@ -981,6 +996,7 @@
     roster = [...state.sides[0].hand, ...state.sides[0].deck];
     wakesAtStart = state.sides[0].wakes; today = null; bonded = [];
     track('battle_start');
+    showEntry();
     coachEnabled = Boolean(state.lesson);
     plans = [];
     dismissOpening();

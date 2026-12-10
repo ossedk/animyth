@@ -26,21 +26,68 @@
     return { x:left + width / 2, y:top + height / 2 };
   };
 
-  function paintHeldCard() {
+  // Frame-rate independent easing: the share of the remaining distance covered in dt seconds at this rate.
+  const ease = (dt, rate) => 1 - Math.exp(-dt * rate);
+  let heldFrame = 0;
+
+  // The held card is moved only here, once per frame, however many pointer events arrived in between.
+  // Pointer events just record where the pointer is, so the card never steps twice in one frame and never stalls in another.
+  function paintHeldCard(now) {
+    heldFrame = 0;
     if (!drag?.ghost) return;
+    const dt = Math.min(.05, Math.max(0, (now - drag.time) / 1000));
+    drag.time = now;
+    if (drag.hoverDirty) {
+      drag.hoverDirty = false;
+      drag.hover(drag.x, drag.y);
+    }
     const narrow = window.innerWidth < 750;
     const side = drag.x > window.innerWidth * .78 ? -1 : 1;
     const drift = drag.over ? (narrow ? 31 : Math.min(171,window.innerWidth*.102)) : (narrow ? 10 : 24);
     const fall = drag.over ? (narrow ? 63 : Math.min(282,window.innerHeight*.30)) : (narrow ? 25 : 52);
-    const nextX = drag.x + drift * side;
-    const nextY = Math.min(window.innerHeight - (narrow ? 43 : 105), drag.y+fall);
-    drag.displayX += (nextX - drag.displayX) * .52;
-    drag.displayY += (nextY - drag.displayY) * .52;
-    const ghost = drag.ghost;
-    ghost.toggleAttribute('data-aimed', Boolean(drag.over));
-    ghost.style.setProperty('--foil-position', 48+drag.tilt*2.7+'%');
+    // The offset from the pointer glides when a lane is aimed at, so the card swings over instead of snapping.
+    drag.offsetX += (drift * side - drag.offsetX) * ease(dt, 13);
+    drag.offsetY += (fall - drag.offsetY) * ease(dt, 13);
+    const nextX = drag.x + drag.offsetX;
+    const nextY = Math.min(window.innerHeight - (narrow ? 43 : 105), drag.y + drag.offsetY);
+    // The card itself stays tight to the pointer: close enough to feel held, soft enough to never jitter.
+    drag.displayX += (nextX - drag.displayX) * ease(dt, 30);
+    drag.displayY += (nextY - drag.displayY) * ease(dt, 30);
+    // Lean comes from how fast the hand moves, smoothed, and settles back upright when it stops.
+    if (dt > 0) {
+      const speed = (drag.x - drag.lastX) / dt;
+      drag.speed += (speed - drag.speed) * ease(dt, 11);
+    }
+    drag.lastX = drag.x;
+    drag.tilt = Math.max(-12, Math.min(12, drag.speed * .0065));
     const lean = drag.over ? 10 * side : drag.tilt;
-    ghost.style.transform = pose({ x:drag.displayX, y:drag.displayY }, 1.04, lean);
+    drag.lean += (lean - drag.lean) * ease(dt, 12);
+    drag.scale += (1.04 - drag.scale) * ease(dt, 16);
+    drag.pitch += (9 - drag.pitch) * ease(dt, 16);
+    const ghost = drag.ghost;
+    if (ghost.hasAttribute('data-aimed') !== Boolean(drag.over)) ghost.toggleAttribute('data-aimed', Boolean(drag.over));
+    const foil = Math.round((48 + drag.lean * 2.7) * 2) / 2;
+    if (foil !== drag.foil) ghost.style.setProperty('--foil-position', (drag.foil = foil) + '%');
+    ghost.style.transform = pose({ x:drag.displayX, y:drag.displayY }, drag.scale, drag.lean, drag.pitch);
+    heldFrame = requestAnimationFrame(paintHeldCard);
+  }
+
+  // A card let go away from any lane glides back into its place in the hand.
+  function returnToHand(held) {
+    const ghost = held.ghost;
+    const home = card(held.id);
+    if (!ghost || !home || motion.matches) {
+      ghost?.remove();
+      return;
+    }
+    const end = center(home);
+    const start = pose({ x:held.displayX, y:held.displayY }, held.scale, held.lean, held.pitch);
+    ghost.removeAttribute('data-aimed');
+    ghost.animate([
+      { transform:start },
+      { transform:pose(end, 1, 0, 0) },
+    ], { duration:240, easing:'cubic-bezier(.2,.75,.25,1)', fill:'forwards' }).finished
+      .catch(() => {}).finally(() => ghost.remove());
   }
 
   function arrowAt(points, at, size) {
@@ -104,7 +151,6 @@
         }
       }
     }
-    paintHeldCard();
     if (active) frame = requestAnimationFrame(updateTrails);
     else frame = 0;
   }
@@ -152,7 +198,9 @@
     if (drag?.ghost && drag.id === id) {
       const ghost = drag.ghost;
       drag.ghost = null;
-      return { ghost, start:{ x:drag.displayX, y:drag.displayY }, scale:1.04, tilt:drag.over ? (drag.x > window.innerWidth*.78 ? -10 : 10) : drag.tilt };
+      cancelAnimationFrame(heldFrame);
+      heldFrame = 0;
+      return { ghost, start:{ x:drag.displayX, y:drag.displayY }, scale:drag.scale, tilt:drag.lean, pitch:drag.pitch };
     }
     const source = card(id);
     if (!source) return;
@@ -194,16 +242,16 @@
       return;
     }
     const end = center(button.querySelector('.placement-mark') ?? button);
-    const { ghost, start, scale, tilt } = flight;
+    const { ghost, start, scale, tilt, pitch = 9 } = flight;
     ghost.setAttribute('data-aimed', '');
-    ghost.style.transform = pose(start, scale, tilt);
+    ghost.style.transform = pose(start, scale, tilt, pitch);
     const midpoint = {
       x:start.x + (end.x - start.x) * .54,
       y:start.y + (end.y - start.y) * .55 - Math.min(42, Math.abs(end.y - start.y) * .17),
     };
     const arrival = { x:end.x, y:end.y - 5 };
     const animation = ghost.animate([
-      { transform:pose(start, scale, tilt), opacity:1 },
+      { transform:pose(start, scale, tilt, pitch), opacity:1 },
       { transform:pose(midpoint, .78, (end.x - start.x) * .035), opacity:1, offset:.49 },
       { transform:pose(arrival, .58, 0,44), opacity:1, offset:.83 },
       { transform:pose(arrival, .54, 0,64), opacity:0 },
@@ -232,8 +280,10 @@
       abandon();
       drag = {
         source, id:source.dataset.card, pointer:event.pointerId, touch:event.pointerType === 'touch',
-        startX:event.clientX, startY:event.clientY, x:event.clientX, y:event.clientY,
-        displayX:event.clientX, displayY:event.clientY, tilt:0, over:null, lifted:false,
+        startX:event.clientX, startY:event.clientY, x:event.clientX, y:event.clientY, lastX:event.clientX,
+        displayX:event.clientX, displayY:event.clientY, offsetX:0, offsetY:0,
+        speed:0, tilt:0, lean:0, scale:1, pitch:0, foil:null, time:0, hover, hoverDirty:false,
+        over:null, lifted:false,
       };
     });
 
@@ -247,26 +297,43 @@
           return;
         }
         if (drag.touch ? dy > -12 : Math.hypot(dx, dy) < 9) return;
-        if (!motion.matches) drag.ghost = flyover(drag.source);
+        if (!motion.matches) {
+          // The held card rises from where it sits in the hand, then eases under the pointer.
+          drag.ghost = flyover(drag.source);
+          const home = center(drag.source);
+          drag.displayX = home.x;
+          drag.displayY = home.y;
+          drag.offsetX = home.x - event.clientX;
+          drag.offsetY = home.y - event.clientY;
+          drag.ghost.style.transform = pose(home, 1, 0, 0);
+        }
         if (!lift(drag.id)) {
           drag.ghost?.remove();
           drag = null;
           return;
         }
         drag.lifted = true;
-        hand.setPointerCapture(event.pointerId);
+        // Capture can fail if the pointer was already released; the document-level listeners still finish the drag.
+        try { hand.setPointerCapture(event.pointerId); } catch {}
         document.body.setAttribute('data-dragging-card', '');
         document.body.toggleAttribute('data-lift-glow', Boolean(drag.ghost));
       }
       event.preventDefault();
-      drag.tilt = Math.max(-12, Math.min(12, (event.clientX - drag.x) * .39));
       drag.x = event.clientX;
       drag.y = event.clientY;
-      hover(drag.x, drag.y);
-      paintHeldCard();
+      if (!drag.ghost) hover(drag.x, drag.y);
+      else {
+        drag.hoverDirty = true;
+        if (!heldFrame) {
+          drag.time ||= performance.now();
+          heldFrame = requestAnimationFrame(paintHeldCard);
+        }
+      }
     }, { passive:false });
 
     function abandon() {
+      cancelAnimationFrame(heldFrame);
+      heldFrame = 0;
       drag?.over?.removeAttribute('data-over');
       drag?.ghost?.remove();
       drag = null;
@@ -281,14 +348,20 @@
       if (drag?.pointer !== event.pointerId) return;
       if (drag.lifted) {
         suppressClickUntil = performance.now() + 210;
+        cancelAnimationFrame(heldFrame);
+        heldFrame = 0;
         if (!canceled) {
           hover(event.clientX, event.clientY);
           if (drag.over) drop(Number(drag.over.dataset.lane));
         }
         drag.over?.removeAttribute('data-over');
-        drag.ghost?.remove();
         document.body.removeAttribute('data-dragging-card');
-        document.body.removeAttribute('data-lift-glow');
+        if (drag.ghost) {
+          // Missed every lane: the card goes home, and its slot keeps glowing until it is back.
+          const held = drag;
+          returnToHand(held);
+          setTimeout(() => { if (!drag?.lifted) document.body.removeAttribute('data-lift-glow'); }, 240);
+        } else document.body.removeAttribute('data-lift-glow');
       }
       drag = null;
     }
