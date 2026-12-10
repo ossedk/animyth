@@ -25,6 +25,9 @@
   };
   // The campaign step this match belongs to, if any.
   let step = null;
+  // A rival match: the server holds the match and sends the rival's plan for each round (see rival.js).
+  let rivalRun = null;
+  const freshMatch = () => { rivalRun = Animyth.rivalRun ?? null; if (!rivalRun) return battle.createMatch(matchIndex, matchOptions()); step = null; return structuredClone(rivalRun.state); };
   // Developer aid: index.html?try=id,id,… fields those legends in a free battle (give 24: the first twelve are yours, the rest the opponent's), without touching the save.
   const tryout = (new URLSearchParams(location.search).get('try') ?? '').split(',').filter(id => cards[id]);
   const twelve = (ids, shift) => Array.from({ length: 12 }, (_, index) => ids[(index + shift) % ids.length]);
@@ -648,8 +651,8 @@
     $rounds.title = showGain ? t('scoreNow', { you: gain[0], bot: gain[1], name: $('botName').textContent }) : '';
     $('giveUp').hidden = state.outcome !== null || resolving || document.body.classList.contains('lesson-open');
     $('playerDeck').textContent = t('yourDeckName');
-    $('botDeck').textContent = bot.deckName;
-    $('botName').textContent = step?.kind === 'rival' && step.realm !== 'veil' ? campaign.rival.name : step?.kind === 'warden' ? step.name : step ? 'The Hollowed' : t('keeper');
+    $('botDeck').textContent = rivalRun ? rivalRun.rival.line : bot.deckName;
+    $('botName').textContent = rivalRun ? rivalRun.rival.title : step?.kind === 'rival' && step.realm !== 'veil' ? campaign.rival.name : step?.kind === 'warden' ? step.name : step ? 'The Hollowed' : t('keeper');
     $('opponentHud').textContent = t('botHud', { hand: bot.hand.length, wakes: bot.wakes });
     renderBoard(view, phase, score ?? (state.outcome !== null ? state.history.at(-1) : null));
     renderHand(view);
@@ -898,7 +901,7 @@
     coachEnabled = false;
     if (newMatch) matchIndex += 1;
     soundscape.scene('battle');
-    state = battle.createMatch(matchIndex, matchOptions());
+    state = freshMatch();
     standInPlace();
     roster = [...state.sides[0].hand, ...state.sides[0].deck];
     wakesAtStart = state.sides[0].wakes; today = null; bonded = [];
@@ -931,12 +934,13 @@
     renderResultReward();
     closingLines(state.outcome);
     const ahead = campaign.node(), healed = campaign.fresh();
-    $('resultPath').hidden = !step;
+    $('resultPath').hidden = !step && !rivalRun?.result;
     const unlock = cleared?.gift === 'builder' && !collection.read().builder;
     $('resultPath').innerHTML = !step ? '' : healed
       ? `<strong>${cleared.name} is awake.</strong> ${factions[healed].name} is healed. Two packs, and ${cleared.name} now shines in gold.`
       : cleared ? `<strong>${cleared.name}</strong> cleared · ${factions[step.realm].name} ${step.index + 1} of ${step.total}${unlock ? ' · <strong>The deck builder is open</strong>' : ahead ? ` · Next: ${ahead.name}` : ''}`
       : `Still ahead: <strong>${step.name}</strong>. Nothing is lost. Try again.`;
+    if (rivalRun?.result) $('resultPath').innerHTML = Animyth.rival.resultLine(rivalRun.result, state.outcome);
     const near = Animyth.daily?.nudge();
     $('resultToday').hidden = !(today?.finished.length || today?.expedition || today?.soft || near);
     $('resultToday').innerHTML = [
@@ -947,7 +951,7 @@
     ].join('');
     $('resultBond').hidden = !bonded.length;
     $('resultBond').innerHTML = bonded.map(({ id, level }) => `<span style="${factionStyle(cards[id])}"><img alt="" src="assets/${cards[id].art}">${icon('heart')} ${cards[id].name} · bond ${level}${Animyth.memories?.[id]?.[level - 1] ? ' · new memory' : ''}</span>`).join('');
-    $('rematch').firstElementChild.textContent = healed ? `See ${factions[healed].name} heal` : unlock ? 'Build your deck' : cleared ? 'Next step' : step ? 'Try again' : t('replay');
+    $('rematch').firstElementChild.textContent = rivalRun ? 'Back to the rivals' : healed ? `See ${factions[healed].name} heal` : unlock ? 'Build your deck' : cleared ? 'Next step' : step ? 'Try again' : t('replay');
     $('rematch').dataset.unlock = unlock ? 'builder' : '';
     // The board's own button says the same as the result card, so 'Try again' never reads 'Next match'.
     $('rematch').dataset.label = $('commit').textContent = $('rematch').firstElementChild.textContent;
@@ -961,6 +965,7 @@
     setTimeout(() => {
       banner.remove();
       if (state.outcome === null || $('resultDialog').open) return;
+      $('resultScore').textContent = rivalRun ? `You ${you.points} · ${rivalRun.rival.title} ${opponent.points}` : $('resultScore').textContent;
       $('resultDialog').showModal();
       if (collection.waiting()) $('resultPack').focus({ preventScroll:true });
     }, reduceMotion.matches ? 300 : 1900);
@@ -991,7 +996,7 @@
 
   function enterChamber() {
     soundscape.scene('battle');
-    state = battle.createMatch(matchIndex, matchOptions());
+    state = freshMatch();
     standInPlace();
     roster = [...state.sides[0].hand, ...state.sides[0].deck];
     wakesAtStart = state.sides[0].wakes; today = null; bonded = [];
@@ -1007,6 +1012,7 @@
   $('skipOpening').textContent = t(collection.read().starterOpened === 0 ? 'becomeTrainer' : 'introFree');
   $('skipOpening').addEventListener('click', () => {
     soundscape.start();
+    if (Animyth.rivalRun) { enterChamber(); return; }
     // A new trainer opens one pack, learns to read their own first card, and then plays.
     if (collection.read().starterOpened === 0) startTrainer(() => {
       const lesson = Animyth.cardLesson;
@@ -1045,7 +1051,19 @@
     }
     soundscape.start();
     const plan = { plays: plans, wake, call };
-    const bot = battle.chooseBot(state, plan);
+    let bot;
+    if (rivalRun) {
+      // The server decides: it gets the plan, plays the rival's deck, and sends the rival's plan back.
+      resolving = true; $('commit').disabled = true;
+      const answer = await rivalRun.round(plan).catch(() => null);
+      resolving = false; $('commit').disabled = false;
+      if (!answer?.bot) {
+        announce(answer?.gone ? 'This rival match has ended.' : 'No answer from the rival server. Try again in a moment.');
+        if (answer?.gone) { Animyth.rivalRun = rivalRun = null; reset(true); Animyth.world?.open?.(); }
+        return;
+      }
+      bot = answer.bot; rivalRun.result = answer.result ?? null;
+    } else bot = battle.chooseBot(state, plan);
     soundscape.intensity(state.round);
     const next = battle.resolveRound(state, [plan, bot]);
     if (next.state.outcome !== null) {
@@ -1192,6 +1210,7 @@
     const unlock = $('rematch').dataset.unlock === 'builder';
     $('rematch').dataset.unlock = '';
     if ($('resultDialog').open) $('resultDialog').close();
+    if (rivalRun) { Animyth.rivalRun = null; reset(true); Animyth.world?.open?.(); Animyth.rival?.open?.(); return; }
     throughStory(() => {
       reset(true);
       if (campaign.fresh() || healed) Animyth.world?.open?.();

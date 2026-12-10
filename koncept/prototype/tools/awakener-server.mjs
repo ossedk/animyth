@@ -42,9 +42,21 @@ async function paint(choice, variant, who) {
 
 createServer(async (request, response) => {
   const origin = request.headers.origin;
-  const headers = { 'access-control-allow-origin': allowed(origin) ? origin : 'http://localhost:8765', 'access-control-allow-headers': 'content-type', vary: 'origin' };
+  const headers = { 'access-control-allow-origin': allowed(origin) ? origin : 'http://localhost:8765', 'access-control-allow-headers': 'content-type, authorization', vary: 'origin' };
   if (request.method === 'OPTIONS') { response.writeHead(204, headers).end(); return; }
   if (request.method === 'GET' && request.url === '/health') { response.writeHead(200, { ...headers, 'content-type': 'application/json' }).end('{"ok":true}'); return; }
+  // Rival matches live in their own small service (tools/rival-server.mjs); this door passes them through.
+  if (request.method === 'POST' && request.url.startsWith('/rival/')) {
+    if (HOSTED ? !allowed(origin) : origin && !allowed(origin)) { response.writeHead(404, headers).end(); return; }
+    let sent = '';
+    for await (const chunk of request) { sent += chunk; if (sent.length > 20000) { response.writeHead(413, headers).end(); return; } }
+    try {
+      const answer = await fetch(`http://127.0.0.1:${process.env.RIVAL_PORT ?? 8767}${request.url.slice(6)}`, { method: 'POST', body: sent || '{}',
+        headers: { 'content-type': 'application/json', authorization: request.headers.authorization ?? '', 'x-forwarded-for': String(request.headers['x-forwarded-for'] ?? request.socket.remoteAddress).split(',')[0].trim() } });
+      response.writeHead(answer.status, { ...headers, 'content-type': 'application/json', 'cache-control': 'no-store' }).end(await answer.text());
+    } catch { response.writeHead(503, { ...headers, 'content-type': 'application/json' }).end('{"error":"asleep"}'); }
+    return;
+  }
   if (request.method !== 'POST' || !['/paint', '/living', '/awaken', '/outfit'].includes(request.url) || (HOSTED ? !allowed(origin) : origin && !allowed(origin))) { response.writeHead(404, headers).end(); return; }
   let body = '';
   for await (const chunk of request) { body += chunk; if (body.length > 2000) { response.writeHead(413, headers).end(); return; } }

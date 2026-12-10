@@ -1,0 +1,141 @@
+// Rival matches (step 1 of the PvP plan): you meet another player's stored deck, played by the computer.
+// The server keeps the match and the league; this file is the door to it and the panel that shows where you stand.
+// Nothing personal leaves the device: a random account id, the two name words as numbers, a ready-made look, the deck.
+// The door stays shut until it is opened on purpose (index.html?rival=1): the plan asks for a lawyer's look first.
+(() => {
+  const A = window.Animyth, KEY = 'animyth.rival.v1', GATE = 'animyth.rival.open';
+  const BASE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8766/rival' : '/painter/rival';
+  const store = { get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }, set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} } };
+  if (new URLSearchParams(location.search).get('rival') === '1') store.set(GATE, 1);
+  const open = () => Boolean(store.get(GATE));
+  const ready = () => open() && Boolean(A.awakener?.get?.()) && (A.collection?.read().matches ?? 0) >= 3;
+  const roman = ['I', 'II', 'III'];
+  const place = me => me.tier ? `${me.leagueName} ${roman[me.tier - 1]}` : `${me.leagueName} · ${me.into} points`;
+  let streakHere = 0;
+
+  async function ask(path, body = {}, account = store.get(KEY)) {
+    const response = await fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(account ? { authorization: `Bearer ${account.id}.${account.secret}` } : {}) }, body: JSON.stringify(body) });
+    const answer = await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(answer.error ?? 'server'), { status: response.status });
+    return answer;
+  }
+  // The account is made the first time it is needed, and remade if the server no longer knows it.
+  async function account(fresh = false) {
+    let mine = fresh ? null : store.get(KEY);
+    if (!mine) { mine = await ask('/account', {}, null); store.set(KEY, mine); }
+    return mine;
+  }
+  async function withAccount(run) {
+    await account();
+    try { return await run(); } catch (error) { if (error.status !== 401) throw error; await account(true); return run(); }
+  }
+  // What others may see of me: the deck, the gifts, the Call, and a ready-made look (never a picture I painted myself).
+  function mine(hidden) {
+    const hero = A.awakener.get(), look = /^assets\/awakener\/ready\/([a-z-]+)\.webp$/.exec(hero.portrait ?? '')?.[1] ?? null;
+    return { deck: A.collection.deck() ?? A.starterDeck, build: A.awakener.build(), call: A.awakener.call(), realm: hero.realm, name: hero.name, portrait: look, hidden };
+  }
+  const face = rival => rival.training ? 'assets/voices/ani.webp' : rival.look ? `assets/awakener/ready/${rival.look}.webp` : 'assets/brand/emblem.webp';
+  const title = rival => rival.training ? 'Training rival' : rival.name ? A.awakener.nameOf({ name: rival.name }) : 'A hidden rival';
+
+  function resultLine(result, outcome) {
+    const me = result.me, parts = [];
+    if (result.promoted) parts.push(`<strong>Promoted to ${me.leagueName}!</strong> Your next three matches cannot cost points.`);
+    else if (outcome === 1) parts.push(`<strong>+${result.change} points</strong>${result.streak >= 2 && result.change > 10 ? ` · ${result.streak} wins in a row` : ''}`);
+    else if (outcome === 0) parts.push('A draw. No points change.');
+    else parts.push(result.change < 0 ? `${result.change} points` : '<strong>No points lost.</strong> Nothing is taken from you here.');
+    parts.push(place(me));
+    if (result.weekDone) parts.push('<strong>This week\'s three matches are done.</strong>');
+    return parts.join(' · ');
+  }
+
+  let dialog = null;
+  function panel() {
+    if (dialog) return dialog;
+    dialog = document.createElement('dialog');
+    dialog.className = 'rival-panel';
+    dialog.setAttribute('aria-labelledby', 'rivalTitle');
+    document.body.append(dialog);
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
+      else if (event.target.closest('[data-find]')) find();
+      else if (event.target.closest('[data-battle]')) battle();
+      else if (event.target.closest('[data-hide]')) hide(event.target.closest('[data-hide]'));
+    });
+    return dialog;
+  }
+  const shell = inner => `<button type="button" class="quiet rival-close" data-close aria-label="Close">✕</button>${inner}`;
+  function draw(me, note = '') {
+    const league = me.league, bar = me.tier ? me.into : Math.min(100, me.into % 100);
+    panel().dataset.league = league;
+    panel().innerHTML = shell(`
+      <p class="rival-kicker">Rival matches</p>
+      <div class="rival-rank"><i class="rival-medal" aria-hidden="true"></i><div><h2 id="rivalTitle">${me.leagueName}${me.tier ? ` <span>${roman[me.tier - 1]}</span>` : ''}</h2>
+        <div class="rival-bar" role="img" aria-label="${me.into} of 100 points to the next step"><i style="width:${bar}%"></i></div>
+        <p>${me.tier ? `${me.into} of 100 points to ${me.tier === 3 ? A.rival.leagues[league + 1] : `${me.leagueName} ${roman[me.tier]}`}` : `${me.into} points on the Legend ladder`}</p></div></div>
+      <ol class="rival-ladder" aria-label="The five leagues">${A.rival.leagues.map((name, index) => `<li data-league="${index}"${index === league ? ' aria-current="true"' : ''}><i aria-hidden="true"></i>${name}</li>`).join('')}</ol>
+      <div class="rival-week"><span>This week</span><span class="rival-dots" role="img" aria-label="${Math.min(3, me.week)} of 3 matches played this week">${[0, 1, 2].map(index => `<i${index < me.week ? ' class="on"' : ''}></i>`).join('')}</span><span>${me.week >= 3 ? 'Three matches played. Well done.' : `${3 - me.week} to go. No hurry: the week ends on Sunday.`}</span></div>
+      ${me.defended ? `<p class="rival-note">Your deck defended itself ${me.defended === 1 ? 'once' : `${me.defended} times`} while you were away.</p>` : ''}
+      ${note ? `<p class="rival-note">${note}</p>` : ''}
+      <p class="rival-how">You meet another Awakener's deck, played by the computer. You never talk to anyone, and you can never fall out of a league you reached${league < 2 ? '. In this league a loss costs nothing' : ''}.</p>
+      <div class="rival-actions"><button type="button" class="primary" data-find>Find a rival</button></div>
+      <label class="rival-hide"><input type="checkbox" data-hide ${me.hidden ? 'checked' : ''}> Hide my name and look from other players</label>`);
+  }
+  async function show() {
+    if (!ready()) return;
+    panel().innerHTML = shell('<p class="rival-kicker">Rival matches</p><p class="rival-wait" role="status">Opening the arena…</p>');
+    if (!dialog.open) dialog.showModal();
+    try {
+      const { me } = await withAccount(() => ask('/deck', mine(store.get(KEY)?.hidden ?? false)));
+      const seen = await ask('/me');
+      draw({ ...me, defended: seen.me.defended }, streakHere >= 5 ? 'Ani: That was five matches in a row. A good moment for a break. The league will be here when you come back.' : '');
+    } catch { panel().innerHTML = shell('<p class="rival-kicker">Rival matches</p><p class="rival-wait" role="status">The rival arena is resting right now. Your league is safe. Try again a little later.</p>'); }
+  }
+  async function hide(box) {
+    const account = store.get(KEY); if (!account) return;
+    store.set(KEY, { ...account, hidden: box.checked });
+    ask('/hide', { hidden: box.checked }).catch(() => { box.checked = !box.checked; });
+  }
+  let found = null;
+  async function find() {
+    const button = dialog.querySelector('[data-find]'); button.disabled = true; button.textContent = 'Looking for a rival…';
+    try {
+      await ask('/deck', mine(store.get(KEY)?.hidden ?? false));
+      found = await ask('/match');
+      const rival = found.rival;
+      panel().innerHTML = shell(`
+        <p class="rival-kicker">${rival.training ? 'No rival is near your strength right now' : 'Your rival'}</p>
+        <div class="rival-versus"><figure><img alt="" src="${A.awakener.get().portrait}"><figcaption><strong>${A.awakener.name()}</strong><span>You</span></figcaption></figure>
+          <b aria-hidden="true">VS</b>
+          <figure class="${rival.training ? 'is-training' : ''}"><img alt="" src="${face(rival)}"><figcaption><strong>${title(rival)}</strong><span>${rival.training ? 'Played by the computer' : place(rival)}</span></figcaption></figure></div>
+        <p class="rival-how">${rival.training ? 'This is a training rival, not another player. The match still counts for your league.' : 'This is another Awakener\'s deck. The computer plays it for them; they are not here right now.'}</p>
+        <div class="rival-actions"><button type="button" class="primary" data-battle>Battle</button></div>`);
+      dialog.querySelector('[data-battle]').focus({ preventScroll: true });
+      A.soundscape?.cue?.('call-ready', { volume: .7 });
+    } catch (error) {
+      button.disabled = false; button.textContent = 'Find a rival';
+      const note = document.createElement('p'); note.className = 'rival-note'; note.setAttribute('role', 'status');
+      note.textContent = error.status === 429 ? 'That was many matches in a short while. Take a breather and come back soon.' : 'No answer from the arena. Try again in a moment.';
+      dialog.querySelector('.rival-actions').after(note);
+    }
+  }
+  function battle() {
+    if (!found) return;
+    const match = found.match, rival = found.rival;
+    A.rivalRun = {
+      state: found.state, result: null,
+      rival: { ...rival, title: title(rival), line: rival.training ? 'Played by the computer' : place(rival) },
+      // One round: my plan goes up, the rival's plan comes back. The server's copy of the match is the one that counts.
+      async round(plan) {
+        try { const answer = await ask('/round', { match, plan }); if (answer.result) streakHere += 1; return answer; }
+        catch (error) { return error.status === 404 || error.status === 400 ? { gone: true } : null; }
+      },
+    };
+    found = null;
+    dialog.close();
+    A.world?.close?.();
+    document.getElementById('skipOpening')?.click();
+  }
+
+  A.rival = { open: show, ready, resultLine, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
+  document.addEventListener('click', event => { if (event.target.closest('[data-rival]')) show(); });
+})();

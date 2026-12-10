@@ -455,7 +455,7 @@ function build(root) {
         ${now && !now.ending ? `<div><dt>${factions[now.realm].name} path</dt><dd><b>${now.index}</b> of ${now.total} · Next: ${now.name}<span class="world-trail">${Array.from({ length: now.total }, (_, i) => `<i${i < now.index ? ' class="on"' : i === now.index ? ' class="now"' : ''}></i>`).join('')}</span></dd></div>` : ''}
         ${rival ? `<div><dt>Next rival</dt><dd>${rival}</dd></div>` : ''}
       </dl>
-      <div class="world-links"><button type="button" class="world-today" data-today>Today's quests</button><button type="button" class="world-story">Watch the story again</button></div>`;
+      <div class="world-links"><button type="button" class="world-today" data-today>Today's quests</button><button type="button" class="world-story">Watch the story again</button>${window.Animyth.rival?.ready?.() ? '<button type="button" class="world-today world-rival" data-rival>Rival matches</button>' : ''}</div>`;
     root.toggleAttribute('data-first', fresh);
     if (first) root.querySelector('.world-play')?.focus({ preventScroll: true });
   }
