@@ -4,7 +4,8 @@
 // Open to every player who has an Awakener and three battles behind them.
 (() => {
   const A = window.Animyth, KEY = 'animyth.rival.v1', ME = 'animyth.rival.me', OPENED = 'animyth.rival.opened';
-  const BASE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8766/rival' : '/painter/rival';
+  // On a developer's own machine another local server can be named, for tests.
+  const BASE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? (() => { try { return localStorage.getItem('animyth.rival.base'); } catch { return null; } })() ?? 'http://127.0.0.1:8766/rival' : '/painter/rival';
   const store = { get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }, set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} } };
   // On a game portal the game cannot reach our own server, so rival matches stay closed there.
   const ready = () => !A.portal?.active && Boolean(A.awakener?.get?.()) && (A.collection?.read().matches ?? 0) >= 3;
@@ -37,7 +38,7 @@
   const sync = () => ask('/collection', { cards: Object.fromEntries(Object.entries(A.collection.read().cards).map(([id, entry]) => [id, { copies: entry.copies, finish: entry.finish }])) });
   // What the server says about me is remembered here: the league opens outfits, and a chapter's outfit comes home.
   function remember(me) {
-    store.set(ME, { league: Math.max(me.league, store.get(ME)?.league ?? 0), outfits: me.outfits ?? [], chapter: me.chapter ?? 1 });
+    store.set(ME, { league: Math.max(me.league, store.get(ME)?.league ?? 0), outfits: me.outfits ?? [], chapter: me.chapter ?? 1, calls: me.calls ?? [], callProgress: me.callProgress ?? null });
     for (const id of me.outfits ?? []) A.collection.addOutfit(id);
     return me;
   }
@@ -52,7 +53,8 @@
         store.set(OPENED, (store.get(OPENED) ?? []).filter(other => other !== id));
       }
       const count = Math.min(6, A.collection.read().packs);
-      if (count) { const answer = await ask('/packs/seal', { count }), opened = store.get(OPENED) ?? []; waiting = answer.packs.filter(pack => !opened.includes(pack.id)); }
+      // The server keeps the count: it is told how many packs this game has earned in all, and how many it holds now.
+      if (count) { const answer = await ask('/packs/seal', { count, earned: A.collection.read().earned, have: A.collection.read().packs }), opened = store.get(OPENED) ?? []; waiting = answer.packs.filter(pack => !opened.includes(pack.id)); }
     } catch {} finally { busy = false; }
   }
   // The next decided pack, if one is here. Without one the game rolls the pack itself and tells the server later.
@@ -80,6 +82,7 @@
       else if (result.prize.piece < result.prize.needed) parts.push(`<strong>This week's prize: piece ${result.prize.piece} of ${result.prize.needed} of the ${outfitName(result.prize.outfit)} outfit.</strong>`);
       else parts.push('<strong>This week\'s three matches are done.</strong>');
     } else if (result.weekDone) parts.push('<strong>This week\'s three matches are done.</strong>');
+    if (result.call && A.calls?.[result.call]) parts.push(`<strong>You opened a new Call: ${A.calls[result.call].name}!</strong> Choose it from your Awakener.`);
     remember(me); packs();
     return parts.join(' · ');
   }
@@ -139,7 +142,7 @@
         <div class="arena-tile arena-week"><p class="arena-label">This week</p>
           <span class="rival-dots" role="img" aria-label="${Math.min(3, me.week)} of 3 matches played this week">${[0, 1, 2].map(index => `<i${index < me.week ? ' class="on"' : ''}></i>`).join('')}</span>
           <p>${me.week >= 3 ? 'Three matches played. Well done.' : `${3 - me.week} ${3 - me.week === 1 ? 'match' : 'matches'} to go. No hurry: the week ends on Sunday.`}</p></div>
-        ${chapter(me)}
+        ${chapter(me)}${ability(me)}
       </section>
       ${me.defended ? `<p class="rival-note">Your deck defended itself ${me.defended === 1 ? 'once' : `${me.defended} times`} while you were away.</p>` : ''}
       ${note ? `<p class="rival-note">${note}</p>` : ''}
@@ -159,6 +162,15 @@
     return `<div class="arena-tile rival-chapter" data-done="${done}"><img alt="" src="${art}"><div><p class="arena-label">Chapter ${me.chapter} outfit</p><p class="rival-chapter-name"><strong>${item.name}</strong></p>
       <span class="rival-pieces" role="img" aria-label="${Math.min(have, me.piecesNeeded)} of ${me.piecesNeeded} pieces">${Array.from({ length: me.piecesNeeded }, (_, index) => `<i${index < have ? ` class="on" data-league="${me.pieces[index]}"` : ''}></i>`).join('')}</span>
       <p>${done ? `The ${item.name} outfit is yours. Wear it from your Awakener.` : `Play three matches in a week to win a piece. ${me.piecesNeeded - have} to go, ${me.weeksLeft} ${me.weeksLeft === 1 ? 'week' : 'weeks'} left.`}</p></div></div>`;
+  }
+  // The chapter's Call: a new move for the Awakener, opened by playing ten matches in the chapter, whoever wins them.
+  function ability(me) {
+    const open = (me.calls ?? []).filter(id => A.calls?.[id]), at = me.callProgress, id = at?.id ?? open.at(-1), item = A.calls?.[id];
+    if (!item) return '';
+    const played = at ? Math.min(at.played, at.needed) : 0;
+    return `<div class="arena-tile arena-ability" data-done="${!at}"><img alt="" src="assets/awakener/calls/${id}.webp"><div><p class="arena-label">Chapter ${item.chapter} Call</p><p class="rival-chapter-name"><strong>${item.name}</strong></p>
+      ${at ? `<div class="rival-bar arena-ability-bar" role="img" aria-label="${played} of ${at.needed} matches played"><i style="width:${played / at.needed * 100}%"></i></div>` : ''}
+      <p>${at ? `${item.text} Play ${at.needed - played} more ${at.needed - played === 1 ? 'match' : 'matches'} to open it. Winning is not needed.` : `${item.text} It is yours: choose it from your Awakener.`}</p></div></div>`;
   }
   // When a chapter is over: one legend of three, to keep.
   function choose(me) {
@@ -333,7 +345,7 @@
   }
   if (friendLink || linkedDeck) window.addEventListener('load', () => setTimeout(() => whenCalm(() => { if (linkedDeck) offerDeck(); else openFriendLink(); }), 1500));
 
-  A.rival = { api: { ask, account, key: KEY, base: BASE }, open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, chapter: () => store.get(ME)?.chapter ?? 1, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
+  A.rival = { api: { ask, account, key: KEY, base: BASE }, ui: { shell, crest, panel, place, face, title, storeDeck, withAccount }, open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, calls: () => store.get(KEY) ? store.get(ME)?.calls ?? [] : [], callProgress: id => { const at = store.get(KEY) ? store.get(ME)?.callProgress : null; return at?.id === id ? at : null; }, chapter: () => store.get(ME)?.chapter ?? 1, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
   document.addEventListener('click', event => { if (event.target.closest('[data-rival]')) show(); });
   packs();
 })();

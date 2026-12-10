@@ -116,3 +116,34 @@
 /* While a card is being inspected on a phone, a spoken line lies over the panel's title bar and never on the card itself;
    the close button stays free. */
 @media (max-width: 700px) { body.battle-live:has(.spectator[data-open]) #bark { top: 56px; left: 8px; max-width: calc(100vw - 84px); padding-block: 6px; } body.battle-live:has(.spectator[data-open]) #bark img { width: 40px; height: 40px; } }
+
+/* A chapter's Call: a small ribbon says which chapter it came from; until it is earned it is dimmed under a lock. */
+.awk-relic[data-chapter] { position: relative; }
+.awk-relic[data-chapter]::before { content: "Chapter " attr(data-chapter); position: absolute; z-index: 1; top: -5px; left: 50%; translate: -50% 0; padding: 2px 7px 1px; border-radius: 999px; border: 1px solid #7fe9e2; background: linear-gradient(#0e4a50, #06282d); color: #d6fffb; font: 700 8.5px/1.2 var(--title); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 2px 6px #000a; }
+.awk-relic[data-locked] img { filter: grayscale(.75) brightness(.55); }
+.awk-relic[data-locked]:hover img { filter: grayscale(.4) brightness(.75); }
+.awk-relic[data-locked] span { color: #8f8672; }
+.awk-relic[data-locked]::after { content: ""; position: absolute; left: 50%; top: calc(4px + min(100%, 84px) / 2 - 2px); translate: -50% -50%; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #f6d08a; background: #14161bdd url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f6d08a' stroke-width='2' stroke-linecap='round'%3E%3Crect x='6' y='11' width='12' height='8' rx='2' fill='%23f6d08a33'/%3E%3Cpath d='M8.5 11V8.2a3.5 3.5 0 0 1 7 0V11'/%3E%3C/svg%3E") center/16px no-repeat; box-shadow: 0 2px 8px #000c; pointer-events: none; }
+.awk-call-lock { display: block; margin-top: 4px; font: 600 12.5px/1.3 var(--display); font-style: normal; color: #9fe9e2; }
+
+/* The chapter's Call in the arena: one wide tile under the week and the outfit. */
+.arena-tile.arena-ability { grid-column: 1 / -1; display: grid; grid-template-columns: 58px minmax(0,1fr); gap: 14px; align-items: center; }
+.arena-ability > img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: 2px solid #7fe9e2; box-shadow: 0 0 0 2px #06282d, 0 0 18px #5fe6e066; }
+.arena-ability[data-done="false"] > img { filter: saturate(.7) brightness(.85); }
+.arena-ability .arena-ability-bar { margin: 6px 0 5px; max-width: 320px; }
+.arena-ability .arena-ability-bar i { background: linear-gradient(90deg, #2fb8b4, #b5fff4); }
+.arena-ability p { margin: 0; }
+
+/* Crest stays on its bridge for the rest of the match: a small wave badge beside the bridge's worth. */
+.lane-crest { display: inline-flex; align-items: center; gap: 3px; margin-left: 5px; padding: 1px 7px 1px 2px; border-radius: 999px; border: 1px solid #7fe9e2; background: linear-gradient(#0e4a50, #06282d); color: #d6fffb; font: 700 12px/1 var(--title); letter-spacing: .02em; box-shadow: 0 0 10px #5fe6e055, 0 2px 5px #000a; animation: lane-crest-in .5s cubic-bezier(.2,1.5,.4,1) both; vertical-align: middle; }
+.lane-crest img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; display: block; }
+.lane-crest[data-side="1"] { border-color: #d99cff; background: linear-gradient(#3b1b55, #1c0b2b); color: #f1dcff; box-shadow: 0 0 10px #c68bff55, 0 2px 5px #000a; }
+@keyframes lane-crest-in { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .lane-crest { animation: none; } }
+
+/* Five Calls now: one row, as the gifts have. */
+.awk-calls { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.awk-calls .awk-relic img { width: min(100%,84px); }
+
+/* Hand cards: the realm mark sits on the same line as the name, not below it. (On phones it has its own tile under the banner.) */
+@media (min-width: 701px) { :is(.battle-live .hand .mini-card,.placement-flyover,.game-card) .mini-top .icon { translate: 0 -14%; } }

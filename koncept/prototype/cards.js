@@ -287,6 +287,8 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     twin: { name: 'Twin Strike', from: 2, n: 2, text: 'Your front legend on this bridge has 2 more Power and strikes twice this round. What is left over hits the legend behind.' },
     restore: { name: 'Restore', from: 2, n: 1, text: 'Your legends on this bridge gain 1 Health and are healed to full before they fight.' },
     gale: { name: 'Gale', from: 2, n: 3, text: 'The enemy\'s front legend on this bridge has 3 less Power this round.' },
+    // A chapter's Call: opened by playing ten rival matches in that chapter, and open to everyone once the chapter is over.
+    crest: { name: 'Crest', from: 2, n: 1, chapter: 1, text: 'For the rest of the match, this bridge is worth 1 more each time you win it.' },
   };
   // The Forge: a hero's own artifact, turned on three wheels and named on two. Every combination is painted (tools/forge-art.mjs).
   const forge = {

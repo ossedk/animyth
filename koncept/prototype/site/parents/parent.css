@@ -1,0 +1,22 @@
+/* A parent's e-mail for a save code: one calm panel with three small forms. */
+.parent-mail { margin-top: 1.2em; padding: clamp(16px, 2.4vw, 26px); border: 1px solid #f3e8d233; border-radius: 16px; background: linear-gradient(180deg, #151c29, #0f141d); box-shadow: 0 14px 40px #0008, inset 0 1px 0 #ffffff10; }
+.parent-mail form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px 14px; align-items: end; }
+.parent-mail label { display: grid; gap: 6px; font: 600 13px/1.2 var(--title); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
+.parent-mail input { width: 100%; min-height: 48px; padding: .5em .8em; font: 500 17px/1.2 var(--text); letter-spacing: 0; text-transform: none; color: var(--ink); background: #0a0e15; border: 1px solid #55607299; border-radius: 9px; }
+.parent-mail input[name=code] { letter-spacing: .12em; text-transform: uppercase; }
+.parent-mail input:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; border-color: var(--gold-bright); }
+.parent-mail button { min-height: 48px; padding: .55em 1.3em; font: 700 15px/1 var(--title); letter-spacing: .08em; text-transform: uppercase; color: #24160a; background: linear-gradient(180deg, #ffe3a6, #f0b860 52%, #d18f3b); border: 1px solid #fff2cf; border-radius: 9px; box-shadow: 0 0 0 1px #6b430f, 0 6px 16px #000a, inset 0 1px 0 #fff8; cursor: pointer; transition: transform .16s, filter .16s; }
+.parent-mail button:hover { transform: translateY(-1px); filter: brightness(1.07); }
+.parent-mail button[disabled] { opacity: .6; cursor: default; transform: none; }
+.parent-mail details { margin-top: 14px; padding-top: 14px; border-top: 1px solid #f3e8d21f; }
+.parent-mail summary { min-height: 44px; display: flex; align-items: center; gap: .6em; cursor: pointer; font: 600 16px/1.2 var(--title); letter-spacing: .05em; color: var(--gold-bright); list-style: none; }
+.parent-mail summary::-webkit-details-marker { display: none; }
+.parent-mail summary::before { content: ""; width: .5em; height: .5em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; rotate: -45deg; transition: rotate .2s; }
+.parent-mail details[open] summary::before { rotate: 45deg; }
+.parent-mail details p { margin: 0 0 12px; font-size: .94em; color: #d9cfbb; }
+.parent-mail .ghostly { color: var(--ink); background: #151c29; border-color: #f3e8d266; box-shadow: none; }
+.parent-note { margin: 14px 0 0; padding: 12px 16px; border-radius: 10px; border-left: 3px solid var(--gold); background: #121823; color: #f3e8d2; }
+.parent-note[data-kind=good] { border-left-color: #7be0a0; }
+.parent-note[data-kind=bad] { border-left-color: #ff9d7a; }
+.parent-note:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .parent-mail button, .parent-mail summary::before { transition: none; } }

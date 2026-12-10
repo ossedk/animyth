@@ -1,0 +1,107 @@
+/* Live rival matches: the doors in the arena, the waiting and versus views, and the strip over the board. */
+
+/* ---- The clock ring, used while waiting and in the match ---- */
+.live-ring { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; --left: 1; --ink: #ffd98a; }
+.live-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; overflow: visible; }
+.live-ring circle { fill: none; stroke-width: 3.4; }
+.live-ring .track { stroke: #f6d08a26; }
+.live-ring .fill { stroke: var(--ink); stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--left)); filter: drop-shadow(0 0 4px color-mix(in srgb,var(--ink),transparent 30%)); transition: stroke-dashoffset .3s linear, stroke .6s; }
+.live-ring b { position: relative; font: 800 15px/1 var(--title); letter-spacing: .02em; color: #fff3d2; font-variant-numeric: tabular-nums; }
+
+/* ---- In the arena ---- */
+.arena-foot .rival-actions:has(.live-door) { gap: 10px; }
+.live-door { position: relative; display: grid; grid-template-columns: auto auto; column-gap: 10px; align-items: center; justify-content: center; min-width: min(100%,340px); min-height: 52px; padding: 8px 18px; border-radius: 12px; border-color: #7fe3b866; background: linear-gradient(180deg,#12261f,#0c1512); color: #dffbee; font: 700 14px/1.1 var(--title); letter-spacing: .12em; text-transform: uppercase; }
+.live-door small { grid-column: 1 / -1; margin-top: 3px; font: 500 12px/1.2 var(--display); letter-spacing: 0; text-transform: none; color: #9fcdb8; }
+.live-door:hover { border-color: #7fe3b8; background: linear-gradient(180deg,#17332a,#0e1a16); }
+.live-door > i, .live-friend > i, .live-kicker > i { position: relative; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #5df0ae; box-shadow: 0 0 10px #5df0ae; }
+.live-door > i::after, .live-friend > i::after, .live-kicker > i::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #5df0ae; animation: live-pulse 1.8s ease-out infinite; }
+@keyframes live-pulse { from { opacity: .9; scale: .6; } to { opacity: 0; scale: 1.7; } }
+.arena-body .rival-list li:has(.live-friend) { grid-template-columns: 52px minmax(0,1fr) auto auto auto; }
+.live-friend { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; border-color: #7fe3b855; color: #dffbee; font: 700 12px/1 var(--title); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.live-friend:disabled { opacity: .45; }
+.rival-list li.is-calling { background: linear-gradient(90deg,#5df0ae2e,#5df0ae0a); box-shadow: inset 0 0 0 1px #5df0ae77, 0 0 22px #5df0ae22; }
+.rival-list li.is-calling small { color: #8ff5c8; font-weight: 700; }
+.rival-list li.is-calling .live-friend { border-color: #5df0ae; background: #123024; animation: live-call 1.6s ease-in-out infinite; }
+@keyframes live-call { 50% { box-shadow: 0 0 0 4px #5df0ae33; } }
+
+.live-wait { display: grid; justify-items: center; align-content: center; min-height: min(46vh,400px); gap: 4px; padding: clamp(6px,2vh,22px) 0 4px; text-align: center; }
+.live-title { margin: 0 0 6px; max-width: 22ch; font: 700 clamp(20px,3.4vw,30px)/1.12 var(--title); letter-spacing: .03em; color: #fff3d2; text-wrap: balance; }
+.live-wait .rival-how { max-width: 46ch; margin-inline: auto; }
+.live-radar { position: relative; display: grid; place-items: center; width: clamp(120px,24vh,170px); aspect-ratio: 1; margin-bottom: 14px; }
+.live-radar img { position: relative; width: 58%; aspect-ratio: 1; object-fit: cover; object-position: 50% 18%; border-radius: 50%; border: 2px solid #f6d08a; box-shadow: 0 0 0 3px #0a0c10, 0 0 30px #5df0ae55; }
+.live-radar i { position: absolute; inset: 21%; border-radius: 50%; border: 2px solid #5df0ae; opacity: 0; animation: live-radar 2.7s cubic-bezier(.2,.6,.4,1) infinite; }
+.live-radar i:nth-child(2) { animation-delay: .9s; } .live-radar i:nth-child(3) { animation-delay: 1.8s; }
+@keyframes live-radar { 0% { opacity: .85; scale: 1; } 100% { opacity: 0; scale: 2.35; } }
+.live-count { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 14px 0 2px; font: 600 14px/1.2 var(--display); color: #cfe9dc; }
+.live-count .live-ring { --ink: #5df0ae; }
+.live-wait .rival-actions { gap: 10px; margin-top: 14px; }
+.live-wait .rival-actions .quiet { min-height: 46px; min-width: min(100%,220px); }
+.live-kicker { display: flex; gap: 10px; align-items: center; justify-content: center; color: #8ff5c8; }
+.rival-versus.live-versus { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: start; } .live-versus > b { align-self: center; }
+.live-versus img { box-shadow: 0 0 0 3px #0a0c10, 0 0 34px #5df0ae55; }
+.live-here { font-style: normal; font-weight: 700; color: #8ff5c8; }
+
+/* ---- The strip over the board ---- */
+.live-hud { position: fixed; z-index: 40; left: 50%; top: 120px; translate: -50% 0; display: flex; gap: 10px; align-items: center; max-width: calc(100vw - 12px); padding: 5px 8px 5px 6px; border-radius: 999px; border: 1px solid #f6d08a55; background: linear-gradient(180deg,#141a1ff2,#0a0d11f2); box-shadow: 0 8px 22px #000a, inset 0 1px 0 #ffffff14; color: #f5ecd6; pointer-events: auto; animation: live-in .45s cubic-bezier(.2,1.1,.4,1) both; }
+.live-hud[hidden] { display: none; }
+@keyframes live-in { from { opacity: 0; translate: -50% -10px; } }
+.live-hud .live-ring { width: 40px; height: 40px; }
+.live-hud[data-state="locked"] .live-ring, .live-hud[data-state="showing"] .live-ring, .live-hud[data-state="waiting"] .live-ring { --ink: #8fb6c9; }
+.live-hud[data-state="late"] .live-ring { --ink: #ffa64d; animation: live-late 1s ease-in-out infinite; }
+.live-hud[data-state="late"] { border-color: #ffa64d99; }
+@keyframes live-late { 50% { scale: 1.08; } }
+.live-status { display: grid; gap: 2px; min-width: 0; margin: 0; padding-right: 4px; }
+.live-status strong { font: 700 12px/1.1 var(--title); letter-spacing: .12em; text-transform: uppercase; color: #fff3d2; white-space: nowrap; }
+.live-status span { font: 500 12.5px/1.15 var(--display); color: #b9c8c2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+.live-status span:empty { display: none; }
+.live-hud[data-foe="ready"] .live-status span { color: #8ff5c8; }
+.live-hud[data-foe="away"] .live-status span, .live-hud[data-foe="gone"] .live-status span { color: #ffc98a; }
+.live-emote-open { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -2px -4px -2px 0; padding: 0; border-radius: 50%; border: 1px solid #f6d08a66; background: radial-gradient(circle at 50% 30%,#3a2c17,#17120b); color: #ffd98a; cursor: pointer; }
+.live-emote-open i { font: normal 22px/1 system-ui; }
+.live-emote-open[aria-expanded="true"] { border-color: #ffd98a; box-shadow: 0 0 14px #ffd98a55; }
+.live-emotes { position: absolute; top: calc(100% + 8px); right: 0; display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; width: min(300px,calc(100vw - 16px)); padding: 8px; border-radius: 16px; border: 1px solid #f6d08a66; background: linear-gradient(180deg,#171c21fa,#0b0e12fa); box-shadow: 0 14px 34px #000c; animation: live-in-tray .2s ease-out both; }
+.live-emotes[hidden] { display: none; }
+@keyframes live-in-tray { from { opacity: 0; translate: 0 -6px; } }
+.live-emotes button { display: grid; justify-items: center; gap: 4px; min-height: 62px; padding: 8px 4px 6px; border-radius: 12px; border: 1px solid #ffffff14; background: #ffffff0a; color: #f5ecd6; cursor: pointer; }
+.live-emotes button:hover { background: #ffffff18; border-color: #f6d08a88; }
+.live-emotes button i { font: normal 24px/1 system-ui; }
+.live-emotes button span { font: 600 11.5px/1.1 var(--display); color: #d9ceb6; }
+.live-emotes[data-cooling] button { opacity: .45; pointer-events: none; }
+
+.live-bubbles { position: fixed; inset: 0; z-index: 41; pointer-events: none; }
+.live-bubble { position: absolute; translate: -50% 0; display: flex; gap: 8px; align-items: center; margin: 0; padding: 6px 12px 6px 8px; border-radius: 999px; border: 1px solid #f6d08a88; background: #fff8e6; color: #2a2114; box-shadow: 0 8px 20px #0009; font: 700 13px/1 var(--display); white-space: nowrap; animation: live-bubble 3.6s ease both; }
+.live-bubble::before { content: ""; position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; translate: -50% 0; rotate: 45deg; background: inherit; border-left: 1px solid #f6d08a88; border-top: 1px solid #f6d08a88; }
+.live-bubble i { font: normal 20px/1 system-ui; }
+.live-bubble.is-mine { background: #e9f4ff; }
+@keyframes live-bubble { 0% { opacity: 0; scale: .6; } 8% { opacity: 1; scale: 1.08; } 14% { scale: 1; } 86% { opacity: 1; } 100% { opacity: 0; translate: -50% -6px; } }
+
+@media (max-width: 720px) {
+  .arena-body .rival-list li:has(.live-friend) { grid-template-columns: 44px minmax(0,1fr) auto auto auto; gap: 6px; }
+  .live-friend { padding: 0 9px; gap: 6px; letter-spacing: .06em; }
+  .arena-body .rival-list li:has(.live-friend) .primary { padding-inline: 12px; }
+  /* While a friend waits, the row is for joining: the remove button steps aside. */
+  .arena-body .rival-list li.is-calling { grid-template-columns: 44px minmax(0,1fr) auto auto; } .rival-list li.is-calling [data-unfriend] { display: none; }
+  .live-hud { gap: 8px; padding: 4px 6px 4px 5px; }
+  .live-hud .live-ring { width: 36px; height: 36px; } .live-hud .live-ring b { font-size: 13px; }
+  .live-status strong { font-size: 10.5px; letter-spacing: .1em; } .live-status span { font-size: 11.5px; max-width: 44vw; }
+  .live-emote-open { width: 40px; height: 40px; }
+}
+@media (max-width: 360px) {
+  .live-status span { max-width: 38vw; }
+  .live-friend { padding: 0 7px; font-size: 11px; }
+  .live-friend > i { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-radar i, .live-door > i::after, .live-friend > i::after, .live-kicker > i::after, .rival-list li.is-calling .live-friend, .live-hud, .live-hud[data-state="late"] .live-ring, .live-emotes { animation: none; }
+  .live-radar i { opacity: .35; } .live-radar i:nth-child(2) { scale: 1.6; } .live-radar i:nth-child(3) { scale: 2.2; }
+  .live-bubble { animation: none; }
+}
+
+/* Narrow phones: a friend's name keeps a whole line; the buttons go under it. */
+@media (max-width: 480px) {
+  .arena-body .rival-list li:has(.live-friend) { grid-template-columns: 44px minmax(0,1fr) auto auto; row-gap: 8px; }
+  .arena-body .rival-list li:has(.live-friend) > img { grid-row: 1; }
+  .arena-body .rival-list li:has(.live-friend) > span { grid-column: 2 / -1; }
+  .arena-body .rival-list li:has(.live-friend) > .live-friend { grid-column: 1 / 3; justify-self: stretch; justify-content: center; }
+  .arena-body .rival-list li.is-calling [data-unfriend] { display: inline-flex; }
+}

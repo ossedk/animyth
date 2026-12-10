@@ -6,9 +6,12 @@
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
-import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
+import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { liveRoutes } from './rival-live.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -114,7 +117,9 @@ function cleanLook(body) {
 }
 
 // Later additions to the first tables.
-for (const sql of ['alter table players add column code text', 'alter table players add column login text', 'alter table matches add column friendly integer not null default 0', 'alter table players add column public_name integer not null default 0']) { try { db.exec(sql); } catch {} }
+for (const sql of ['alter table owned add column packs integer not null default 0', 'alter table owned add column counted integer not null default 0', 'alter table owned add column claimed_at integer not null default 0',
+  'alter table players add column chapter_no integer not null default 0', 'alter table players add column chapter_matches integer not null default 0',
+  'alter table players add column code text', 'alter table players add column login text', 'alter table matches add column friendly integer not null default 0', 'alter table players add column public_name integer not null default 0']) { try { db.exec(sql); } catch {} }
 db.exec(`
   create unique index if not exists players_code on players (code);
   create index if not exists players_login on players (login);
@@ -124,6 +129,9 @@ db.exec(`
   create table if not exists saves (player text primary key, data text not null, version integer not null, updated integer not null);
   -- Friends are one-way: the codes I typed in.
   create table if not exists friends (player text not null, friend text not null, made integer not null, primary key (player, friend));
+  -- A parent's e-mail for a saved game. Only a keyed hash of the address is kept: enough to recognise it when the parent types it again.
+  create table if not exists parents (player text not null, email text not null, token text, wants text, confirmed integer not null default 0, made integer not null, primary key (player, email));
+  create index if not exists parents_email on parents (email);
 `);
 export const clock = { shift: 0 };
 const now = () => Date.now() + clock.shift;
@@ -145,6 +153,14 @@ function prizesOf(id) {
   const earned = Object.entries(chapterOutfits).filter(([number]) => rows.filter(row => row.chapter === Number(number)).length >= PIECES).map(([, outfit]) => outfit);
   return { chapter, chapterOutfit: chapterOutfits[chapter] ?? null, pieces, piecesNeeded: PIECES, weeksLeft: Math.max(0, Math.ceil((chapterEnds(chapter) - now()) / WEEK)), outfits: earned, pick: pickFor(id, rows) };
 }
+// A chapter's Call: ten rival matches in the chapter open it for that player; when the chapter is over it is open to everyone.
+export const CALL_MATCHES = 10;
+const chapterCall = chapter => Object.keys(calls).find(id => calls[id].chapter === chapter) ?? null;
+function callsOf(row) {
+  const chapter = chapterOf(), earned = new Set(db.prepare("select chapter from prizes where player = ? and kind = 'call'").all(row.id).map(prize => prize.chapter));
+  const open = Object.keys(calls).filter(id => calls[id].chapter && (calls[id].chapter < chapter || earned.has(calls[id].chapter))), now = chapterCall(chapter);
+  return { calls: open, callProgress: now && !open.includes(now) ? { id: now, played: row.chapter_no === chapter ? row.chapter_matches : 0, needed: CALL_MATCHES } : null };
+}
 // When a chapter is over, everyone who won a piece in it chooses one card of three. The three are drawn once and kept.
 const pickTier = league => league >= 4 ? 'legendary' : league >= 2 ? 'epic' : 'rare';
 function pickFor(id, rows) {
@@ -163,18 +179,19 @@ function pickFor(id, rows) {
   }
   return null;
 }
-const publicPlayer = row => ({ ...standing(row.points), week: row.week === weekOf() ? row.week_matches : 0, weekGoal: 3, wins: row.wins, matches: row.matches, defended: row.defended, hidden: Boolean(row.hidden), publicName: Boolean(row.public_name), ...prizesOf(row.id) });
+const publicPlayer = row => ({ ...standing(row.points), week: row.week === weekOf() ? row.week_matches : 0, weekGoal: 3, wins: row.wins, matches: row.matches, defended: row.defended, hidden: Boolean(row.hidden), publicName: Boolean(row.public_name), ...prizesOf(row.id), ...callsOf(row) });
 
 // ---- The collection on the server ----
 const finishRank = finish => finishes[finish]?.order ?? 0;
 function ownedOf(id) {
   const row = db.prepare('select * from owned where player = ?').get(id);
-  return row ? { ...row, cards: JSON.parse(row.cards) } : { player: id, cards: {}, since_epic: 0, since_legendary: 0, imported: 0, day: null, day_added: 0, day_packs: 0 };
+  return row ? { ...row, cards: JSON.parse(row.cards) } : { player: id, cards: {}, since_epic: 0, since_legendary: 0, imported: 0, day: null, day_added: 0, day_packs: 0, packs: 0, counted: 0, claimed_at: 0 };
 }
 function saveOwned(mine) {
-  db.prepare(`insert into owned (player, cards, since_epic, since_legendary, imported, day, day_added, day_packs) values (?, ?, ?, ?, ?, ?, ?, ?)
-    on conflict(player) do update set cards = excluded.cards, since_epic = excluded.since_epic, since_legendary = excluded.since_legendary, imported = excluded.imported, day = excluded.day, day_added = excluded.day_added, day_packs = excluded.day_packs`)
-    .run(mine.player, JSON.stringify(mine.cards), mine.since_epic, mine.since_legendary, mine.imported, mine.day, mine.day_added, mine.day_packs);
+  db.prepare(`insert into owned (player, cards, since_epic, since_legendary, imported, day, day_added, day_packs, packs, counted, claimed_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    on conflict(player) do update set cards = excluded.cards, since_epic = excluded.since_epic, since_legendary = excluded.since_legendary, imported = excluded.imported, day = excluded.day, day_added = excluded.day_added, day_packs = excluded.day_packs,
+      packs = excluded.packs, counted = excluded.counted, claimed_at = excluded.claimed_at`)
+    .run(mine.player, JSON.stringify(mine.cards), mine.since_epic, mine.since_legendary, mine.imported, mine.day, mine.day_added, mine.day_packs, mine.packs, mine.counted, mine.claimed_at);
 }
 const today = mine => { if (mine.day !== dayOf()) { mine.day = dayOf(); mine.day_added = 0; mine.day_packs = 0; } return mine; };
 // The thirty starter legends belong to everyone.
@@ -206,7 +223,26 @@ export function rollPack(mine, random = Math.random) {
   });
 }
 // How much a device may add in a day. Packs are earned by playing, and nobody plays this much.
-export const limits = { packsADay: 24, cardsADay: 25 };
+export const limits = { packsADay: 24, cardsADay: 25, packsHeld: 30, firstPacks: 24, packMinutes: 2, packsAtOnce: 3 };
+// The server keeps the count of earned, unopened packs. A device tells how many it has earned in all; the server adds the
+// new ones to its own count, but never faster than a game can be played: one for every two minutes, and at most a few
+// saved up at once. What does not fit waits and is added later. Returns how many were added now.
+export function creditPacks(mine, earned, have = 0) {
+  const total = Math.max(0, Math.floor(Number(earned) || 0));
+  // The first time, only the packs the game holds right now are new to the server: everything before them is already opened.
+  if (!mine.claimed_at) mine.counted = Math.max(0, total - Math.max(0, Math.floor(Number(have) || 0)));
+  const fresh = total - mine.counted;
+  if (fresh <= 0) return 0;
+  const step = limits.packMinutes * 60e3, first = !mine.claimed_at;
+  const room = first ? limits.firstPacks : Math.min(limits.packsAtOnce, Math.floor((now() - mine.claimed_at) / step));
+  const added = Math.max(0, Math.min(fresh, room, limits.packsHeld - mine.packs));
+  mine.packs += added; mine.counted += added;
+  // What was more than the hold can take is not owed later: the hold is the most anyone keeps unopened.
+  if (mine.packs >= limits.packsHeld) mine.counted = total;
+  // `claimed_at` is the moment the saved-up room was last empty.
+  mine.claimed_at = first ? now() : Math.max(mine.claimed_at, now() - limits.packsAtOnce * step) + added * step;
+  return added;
+}
 
 function who(request) {
   const [id, secret] = String(request.headers.authorization ?? '').replace(/^Bearer /, '').split('.');
@@ -259,6 +295,31 @@ function start(player, mine, found, friendly) {
   db.prepare('update players set seen = ? where id = ?').run(now(), player.id);
   return [200, { match: id, state, rival }];
 }
+// A finished match that counts: points, the hidden strength number, the week's three matches, the chapter's outfit piece
+// and the chapter's Call. `outcome` is 1, 0 or -1 as this player saw it; `rivalId` is the other player, if there was one.
+export function settle(player, outcome, rivalId = null) {
+  const won = outcome === 1, before = standing(player.points), week = weekOf(), chapter = chapterOf(), result = outcome === 0 ? null : score(player, won);
+  const foe = rivalId ? db.prepare('select rating, rd from players where id = ?').get(rivalId) : null;
+  const rated = rate(player, foe ?? { rating: player.rating, rd: 200 }, outcome === 1 ? 1 : outcome === 0 ? 0.5 : 0);
+  const weekMatches = (player.week === week ? player.week_matches : 0) + 1, chapterMatches = (player.chapter_no === chapter ? player.chapter_matches : 0) + 1;
+  db.prepare('update players set points = ?, streak = ?, shield = ?, rating = ?, rd = ?, vol = ?, week = ?, week_matches = ?, chapter_no = ?, chapter_matches = ?, wins = wins + ?, matches = matches + 1, seen = ? where id = ?')
+    .run(result?.points ?? player.points, result?.streak ?? player.streak, result?.shield ?? player.shield, rated.rating, rated.rd, rated.vol, week, weekMatches, chapter, chapterMatches, won ? 1 : 0, now(), player.id);
+  // Three matches in a week earn one piece of the chapter's outfit, marked with the league it was won in.
+  let prize = null, call = null;
+  if (weekMatches === 3) {
+    const league = leagueOf(result?.points ?? player.points);
+    db.prepare("insert or ignore into prizes (player, kind, chapter, week, league, made) values (?, 'piece', ?, ?, ?, ?)").run(player.id, chapter, week, league, now());
+    const have = db.prepare("select count(*) as n from prizes where player = ? and kind = 'piece' and chapter = ?").get(player.id, chapter).n;
+    prize = { chapter, outfit: chapterOutfits[chapter] ?? null, piece: have, needed: PIECES, league, complete: have === PIECES };
+  }
+  // Ten matches in a chapter open its Call, whatever the league and whoever won.
+  if (chapterMatches === CALL_MATCHES && chapterCall(chapter)) {
+    db.prepare("insert or ignore into prizes (player, kind, chapter, week, league, made) values (?, 'call', ?, '', ?, ?)").run(player.id, chapter, leagueOf(result?.points ?? player.points), now());
+    call = chapterCall(chapter);
+  }
+  const after = db.prepare('select * from players where id = ?').get(player.id);
+  return { prize, call, change: result?.change ?? 0, promoted: Boolean(result?.promoted), streak: after.streak, shielded: (result?.change ?? 0) === 0 && !won && outcome !== 0 && before.league >= 2, before, me: publicPlayer(after), weekDone: weekMatches === 3 };
+}
 // Codes are typed by children: no letters or digits that look alike, and spaces, dashes and case never matter.
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const code = length => Array.from(randomBytes(length), byte => LETTERS[byte % LETTERS.length]).join('');
@@ -271,6 +332,31 @@ function friendCode(player) {
 const friendsOf = id => db.prepare(`select p.code, p.name0, p.name1, p.look, p.realm, p.points, (select count(*) from decks d where d.player = p.id) as deck from friends f join players p on p.id = f.friend where f.player = ? order by f.made`).all(id)
   .map(row => ({ code: row.code, name: row.name0 == null ? null : [row.name0, row.name1], look: row.look, realm: row.realm, ready: Boolean(row.deck), ...standing(row.points) }));
 export const BOARD = 40, SAVE_LIMIT = 1_800_000;
+
+// ---- A parent's e-mail for a saved game ----
+// The address itself is never stored: only a keyed hash, enough to recognise it when the parent types it again.
+// The key lives beside the database and never leaves the server.
+const keyFile = process.env.RIVAL_DB === ':memory:' ? null : join(dirname(process.env.RIVAL_DB ?? join(here, '..', 'rival.sqlite')), 'parent.key');
+const parentKey = (() => {
+  if (!keyFile) return randomBytes(32);
+  if (!existsSync(keyFile)) writeFileSync(keyFile, randomBytes(32).toString('hex'), { mode: 0o600 });
+  return Buffer.from(readFileSync(keyFile, 'utf8').trim(), 'hex');
+})();
+const cleanEmail = value => { const text = String(value ?? '').trim().toLowerCase(); return text.length <= 254 && /^[^\s@<>"',;:\\]+@[^\s@<>"',;:\\]+\.[a-z0-9-]{2,}$/.test(text) ? text : null; };
+const emailHash = email => createHmac('sha256', parentKey).update(email).digest('hex');
+const SITE = process.env.RIVAL_SITE ?? 'https://animyth.wecode.dev';
+// Mail goes out through the server's own sendmail. Tests and a server without mail replace `mail.send`.
+export const mail = {
+  from: process.env.RIVAL_MAIL_FROM ?? 'Animyth <no-reply@animyth.wecode.dev>',
+  send(to, subject, text) {
+    const child = spawn(process.env.RIVAL_SENDMAIL ?? '/usr/sbin/sendmail', ['-t', '-i'], { stdio: ['pipe', 'ignore', 'ignore'] });
+    child.on('error', error => console.error(new Date().toISOString(), 'mail', error.message));
+    child.stdin.end(`From: ${mail.from}\nTo: ${to}\nSubject: ${subject}\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nAuto-Submitted: auto-generated\n\n${text}\n`);
+  },
+};
+const signature = '\n\nAnimyth\nThis mail was sent because someone typed this address on the "For parents" page. We never send news or adverts to it.';
+// Every answer is the same whether or not the address is known, so the page cannot be used to find out who plays.
+const SENT = [200, { sent: true }];
 
 // ---- The public Arena page: no account, nothing that points to a player. ----
 // The two name words, as the game shows them (awakener.js; the test checks the lists stay the same).
@@ -318,6 +404,8 @@ const routes = {
     // Only legends the server knows this player owns. The game answers by sending what it has, within the day's limit.
     const mine = ownedOf(player.id), missing = deck.deck.filter(id => !owns(mine, id));
     if (missing.length) return [409, { error: 'cards', missing }];
+    // A chapter's Call only once it is open for this player; until then the deck is stored with Guard.
+    if (deck.call && calls[deck.call].chapter && !callsOf(player).calls.includes(deck.call)) deck.call = 'guard';
     db.prepare('update players set name0 = ?, name1 = ?, look = ?, realm = ?, hidden = ?, seen = ? where id = ?').run(look.name[0], look.name[1], look.look, look.realm, body.hidden ? 1 : 0, now(), player.id);
     db.prepare('insert into decks (player, deck, build, call, strength, updated) values (?, ?, ?, ?, ?, ?) on conflict(player) do update set deck = excluded.deck, build = excluded.build, call = excluded.call, strength = excluded.strength, updated = excluded.updated')
       .run(player.id, JSON.stringify(deck.deck), JSON.stringify(deck.build), deck.call, strength(deck.deck), now());
@@ -361,24 +449,9 @@ const routes = {
     }
     db.prepare('update matches set state = ?, done = 1 where id = ?').run(JSON.stringify(next.state), row.id);
     if (row.friendly) return [200, { bot, outcome, result: { friendly: true, change: 0, me: publicPlayer(player) } }];
-    const won = outcome === 1, before = standing(player.points), week = weekOf(), result = outcome === 0 ? null : score(player, won);
-    const foe = row.rival ? db.prepare('select rating, rd from players where id = ?').get(row.rival) : null;
-    const rated = rate(player, foe ?? { rating: player.rating, rd: 200 }, outcome === 1 ? 1 : outcome === 0 ? 0.5 : 0);
-    const weekMatches = (player.week === week ? player.week_matches : 0) + 1;
-    db.prepare('update players set points = ?, streak = ?, shield = ?, rating = ?, rd = ?, vol = ?, week = ?, week_matches = ?, wins = wins + ?, matches = matches + 1, seen = ? where id = ?')
-      .run(result?.points ?? player.points, result?.streak ?? player.streak, result?.shield ?? player.shield, rated.rating, rated.rd, rated.vol, week, weekMatches, won ? 1 : 0, now(), player.id);
     // The rival is told their deck defended itself; it never costs them anything.
     if (row.rival && outcome === -1) db.prepare('update players set defended = defended + 1 where id = ?').run(row.rival);
-    // Three matches in a week earn one piece of the chapter's outfit, marked with the league it was won in.
-    let prize = null;
-    if (weekMatches === 3) {
-      const chapter = chapterOf(), league = leagueOf(result?.points ?? player.points);
-      db.prepare("insert or ignore into prizes (player, kind, chapter, week, league, made) values (?, 'piece', ?, ?, ?, ?)").run(player.id, chapter, week, league, now());
-      const have = db.prepare("select count(*) as n from prizes where player = ? and kind = 'piece' and chapter = ?").get(player.id, chapter).n;
-      prize = { chapter, outfit: chapterOutfits[chapter] ?? null, piece: have, needed: PIECES, league, complete: have === PIECES };
-    }
-    const after = db.prepare('select * from players where id = ?').get(player.id);
-    return [200, { bot, outcome, result: { prize, change: result?.change ?? 0, promoted: Boolean(result?.promoted), streak: after.streak, shielded: (result?.change ?? 0) === 0 && !won && outcome !== 0 && before.league >= 2, before, me: publicPlayer(after), weekDone: weekMatches === 3 } }];
+    return [200, { bot, outcome, result: settle(player, outcome, row.rival) }];
   },
   // What the game on this device owns, sent the first time whole, and later only as a small top-up for packs opened offline.
   'POST /collection': (body, request, player) => {
@@ -403,18 +476,22 @@ const routes = {
   },
   // Decide the contents of the packs the player has earned. Packs already decided and not yet opened come back unchanged.
   'POST /packs/seal': (body, request, player) => {
-    const want = Math.min(6, Math.max(0, Math.floor(Number(body?.count) || 0))), mine = today(ownedOf(player.id));
+    const asked = Math.min(6, Math.max(0, Math.floor(Number(body?.count) || 0))), mine = today(ownedOf(player.id));
     const waiting = db.prepare('select id, pulls from sealed where player = ? and opened = 0 order by made').all(player.id).map(row => ({ id: row.id, pulls: JSON.parse(row.pulls) }));
+    // The count that matters is the server's own. `earned` is every pack this game has ever earned; an older game sends only how many it holds.
+    const have = Math.max(0, Math.floor(Number(body?.have ?? asked) || 0) - waiting.length);
+    creditPacks(mine, body?.earned ?? mine.counted + Math.max(0, asked - waiting.length - mine.packs), have);
+    const want = Math.min(asked, waiting.length + mine.packs);
     // Later packs are rolled as if the earlier ones were already opened, so duplicate protection holds across them.
     const ahead = structuredClone(mine); for (const pack of waiting) give(ahead, pack.pulls);
     while (waiting.length < want && mine.day_packs < limits.packsADay) {
       const pulls = rollPack(ahead), id = randomBytes(9).toString('base64url');
-      give(ahead, pulls); mine.since_epic = ahead.since_epic; mine.since_legendary = ahead.since_legendary; mine.day_packs += 1;
+      give(ahead, pulls); mine.since_epic = ahead.since_epic; mine.since_legendary = ahead.since_legendary; mine.day_packs += 1; mine.packs -= 1;
       db.prepare('insert into sealed (id, player, pulls, made) values (?, ?, ?, ?)').run(id, player.id, JSON.stringify(pulls), now());
       waiting.push({ id, pulls });
     }
     saveOwned(mine);
-    return [200, { packs: waiting.slice(0, want) }];
+    return [200, { packs: waiting.slice(0, want), held: mine.packs + waiting.length }];
   },
   'POST /packs/open': (body, request, player) => {
     const row = db.prepare('select * from sealed where id = ? and player = ? and opened = 0').get(String(body?.id ?? ''), player.id);
@@ -476,14 +553,65 @@ const routes = {
   },
   'POST /save/get': (body, request, player) => {
     const row = db.prepare('select data, version from saves where player = ?').get(player.id);
-    if (!row) return [200, { version: 0, saving: Boolean(player.login) }];
-    return [200, body?.only === 'version' ? { version: row.version, saving: Boolean(player.login) } : { version: row.version, saving: Boolean(player.login), data: JSON.parse(row.data) }];
+    const parent = Boolean(db.prepare('select 1 from parents where player = ? and confirmed = 1').get(player.id));
+    if (!row) return [200, { version: 0, saving: Boolean(player.login), parent }];
+    return [200, body?.only === 'version' ? { version: row.version, saving: Boolean(player.login), parent } : { version: row.version, saving: Boolean(player.login), parent, data: JSON.parse(row.data) }];
   },
   // Stop saving: the save, the code and every other device's key are removed. This device keeps playing.
   'POST /save/stop': (body, request, player) => {
-    db.prepare('delete from saves where player = ?').run(player.id); db.prepare('delete from devices where player = ?').run(player.id);
+    db.prepare('delete from saves where player = ?').run(player.id); db.prepare('delete from devices where player = ?').run(player.id); db.prepare('delete from parents where player = ?').run(player.id);
     db.prepare('update players set login = null where id = ?').run(player.id);
     return [200, { stopped: true }];
+  },
+  // ---- A parent's e-mail, typed on the "For parents" page (never in the game) ----
+  // Connect: the save code proves which save, and a link in a mail proves the address. Nothing is kept until the link is opened.
+  'POST /parent/add': (body, request) => {
+    const email = cleanEmail(body?.email), typed = tidy(body?.code);
+    if (!email || typed.length !== 12) return [400, { error: 'form' }];
+    const player = db.prepare('select id from players where login = ?').get(hash(typed));
+    if (!player) return [404, { error: 'code' }];
+    if (!allowed('mail:' + emailHash(email), 3, 3600e3) || !allowed('mail', 60, 3600e3)) return [429, { error: 'slow' }];
+    const token = randomBytes(18).toString('base64url');
+    db.prepare(`insert into parents (player, email, token, wants, confirmed, made) values (?, ?, ?, 'add', 0, ?)
+      on conflict(player, email) do update set token = excluded.token, wants = 'add', made = excluded.made`).run(player.id, emailHash(email), hash(token), now());
+    mail.send(email, 'Confirm your e-mail for an Animyth save', `Someone asked to connect this address to a saved Animyth game, so that a new save code can be sent here if the code is lost.\n\nIf that was you, open this link within 24 hours:\n${SITE}/site/parents/?confirm=${token}\n\nIf it was not you, do nothing. The address is not kept.${signature}`);
+    return SENT;
+  },
+  // The link from a mail: it confirms an address, or removes it.
+  'POST /parent/confirm': body => {
+    const row = db.prepare('select * from parents where token = ? and made > ?').get(hash(String(body?.token ?? '')), now() - 864e5);
+    if (!row) return [404, { error: 'link' }];
+    if (row.wants === 'remove') { db.prepare('delete from parents where email = ?').run(row.email); return [200, { removed: true }]; }
+    db.prepare('update parents set confirmed = 1, token = null, wants = null where player = ? and email = ?').run(row.player, row.email);
+    return [200, { confirmed: true }];
+  },
+  // A lost save code: every save this address is confirmed for gets a new code, sent to the address. The old codes stop working;
+  // devices that are already signed in keep their own keys.
+  'POST /parent/lost': body => {
+    const email = cleanEmail(body?.email);
+    if (!email) return [400, { error: 'form' }];
+    if (!allowed('mail:' + emailHash(email), 3, 3600e3) || !allowed('mail', 60, 3600e3)) return [429, { error: 'slow' }];
+    const rows = db.prepare('select p.id, p.name0, p.name1, p.points from parents x join players p on p.id = x.player where x.email = ? and x.confirmed = 1 and p.login is not null limit 6').all(emailHash(email));
+    if (!rows.length) return SENT;
+    const lines = rows.map(row => {
+      const fresh = code(12);
+      db.prepare('update players set login = ? where id = ?').run(hash(fresh), row.id);
+      return `${row.name0 == null ? 'A saved game' : nameWords[0][row.name0] + nameWords[1][row.name1]} (${standing(row.points).leagueName} league): ${fresh.replace(/(.{4})(?=.)/g, '$1-')}`;
+    });
+    mail.send(email, 'Your new Animyth save code', `Here ${lines.length === 1 ? 'is a new save code' : 'are new save codes'} for the saved ${lines.length === 1 ? 'game' : 'games'} connected to this address:\n\n${lines.join('\n')}\n\nIn the game, open Save and choose "I have a save code". The old ${lines.length === 1 ? 'code no longer works' : 'codes no longer work'}. Devices that are already signed in keep working.\n\nIf you did not ask for this, someone typed your address on our page. They did not see the ${lines.length === 1 ? 'code' : 'codes'}; ${lines.length === 1 ? 'it was' : 'they were'} only sent here.${signature}`);
+    return SENT;
+  },
+  // Take the address away again: a link in a mail, so nobody else can do it.
+  'POST /parent/remove': body => {
+    const email = cleanEmail(body?.email);
+    if (!email) return [400, { error: 'form' }];
+    if (!allowed('mail:' + emailHash(email), 3, 3600e3) || !allowed('mail', 60, 3600e3)) return [429, { error: 'slow' }];
+    const known = db.prepare('select 1 from parents where email = ? and confirmed = 1').get(emailHash(email));
+    if (!known) return SENT;
+    const token = randomBytes(18).toString('base64url');
+    db.prepare("update parents set token = ?, wants = 'remove', made = ? where email = ? and confirmed = 1").run(hash(token), now(), emailHash(email));
+    mail.send(email, 'Remove your e-mail from Animyth', `Open this link within 24 hours to remove this address from every saved Animyth game it is connected to:\n${SITE}/site/parents/?confirm=${token}\n\nThe saved games themselves are not touched. If you did not ask for this, do nothing.${signature}`);
+    return SENT;
   },
   // Hide my name and look from others, or show them again.
   'POST /hide': (body, request, player) => { db.prepare('update players set hidden = ? where id = ?').run(body?.hidden ? 1 : 0, player.id); publicCache.clear(); return [200, { hidden: Boolean(body?.hidden) }]; },
@@ -530,11 +658,14 @@ const routes = {
   },
   // Delete everything about this account, at once.
   'POST /forget': (body, request, player) => {
-    for (const sql of ['delete from matches where player = ?', 'delete from decks where player = ?', 'delete from owned where player = ?', 'delete from sealed where player = ?', 'delete from prizes where player = ?', 'delete from saves where player = ?', 'delete from devices where player = ?', 'delete from friends where player = ? or friend = ?', 'delete from players where id = ?']) db.prepare(sql).run(...Array(sql.split('?').length - 1).fill(player.id));
+    for (const sql of ['delete from matches where player = ?', 'delete from decks where player = ?', 'delete from owned where player = ?', 'delete from sealed where player = ?', 'delete from prizes where player = ?', 'delete from saves where player = ?', 'delete from devices where player = ?', 'delete from parents where player = ?', 'delete from friends where player = ? or friend = ?', 'delete from live where a = ? or b = ?', 'delete from players where id = ?']) db.prepare(sql).run(...Array(sql.split('?').length - 1).fill(player.id));
     db.prepare('update matches set rival = null where rival = ?').run(player.id);
     return [200, { forgotten: true }];
   },
 };
+
+// Live matches (two players at the same time) have their own file.
+Object.assign(routes, liveRoutes({ db, now, allowed, tidy, standing, settle, publicPlayer, battle, seeded }));
 
 // Crash trails: what a game was doing when its page died. No account, no key, nothing that names a player:
 // the last steps of the session, the screen and the browser family. Kept 60 days, at most 5000.
@@ -559,7 +690,8 @@ export function trail(body, request) {
 function sweep() {
   const old = now() - 365 * 864e5;
   db.prepare('delete from friends where friend in (select id from players where seen < ?)').run(old);
-  for (const table of ['decks', 'owned', 'sealed', 'prizes', 'saves', 'devices', 'friends']) db.prepare(`delete from ${table} where player in (select id from players where seen < ?)`).run(old);
+  db.prepare('delete from parents where confirmed = 0 and made < ?').run(now() - 864e5);
+  for (const table of ['decks', 'owned', 'sealed', 'prizes', 'saves', 'devices', 'parents', 'friends']) db.prepare(`delete from ${table} where player in (select id from players where seen < ?)`).run(old);
   db.prepare('delete from sealed where opened = 1 and made < ?').run(now() - 30 * 864e5);
   db.prepare('delete from matches where player in (select id from players where seen < ?) or started < ?').run(old, now() - 30 * 864e5);
   db.prepare('delete from players where seen < ?').run(old);
@@ -571,7 +703,9 @@ export function handle(method, path, body, request) {
   const route = routes[`${method} ${path}`];
   if (!route) return [404, { error: 'unknown' }];
   if (path === '/account' || path === '/login') return route(body, request);
-  if (path.startsWith('/public/')) {
+  // The parent mails can be switched off on a server that cannot send mail.
+  if (path.startsWith('/parent/') && process.env.RIVAL_MAIL === 'off') return [503, { error: 'mail' }];
+  if (path.startsWith('/public/') || path.startsWith('/parent/')) {
     if (!allowed('public:' + (request.headers['x-forwarded-for'] ?? request.socket.remoteAddress), 120, 60e3)) return [429, { error: 'slow' }];
     return route(body, request);
   }

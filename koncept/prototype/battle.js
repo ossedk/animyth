@@ -215,6 +215,7 @@
       case 'twin': if (units[0]) { units[0].twin = true; units[0].slow -= calls.twin.n ?? 0; } event.ids = units.slice(0, 1).map(unit => unit.id); break;
       case 'restore': for (const unit of units) { unit.maxLife += calls.restore.n ?? 0; } event.amount = units.reduce((total, unit) => total + heal(unit, unit.maxLife), 0); break;
       case 'gale': if (front) front.slow += calls.gale.n ?? 2; event.ids = front ? [front.id] : []; break;
+      case 'crest': side.crest = lane; break;
     }
     events.push(event);
   }
@@ -599,7 +600,9 @@
       const winner = Math.sign(totals[0] - totals[1]);
       const value = laneValue(next, lane);
       // Crowned: in the last round every lane you win is worth 1 more, and the middle lane 2 more.
-      const gain = winner === 0 ? 0 : value + (final && gifted(next.sides[winner === 1 ? 0 : 1], 'crowned') ? (lane === 1 ? 2 : 1) : 0);
+      // Crest: from the round it is called, the bridge is worth more to its caller every time they win it.
+      const victor = winner === 0 ? null : next.sides[winner === 1 ? 0 : 1];
+      const gain = winner === 0 ? 0 : value + (final && gifted(victor, 'crowned') ? (lane === 1 ? 2 : 1) : 0) + (victor.crest === lane ? calls.crest.n ?? 1 : 0);
       if (winner !== 0) scored[winner === 1 ? 0 : 1] += gain;
       return { winner, totals, value: winner === 0 ? value : gain };
     });

@@ -373,7 +373,7 @@ test('no gift is worth much more than another', () => {
   assert.equal(rows.length, 15);
   assert.ok(Math.min(...edges) > 0, 'every gift does something: ' + JSON.stringify(rows));
   assert.ok(Math.max(...edges) - Math.min(...edges) < 30, 'spread too wide: ' + JSON.stringify(rows));  const callEdges = callRows.map(row => row[2]);
-  assert.equal(callRows.length, 4);
+  assert.equal(callRows.length, 5);
   assert.ok(Math.min(...callEdges) > 0, 'every Call does something: ' + JSON.stringify(callRows));
   assert.ok(Math.max(...callEdges) - Math.min(...callEdges) < 30, 'Calls too far apart: ' + JSON.stringify(callRows));
 });

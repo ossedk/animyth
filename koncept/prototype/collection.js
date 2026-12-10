@@ -73,6 +73,8 @@
       builder: Boolean(value?.builder),
       swaps: number('swaps'),
       packs: number('packs'),
+      // Every pack ever earned, opened or not. The rival server keeps its own count from this number.
+      earned: Math.max(number('earned'), number('packs')),
       marks: number('marks', marksPerPack - 1),
       matches: number('matches'),
       wins: number('wins'),
@@ -201,7 +203,7 @@
       // Marks from quests. Three marks always make a pack.
       addMarks(count) {
         const progress = read(), total = progress.marks + Math.max(0, Math.floor(count));
-        return save({ ...progress, packs: progress.packs + Math.floor(total / marksPerPack), marks: total % marksPerPack });
+        return save({ ...progress, packs: progress.packs + Math.floor(total / marksPerPack), earned: progress.earned + Math.floor(total / marksPerPack), marks: total % marksPerPack });
       },
       // `soft` is the daily rest point: a win after today's packs are earned still pays one mark.
       recordMatch(outcome, soft = false) {
@@ -213,6 +215,7 @@
           matches: progress.matches + 1,
           wins: progress.wins + Number(outcome === 1),
           packs: progress.packs + Math.floor(total / marksPerPack),
+          earned: progress.earned + Math.floor(total / marksPerPack),
           marks: total % marksPerPack,
         });
       },
@@ -278,7 +281,7 @@
       // Packs handed over by the story: a story beat or a woken Warden.
       award(count) {
         const progress = read();
-        return save({ ...progress, packs: progress.packs + count });
+        return save({ ...progress, packs: progress.packs + count, earned: progress.earned + count });
       },
       toggleDeck(id) {
         const progress = read();

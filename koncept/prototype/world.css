@@ -158,11 +158,11 @@ body.world-open #openWorld { display: none; }
   border: 1.5px solid transparent; border-radius: 4px; box-shadow: 0 14px 40px #000b; transition: opacity .35s, translate .35s;
 }
 .world-rank { display: flex; align-items: center; gap: 12px; }
-.world-rank img { flex: none; width: 58px; height: 58px; border-radius: 50%; object-fit: cover; object-position: 50% 28%; border: 2px solid #e7b566; box-shadow: inset 0 0 0 2px #000, 0 0 16px #f3c67255; }
-.world-rank div { min-width: 0; flex: 1; display: grid; gap: 4px; }
-.world-rank small { font: 600 10px/1 var(--title); letter-spacing: .24em; text-transform: uppercase; color: #cdb58a; }
-.world-rank strong { font: 700 19px/1.05 var(--title); letter-spacing: .04em; color: #fff3d2; }
-.world-rank span:last-child { font: 500 12.5px/1.2 var(--body); color: #d9c9a8; }
+.world-rank > img { flex: none; width: 58px; height: 58px; border-radius: 50%; object-fit: cover; object-position: 50% 28%; border: 2px solid #e7b566; box-shadow: inset 0 0 0 2px #000, 0 0 16px #f3c67255; }
+.world-rank > div { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.world-rank > div > small { font: 600 10px/1 var(--title); letter-spacing: .24em; text-transform: uppercase; color: #cdb58a; }
+.world-rank > div > strong { font: 700 19px/1.05 var(--title); letter-spacing: .04em; color: #fff3d2; }
+.world-rank > div > span:last-child { font: 500 12.5px/1.2 var(--body); color: #d9c9a8; }
 .world-bar { display: block; height: 6px; margin: 2px 0; border-radius: 3px; background: #0009; box-shadow: inset 0 0 0 1px #a7793f66; overflow: hidden; }
 .world-bar i { display: block; height: 100%; min-width: 4px; border-radius: 3px; background: linear-gradient(90deg,#b9792f,#f6d08a); box-shadow: 0 0 8px #f3c672; }
 .world-journey dl { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid #a7793f55; display: grid; gap: 7px; }
@@ -181,7 +181,7 @@ body.world-open #openWorld { display: none; }
 @media (max-width: 900px) {
   .world-journey { left: 50%; translate: -50% 0; bottom: clamp(96px,15vh,132px); width: min(94vw,430px); padding: 10px 12px 8px; }
   .world-journey dl { display: none; } .world-story { display: none; }
-  .world-rank img { width: 44px; height: 44px; }
+  .world-rank > img { width: 44px; height: 44px; }
   .world[data-focused] .world-journey { opacity: 0; pointer-events: none; }
   .world-hint { top: auto; bottom: calc(clamp(96px,15vh,132px) + 104px); }
 }
@@ -233,8 +233,8 @@ body.world-open #openWorld { display: none; }
 
 /* The journey panel: one header, three tiles in one style, the next step, and one dock of equal actions. */
 .world-journey { padding: 16px 16px 12px; border-radius: 14px; background: linear-gradient(172deg,#1a202bf2,#0a0d12f5) padding-box, linear-gradient(160deg,#f6d08a,#7c5223 42%,#3a2a14 58%,#e7b566) border-box; box-shadow: 0 18px 50px #000c, inset 0 1px 0 #ffffff14, inset 0 0 40px #f3c6720a; backdrop-filter: blur(10px); }
-.world-rank img { width: 60px; height: 60px; box-shadow: inset 0 0 0 2px #000, 0 0 0 4px #0b0e13, 0 0 0 5px #a7793f88, 0 0 22px #f3c67266; }
-.world-rank strong { font-size: 21px; text-shadow: 0 1px 0 #000, 0 0 18px #f3c67244; }
+.world-rank > img { width: 60px; height: 60px; box-shadow: inset 0 0 0 2px #000, 0 0 0 4px #0b0e13, 0 0 0 5px #a7793f88, 0 0 22px #f3c67266; }
+.world-rank > div > strong { font-size: 21px; text-shadow: 0 1px 0 #000, 0 0 18px #f3c67244; }
 .world-tiles { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
 .world-tile { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; padding: 26px 6px 10px; margin-top: 12px; text-align: center; border-radius: 10px; background: linear-gradient(#ffffff0d,#ffffff05); box-shadow: inset 0 0 0 1px #ffffff12, inset 0 1px 0 #ffe7b030; }
 .world-tile > .icon { position: absolute; top: -13px; left: 50%; translate: -50% 0; width: 30px; height: 30px; padding: 6px; box-sizing: border-box; border-radius: 50%; color: #f6d08a; background: radial-gradient(circle at 50% 30%,#2a3140,#0d1016); box-shadow: 0 0 0 1px #a7793f, 0 4px 10px #000a; }
@@ -257,7 +257,33 @@ body.world-open #openWorld { display: none; }
 .world-act.is-rival .icon { color: #ffab66; filter: drop-shadow(0 0 6px #ff9a4d99); }
 .world-act.is-on .icon { color: #9be7a8; } .world-act.is-on::after { content: ""; position: absolute; top: 9px; left: calc(50% + 9px); width: 7px; height: 7px; border-radius: 50%; background: #6fdc84; box-shadow: 0 0 0 2px #05070a, 0 0 8px #6fdc84; }
 .world-act.world-story:hover, .world-act.world-story:focus-visible { text-decoration: none; }
-@media (max-width: 900px) { .world-journey { padding: 10px 12px 10px; } .world-tiles, .world-next { display: none; } .world-act.world-story { display: grid; } .world-dock { margin-top: 10px; } .world-act { min-height: 48px; } .world-rank img { width: 46px; height: 46px; } .world-rank strong { font-size: 18px; } }
+@media (max-width: 900px) { .world-journey { padding: 10px 12px 10px; } .world-tiles, .world-next { display: none; } .world-act.world-story { display: grid; } .world-dock { margin-top: 10px; } .world-act { min-height: 48px; } .world-rank > img { width: 46px; height: 46px; } .world-rank > div > strong { font-size: 18px; } }
 @media (prefers-reduced-motion: reduce) { .world-tile.is-ready > .icon { animation: none; } .world-act .icon { transition: none; } }
-@media (max-width: 900px) and (max-height: 700px) { .world-journey { padding: 8px 10px; } .world-rank small { display: none; } .world-rank img { width: 40px; height: 40px; } .world-dock { margin-top: 8px; } .world-act { min-height: 42px; gap: 3px; } .world-act .icon { width: 17px; height: 17px; } }
+@media (max-width: 900px) and (max-height: 700px) { .world-journey { padding: 8px 10px; } .world-rank > div > small { display: none; } .world-rank > img { width: 40px; height: 40px; } .world-dock { margin-top: 8px; } .world-act { min-height: 42px; gap: 3px; } .world-act .icon { width: 17px; height: 17px; } }
 @media (max-width: 900px) { .world-journey { bottom: clamp(110px,15vh,132px); } }
+
+/* The hero heads the journey panel as their own living card, standing a little out of the frame, with their companion on its corner. */
+.world-rank.has-hero { align-items: flex-end; gap: 16px; }
+.world-hero { all: unset; box-sizing: border-box; position: relative; flex: none; width: 86px; aspect-ratio: 2 / 3; margin: -48px 0 0 2px; cursor: pointer; rotate: -3deg; transform-origin: 50% 100%; filter: drop-shadow(0 10px 16px #000d) drop-shadow(0 0 14px #f3c67233); transition: translate .22s cubic-bezier(.2,.9,.3,1.2), rotate .22s, filter .22s; -webkit-tap-highlight-color: transparent; }
+.world-hero-card { display: block; width: 100%; height: 100%; }
+.world-hero-card > .grand-card { width: 100%; height: 100%; }
+.world-hero .awk-card .awk-rank { font-size: 4.6cqw; white-space: nowrap; overflow: hidden; }
+.world-hero:hover, .world-hero:focus-visible { translate: 0 -4px; rotate: -1deg; filter: drop-shadow(0 14px 20px #000d) drop-shadow(0 0 20px #f3c67277); }
+.world-hero:focus-visible { outline: 2px solid #ffd98a; outline-offset: 4px; border-radius: 8px; }
+.world-hero:active { translate: 0 -1px; }
+.world-hero[data-awake] { filter: drop-shadow(0 10px 16px #000d) drop-shadow(0 0 20px #ffe6a8aa); }
+.world-hero-pal { position: absolute; right: -11px; bottom: -7px; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; object-position: 50% 28%; rotate: 3deg; border: 1.5px solid #f6d08a; background: #0b0e13; box-shadow: inset 0 0 0 1.5px #000, 0 0 0 2.5px #0b0e13, 0 0 0 3.5px #a7793f, 0 4px 10px #000c, 0 0 12px #f3c67255; }
+.world-rank.has-hero > div > small { letter-spacing: .2em; color: #f1d9a4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.world[data-diving] .world-hero { pointer-events: none; }
+@media (max-width: 900px) {
+  .world-rank.has-hero { gap: 15px; }
+  .world-hero { width: 62px; margin-top: -38px; }
+  .world-hero-pal { width: 26px; height: 26px; right: -9px; bottom: -5px; }
+}
+@media (max-width: 900px) and (max-height: 700px) {
+  .world-rank.has-hero > div { gap: 3px; }
+  .world-rank.has-hero > div > small { display: block; font-size: 9px; }
+  .world-hero { width: 50px; margin-top: -24px; }
+  .world-hero-pal { width: 22px; height: 22px; right: -8px; bottom: -4px; }
+}
+@media (prefers-reduced-motion: reduce) { .world-hero { transition: none; } }

@@ -16,6 +16,7 @@
 <link rel="icon" href="../../assets/brand/icon-128.png">
 <link rel="preload" href="../../assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../site.css?v=3">
+<link rel="stylesheet" href="parent.css?v=1">
 </head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="bar">
@@ -38,8 +39,8 @@
 <div class="read">
   <ul class="short">
     <li><b>Nothing to buy</b><span>There are no purchases in the game. Card packs are earned by playing.</span></li>
-    <li><b>No strangers</b><span>Every opponent is played by the game. There is no chat, and friends are added only by a six-letter code your child chooses to share.</span></li>
-    <li><b>No account</b><span>We ask for no name, e-mail or birthday. Progress stays in the browser on your device.</span></li>
+    <li><b>No chat</b><span>Nobody can write to your child. Most opponents are played by the game. In a live match the other player can only send six fixed emotes, and you can switch live matches off.</span></li>
+    <li><b>No account</b><span>We ask your child for no name, e-mail or birthday. Progress stays in the browser on your device.</span></li>
     <li><b>No streaks</b><span>Nothing is taken away for missing a day.</span></li>
   </ul>
 
@@ -73,15 +74,44 @@
     <li>Play battles against opponents run by the game.</li>
     <li>Collect legends, build decks and name a deck (up to 18 letters, kept on the device).</li>
     <li>Design an Awakener, the character who represents them, from a fixed set of looks. No photo is taken or uploaded.</li>
-    <li>They cannot talk to, see or be found by other players.</li>
+    <li>Play a live match against another player who is there at the same time. The two see each other's Awakener (two name words from our lists, a ready-made look and a league) and can send six fixed emotes. Live matches and emotes can each be switched off under "Privacy and my record" in the rival panel.</li>
+    <li>They cannot write to, be written to, or be searched for by other players.</li>
     <li>They cannot buy anything.</li>
   </ul>
 
   <h2>What we collect</h2>
-  <p>The game never asks who your child is. Progress, the collection and settings are saved in the browser's own storage on the device you play on. Clearing the browser's site data removes them. Rival matches, where your child plays against another player's deck with the computer playing it, keep a small record on our server: a random number for the device, the Awakener's name words and look, the deck and the league. No name, e-mail or age, no chat, and it can be deleted from the rival panel at any time. The public Arena page on this website shows the top 100 of each league as "hidden Awakeners" with only their points, unless your child switches on "Show my name and hero on the Arena page" in the game; that switch starts off. Saving the game so it can be played on another device is a choice: it uses a save code instead of a login, and you can stop it and delete the saved copy at any time. The <a href="../privacy/">privacy page</a> lists it in full.</p>
+  <p>The game never asks who your child is. Progress, the collection and settings are saved in the browser's own storage on the device you play on. Clearing the browser's site data removes them. Rival matches, where your child plays against another player's deck with the computer playing it, keep a small record on our server: a random number for the device, the Awakener's name words and look, the deck and the league. No name, e-mail or age, no chat, and it can be deleted from the rival panel at any time. The public Arena page on this website shows the top 100 of each league as "hidden Awakeners" with only their points, unless your child switches on "Show my name and hero on the Arena page" in the game; that switch starts off. Saving the game so it can be played on another device is a choice: it uses a save code instead of a login, and you can stop it and delete the saved copy at any time. A name in the game is always two words from our own lists, never something typed, so it can never say who your child is. The <a href="../privacy/">privacy page</a> lists it in full.</p>
+
+  <h2 id="save">If the save code is lost (optional, for you)</h2>
+  <p>A child who chooses "Save my game" gets a save code of twelve characters. It is the only key to the saved game, and we cannot read it back. If you like, you can connect your own e-mail to the save here. Should the code be lost, a new one is then sent to you.</p>
+  <p>This is for grown-ups, and it is the only place we handle an e-mail address. We use it to send you the mails you ask for on this page and nothing else. We do not keep the address itself, only a scrambled form of it that lets us recognise it when you type it again. The <a href="../privacy/#parent">privacy page</a> has the details.</p>
+  <div class="parent-mail" data-api="/painter/rival">
+    <form data-kind="add" aria-label="Connect my e-mail to a save">
+      <label>Save code<input name="code" required minlength="12" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></label>
+      <label>Your e-mail<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
+      <button type="submit">Connect my e-mail</button>
+    </form>
+    <p class="parent-note" role="status" aria-live="polite"></p>
+    <details>
+      <summary>The code is lost</summary>
+      <p>Type the e-mail you connected. A new save code is sent to it, and the old code stops working. Devices that are already signed in keep working.</p>
+      <form data-kind="lost" aria-label="Send me a new save code">
+        <label>Your e-mail<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
+        <button type="submit">Send a new code</button>
+      </form>
+    </details>
+    <details>
+      <summary>Remove my e-mail</summary>
+      <p>We send a link to the address; opening it removes the address from every save it is connected to. "Stop saving" in the game removes it too.</p>
+      <form data-kind="remove" aria-label="Remove my e-mail">
+        <label>Your e-mail<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
+        <button type="submit" class="ghostly">Send the removal link</button>
+      </form>
+    </details>
+  </div>
 
   <h2>News for grown-ups</h2>
-  <p>We plan a newsletter for parents, with news about the game and, later, printed cards. It is not open yet, and until it is we collect no e-mail addresses at all. When it opens it will be for adults only, it will need a confirmation from your inbox, and it will hold nothing about your child.</p>
+  <p>We plan a newsletter for parents, with news about the game and, later, printed cards. It is not open yet. The e-mail you may connect to a save above is never used for it. When the newsletter opens it will be for adults only, it will need its own confirmation from your inbox, and it will hold nothing about your child.</p>
 
   <h2>Who we are</h2>
   <p>Animyth is made by Appointed A/S, a Danish company in Copenhagen (CVR 37496510, Thorsgade 59, 2. sal, 2200 København N). If you have a question or a worry about the game, write to <a href="mailto:info@appointed.dk">info@appointed.dk</a> or call +45 71 74 32 42. A person answers.</p>
@@ -96,5 +126,6 @@
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
 <script src="../site.js?v=3"></script>
+<script src="parent.js?v=1"></script>
 </body>
 </html>

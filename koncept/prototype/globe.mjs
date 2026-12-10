@@ -316,7 +316,7 @@ function build(root) {
 
   // Realm labels follow their continents.
   const labels = root.querySelector('.world-labels');
-  let labelTick = 0, panelBox = null;
+  let labelTick = 0, panelBox = null, heroBox = null;
   for (const realm of realms) {
     const faction = factions[realm.id];
     const button = document.createElement('button');
@@ -424,6 +424,20 @@ function build(root) {
     quests: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="m8.5 9 1.4 1.4L12.4 8M14.5 9.2h2M8.5 14.2l1.4 1.4 2.5-2.4M14.5 14.4h2"/></svg>',
     save: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96 5.8 5.8 0 0 1 11.2 1.1A4 4 0 0 1 17 18.5z"/><path d="M12 15.5v-5m-2.2 2.1L12 10.4l2.2 2.2"/></svg>',
   };
+  // The hero's own card heads the panel. It is kept between refreshes, so the living picture is not rebuilt each time.
+  const heroButton = document.createElement('button'); heroButton.type = 'button'; heroButton.className = 'world-hero';
+  heroButton.addEventListener('click', () => window.Animyth.awakener?.show?.());
+  let heroFace = '';
+  function heroTile(hero, pal) {
+    const name = window.Animyth.awakener.nameOf(hero), face = [hero.portrait, hero.depth, hero.blink, name, pal].join('|');
+    if (face !== heroFace) {
+      heroFace = face;
+      heroButton.innerHTML = `<span class="world-hero-card">${window.Animyth.awakener.card(hero, { tilt: true })}</span>${pal ? `<img class="world-hero-pal" alt="" title="With ${cards[pal].name}" src="assets/${cards[pal].art}">` : ''}`;
+      heroButton.setAttribute('aria-label', `${name}, your Awakener${pal ? `, with ${cards[pal].name}` : ''}. Open your hero page`);
+      heroButton.toggleAttribute('data-awake', Boolean(hero.awakened));
+    }
+    return heroButton;
+  }
   const bar = (part, whole) => `<span class="world-bar"><i style="width:${Math.round(Math.min(1, part / whole) * 100)}%"></i></span>`;
   function refresh(first) {
     const book = window.Animyth.collection; let progress = {};
@@ -448,10 +462,12 @@ function build(root) {
     root.dataset.next = now ? `${now.kind === 'story' ? 'Continue' : 'Play'} · ${now.name}` : '';
     const rival = now ? '' : window.Animyth.keepers?.[Math.min(wins, (window.Animyth.keepers?.length ?? 1) - 1)]?.name;
     const fresh = !(progress.matches > 0);
+    let hero = null;
+    try { hero = window.Animyth.awakener?.showing?.() ?? null; } catch {}
     journey.innerHTML = `
-      <div class="world-rank">
-        ${pal ? `<img alt="" src="assets/${cards[pal].art}">` : ''}
-        <div><small>${pal ? `With ${cards[pal].name}` : 'Awakener'}</small><strong>${at[1]}</strong>
+      <div class="world-rank${hero ? ' has-hero' : ''}">
+        ${hero ? '<i class="world-hero-slot"></i>' : pal ? `<img alt="" src="assets/${cards[pal].art}">` : ''}
+        <div><small>${hero ? window.Animyth.awakener.nameOf(hero) : pal ? `With ${cards[pal].name}` : 'Awakener'}</small><strong>${at[1]}</strong>
         ${next ? `${bar(wins - at[0], next[0] - at[0])}<span>${next[0] - wins} ${next[0] - wins === 1 ? 'win' : 'wins'} to ${next[1]}</span>` : '<span>Highest rank reached</span>'}</div>
       </div>
       <ul class="world-tiles" aria-label="Your journey">
@@ -467,6 +483,8 @@ function build(root) {
         <button type="button" class="world-act world-story">${icon('play')}<span>Story</span></button>
         ${window.Animyth.portal?.active ? '' : `<button type="button" class="world-act${window.Animyth.save?.on?.() ? ' is-on' : ''}" data-save>${glyph.save}<span>${window.Animyth.save?.on?.() ? 'Saved' : 'Save'}</span></button>`}
       </nav>`;
+    if (hero) journey.querySelector('.world-hero-slot').replaceWith(heroTile(hero, pal));
+    placeHero(hero, now);
     root.toggleAttribute('data-first', fresh);
     if (first) root.querySelector('.world-play')?.focus({ preventScroll: true });
   }
@@ -593,6 +611,112 @@ function build(root) {
   }
   const watcher = new ResizeObserver(resize); watcher.observe(root);
 
+  // The player's own hero stands where their road has brought them: the painted card, softly lit, over a beacon on the ground.
+  const figure = { at: new T.Vector3(), goal: new T.Vector3(), on: false, ready: false, named: false, rise: 30, side: 0, lift: 0, face: '', shown: 0, lit: -9 };
+  const plate = document.createElement('canvas'); plate.width = 360; plate.height = 540;
+  const plateTexture = new T.CanvasTexture(plate); plateTexture.colorSpace = T.SRGBColorSpace; plateTexture.anisotropy = 8;
+  const heroCard = new T.Sprite(new T.SpriteMaterial({ map: plateTexture, transparent: true, depthWrite: false, toneMapped: false, opacity: 0 }));
+  heroCard.center.set(.5, 0); heroCard.renderOrder = 7; heroCard.visible = false; scene.add(heroCard);
+  const heroLight = new T.Sprite(new T.SpriteMaterial({ map: dot, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 }));
+  heroLight.renderOrder = 6; heroLight.visible = false; scene.add(heroLight);
+  const heroGround = new T.Group(); heroGround.visible = false; globe.add(heroGround);
+  const pool = new T.Mesh(new T.CircleGeometry(1, 40), new T.MeshBasicMaterial({ map: dot, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, side: T.DoubleSide }));
+  const ping = new T.Mesh(new T.RingGeometry(.9, 1, 64), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, side: T.DoubleSide }));
+  pool.renderOrder = ping.renderOrder = 5; heroGround.add(pool, ping);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function paintHero(hero) {
+    const tint = factions[hero.realm]?.color ?? '#f3c672';
+    const draw = image => {
+      if (life.signal.aborted || figure.face !== hero.portrait) return;
+      const g = plate.getContext('2d'), w = plate.width, h = plate.height, edge = 15, box = [edge, edge, w - edge * 2, h - edge * 2];
+      g.clearRect(0, 0, w, h);
+      const gold = g.createLinearGradient(0, 0, w, h);
+      for (const [stop, colour] of [[0, '#fff3c8'], [.3, '#dba24c'], [.55, '#6f4518'], [.8, '#c98f3c'], [1, '#ffe7a8']]) gold.addColorStop(stop, colour);
+      g.fillStyle = gold; g.beginPath(); g.roundRect(0, 0, w, h, 34); g.fill();
+      g.fillStyle = '#07090d'; g.beginPath(); g.roundRect(edge - 5, edge - 5, w - (edge - 5) * 2, h - (edge - 5) * 2, 27); g.fill();
+      g.save(); g.beginPath(); g.roundRect(...box, 21); g.clip();
+      const scale = Math.max(box[2] / image.naturalWidth, box[3] / image.naturalHeight), wide = image.naturalWidth * scale, tall = image.naturalHeight * scale;
+      g.drawImage(image, box[0] + (box[2] - wide) * .5, box[1] + (box[3] - tall) * .28, wide, tall);
+      // Light falls from above and the feet sink into the realm's own colour.
+      const sheen = g.createLinearGradient(0, box[1], 0, box[1] + box[3]);
+      for (const [stop, colour] of [[0, '#fff6dc3d'], [.26, '#fff6dc00'], [.74, '#05070a00'], [1, '#05070a8c']]) sheen.addColorStop(stop, colour);
+      g.fillStyle = sheen; g.fillRect(...box);
+      const foot = g.createRadialGradient(w / 2, h - edge, 0, w / 2, h - edge, w * .5); foot.addColorStop(0, tint); foot.addColorStop(1, '#0000');
+      g.globalAlpha = .26; g.globalCompositeOperation = 'lighter'; g.fillStyle = foot; g.fillRect(...box); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+      g.restore();
+      g.strokeStyle = '#ffe9b0'; g.globalAlpha = .55; g.lineWidth = 2; g.beginPath(); g.roundRect(edge + 1, edge + 1, box[2] - 2, box[3] - 2, 20); g.stroke(); g.globalAlpha = 1;
+      // The realm's gem, set into the foot of the frame.
+      g.save(); g.translate(w / 2, h - edge + 1); g.rotate(Math.PI / 4);
+      g.fillStyle = '#07090d'; g.fillRect(-17, -17, 34, 34); g.fillStyle = gold; g.fillRect(-14, -14, 28, 28);
+      const gem = g.createLinearGradient(-10, -10, 10, 10); gem.addColorStop(0, '#fff'); gem.addColorStop(.35, tint); gem.addColorStop(1, '#0b0e13'); g.fillStyle = gem; g.fillRect(-9.5, -9.5, 19, 19);
+      g.restore();
+      plateTexture.needsUpdate = true; figure.ready = true; figure.lit = clock.elapsedTime;
+    };
+    const image = new Image(); image.crossOrigin = 'anonymous'; image.decoding = 'async';
+    image.onload = () => draw(image);
+    // A picture that cannot be fetched falls back to the hero's plain portrait, which is always at hand.
+    image.onerror = () => { if (hero.plain && !image.dataset.plain) { image.dataset.plain = '1'; image.src = hero.plain; } };
+    image.src = hero.portrait;
+  }
+  function placeHero(hero, now) {
+    if (!hero?.portrait) { figure.on = false; return; }
+    if (figure.face !== hero.portrait) { figure.face = hero.portrait; paintHero(hero); }
+    const home = realms.find(realm => realm.id === (now?.realm ?? campaign?.order.at(-1))) ?? realms[0];
+    const own = steps.filter(step => step.realm === home), here = own.find(step => step.mark.dataset.state === 'now') ?? own.at(-1);
+    // Over the step they are on: the step's name sits under the card like a plinth.
+    const best = (here?.point ?? home.point).clone().normalize();
+    figure.named = here?.mark.dataset.state === 'now';
+    figure.goal.copy(best); if (!figure.on) figure.at.copy(best); figure.on = true;
+    const glow = new T.Color(factions[home.id].color).lerp(new T.Color(0xffd27a), .45);
+    pool.material.color.copy(glow); ping.material.color.copy(glow).lerp(new T.Color(0xffffff), .35); heroLight.material.color.copy(glow);
+  }
+  const heroSpot = new T.Vector3(), heroUp = new T.Vector3(), heroEye = new T.Vector3();
+  function standHero(delta, time) {
+    if (!figure.on || !figure.ready) { heroCard.visible = heroLight.visible = heroGround.visible = false; return; }
+    // When the road moves on, the hero walks over the surface to the new place.
+    figure.at.lerp(figure.goal, 1 - Math.exp(-delta * 2.4)).normalize();
+    heroUp.copy(figure.at).transformDirection(globe.matrixWorld);
+    heroSpot.copy(figure.at).multiplyScalar(1 + DISPLACE + .008).applyMatrix4(globe.matrixWorld);
+    heroEye.copy(camera.position).sub(heroSpot).normalize();
+    // One screen pixel at the hero's depth, so the card keeps clear of the step's name and never gets too small to know.
+    const pixel = 2 * Math.tan(camera.fov * Math.PI / 360) * camera.position.distanceTo(heroSpot) / Math.max(1, root.clientHeight);
+    const front = heroUp.dot(heroEye), tall = T.MathUtils.clamp(.2, 78 * pixel, 150 * pixel);
+    figure.rise += ((figure.named ? 30 : 12) - figure.rise) * (1 - Math.exp(-delta * 4));
+    // Round the far side the hero is gone, and the dive into battle leaves them behind.
+    const want = state.dive !== null ? 0 : T.MathUtils.smoothstep(front, 0, .24) * (1 - T.MathUtils.smoothstep(figure.lift, 150, 210));
+    figure.shown += (want - figure.shown) * (1 - Math.exp(-delta * 8));
+    heroCard.visible = heroLight.visible = heroGround.visible = figure.shown > .01;
+    if (!heroCard.visible) return;
+    const bob = calm ? 0 : Math.sin(time * 1.25) * .011, fresh = Math.max(0, 1 - (time - figure.lit) / 1.1);
+    // Held a little towards the eye, so the round of the world never cuts into the card; it still sinks behind the horizon.
+    // A realm's name is never lain across: the card steps aside from it.
+    heroUp.copy(heroSpot).project(camera);
+    const across = (heroUp.x + 1) / 2 * root.clientWidth, high = tall / pixel, half = high / 3;
+    // Where the road runs in under the journey panel, the hero stands up over its edge instead of hiding behind it.
+    const ground = (1 - heroUp.y) / 2 * root.clientHeight - figure.rise;
+    const edge = panelBox && across > panelBox.left - half && across < panelBox.right + half && ground - high < panelBox.bottom
+      ? (heroBox && across > heroBox.left - half - 6 && across < heroBox.right + half + 6 ? Math.min(heroBox.top, panelBox.top) : panelBox.top) - 8 : Infinity;
+    const lift = Math.max(0, ground - edge), foot = ground - lift;
+    figure.lift += (lift - figure.lift) * (1 - Math.exp(-delta * 5));
+    let push = 0;
+    for (const realm of realms) {
+      if (!realm.at || realm.at[2] < .2) continue;
+      const reach = (realm.wide ?? 110) / 2 + half + 10, gap = across - realm.at[0];
+      if (Math.abs(gap) < reach && realm.at[1] > foot - high - 16 && realm.at[1] < foot + 16 && reach - Math.abs(gap) > Math.abs(push)) push = (gap >= 0 ? 1 : -1) * (reach - Math.abs(gap));
+    }
+    figure.side += (push - figure.side) * (1 - Math.exp(-delta * 5));
+    // Being nearer the eye would make it look bigger than it is, so everything is drawn that much smaller.
+    const reach = camera.position.distanceTo(heroSpot), near = (reach - .3) / reach;
+    heroCard.position.copy(heroSpot).addScaledVector(heroEye, .3).addScaledVector(camera.up, ((figure.rise + figure.lift) * pixel + bob) * near); heroCard.position.x += figure.side * pixel * near;
+    heroCard.scale.set(tall * near * 2 / 3, tall * near, 1); heroCard.material.opacity = figure.shown;
+    heroLight.position.copy(heroCard.position).addScaledVector(camera.up, tall * near * .5).addScaledVector(heroEye, -.02);
+    heroLight.scale.setScalar(tall * (2.5 + fresh * 1.6)); heroLight.material.opacity = (.34 + (calm ? 0 : Math.sin(time * 1.25 + 1) * .05) + fresh * .4) * figure.shown;
+    heroGround.position.copy(figure.at).multiplyScalar(1 + DISPLACE + .006); heroGround.quaternion.setFromUnitVectors(heroEye.set(0, 0, 1), figure.at);
+    const beat = calm ? .5 : (time * .42) % 1, wide = tall * .46;
+    pool.scale.setScalar(wide); pool.material.opacity = (.8 + (calm ? 0 : Math.sin(time * 1.25) * -.12)) * figure.shown;
+    ping.scale.setScalar(wide * (.35 + beat * 1.25)); ping.material.opacity = (calm ? .35 : (1 - beat) ** 1.6 * .85) * figure.shown;
+  }
+
   const clock = new T.Clock(), projected = new T.Vector3(), normal = new T.Vector3();
   let running = false, frame = 0;
   function tick() {
@@ -625,7 +749,7 @@ function build(root) {
     surface.uniforms.uTime.value = clouds.material.uniforms.uTime.value = ring.material.uniforms.uTime.value = time;
     pivot.updateMatrixWorld(true);
     spill.userData.update(globe, time);
-    if (!(labelTick++ % 45)) panelBox = root.querySelector('.world-journey')?.getBoundingClientRect() ?? null;
+    if (!(labelTick++ % 45)) { panelBox = root.querySelector('.world-journey')?.getBoundingClientRect() ?? null; heroBox = heroButton.isConnected ? heroButton.getBoundingClientRect() : null; }
     for (const realm of realms) {
       projected.copy(realm.point).multiplyScalar(1.035).applyMatrix4(globe.matrixWorld);
       normal.copy(projected).sub(pivot.position).normalize();
@@ -635,11 +759,14 @@ function build(root) {
       realm.label.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
       // A label never hangs half off the screen or slides in under the journey panel: it fades out before it gets there.
       const half = (realm.wide ??= realm.label.offsetWidth || 110) / 2, room = Math.min(x, wide - x) - half;
-      const under = panelBox && x > panelBox.left - half && x < panelBox.right + half && y < panelBox.bottom + 14 ? panelBox.top - y : 99;
+      const below = panelBox && x > panelBox.left - half && x < panelBox.right + half && y < panelBox.bottom + 14 ? panelBox.top - y : 99;
+      // Nor does it lie across the hero's card, which stands a little out of the panel.
+      const under = heroBox && x > heroBox.left - half && x < heroBox.right + half && y < heroBox.bottom ? Math.min(below, heroBox.top - y) : below;
       const shown = T.MathUtils.smoothstep(front, .12, .4) * T.MathUtils.smoothstep(room, -half * .5, 6) * T.MathUtils.smoothstep(under, 4, 26);
-      realm.label.style.opacity = shown.toFixed(2);
+      realm.label.style.opacity = shown.toFixed(2); realm.at = [x, y, shown];
       realm.label.style.pointerEvents = front > .25 && shown > .5 ? 'auto' : 'none';
     }
+    standHero(delta, time);
     for (const step of steps) {
       projected.copy(step.point).applyMatrix4(globe.matrixWorld);
       normal.copy(projected).sub(pivot.position).normalize();
@@ -696,6 +823,8 @@ function build(root) {
     // The world is built again, from the browser's cache, the next time it is opened.
     destroy() {
       running = false; cancelAnimationFrame(frame); life.abort(); watcher.disconnect();
+      // The hero's living card lets go of its own picture memory too.
+      heroButton.replaceChildren(); heroFace = '';
       scene.traverse(object => {
         object.geometry?.dispose();
         for (const material of [].concat(object.material ?? [])) {
@@ -709,6 +838,8 @@ function build(root) {
       canvas.width = canvas.height = 1;
     },
     overview, refresh,
+    // Where the hero stands on screen, for the checks that look at this page.
+    hero() { const at = heroCard.position.clone().project(camera); return { on: figure.on, ready: figure.ready, shown: +figure.shown.toFixed(2), x: Math.round((at.x + 1) / 2 * root.clientWidth), y: Math.round((1 - at.y) / 2 * root.clientHeight), tall: Math.round(heroCard.scale.y / (2 * Math.tan(camera.fov * Math.PI / 360) * heroCard.position.distanceTo(camera.position)) * root.clientHeight), face: figure.face }; },
     // A realm has just been healed: fly to it and say so.
     homecoming,
     celebrate(id) {
@@ -768,7 +899,7 @@ function close() {
     if (handheld && world) { world.destroy(); world = null; window.Animyth.trail?.mark('globe-freed'); }
   }, 650);
 }
-window.Animyth.world = { open, close, refresh: first => world?.refresh(first) };
+window.Animyth.world = { open, close, refresh: first => world?.refresh(first), hero: () => world?.hero() ?? null };
 
 // Opening: the globe is the first thing the player sees; Play hands over to the existing start button.
 root?.addEventListener('click', event => {

@@ -412,7 +412,7 @@
           ${!resolving && callPick && battle.canCall(state, 0, lane) ? `<button type="button" class="call-target" data-action="call-lane" data-lane="${lane}" data-focus="call-${lane}" aria-label="${t('callHere', { call: Animyth.calls[state.sides[0].call].name, lane: name })}"><img alt="" src="assets/awakener/calls/${state.sides[0].call}.webp"><span>${t('callHereShort')}</span></button>`
             : !resolving && call === lane ? `<span class="call-mark" aria-label="${t('callOn', { call: Animyth.calls[state.sides[0].call].name, lane: name })}"><img alt="" src="assets/awakener/calls/${state.sides[0].call}.webp"></span>`
             : phase?.name === 'call' ? phase.events.filter(event => event.lane === lane).map(event => `<span class="call-mark is-live" data-side="${event.side}"><img alt="" src="assets/awakener/calls/${event.kind}.webp"></span>`).join('') : ''}
-          <div class="lane-divider"><h3>${name}</h3><span class="lane-points" aria-label="${t('lanePoints', { value: worth })}">${worth}</span></div>
+          <div class="lane-divider"><h3>${name}</h3><span class="lane-points" aria-label="${t('lanePoints', { value: worth })}">${worth}</span>${[0, 1].filter(side => view.sides[side].crest === lane).map(side => `<span class="lane-crest" data-side="${side}" aria-label="Crest: worth ${Animyth.calls.crest.n} more to ${side === 0 ? 'you' : 'your rival'} here"><img alt="" src="assets/awakener/calls/crest.webp">+${Animyth.calls.crest.n}</span>`).join('')}</div>
           <div class="lane-meta">${laneTrait(view, lane, name)}
             ${totals.some(Boolean) && !closed ? `<span class="lane-power" data-lead="${totals[0] > totals[1] ? 'you' : totals[1] > totals[0] ? 'bot' : 'tie'}" aria-label="${t('yourPower', { power: totals[0] })} · ${t('keeperPower', { power: totals[1] })}"><b>${totals[0]}</b><span aria-hidden="true">–</span><b>${totals[1]}</b><em>${totals[0] > totals[1] ? t('laneLeadYou', { value: worth }) : totals[1] > totals[0] ? t('laneLeadBot', { value: worth, name: $('botName').textContent }) : t('laneTied')}</em></span>` : ''}
           </div>
@@ -1040,7 +1040,8 @@
       onward();
       return;
     }
-    if (selected) return;
+    // In a live match the clock can end the round: whatever is planned so far is played.
+    if (selected) { if (!rivalRun?.forced) return; selected = null; }
     // In the lesson a round is never passed while the player's side is empty.
     if (state.lesson && !plans.length && !state.sides[0].board.flat().length
       && state.sides[0].hand.some(id => state.openLanes.some(lane => battle.canPlay(state, 0, id, lane)))) {
@@ -1051,7 +1052,7 @@
       return;
     }
     soundscape.start();
-    const plan = { plays: plans, wake, call };
+    let plan = { plays: plans, wake, call };
     let bot;
     if (rivalRun) {
       // The server decides: it gets the plan, plays the rival's deck, and sends the rival's plan back.
@@ -1064,9 +1065,13 @@
         return;
       }
       bot = answer.bot; rivalRun.result = answer.result ?? null;
+      // Live: a plan that came after the clock is a pass, and the rival's cards are shown only now.
+      if (answer.mine) plan = answer.mine;
+      rivalRun.reveal?.(state, bot);
     } else bot = battle.chooseBot(state, plan);
     soundscape.intensity(state.round);
     const next = battle.resolveRound(state, [plan, bot]);
+    rivalRun?.adopt?.(next.state);
     if (next.state.outcome !== null) {
       collection.recordMatch(next.state.outcome, Animyth.daily?.softNext() ?? false);
       // A win moves the player one step along the realm's path. Waking a Warden pays two packs.
@@ -1131,6 +1136,7 @@
     state = next.state;
     resolving = false;
     clearPlan();
+    rivalRun?.ready?.(state);
     if (state.outcome !== null) {
       showResult();
     } else {

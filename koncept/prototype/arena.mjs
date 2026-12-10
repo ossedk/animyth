@@ -62,7 +62,7 @@ function jolt(amount, zoom = amount * .6) {
 }
 const clockStart = now();
 const phaseFallback = { reveal: 580, awaken: 820, call: 2300, clash: 820, score: 510 };
-const callHues = { guard: '#ffd76a', twin: '#ff9a4d', restore: '#7dffa8', gale: '#9fd8ff' };
+const callHues = { guard: '#ffd76a', twin: '#ff9a4d', restore: '#7dffa8', gale: '#9fd8ff', crest: '#5fe6e0' };
 const phaseHero = { reveal: 1850, awaken: 1480, call: 2300, clash: 1340, score: 510 };
 let lastRound = false;
 const signaturePairs = [['ombi','tuffel'],['skifer','mossum']];

@@ -314,3 +314,104 @@ test('the name words match the ones the game shows', async () => {
   const list = name => JSON.parse(source.match(new RegExp(`const ${name} = (\\[[^\\]]*\\]);`))[1].replaceAll("'", '"'));
   assert.deepEqual([list('firsts'), list('seconds')], nameWords);
 });
+
+// ---- Packs counted by the server, the chapter's Call, and a parent's e-mail ----
+const more = await import('./tools/rival-server.mjs');
+test('the server keeps the pack count: a few at once, then only as fast as a game can be played', () => {
+  const me = join(), seal = body => ask('POST', '/packs/seal', body, me)[1];
+  // The first time, the packs the game holds are taken as they are.
+  let answer = seal({ count: 2, earned: 40, have: 2 });
+  assert.equal(answer.packs.length, 2); assert.equal(answer.held, 2);
+  for (const pack of answer.packs) ask('POST', '/packs/open', { id: pack.id }, me);
+  // A jump of twenty is not believed in one go: nothing right away, and after a while only a few at once.
+  assert.equal(seal({ count: 6, earned: 60, have: 20 }).packs.length, 0);
+  clock.shift += 30 * 60e3;
+  answer = seal({ count: 6, earned: 60, have: 20 });
+  assert.equal(answer.packs.length, more.limits.packsAtOnce, 'only a few new packs at once');
+  for (const pack of answer.packs) ask('POST', '/packs/open', { id: pack.id }, me);
+  assert.equal(seal({ count: 6, earned: 60, have: 17 }).packs.length, 0, 'nothing more right away');
+  // Time passes: one more for every two minutes.
+  clock.shift += 4 * 60e3;
+  answer = seal({ count: 6, earned: 60, have: 17 });
+  assert.equal(answer.packs.length, 2);
+  clock.shift += 24 * 3600e3;
+  // An older game sends only how many it holds; it is counted the same careful way.
+  const old = join(); assert.equal(ask('POST', '/packs/seal', { count: 3 }, old)[1].packs.length, 3);
+  assert.equal(ask('POST', '/packs/seal', { count: 3 }, old)[1].packs.length, 3, 'the same three wait until opened');
+});
+test('ten matches in a chapter open its Call, win or lose, and not before', () => {
+  const me = join(), meNow = () => ask('GET', '/me', {}, me)[1].me, giveUp = () => ({ plays: [], wake: null });
+  assert.deepEqual(meNow().calls, []); assert.deepEqual(meNow().callProgress, { id: 'crest', played: 0, needed: more.CALL_MATCHES });
+  // Before it is open, a deck sent with the Call is stored with Guard.
+  ask('POST', '/deck', { deck: starterDeck, build: [], call: 'crest', realm: 'ember', name: [3, 7] }, me);
+  assert.equal(ask('POST', '/match', {}, me)[1].state.sides[0].call, 'guard');
+  let last = null;
+  for (let match = 0; match < more.CALL_MATCHES; match += 1) {
+    clock.shift += 11 * 60e3;
+    assert.equal(meNow().callProgress.played, match);
+    last = play(me, giveUp).last;
+  }
+  assert.equal(last.result.call, 'crest', 'the tenth match opens it, even though every match was lost');
+  assert.deepEqual(meNow().calls, ['crest']); assert.equal(meNow().callProgress, null);
+  ask('POST', '/deck', { deck: starterDeck, build: [], call: 'crest', realm: 'ember', name: [3, 7] }, me);
+  clock.shift += 11 * 60e3;
+  assert.equal(ask('POST', '/match', {}, me)[1].state.sides[0].call, 'crest');
+  // When the chapter is over, the Call is open to everyone.
+  clock.shift += 8 * 7 * 864e5;
+  assert.deepEqual(ask('GET', '/me', {}, join())[1].me.calls, ['crest']);
+  clock.shift -= 8 * 7 * 864e5;
+});
+test('Crest makes the bridge worth one more to its caller each time they win it, for the rest of the match', () => {
+  const state = battle.createMatch(0, { deck: starterDeck, foe: starterDeck, random: () => 0.4, calls: ['crest', null] });
+  let now = battle.resolveRound(state, [battle.choosePlan(state, 0), { plays: [] }], false).state;
+  const before = now.sides[0].points, lane = now.sides[0].board.findIndex(units => units.length);
+  assert.ok(lane >= 0 && battle.canCall(now, 0, lane));
+  const plain = battle.resolveRound(now, [{ plays: [] }, { plays: [] }], false).state, called = battle.resolveRound(now, [{ plays: [], call: lane }, { plays: [] }], false).state;
+  assert.equal(called.sides[0].points - before, plain.sides[0].points - before + Animyth.calls.crest.n);
+  assert.equal(called.sides[0].crest, lane, 'it stays on the bridge');
+  const [later, laterPlain] = [called, plain].map(from => battle.resolveRound(from, [{ plays: [] }, { plays: [] }], false).state);
+  assert.equal(later.sides[0].points - called.sides[0].points, laterPlain.sides[0].points - plain.sides[0].points + Animyth.calls.crest.n, 'and pays again the next round');
+  assert.equal(later.sides[1].points, laterPlain.sides[1].points, 'the other side gains nothing from it');
+  // Called on a bridge the other side wins, it gives nothing to anyone.
+  const empty = [0, 1, 2].find(index => !now.sides[0].board[index].length && battle.canCall(now, 0, index));
+  if (empty !== undefined) assert.equal(battle.resolveRound(now, [{ plays: [], call: empty }, { plays: [] }], false).state.sides[0].points, plain.sides[0].points);
+});
+test('a parent\'s e-mail: confirmed by a link, a lost code is replaced by mail, and the address itself is never stored', () => {
+  const sent = []; more.mail.send = (to, subject, text) => sent.push({ to, subject, text });
+  const site = (path, body, address = 'p' + Math.random()) => ask('POST', path, body, null, address);
+  const me = join(), code = ask('POST', '/save/code', {}, me)[1].code;
+  assert.equal(site('/parent/add', { email: 'not an address', code })[0], 400);
+  assert.equal(site('/parent/add', { email: 'Parent@Example.org', code: 'AAAA-BBBB-CCCC' })[0], 404, 'a wrong save code connects nothing');
+  assert.deepEqual(site('/parent/add', { email: ' Parent@Example.org ', code }), [200, { sent: true }]);
+  assert.equal(sent.length, 1); assert.equal(sent[0].to, 'parent@example.org');
+  assert.equal(ask('POST', '/save/get', { only: 'version' }, me)[1].parent, false, 'not connected until the link is opened');
+  // A lost-code request before confirming sends nothing, and answers just the same.
+  assert.deepEqual(site('/parent/lost', { email: 'parent@example.org' }), [200, { sent: true }]); assert.equal(sent.length, 1);
+  const token = /confirm=([\w-]+)/.exec(sent[0].text)[1];
+  assert.equal(site('/parent/confirm', { token: 'wrong' })[0], 404);
+  assert.deepEqual(site('/parent/confirm', { token }), [200, { confirmed: true }]);
+  assert.equal(site('/parent/confirm', { token })[0], 404, 'a link works once');
+  assert.equal(ask('POST', '/save/get', { only: 'version' }, me)[1].parent, true);
+  // An address nobody connected gets no mail, and the answer does not tell.
+  assert.deepEqual(site('/parent/lost', { email: 'someone@else.org' }), [200, { sent: true }]); assert.equal(sent.length, 1);
+  // The lost code: a new one comes by mail; the old one stops working, the new one signs in.
+  assert.deepEqual(site('/parent/lost', { email: 'PARENT@example.org' }), [200, { sent: true }]);
+  assert.equal(sent.length, 2);
+  const fresh = /: ([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4})/.exec(sent[1].text)[1];
+  assert.notEqual(fresh, code);
+  assert.equal(ask('POST', '/login', { code }, null, 'a1')[0], 404);
+  assert.equal(ask('POST', '/login', { code: fresh }, null, 'a2')[0], 200);
+  assert.ok(sent[1].text.includes('Riverseeker'), 'the mail names the save by its two name words only');
+  // No more than three mails an hour to one address.
+  site('/parent/lost', { email: 'parent@example.org' });
+  assert.equal(site('/parent/lost', { email: 'parent@example.org' })[0], 429);
+  clock.shift += 3601e3;
+  // Removing takes a link too, so nobody else can do it.
+  const mails = sent.length;
+  assert.deepEqual(site('/parent/remove', { email: 'parent@example.org' }), [200, { sent: true }]); assert.equal(sent.length, mails + 1);
+  assert.equal(ask('POST', '/save/get', { only: 'version' }, me)[1].parent, true);
+  assert.deepEqual(site('/parent/confirm', { token: /confirm=([\w-]+)/.exec(sent.at(-1).text)[1] }), [200, { removed: true }]);
+  assert.equal(ask('POST', '/save/get', { only: 'version' }, me)[1].parent, false);
+  clock.shift += 3601e3;
+  const quiet = sent.length; site('/parent/lost', { email: 'parent@example.org' }); assert.equal(sent.length, quiet, 'a removed address gets nothing');
+});

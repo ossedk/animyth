@@ -318,12 +318,15 @@
   // The relics in hand, small, under the Awakener's card.
   // ---- The Call: one great move a match --------------------------------------------------------------------
   const CALL_OPENS = 2, callArt = id => `assets/awakener/calls/${id}.webp`;
-  const calling = awakener => A.calls?.[awakener?.call] ? awakener.call : 'guard';
-  function callRow(awakener, fresh = null) {
-    const open = wins() >= CALL_OPENS, held = calling(awakener), told = A.calls[held], left = CALL_OPENS - wins();
+  // A chapter's Call opens by playing rival matches in that chapter; once the chapter is over it is open to everyone.
+  const callOpen = id => !A.calls[id]?.chapter || (A.rival?.calls?.() ?? []).includes(id);
+  const calling = awakener => A.calls?.[awakener?.call] && callOpen(awakener.call) ? awakener.call : 'guard';
+  const callLock = id => { const at = A.rival?.callProgress?.(id), left = at ? Math.max(1, at.needed - at.played) : null; return `Chapter ${A.calls[id].chapter}'s Call. ${left ? `Play ${left} more rival ${left === 1 ? 'match' : 'matches'} to open it.` : 'Play ten rival matches in the Rival Arena to open it.'}`; };
+  function callRow(awakener, fresh = null, peek = null) {
+    const open = wins() >= CALL_OPENS, held = calling(awakener), told = A.calls[peek ?? held], left = CALL_OPENS - wins();
     return `<fieldset class="awk-gifts awk-call"${open ? '' : ' disabled'}><legend>Choose one<small>${open ? 'Once a match, from round 2' : `Opens at ${CALL_OPENS} wins · you have ${wins()}`}</small></legend>
-      <div class="awk-relics awk-calls">${Object.entries(A.calls).map(([id, item]) => `<button type="button" class="awk-relic" data-call="${id}" aria-pressed="${open && id === held}" aria-label="${item.name}. ${item.text}"${id === fresh ? ' data-fresh' : ''}><img alt="" loading="lazy" src="${callArt(id)}"><span>${item.name}</span></button>`).join('')}</div>
-      ${open ? `<div class="awk-relic-told"${fresh ? ' data-fresh' : ''}><img alt="" src="${callArt(held)}"><p><strong>${told.name}</strong>${told.text}</p></div>`
+      <div class="awk-relics awk-calls">${Object.entries(A.calls).map(([id, item]) => `<button type="button" class="awk-relic" data-call="${id}" aria-pressed="${open && id === held}" aria-label="${item.name}. ${item.text}${callOpen(id) ? '' : ` Locked. ${callLock(id)}`}"${id === fresh ? ' data-fresh' : ''}${callOpen(id) ? '' : ' data-locked'}${item.chapter ? ` data-chapter="${item.chapter}"` : ''}><img alt="" loading="lazy" src="${callArt(id)}"><span>${item.name}</span></button>`).join('')}</div>
+      ${open ? `<div class="awk-relic-told"${fresh || peek ? ' data-fresh' : ''}><img alt="" src="${callArt(peek ?? held)}"><p><strong>${told.name}</strong>${told.text}${peek ? `<em class="awk-call-lock">${callLock(peek)}</em>` : ''}</p></div>`
         : `<p class="awk-gift-text">Win ${left} more ${left === 1 ? 'battle' : 'battles'} to open your Call.</p>`}</fieldset>`;
   }
 
@@ -387,9 +390,13 @@
   const carried = awakener => `<div class="awk-carried" aria-label="The relics you carry">${chosen(awakener).map(id => `<img alt="${Object.values(A.gifts).find(set => set[id])[id].name}" src="${giftArt(id)}">`).join('')}${validArtifact(awakener.artifact) ? `<img class="awk-carried-artifact" alt="${artifactName(awakener.artifact)}" src="${artifactArt(awakener.artifact)}">` : ''}</div>`;
 
   // ---- Where the Awakener shows up ---------------------------------------------------------------------------
+  // The form the hero page last showed. The globe shows the same hero, so the two never disagree.
+  let awakeShown = false;
+  const showing = () => { const saved = store.get(), awake = awakeShown ? awakeOf(saved) : null; return !saved ? null : awake ? { ...saved, ...awake, painted: false, outfit: null, awakened: true } : { ...worn(saved), outfit: null }; };
   function showCard() {
     const awakener = store.get();
     if (!awakener) { create({}); return; }
+    if (awakeShown) { awakeShown = false; A.world?.refresh?.(); }
     const dialog = document.createElement('dialog');
     dialog.className = 'awk-dialog';
     dialog.innerHTML = `<div class="awk-sheet"><div class="awk-side"><div class="awk-holder">${card(awakener, { tilt: true })}</div>
@@ -409,7 +416,7 @@
         if (!ownsOutfit(saved, id)) { list.innerHTML = outfitRows(saved, id); A.soundscape?.cue?.('ui-select'); }
         else {
           store.set({ ...saved, outfit: id === saved.realm ? null : id });
-          dialog.querySelector('[data-awaken]')?.setAttribute('aria-pressed', 'false'); holder.classList.remove('is-awake');
+          dialog.querySelector('[data-awaken]')?.setAttribute('aria-pressed', 'false'); holder.classList.remove('is-awake'); awakeShown = false;
           holder.classList.add('is-turning'); setTimeout(() => { show(); holder.classList.remove('is-turning'); }, 240);
           if (saved.painted && id !== saved.realm && saved.worn?.id !== id) {
             // The painter sews it from the child's own portrait; that takes about a minute.
@@ -427,13 +434,15 @@
         const on = turn.getAttribute('aria-pressed') !== 'true', saved = store.get(), holder = dialog.querySelector('.awk-holder');
         turn.setAttribute('aria-pressed', String(on));
         holder.classList.add('is-turning');
-        setTimeout(() => { holder.innerHTML = card(on ? { ...saved, ...awakeOf(saved), painted: false, outfit: null } : saved, { tilt: true }); holder.classList.toggle('is-awake', on); holder.classList.remove('is-turning'); A.depthCard?.scan?.(holder); }, 260);
+        setTimeout(() => { holder.innerHTML = card(on ? { ...saved, ...awakeOf(saved), painted: false, outfit: null } : saved, { tilt: true }); holder.classList.toggle('is-awake', on); holder.classList.remove('is-turning'); A.depthCard?.scan?.(holder); awakeShown = on; A.world?.refresh?.(); }, 260);
         A.soundscape?.cue?.('ui-select');
       }
       const picked = event.target.closest('[data-call]');
       if (picked && !picked.closest('fieldset').disabled) {
-        const saved = store.set({ ...store.get(), call: picked.dataset.call }) ?? store.get();
-        dialog.querySelector('.awk-call-list').innerHTML = callRow(store.get(), picked.dataset.call);
+        // A locked chapter Call can be looked at, with how to open it; it is not chosen.
+        const locked = !callOpen(picked.dataset.call);
+        if (!locked) store.set({ ...store.get(), call: picked.dataset.call });
+        dialog.querySelector('.awk-call-list').innerHTML = locked ? callRow(store.get(), null, picked.dataset.call) : callRow(store.get(), picked.dataset.call);
         A.soundscape?.cue?.('ui-select');
       }
       const gift = event.target.closest('[data-gift]');
@@ -458,6 +467,8 @@
     if (chip) chip.innerHTML = awakener
       ? `<span class="awk-face"><img alt="" src="${awakener.portrait}"></span><span class="awk-chip-name">${nameOf(awakener)}</span>`
       : `<span class="awk-face awk-face-empty">${sigilMark('star')}</span><span class="awk-chip-name">Create your Awakener</span>`;
+    // The hero on the globe wears what the hero wears here.
+    A.world?.refresh?.();
     const you = document.querySelector('.team-you');
     if (you && awakener) {
       const emblem = you.querySelector('.team-emblem'), title = you.querySelector('h2');
@@ -473,7 +484,7 @@
     grid.insertAdjacentHTML('afterbegin', `<button type="button" class="atlas-tile awk-tile" aria-label="${nameOf(awakener)}, your Awakener card">${card(awakener, { small: true })}</button>`);
   }
 
-  A.awakener = { get: () => worn(store.get()), nameOf, gotOutfit, outfitArt: id => { const awakener = store.get(); return awakener ? outfitArt(awakener, id) : null; }, outfits: () => { const awakener = store.get(); return awakener ? Object.keys(A.outfits).filter(id => ownsOutfit(awakener, id)) : []; }, build: () => chosen(), awakened: () => awakeOf(store.get()), artifact: () => { const made = store.get()?.artifact; return validArtifact(made) ? { ...made, title: artifactName(made), art: artifactArt(made) } : null; }, forge: openForge, call: () => { const awakener = store.get(); return awakener && wins() >= CALL_OPENS ? calling(awakener) : null; }, create, card, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
+  A.awakener = { get: () => worn(store.get()), nameOf, gotOutfit, outfitArt: id => { const awakener = store.get(); return awakener ? outfitArt(awakener, id) : null; }, outfits: () => { const awakener = store.get(); return awakener ? Object.keys(A.outfits).filter(id => ownsOutfit(awakener, id)) : []; }, build: () => chosen(), awakened: () => awakeOf(store.get()), artifact: () => { const made = store.get()?.artifact; return validArtifact(made) ? { ...made, title: artifactName(made), art: artifactArt(made) } : null; }, forge: openForge, call: () => { const awakener = store.get(); return awakener && wins() >= CALL_OPENS ? calling(awakener) : null; }, create, card, showing, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
   if (globalThis.document) window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('openAwakener')?.addEventListener('click', showCard);
     document.addEventListener('click', event => { if (event.target.closest('.awk-tile')) { event.stopPropagation(); showCard(); } }, true);
