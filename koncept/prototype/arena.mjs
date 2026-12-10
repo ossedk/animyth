@@ -579,6 +579,24 @@ function scatterStone(position) {
 }
 
 const flashLights = [0,1].map(() => { const light = new T.PointLight(0xffffff,0,4.2,1.7); scene.add(light); return light; });
+// A fallen legend is not gone: its light gathers and flies back to its card at its own end of the bridge.
+function homeward(piece, from, hue) {
+  const orb = glowSprite(glow,0xffffff,.5,.95), halo = glowSprite(glow,hue,1.1,.6);
+  const to = piece.wanted.clone().add(v(0,1.7,piece.side ? -1.6 : 1.6));
+  const bend = from.clone().lerp(to,.5).add(v(0,1.5,0));
+  scene.add(orb,halo);
+  let shed = 0;
+  progress({ duration: 1.05*authored, render(p) {
+    const k = smooth(p), a = from.clone().lerp(bend,k), b = bend.clone().lerp(to,k);
+    orb.position.copy(a.lerp(b,k));
+    halo.position.copy(orb.position);
+    const swell = Math.sin(clamp(p/.2)*Math.PI/2)*(1-smooth((p-.82)/.18));
+    orb.scale.setScalar(.5*swell); halo.scale.setScalar(1.25*swell);
+    orb.material.opacity = .95*swell; halo.material.opacity = .55*swell;
+    if (p-shed > .07 && p < .9) { shed = p; motes(orb.position.clone(),hue,3,.55,{ spread:.12, rise:.1, gravity:.5, size:.07 }); }
+  }, clear() { orb.removeFromParent(); halo.removeFromParent(); orb.material.dispose(); halo.material.dispose();
+    burst(to,hue,.8,.3); } });
+}
 function flash(point, hue, size, seconds) {
   const object = glowSprite(glow,hue,size,.83);
   object.position.copy(point);
@@ -1239,8 +1257,9 @@ function updateDuelHud() {
     if (board.crackUntil && realNow() > board.crackUntil) { board.crackUntil = 0; drawLife(board,board.full,board.left); }
   }
 }
-function woundHud(piece,dealt) {
+function woundHud(piece,dealt,glad = false) {
   const board = duelHud?.boards.find(item => item.piece === piece);
+  if (board && glad) { board.pulse = realNow(); return; }
   if (!board || !dealt) return;
   const lost = Math.min(board.left,dealt);
   board.left -= lost;
@@ -1802,7 +1821,8 @@ function attack(piece,motion,p) {
     piece.card.group.position.copy(point);
     piece.card.group.rotation.x = .03 + approach*.46 * (piece.side ? 1 : -1);
   }
-  trigger(motion,'swing',p>=.24,()=>{
+  trigger(motion,'gather',motion.close && Boolean(piece.rig) && p>=.03,()=>noise('charge',id));
+  trigger(motion,'swing',p>=(motion.warp && !ranged ? motion.warp.from-.03 : .24),()=>{
     if (piece.rig) noise('swing',id);
     if (id !== 'tuffel' && id !== 'skifer' && !motion.close) trace(worldPoint(piece),worldPoint(enemy),hue);
     if (ranged) gather(worldPoint(piece).add(v(0,.2,0)),style.hue,motion.beats ? motion.beats.windUp*.5*authored : (.5-.24)*motion.seconds);
@@ -1966,6 +1986,7 @@ function updatePiece(piece) {
       burst(heart,hue,1.5,.42);
       motes(heart,hue,34,1.25,{ spread:.55, rise:1.5, gravity:-.5 });
       motes(heart,0xffffff,12,.9,{ spread:.3, rise:2.1, gravity:-.8, size:.07 });
+      if (piece.stance) homeward(piece,heart,hue);
     }
     applyRig(piece,piece.home,action,action === 'fall' ? down : cheering ? glad : seen,1-fade,undefined,fade*.5+piece.stride*.11+(cheering ? Math.abs(Math.sin(glad*Math.PI*2))*.34*(1-glad*.45) : 0));
     if (cheering && !piece.cheered) {
@@ -1975,6 +1996,7 @@ function updatePiece(piece) {
       motes(worldPoint(piece),fightStyle(piece.id).echo,26,1.1,{ spread:.7, rise:1.8, gravity:2.2, size:.09 });
       streaks(worldPoint(piece),hue,few(10),1.4,.4,.6);
       noise('awake',piece.id);
+      if (piece.stance) { window.Animyth.soundscape?.cry?.(piece.id,{ volume:.7 }); woundHud(piece,0,true); }
     }
   } else {
     contact.position.copy(piece.home).add(v(0,.013,0));
@@ -2419,8 +2441,12 @@ function viewCamera() {
     : null;
   // When one of them is left standing, the camera goes to it for its moment.
   const victor = null;
+  const gladOne = duelists.find(piece => piece.cheer && !piece.hit?.fallen && !piece.doomed && time >= piece.cheer-.2) ?? null;
+  const gladness = gladOne ? smooth((time-gladOne.cheer+.2)/.5) : 0;
   // The duel is watched from one place: behind and beside your own legend, looking down the bridge at its opponent.
   const duelTarget = duelists.length === 2 && duel.middle ? duel.middle.clone() : null;
+  if (duelTarget && gladOne) duelTarget.lerp(gladOne.current,.45*gladness).setY(duel.middle.y);
+  const walkedIn = duelTarget ? smooth((time-duel.start)/(stepIn*1.15)) : 1;
   const focusX = entranceTarget?.x ?? duelTarget?.x ?? (observed || focusNow ? laneCenters[lane]*(narrow ? .99 : .94) : 0);
   focus += (focusX-focus)*response;
   const upright = narrow && aspect < .85;
@@ -2429,7 +2455,7 @@ function viewCamera() {
   const duelYaw = tune('dyaw',upright ? .36 : .70+.28*wideScreen);
   // Big bodies need a wider frame and a camera that stands further back.
   const bulk = duelTarget ? Math.max(1,...duelists.map(piece => piece.rig?.bulk ?? 1)) : 1;
-  const duelRise = tune('drise',upright ? 6.6 : 5.0-1.3*wideScreen)*(.75+.25*bulk), duelReach = tune('dreach',upright ? 8.4 : 9.0)*(.75+.25*bulk);
+  const duelRise = tune('drise',upright ? 6.6 : 5.0-.75*wideScreen)*(.75+.25*bulk), duelReach = tune('dreach',upright ? 8.4 : 9.0)*(.75+.25*bulk);
   const sweep = close && !observed ? smooth(age/(duel?.length ?? 2.62)) : 0;
   const shotYaw = observed ? orbitYaw : arrival ? arrival.entrance.angle-.25+.30*smooth((time-arrival.start)/1.9)
     : duelTarget ? duelYaw*duelSide(duel,duelYaw,duelReach,duelRise)
@@ -2459,7 +2485,7 @@ function viewCamera() {
   const combatWidth = Math.max(narrow ? 5.85-2.25*push : 6.75-2.3*push, projectedSpan+(narrow ? 2.3 : 3.0),
     (1-push)*(laneSpan*2+(narrow ? 1.5 : 1.9)));
   // Wide enough for both of them on a wide screen, tall enough for both on an upright one.
-  const duelWidth = duelTarget ? Math.max(tune('dw',upright ? 3.1 : 4.0),tune('dh',upright ? 2.6 : 3.9-.75*wideScreen)*aspect)*(.62+.38*bulk) : 0;
+  const duelWidth = duelTarget ? Math.max(tune('dw',upright ? 3.1 : 4.0),tune('dh',upright ? 2.6 : 3.9-.6*wideScreen)*aspect)*(.62+.38*bulk)*(1+.42*(1-walkedIn))*(1-.16*gladness) : 0;
   const cut = arrival ? (narrow ? 4.65 : 5.5) : duelTarget ? duelWidth : close ? combatWidth : (narrow ? 6.70 : 8.00);
   const viewWidth = (overview - shot*(overview-cut))*(1-.055*punch*punch);
   const viewHeight = viewWidth/aspect;
