@@ -7,6 +7,12 @@
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, mkdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join as joinPath, dirname as dirOf } from 'node:path';
+import { fileURLToPath as pathOf } from 'node:url';
+// Where the game's own files are: beside this tool at home, the site's folder on the server.
+const SITE = '/home/forge/animyth.wecode.dev/current/koncept/prototype';
+const ART = process.env.ART_DIR ?? (existsSync(SITE) ? SITE : joinPath(dirOf(pathOf(import.meta.url)), '..'));
 import { options, valid, keyOf, prompt } from './awakener-prompt.mjs';
 import sharp from 'sharp';
 import { layers } from './living-layers.mjs';
@@ -44,6 +50,16 @@ createServer(async (request, response) => {
   const origin = request.headers.origin;
   const headers = { 'access-control-allow-origin': allowed(origin) ? origin : 'http://localhost:8765', 'access-control-allow-headers': 'content-type, authorization', vary: 'origin' };
   if (request.method === 'OPTIONS') { response.writeHead(204, headers).end(); return; }
+  // The outfit and artifact pictures, for the game on a portal: the same files the site serves, open to any origin.
+  if (request.method === 'GET' && request.url.startsWith('/art/')) {
+    const name = /^\/art\/(assets\/awakener\/(?:forge\/[a-z-]+|ready\/[a-z-]+-o-[a-z-]+)\.webp)(?:\?.*)?$/.exec(request.url)?.[1];
+    try {
+      if (!name) throw new Error('name');
+      const bytes = await readFile(joinPath(ART, name));
+      response.writeHead(200, { 'content-type': 'image/webp', 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin', 'cache-control': 'public, max-age=2592000', 'content-length': bytes.length }).end(bytes);
+    } catch { response.writeHead(404, { 'access-control-allow-origin': '*' }).end(); }
+    return;
+  }
   if (request.method === 'GET' && request.url === '/health') { response.writeHead(200, { ...headers, 'content-type': 'application/json' }).end('{"ok":true}'); return; }
   // Rival matches live in their own small service (tools/rival-server.mjs); this door passes them through.
   if (request.method === 'POST' && request.url.startsWith('/rival/')) {

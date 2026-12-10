@@ -34,10 +34,10 @@
 
   // The layers that make the card alive (depth-card.js): ready-made heroes ship theirs, painted ones get theirs from the painter.
   const layersOf = awakener => awakener.depth && awakener.blink ? { depth: awakener.depth, blink: awakener.blink }
-    : awakener.portrait?.startsWith('assets/awakener/ready/') ? { depth: awakener.portrait.replace('.webp', '-depth.webp'), blink: awakener.portrait.replace('.webp', '-blink.webp') } : null;
+    : awakener.portrait?.includes('assets/awakener/ready/') ? { depth: awakener.portrait.replace('.webp', '-depth.webp'), blink: awakener.portrait.replace('.webp', '-blink.webp') } : null;
   // The Awakened form: the same hero, transformed. Ready-made heroes ship theirs; painted ones get theirs from the painter.
   const awakeOf = awakener => awakener?.awake ? { portrait: awakener.awake, depth: awakener.awakeDepth, blink: awakener.awakeBlink }
-    : awakener?.portrait?.startsWith('assets/awakener/ready/') ? { portrait: awakener.portrait.replace('.webp', '-awake.webp'), depth: awakener.portrait.replace('.webp', '-awake-depth.webp'), blink: awakener.portrait.replace('.webp', '-awake-blink.webp') } : null;
+    : awakener?.portrait?.includes('assets/awakener/ready/') ? { portrait: awakener.portrait.replace('.webp', '-awake.webp'), depth: awakener.portrait.replace('.webp', '-awake-depth.webp'), blink: awakener.portrait.replace('.webp', '-awake-blink.webp') } : null;
   const transforming = new Set();
   function awakenPortrait(target, after) {
     if (!target?.painted || target.awake || transforming.has(target.portrait)) return;
@@ -76,12 +76,15 @@
   const leagueAt = id => A.leagues.find(league => league.id === id);
   const league = () => [...A.leagues].reverse().find(step => wins() >= step.wins) ?? A.leagues[0];
   const ownsOutfit = (awakener, id) => id === awakener.realm || found().includes(id) || Boolean(A.outfits[id]?.realm && A.campaign?.healed?.(id)) || Boolean(A.outfits[id]?.league && wins() >= leagueAt(A.outfits[id].league).wins) || (A.outfits[id]?.rival != null && (A.rival?.league?.() ?? -1) >= A.outfits[id].rival);
-  const outfitArt = (awakener, id) => id === awakener.realm || !awakener.portrait?.startsWith('assets/awakener/ready/') ? null : awakener.portrait.replace('.webp', `-o-${id}.webp`);
+  // On a game portal the outfit and artifact pictures are not in the package: the very same files come from our own server.
+  const far = path => A.portal?.active ? (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8766/art/' : 'https://animyth.wecode.dev/painter/art/') + path : path;
+  A.farArt = far;
+  const outfitArt = (awakener, id) => id === awakener.realm || !awakener.portrait?.includes('assets/awakener/ready/') ? null : far(awakener.portrait.replace('.webp', `-o-${id}.webp`));
   // The hero as they are dressed now. A ready-made hero has every outfit painted; a painted hero keeps the one they wear.
   function worn(awakener) {
     const id = awakener?.outfit;
     if (!id || id === awakener.realm || !A.outfits?.[id] || !ownsOutfit(awakener, id)) return awakener;
-    if (awakener.portrait?.startsWith('assets/awakener/ready/')) return { ...awakener, portrait: outfitArt(awakener, id), plain: awakener.portrait };
+    if (awakener.portrait?.includes('assets/awakener/ready/')) return { ...awakener, portrait: outfitArt(awakener, id), plain: awakener.portrait };
     return awakener.worn?.id === id ? { ...awakener, portrait: awakener.worn.portrait, depth: awakener.worn.depth, blink: awakener.worn.blink, plain: awakener.portrait } : awakener;
   }
   const dressing = new Set();
@@ -106,7 +109,7 @@
     const wearing = awakener.outfit && ownsOutfit(awakener, awakener.outfit) ? awakener.outfit : awakener.realm;
     const order = [awakener.realm, ...Object.keys(A.outfits).filter(id => id !== awakener.realm)];
     const how = id => A.outfits[id].chapter ? (A.outfits[id].chapter > (A.rival?.chapter?.() ?? 1) ? `Chapter ${A.outfits[id].chapter} of the rival matches brings it` : `Win it in rival matches: three matches a week earn one piece, and three pieces make the outfit`) : A.outfits[id].league ? `Reach the ${leagueAt(A.outfits[id].league).name} (${leagueAt(A.outfits[id].league).wins} wins) or the ${A.rival?.leagues?.[A.outfits[id].rival] ?? 'higher'} league in rival matches, or find it very rarely in a pack` : `Heal ${A.factions[id].name}, or find it in a pack`;
-    const told = A.outfits[wearing], ready = awakener.portrait?.startsWith('assets/awakener/ready/');
+    const told = A.outfits[wearing], ready = awakener.portrait?.includes('assets/awakener/ready/');
     return `<div class="awk-outfits">${order.map(id => {
       const item = A.outfits[id], own = ownsOutfit(awakener, id), art = ready ? (id === awakener.realm ? awakener.portrait : outfitArt(awakener, id)) : id === awakener.realm ? awakener.portrait : awakener.worn?.id === id ? awakener.worn.portrait : null;
       return `<button type="button" class="awk-outfit" data-outfit="${id}" data-rarity="${item.rarity}" aria-pressed="${id === wearing}" aria-label="${item.name}, ${tierName[item.rarity]}. ${own ? 'Yours' : how(id)}"${own ? '' : ' data-locked'}${id === fresh ? ' data-fresh' : ''}>
@@ -322,7 +325,7 @@
 
   // ---- The Forge: your own artifact -----------------------------------------------------------------------
   const forgeOpen = () => (A.campaign?.healedCount?.() ?? 0) >= 1;
-  const artifactArt = made => `assets/awakener/forge/${made.material}-${made.shape}-${made.realm}.webp`;
+  const artifactArt = made => far(`assets/awakener/forge/${made.material}-${made.shape}-${made.realm}.webp`);
   const artifactName = made => `${A.forge.names[0][made.name?.[0]] ?? A.forge.names[0][0]}${A.forge.names[1][made.name?.[1]] ?? A.forge.names[1][0]}`;
   const validArtifact = made => Boolean(made && A.forge.materials[made.material] && A.forge.shapes[made.shape] && A.forge.realms.includes(made.realm));
   function artifactRow(awakener, fresh = false) {

@@ -47,6 +47,8 @@ void main() {
   function picture(url) {
     return new Promise(done => {
       const image = new Image();
+      // Pictures that come from our own server on a game portal are read into the 3D layer, which needs this.
+      if (/^https?:/.test(url)) image.crossOrigin = 'anonymous';
       image.onload = () => done(image);
       image.onerror = () => done(null);
       image.src = url;

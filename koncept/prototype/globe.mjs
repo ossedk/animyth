@@ -417,6 +417,11 @@ function build(root) {
   // The journey panel: where the player stands and the next thing within reach.
   const ranks = [[0, 'New Awakener'], [1, 'Spark-Bearer'], [3, 'Kindler'], [6, 'Lantern-Keeper'], [10, 'Realm-Walker'], [16, 'Warden of Kalyra'], [25, 'Legend-Waker']];
   const journey = root.querySelector('.world-journey');
+  // Two small pictures the icon sheet does not have: a quest scroll and a save mark.
+  const glyph = {
+    quests: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="m8.5 9 1.4 1.4L12.4 8M14.5 9.2h2M8.5 14.2l1.4 1.4 2.5-2.4M14.5 14.4h2"/></svg>',
+    save: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96 5.8 5.8 0 0 1 11.2 1.1A4 4 0 0 1 17 18.5z"/><path d="M12 15.5v-5m-2.2 2.1L12 10.4l2.2 2.2"/></svg>',
+  };
   const bar = (part, whole) => `<span class="world-bar"><i style="width:${Math.round(Math.min(1, part / whole) * 100)}%"></i></span>`;
   function refresh(first) {
     const book = window.Animyth.collection; let progress = {};
@@ -447,15 +452,19 @@ function build(root) {
         <div><small>${pal ? `With ${cards[pal].name}` : 'Awakener'}</small><strong>${at[1]}</strong>
         ${next ? `${bar(wins - at[0], next[0] - at[0])}<span>${next[0] - wins} ${next[0] - wins === 1 ? 'win' : 'wins'} to ${next[1]}</span>` : '<span>Highest rank reached</span>'}</div>
       </div>
-      <dl>
-        <div><dt>Legends awake</dt><dd><b>${found}</b> of ${total}${bar(found, total)}</dd></div>
-        <div><dt>Next pack</dt><dd>${packs ? `<b>${packs}</b> ${packs === 1 ? 'pack' : 'packs'} waiting in Legends`
-          : `<span class="world-marks">${Array.from({ length: per }, (_, i) => `<i${i < marks ? ' class="on"' : ''}></i>`).join('')}</span>${fresh ? 'First battle earns one' : 'A win earns one'}`}</dd></div>
-        ${campaign ? `<div><dt>Realms healed</dt><dd><b>${campaign.healedCount()}</b> of ${realms.length}<span class="world-trail realms">${campaign.order.map(id => `<i class="${campaign.healed(id) ? 'on' : now?.realm === id ? 'now' : ''}" style="--faction:${factions[id].color}" title="${factions[id].name}"></i>`).join('')}</span></dd></div>` : ''}
-        ${now && !now.ending ? `<div><dt>${factions[now.realm].name} path</dt><dd><b>${now.index}</b> of ${now.total} · Next: ${now.name}<span class="world-trail">${Array.from({ length: now.total }, (_, i) => `<i${i < now.index ? ' class="on"' : i === now.index ? ' class="now"' : ''}></i>`).join('')}</span></dd></div>` : ''}
-        ${rival ? `<div><dt>Next rival</dt><dd>${rival}</dd></div>` : ''}
-      </dl>
-      <div class="world-links"><button type="button" class="world-today" data-today>Today's quests</button><button type="button" class="world-story">Watch the story again</button>${window.Animyth.rival?.ready?.() ? '<button type="button" class="world-today world-rival" data-rival>Rival matches</button>' : ''}${window.Animyth.portal?.active ? '' : `<button type="button" class="world-today world-save" data-save>${window.Animyth.save?.on?.() ? 'Game saved ✓' : 'Save my game'}</button>`}</div>`;
+      <ul class="world-tiles" aria-label="Your journey">
+        <li class="world-tile">${icon('stack')}<p><b>${found}</b><small>/${total}</small></p><span>Legends awake</span>${bar(found, total)}</li>
+        ${campaign ? `<li class="world-tile">${icon('globe')}<p><b>${campaign.healedCount()}</b><small>/${realms.length}</small></p><span>Realms healed</span><span class="world-trail realms">${campaign.order.map(id => `<i class="${campaign.healed(id) ? 'on' : now?.realm === id ? 'now' : ''}" style="--faction:${factions[id].color}" title="${factions[id].name}"></i>`).join('')}</span></li>` : ''}
+        <li class="world-tile${packs ? ' is-ready' : ''}">${icon('pack')}${packs ? `<p><b>${packs}</b></p><span>${packs === 1 ? 'Pack waiting' : 'Packs waiting'}</span><em>Open in Legends</em>`
+          : `<p class="world-marks" role="img" aria-label="${marks} of ${per} marks">${Array.from({ length: per }, (_, i) => `<i${i < marks ? ' class="on"' : ''}></i>`).join('')}</p><span>Next pack</span><em>${fresh ? 'First battle earns one' : 'A win earns one'}</em>`}</li>
+      </ul>
+      ${now && !now.ending ? `<div class="world-next"><small>${factions[now.realm].name} path · ${now.index} of ${now.total}</small><strong>${now.name}</strong><span class="world-trail">${Array.from({ length: now.total }, (_, i) => `<i${i < now.index ? ' class="on"' : i === now.index ? ' class="now"' : ''}></i>`).join('')}</span></div>` : rival ? `<div class="world-next"><small>Next rival</small><strong>${rival}</strong></div>` : ''}
+      <nav class="world-dock" aria-label="More to do">
+        <button type="button" class="world-act" data-today>${glyph.quests}<span>Quests</span></button>
+        ${window.Animyth.rival?.ready?.() ? `<button type="button" class="world-act is-rival" data-rival>${icon('sword')}<span>Rivals</span></button>` : ''}
+        <button type="button" class="world-act world-story">${icon('play')}<span>Story</span></button>
+        ${window.Animyth.portal?.active ? '' : `<button type="button" class="world-act${window.Animyth.save?.on?.() ? ' is-on' : ''}" data-save>${glyph.save}<span>${window.Animyth.save?.on?.() ? 'Saved' : 'Save'}</span></button>`}
+      </nav>`;
     root.toggleAttribute('data-first', fresh);
     if (first) root.querySelector('.world-play')?.focus({ preventScroll: true });
   }

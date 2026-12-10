@@ -182,11 +182,11 @@
       duck(.5);
       const ready = hero.portrait.startsWith('assets/awakener/ready/'), base = hero.portrait.replace('.webp', '');
       const wild = hero.realm === 'veil' ? 'dragonscale' : 'starborn';
-      const relic = `assets/awakener/forge/${{ ember: 'gold-dragon', tide: 'pearl-compass', grove: 'oak-owl', veil: 'starglass-lantern', bastion: 'silver-key', lumen: 'crystal-star' }[hero.realm] ?? 'gold-owl'}-${hero.realm}.webp`;
+      const relic = `assets/awakener/forge/${{ ember: 'gold-dragon', tide: 'pearl-compass', grove: 'oak-owl', veil: 'starglass-lantern', bastion: 'silver-key', lumen: 'crystal-star' }[hero.realm] ?? 'gold-owl'}-${hero.realm}.webp`, far = window.Animyth.farArt ?? (path => path);
       const steps = [
         ['awake', ready ? `${base}-awake.webp` : hero.portrait, 'Awaken', 'Win battles and learn the Call. When you use it, your hero rises in a new, shining form.'],
-        ['outfit', ready ? `${base}-o-${wild}.webp` : hero.portrait, 'Wear wilder outfits', 'Heal realms, climb the leagues and open packs. The rarer the outfit, the wilder it looks.'],
-        ['forge', relic, 'Forge your own artifact', 'Wake your first Warden and the Forge opens. You choose every part, and no one else has yours.'],
+        ['outfit', ready ? far(`${base}-o-${wild}.webp`) : hero.portrait, 'Wear wilder outfits', 'Heal realms, climb the leagues and open packs. The rarer the outfit, the wilder it looks.'],
+        ['forge', far(relic), 'Forge your own artifact', 'Wake your first Warden and the Forge opens. You choose every part, and no one else has yours.'],
       ];
       const view = document.createElement('div');
       view.className = 'intro-promise';
