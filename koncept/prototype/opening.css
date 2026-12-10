@@ -282,3 +282,30 @@ body.intro-open .topbar { visibility: hidden; }
   .awk-sheet .awk-holder { max-width: 150px; margin-bottom: 6px; } .awk-side .awk-welcome { font-size: 13px; margin: 0; }
   .awk-gift-row button { min-height: 38px; font-size: 13px; padding: .3em .65em; }
 }
+
+/* Relics: every gift is a painted object. */
+.awk-relics { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: clamp(4px,1vw,10px); margin-top: 4px; }
+.awk-relic { all: unset; box-sizing: border-box; display: grid; justify-items: center; align-content: start; gap: 9px; padding: 4px 2px 6px; border-radius: 12px; cursor: pointer; text-align: center; min-width: 0; -webkit-tap-highlight-color: transparent; }
+.awk-relic img { width: min(100%,84px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 2px solid #5b472b; background: #14161b; box-shadow: inset 0 0 0 1px #0008, 0 4px 10px #0009; filter: saturate(.82) brightness(.82); transition: transform .18s cubic-bezier(.2,1.4,.4,1), filter .18s, border-color .18s, box-shadow .18s; }
+.awk-relic span { font: 700 11.5px/1.1 var(--title); letter-spacing: .02em; color: #cbb891; }
+.awk-relic:hover img { transform: translateY(-2px) scale(1.05); filter: none; border-color: #b08a4c; }
+.awk-relic:focus-visible { outline: 2px solid #fff3bb; outline-offset: 2px; }
+.awk-relic[aria-pressed="true"] img { filter: none; transform: scale(1.04); border-color: #ffe2a0; box-shadow: 0 0 0 2px #2a1c0a, 0 0 0 4px #f6d08a, 0 0 22px #f6d08aa6, 0 6px 14px #000a; }
+.awk-relic[aria-pressed="true"] span { color: #fff3cf; }
+.awk-relic[data-fresh] img { animation: awk-relic-take .55s cubic-bezier(.2,1.5,.4,1); }
+@keyframes awk-relic-take { 0% { transform: scale(.8) rotate(-8deg); filter: brightness(1.9); } 55% { transform: scale(1.24) rotate(3deg); filter: brightness(1.35); } 100% { transform: scale(1.04); filter: none; } }
+.awk-relic-told { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; margin-top: 8px; padding: 8px 12px 8px 8px; border-radius: 12px; border: 1px solid #7a5f33; background: radial-gradient(ellipse at 0 50%,#4a3216cc,#15110bcc 70%); }
+.awk-relic-told img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 2px solid #f6d08a; box-shadow: 0 0 16px #f6d08a66; }
+.awk-relic-told p { margin: 0; font: 500 14px/1.3 var(--display); color: #fff1cf; }
+.awk-relic-told strong { display: block; margin-bottom: 2px; font: 700 15px/1.1 var(--title); letter-spacing: .06em; color: #ffe2a0; }
+.awk-relic-told[data-fresh] { animation: awk-told-in .35s ease-out; }
+@keyframes awk-told-in { from { opacity: 0; transform: translateY(6px); } }
+.awk-gifts:disabled .awk-relic { cursor: default; }
+.awk-gifts:disabled .awk-relic img { filter: brightness(.16) saturate(0); border-color: #3a3226; transform: none; }
+.awk-gifts:disabled .awk-relic span { color: transparent; text-shadow: 0 0 6px #8d7c5d; }
+.awk-gifts:disabled { opacity: 1; }
+.awk-gift-text .icon { width: 1em; height: 1em; vertical-align: -.12em; margin-right: .3em; color: #d9b06a; }
+.awk-carried { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
+.awk-carried img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2px solid #f6d08a; box-shadow: 0 0 12px #f6d08a55, 0 3px 8px #000a; }
+@media (max-width: 700px) { .awk-relic span { font-size: 8.6px; letter-spacing: 0; } .awk-relic-told img { width: 52px; height: 52px; } .awk-relic-told p { font-size: 13px; } .awk-carried img { width: 38px; height: 38px; } }
+@media (prefers-reduced-motion: reduce) { .awk-relic img, .awk-relic[data-fresh] img, .awk-relic-told[data-fresh] { animation: none; transition: none; } }

@@ -212,15 +212,20 @@
   const openSlots = () => (A.giftSlots ?? []).filter(([, need]) => wins() >= need);
   // The gifts in play: the chosen one in every open slot, or that slot's first gift until the player chooses.
   const chosen = (awakener = store.get()) => awakener ? openSlots().map(([slot]) => A.gifts[slot][awakener.gifts?.[slot]] ? awakener.gifts[slot] : Object.keys(A.gifts[slot])[0]) : [];
-  function giftRows(awakener) {
+  const giftArt = id => `assets/awakener/gifts/${id}.webp`;
+  // Each gift is a relic: a painted object you can see, pick up and carry into battle.
+  function giftRows(awakener, fresh = null) {
     const picked = chosen(awakener);
     return (A.giftSlots ?? []).map(([slot, need, label, when]) => {
-      const open = wins() >= need;
+      const open = wins() >= need, held = picked.find(id => A.gifts[slot][id]), gift = A.gifts[slot][held];
       return `<fieldset class="awk-gifts" data-slot="${slot}"${open ? '' : ' disabled'}><legend>${label}<small>${open ? when : `Opens at ${need} wins · you have ${wins()}`}</small></legend>
-        <div class="awk-gift-row">${Object.entries(A.gifts[slot]).map(([id, gift]) => `<button type="button" data-gift="${id}" aria-pressed="${open && picked.includes(id)}" title="${gift.text}">${icon(gift.icon)}<span>${gift.name}</span></button>`).join('')}</div>
-        <p class="awk-gift-text">${open ? A.gifts[slot][picked.find(id => A.gifts[slot][id])]?.text ?? '' : 'Win battles to open this gift.'}</p></fieldset>`;
+        <div class="awk-relics">${Object.entries(A.gifts[slot]).map(([id, item]) => `<button type="button" class="awk-relic" data-gift="${id}" aria-pressed="${open && id === held}" aria-label="${item.name}. ${item.text}"${id === fresh ? ' data-fresh' : ''}><img alt="" loading="lazy" src="${giftArt(id)}"><span>${item.name}</span></button>`).join('')}</div>
+        ${open && gift ? `<div class="awk-relic-told"${held === fresh ? ' data-fresh' : ''}><img alt="" src="${giftArt(held)}"><p><strong>${gift.name}</strong>${gift.text}</p></div>`
+          : `<p class="awk-gift-text">Win ${Math.max(1, need - wins())} more ${need - wins() === 1 ? 'battle' : 'battles'} to open these gifts.</p>`}</fieldset>`;
     }).join('');
   }
+  // The relics in hand, small, under the Awakener's card.
+  const carried = awakener => `<div class="awk-carried" aria-label="The relics you carry">${chosen(awakener).map(id => `<img alt="${Object.values(A.gifts).find(set => set[id])[id].name}" src="${giftArt(id)}">`).join('')}</div>`;
 
   // ---- Where the Awakener shows up ---------------------------------------------------------------------------
   function showCard() {
@@ -229,8 +234,8 @@
     const dialog = document.createElement('dialog');
     dialog.className = 'awk-dialog';
     dialog.innerHTML = `<div class="awk-sheet"><div class="awk-side"><div class="awk-holder">${card(awakener, { tilt: true })}</div>
-      <p class="awk-welcome">Awakener of ${A.factions[awakener.realm].name}, with ${A.cards[awakener.companion]?.name ?? 'a friend'} at your side.</p></div>
-      <div class="awk-build"><h3>Your gifts</h3><p class="awk-fine">Choose one in each row. They make your Awakener play like no one else's. A change counts from your next battle.</p><div class="awk-gift-list">${giftRows(awakener)}</div></div></div>
+      <p class="awk-welcome">Awakener of ${A.factions[awakener.realm].name}, with ${A.cards[awakener.companion]?.name ?? 'a friend'} at your side.</p>${carried(awakener)}</div>
+      <div class="awk-build"><h3>Your gifts</h3><p class="awk-fine">Carry one gift from each row into battle. Every gift is as strong as the others; they change how you play. A change counts from your next battle.</p><div class="awk-gift-list">${giftRows(awakener)}</div></div></div>
       <div class="awk-actions"><button type="button" class="quiet" data-change>Change my look</button><button type="button" class="awk-next" data-close>Close</button></div>`;
     document.body.append(dialog);
     dialog.showModal();
@@ -242,7 +247,8 @@
         const saved = store.get();
         saved.gifts = { ...saved.gifts, [gift.closest('fieldset').dataset.slot]: gift.dataset.gift };
         store.set(saved);
-        dialog.querySelector('.awk-gift-list').innerHTML = giftRows(saved);
+        dialog.querySelector('.awk-gift-list').innerHTML = giftRows(saved, gift.dataset.gift);
+        dialog.querySelector('.awk-carried')?.replaceWith(Object.assign(document.createElement('div'), { innerHTML: carried(saved) }).firstElementChild);
         A.soundscape?.cue?.('ui-select');
       }
     });

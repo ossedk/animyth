@@ -1,19 +1,22 @@
-const root = process.argv[2];
+// How much does each Awakener gift shift a match? Usage: node tools/gift-sim.cjs [matches per gift]
+// The same deck on both sides, both played by the strong computer player; only one side has the gift.
+// The number is the change in win margin in percentage points. All gifts should land within a few points of each other.
+const path = require('node:path'), root = path.join(__dirname, '..');
 require(root + '/cards.js'); require(root + '/battle.js');
-const { battle, gifts, starterDeck, keepers } = Animyth;
+const { battle, gifts, starterDeck, keepers, cards } = Animyth;
 function rng(seed) { let v = seed; return () => ((v = (v * 1664525 + 1013904223) % 4294967296) / 4294967296); }
-function play(i, g0, g1) {
-  let s = battle.createMatch(i, { random: rng(1000 + i), deck: starterDeck, foe: starterDeck, keeper: 3 % keepers.length, gifts: [g0, g1], realms: ['ember', 'ember'] });
+const decks = [starterDeck, keepers[2].deck, keepers[4 % keepers.length].deck];
+function play(i, build) {
+  const deck = decks[i % decks.length];
+  let s = battle.createMatch(i, { random: rng(1000 + i), deck, foe: deck, keeper: 3 % keepers.length, gifts: [build, []], realms: [cards[deck[0]].faction, null] });
   for (let guard = 0; s.outcome === null && guard < 12; guard++) s = battle.resolveRound(s, [battle.choosePlan(s, 0), battle.choosePlan(s, 1)], false).state;
   return s.outcome;
 }
-const N = 600, rows = [];
-const base = (() => { let w = 0, l = 0; for (let i = 0; i < N; i++) { const o = play(i, [], []); if (o > 0) w++; else if (o < 0) l++; } return { w, l }; })();
-console.log('no gifts: win', (base.w / N * 100).toFixed(1), 'loss', (base.l / N * 100).toFixed(1));
-for (const [slot, set] of Object.entries(gifts)) for (const id of Object.keys(set)) {
-  let w = 0, l = 0;
-  for (let i = 0; i < N; i++) { const o = play(i, [id], []); if (o > 0) w++; else if (o < 0) l++; }
-  rows.push([slot, id, ((w - l) / N * 100) - ((base.w - base.l) / N * 100)]);
-}
-rows.sort((a, b) => b[2] - a[2]);
-for (const [slot, id, edge] of rows) console.log(slot.padEnd(6), id.padEnd(11), (edge >= 0 ? '+' : '') + edge.toFixed(1));
+const N = Number(process.argv[2] ?? 600), only = process.argv.slice(3);
+const margin = build => { let m = 0; for (let i = 0; i < N; i++) m += play(i, build); return m / N * 100; };
+const base = margin([]), rows = [];
+for (const [slot, set] of Object.entries(gifts)) for (const id of Object.keys(set)) if (!only.length || only.includes(id)) rows.push([slot, id, margin([id]) - base]);
+if (require.main === module) for (const [slot, id, edge] of rows) console.log(slot.padEnd(6), id.padEnd(11), (edge >= 0 ? '+' : '') + edge.toFixed(1));
+const edges = rows.map(row => row[2]);
+if (require.main === module) console.log('spread', (Math.max(...edges) - Math.min(...edges)).toFixed(1));
+module.exports = { rows };

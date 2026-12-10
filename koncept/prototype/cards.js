@@ -255,26 +255,27 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
 
   // An Awakener's gifts: one for the start of a match (dawn), one that holds all match long (heart) and one for the
   // last round (dusk). Every gift is worth about the same; a build is a way to play, not a way to be stronger.
+  // tools/gift-sim.cjs measures each one over simulated matches; keep them within a few points of each other.
   const gifts = {
     dawn: {
-      kindle: { name: 'Kindled', icon: 'bolt', text: 'You start with 1 more Energy in round 1.' },
+      kindle: { name: 'Kindled', icon: 'bolt', text: 'You have 1 more Energy in rounds 1 and 2.' },
       scout: { name: 'Scout', icon: 'stack', text: 'You start with 1 more card in your hand.' },
-      caller: { name: 'Caller', icon: 'awaken', text: 'You start with 1 more Awakening.' },
+      caller: { name: 'Caller', icon: 'awaken', text: 'You start with 1 more Awakening, and the first legend you awaken has 1 more Power.' },
       warded: { name: 'Warded', icon: 'heart', text: 'The first legend you play in a match has 2 more Health.' },
-      bold: { name: 'Bold', icon: 'sword', text: 'The first legend you play in a match has 1 more Power.' },
+      bold: { name: 'Bold', icon: 'sword', text: 'The first legend you play in a match has 1 more Power and 1 more Health.' },
     },
     heart: {
-      kin: { name: 'Kin of the Realm', icon: 'spark', text: 'Legends of your own realm have 1 more Health when you play them.' },
-      vanguard: { name: 'Vanguard', icon: 'sword', text: 'Your front legend in the middle lane has 1 more Power.' },
-      mender: { name: 'Mender', icon: 'heart', text: 'When a round starts, your most hurt legend heals 1 Health.' },
+      kin: { name: 'Kin of the Realm', icon: 'spark', text: 'Legends of your own realm have 1 more Health when you play them, and the first one has 1 more Power.' },
+      vanguard: { name: 'Vanguard', icon: 'sword', text: 'From round 3, your front legend in the middle lane has 1 more Power.' },
+      mender: { name: 'Mender', icon: 'heart', text: 'When a round starts, your most hurt legend heals 2 Health.' },
       wakeful: { name: 'Wakeful', icon: 'awaken', text: 'A legend you awaken gains 1 more Health.' },
-      steadfast: { name: 'Steadfast', icon: 'shield', text: 'A legend alone in its lane has 1 more Health when you play it.' },
+      steadfast: { name: 'Steadfast', icon: 'shield', text: 'A legend that costs 3 or more has 1 more Health when you play it alone in a lane.' },
     },
     dusk: {
-      tiebreaker: { name: 'Tiebreaker', icon: 'crown', text: 'In the last round, you win tied lanes.' },
-      rally: { name: 'Last Rally', icon: 'bolt', text: 'In the last round you have 1 more Energy.' },
-      encore: { name: 'Encore', icon: 'awaken', text: 'In the last round you get 1 more Awakening.' },
-      crowned: { name: 'Crowned', icon: 'crown', text: 'In the last round, the middle lane is worth 1 more to you.' },
+      tiebreaker: { name: 'Final Push', icon: 'crown', text: 'In the last round, every lane where you have a legend counts 2 more Power for you.' },
+      rally: { name: 'Last Rally', icon: 'bolt', text: 'In the last round you have 1 more Energy and draw 2 more cards.' },
+      encore: { name: 'Encore', icon: 'awaken', text: 'In the last round, legends you play have 2 more Power and 1 more Health.' },
+      crowned: { name: 'Crowned', icon: 'crown', text: 'In the last round, every lane you win is worth 1 more, and the middle lane 2 more.' },
       stand: { name: 'Last Stand', icon: 'sword', text: 'In the last round, your front legend in each lane has 1 more Power.' },
     },
   };

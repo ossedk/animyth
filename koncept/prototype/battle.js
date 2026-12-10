@@ -152,7 +152,7 @@
             : trait === 'lonewolf' && units.length === 1 ? 2 : 0;
           const facing = enemy.board[lane][0];
           unit.edge = row === 0 && facing && advantage(unit.id, facing.id) ? 1 : 0;
-          unit.gift = Number(gifted(side, 'vanguard') && lane === 1 && row === 0) + Number(gifted(side, 'stand') && row === 0 && lastRound(state)) + (unit.bold ?? 0)
+          unit.gift = Number(gifted(side, 'vanguard') && lane === 1 && row === 0 && state.round >= 3) + Number(gifted(side, 'stand') && row === 0 && lastRound(state)) + (unit.bold ?? 0)
             // The Moon Court: a legend standing behind another strikes from the shadow.
             + Number(state.place === 'veil' && row === 1);
           unit.aura = units.reduce((total, ally) => total + (ally !== unit && abilityOf(ally)?.id === 'inspire' ? abilityOf(ally).n : 0), 0);
@@ -169,7 +169,9 @@
 
   function lanePower(state, sideIndex, lane) {
     const enemies = state.sides[1 - sideIndex].board[lane];
-    return state.sides[sideIndex].board[lane].reduce((total, unit) => total + power(unit, enemies), 0);
+    const side = state.sides[sideIndex], units = side.board[lane];
+    // Final Push: in the last round a lane you hold counts 2 more.
+    return units.reduce((total, unit) => total + power(unit, enemies), 0) + (units.length && lastRound(state) && gifted(side, 'tiebreaker') ? 2 : 0);
   }
 
   function laneValue(state, lane, round = state.round) {
@@ -200,9 +202,14 @@
     side.hand.splice(side.hand.indexOf(id), 1);
     side.energy -= cards[id].cost;
     const unit = makeUnit(id);
-    const more = Number(gifted(side, 'kin') && cards[id].faction === side.realm) + Number(gifted(side, 'steadfast') && !side.board[lane].length)
-      + (gifted(side, 'warded') && !side.played ? 2 : 0);
-    if (gifted(side, 'bold') && !side.played) unit.bold = 1;
+    const own = cards[id].faction === side.realm, first = !side.played, final = lastRound(state);
+    // Health a gift adds on the way in.
+    const more = Number(gifted(side, 'kin') && own) + Number(gifted(side, 'steadfast') && !side.board[lane].length && cards[id].cost >= 3)
+      + (gifted(side, 'warded') && first ? 2 : 0) + Number(gifted(side, 'bold') && first) + Number(gifted(side, 'encore') && final);
+    // Power a gift adds for as long as the legend stands.
+    const edge = Number(gifted(side, 'bold') && first) + Number(gifted(side, 'kin') && own && !side.kin) + 2 * Number(gifted(side, 'encore') && final);
+    if (edge) unit.bold = edge;
+    if (own) side.kin = true;
     unit.life += more; unit.maxLife += more;
     side.played = true;
     side.board[lane].push(unit);
@@ -373,6 +380,9 @@
     unit.life += awakenBonus;
     unit.maxLife += awakenBonus;
     if (gifted(side, 'wakeful')) { unit.life += 1; unit.maxLife += 1; }
+    // Caller: the first legend you awaken in a match wakes stronger.
+    if (gifted(side, 'caller') && !side.woke) unit.buff += 1;
+    side.woke = true;
     events.push({ type: 'wake', side: sideIndex, id, lane });
 
     const { id: effect, n = 0 } = abilityOf(unit) ?? {};
@@ -444,14 +454,15 @@
       }
     }
     for (const [index, side] of state.sides.entries()) {
-      side.energy = energyByRound[state.round - 1] + (side.bonusEnergy ?? 0) + Number(index === 1 && state.rule === 'noon') + Number(gifted(side, 'rally') && lastRound(state));
-      if (gifted(side, 'encore') && lastRound(state)) side.wakes += 1;
+      side.energy = energyByRound[state.round - 1] + (side.bonusEnergy ?? 0) + Number(index === 1 && state.rule === 'noon') + Number(gifted(side, 'rally') && lastRound(state)) + Number(gifted(side, 'kindle') && state.round === 2);
       if (gifted(side, 'mender')) {
         const hurt = side.board.flat().filter(unit => unit.life < unit.maxLife).sort((a, b) => (b.maxLife - b.life) - (a.maxLife - a.life))[0];
-        if (hurt) heal(hurt, 1);
+        if (hurt) heal(hurt, 2);
       }
       side.bonusEnergy = 0;
       draw(side);
+      // Last Rally: two more cards for the last round.
+      if (gifted(side, 'rally') && lastRound(state)) { draw(side); draw(side); }
       for (const [lane, units] of side.board.entries()) {
         for (const unit of units) {
           if (abilityOf(unit)?.id === 'rod' && unit.rod < 2) {
@@ -547,11 +558,11 @@
     const scored = [0, 0];
     const results = lanes.map((_, lane) => {
       const totals = [lanePower(next, 0, lane), lanePower(next, 1, lane)];
-      const final = lastRound(next), breakers = next.sides.map(side => final && gifted(side, 'tiebreaker'));
-      // A tie goes to the side with the Tiebreaker gift; if both have it, it stays a tie.
-      const winner = Math.sign(totals[0] - totals[1]) || (totals[0] > 0 || totals[1] > 0 ? Number(breakers[0]) - Number(breakers[1]) : 0);
+      const final = lastRound(next);
+      const winner = Math.sign(totals[0] - totals[1]);
       const value = laneValue(next, lane);
-      const gain = winner === 0 ? 0 : value + Number(final && lane === 1 && gifted(next.sides[winner === 1 ? 0 : 1], 'crowned'));
+      // Crowned: in the last round every lane you win is worth 1 more, and the middle lane 2 more.
+      const gain = winner === 0 ? 0 : value + (final && gifted(next.sides[winner === 1 ? 0 : 1], 'crowned') ? (lane === 1 ? 2 : 1) : 0);
       if (winner !== 0) scored[winner === 1 ? 0 : 1] += gain;
       return { winner, totals, value: winner === 0 ? value : gain };
     });

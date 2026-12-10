@@ -295,16 +295,23 @@ test("an Awakener's gifts shape the match without lessons getting any", () => {
   assert.equal(opened.sides[1].hand.length, 4);
   assert.deepEqual(battle.createMatch(0, { random: seeded(), lesson: true, gifts: [['scout'], []] }).sides[0].gifts, []);
 
-  // Warded and Bold mark only the first legend; Kin and Steadfast add Health on the way in.
+  // Warded and Bold mark only the first legend; Kin adds Health to its own realm and Power to the first of them.
+  // Steadfast is for legends that cost 3 or more, so it stays out of this one.
   const match = battle.createMatch(0, { random: seeded(), gifts: [['warded', 'kin', 'steadfast', 'bold'], []], realms: ['ember', null] });
   const side = match.sides[0];
   const [first, second] = Object.keys(cards).filter(id => cards[id].faction === 'ember' && cards[id].cost === 1);
   side.hand = [first, second]; side.energy = 7;
   const played = battle.resolveRound(match, [{ plays: [{ id: first, lane: 0 }, { id: second, lane: 0 }] }, {}]).state.sides[0].board[0];
   assert.equal(played[0].maxLife, cards[first].life + 2 + 1 + 1);
-  assert.equal(played[0].bold, 1);
+  assert.equal(played[0].bold, 2);
   assert.equal(played[1].maxLife, cards[second].life + 1);
   assert.equal(played[1].bold, undefined);
+  const big = Object.keys(cards).find(id => cards[id].cost >= 3 && cards[id].faction !== 'ember' && !cards[id].ability);
+  const lone = battle.createMatch(0, { random: seeded(), gifts: [['steadfast'], []] });
+  lone.sides[0].hand = [big, first]; lone.sides[0].energy = 7;
+  const stood = battle.resolveRound(lone, [{ plays: [{ id: big, lane: 0 }, { id: first, lane: 2 }] }, {}]).state.sides[0].board;
+  assert.equal(stood[0][0].maxLife, cards[big].life + 1);
+  assert.equal(stood[2][0].maxLife, cards[first].life);
 });
 
 test('dusk gifts wait for the last round', () => {
@@ -314,15 +321,18 @@ test('dusk gifts wait for the last round', () => {
     match.sides[0].gifts = gifts;
     return match;
   };
+  // Final Push adds 2 to a lane you hold, and Crowned makes the middle lane worth 2 more: only in the last round.
   const early = battle.resolveRound(build(['tiebreaker', 'crowned']), [{}, {}]).state;
   assert.equal(early.history[0].lanes[1].winner, 0);
   const late = build(['tiebreaker', 'crowned']);
   late.round = late.rounds;
   const done = battle.resolveRound(late, [{}, {}]).state;
   assert.equal(done.history.at(-1).lanes[1].winner, 1);
-  assert.equal(done.history.at(-1).scored[0], battle.laneValue(late, 1) + 1);
+  assert.equal(done.history.at(-1).scored[0], battle.laneValue(late, 1) + 2);
 
   const stand = build(['stand', 'vanguard']);
+  assert.equal(battle.lanePower(battle.refresh(stand), 0, 1), cards[weak].power);
+  stand.round = 3;
   assert.equal(battle.lanePower(battle.refresh(stand), 0, 1), cards[weak].power + 1);
   stand.round = stand.rounds;
   assert.equal(battle.lanePower(battle.refresh(stand), 0, 1), cards[weak].power + 2);
@@ -353,4 +363,14 @@ test('every realm bends one rule in its own arena', () => {
   assert.deepEqual(reef.sides[0].board[0].map(unit => unit.id), [strong, weak]);
   assert.deepEqual(reef.sides[0].board[1].map(unit => unit.id), [weak, strong]);
   assert.equal(reef.washed, 0);
+});
+
+test('no gift is worth much more than another', () => {
+  // 90 simulated matches a gift is a coarse measure, so the bar is wide; tools/gift-sim.cjs with 1500 gives the fine one.
+  process.argv[2] = '90';
+  const { rows } = require('./tools/gift-sim.cjs');
+  const edges = rows.map(row => row[2]);
+  assert.equal(rows.length, 15);
+  assert.ok(Math.min(...edges) > 0, 'every gift does something: ' + JSON.stringify(rows));
+  assert.ok(Math.max(...edges) - Math.min(...edges) < 30, 'spread too wide: ' + JSON.stringify(rows));
 });
