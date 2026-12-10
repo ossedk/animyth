@@ -1,14 +1,12 @@
 // Rival matches (step 1 of the PvP plan): you meet another player's stored deck, played by the computer.
 // The server keeps the match and the league; this file is the door to it and the panel that shows where you stand.
 // Nothing personal leaves the device: a random account id, the two name words as numbers, a ready-made look, the deck.
-// The door stays shut until it is opened on purpose (index.html?rival=1): the plan asks for a lawyer's look first.
+// Open to every player who has an Awakener and three battles behind them.
 (() => {
-  const A = window.Animyth, KEY = 'animyth.rival.v1', GATE = 'animyth.rival.open';
+  const A = window.Animyth, KEY = 'animyth.rival.v1';
   const BASE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8766/rival' : '/painter/rival';
   const store = { get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }, set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} } };
-  if (new URLSearchParams(location.search).get('rival') === '1') store.set(GATE, 1);
-  const open = () => Boolean(store.get(GATE));
-  const ready = () => open() && Boolean(A.awakener?.get?.()) && (A.collection?.read().matches ?? 0) >= 3;
+  const ready = () => Boolean(A.awakener?.get?.()) && (A.collection?.read().matches ?? 0) >= 3;
   const roman = ['I', 'II', 'III'];
   const place = me => me.tier ? `${me.leagueName} ${roman[me.tier - 1]}` : `${me.leagueName} · ${me.into} points`;
   let streakHere = 0;
@@ -60,6 +58,7 @@
       else if (event.target.closest('[data-find]')) find();
       else if (event.target.closest('[data-battle]')) battle();
       else if (event.target.closest('[data-hide]')) hide(event.target.closest('[data-hide]'));
+      else if (event.target.closest('[data-forget]')) forget(event.target.closest('[data-forget]'));
     });
     return dialog;
   }
@@ -78,7 +77,8 @@
       ${note ? `<p class="rival-note">${note}</p>` : ''}
       <p class="rival-how">You meet another Awakener's deck, played by the computer. You never talk to anyone, and you can never fall out of a league you reached${league < 2 ? '. In this league a loss costs nothing' : ''}.</p>
       <div class="rival-actions"><button type="button" class="primary" data-find>Find a rival</button></div>
-      <label class="rival-hide"><input type="checkbox" data-hide ${me.hidden ? 'checked' : ''}> Hide my name and look from other players</label>`);
+      <label class="rival-hide"><input type="checkbox" data-hide ${me.hidden ? 'checked' : ''}> Hide my name and look from other players</label>
+      <p class="rival-small">The arena remembers this device's deck and league, never who you are. <a href="site/privacy/" target="_blank" rel="noopener">What is stored</a> · <button type="button" class="rival-forget" data-forget>Delete my rival record</button></p>`);
   }
   async function show() {
     if (!ready()) return;
@@ -94,6 +94,13 @@
     const account = store.get(KEY); if (!account) return;
     store.set(KEY, { ...account, hidden: box.checked });
     ask('/hide', { hidden: box.checked }).catch(() => { box.checked = !box.checked; });
+  }
+  // Deleting takes two presses, so it is never done by accident. It removes the record on the server and the key here.
+  async function forget(button) {
+    if (!button.dataset.sure) { button.dataset.sure = '1'; button.textContent = 'Press again to delete league and deck'; return; }
+    try { await ask('/forget'); } catch (error) { if (error.status !== 401) { button.textContent = 'Could not reach the arena. Try again.'; delete button.dataset.sure; return; } }
+    try { localStorage.removeItem(KEY); } catch {}
+    panel().innerHTML = shell('<p class="rival-kicker">Rival matches</p><p class="rival-wait" role="status">Your rival record is deleted. Opening rival matches again starts a new one in Spark.</p>');
   }
   let found = null;
   async function find() {
