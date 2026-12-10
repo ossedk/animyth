@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 const here = join(dirname(fileURLToPath(import.meta.url)), '..'), site = join(here, 'site');
 globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
-const { cards, factions, placeRules } = globalThis.Animyth;
+const { cards, factions, placeRules, outfits, calls, forge, leagues } = globalThis.Animyth;
+const growHeroes = ['tan-braids-brown-ember-rillik', 'olive-scarf-black-veil-ombi', 'beige-curly-chestnut-lumen-mossum', 'ebony-braids-black-grove-mossum'];
 const V = 17;   // bump when living.css, living.js or the stage change
 
 const esc = text => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -186,6 +187,50 @@ ${order.map(realmBlock).join('\n')}
       </ul>
       <p class="rise small">Three gifts, five choices each. That is 125 ways to play before you have picked a single card.</p>
     </div>
+  </div>
+</section>
+
+<section class="grow" id="grow">
+  <div class="wrap">
+    <div class="head rise"><p class="eyebrow">Your hero grows with you</p><h2>See who you can become</h2><p>Every battle you play makes your Awakener more your own. Tap to try it all, right here.</p></div>
+    <div class="grow-hero">
+      <div class="grow-stage rise">
+        <div class="grow-frame" data-rarity="start"><img class="grow-art" src="${root}assets/awakener/ready/${growHeroes[0]}.webp" alt="An Awakener, as they look in the chosen outfit" width="640" height="960"><img class="grow-art next" alt="" aria-hidden="true" width="640" height="960"><i class="grow-flash" aria-hidden="true"></i></div>
+        <div class="you-dots grow-who" role="group" aria-label="See it on another Awakener">${growHeroes.map((name, index) => `<button type="button" data-hero="${name}" aria-label="Awakener ${index + 1}" aria-pressed="${index === 0}"></button>`).join('')}</div>
+      </div>
+      <div class="grow-words">
+        <p class="grow-tier rise" aria-live="polite">Where you begin</p><h3 class="grow-name rise">You, today</h3><p class="grow-how rise">This is your Awakener on day one, in the clothes of the realm you come from.</p>
+        <div class="grow-looks rise" role="group" aria-label="Choose a look">
+          <button type="button" data-look="" data-rarity="start" aria-pressed="true"><b>Today</b><small>Start</small></button>
+          <button type="button" data-look="awake" data-rarity="awake" data-how="Win two battles and you learn the Call. When you use it in a match, your hero rises in this shining form."><b>Awakened</b><small>The Call</small></button>
+          ${Object.entries(outfits).map(([id, item]) => `<button type="button" data-look="o-${id}" data-realm="${item.realm ?? ''}" data-rarity="${item.rarity}" data-how="${item.league ? `Reach the ${leagues.find(step => step.id === item.league).name}, or find it very rarely in a pack you earned.` : `Heal the realm of ${factions[item.realm].name}, or find it in a pack you earned.`}"><b>${item.name}</b><small>${item.rarity}</small></button>`).join('')}
+        </div>
+        <p class="rise small">The rarer the outfit, the wilder it looks. Outfits never make you stronger, and nothing here can be bought.</p>
+      </div>
+    </div>
+    <div class="grow-pair">
+      <div class="grow-card rise">
+        <p class="eyebrow">Once a match</p><h3>Your Call</h3>
+        <div class="grow-calls" role="group" aria-label="The four Calls">${Object.entries(calls).map(([id, item], index) => `<button type="button" data-call="${id}" data-text="${item.text}" aria-pressed="${index === 0}"><img src="${root}assets/awakener/calls/${id}.webp" alt="" width="160" height="160" loading="lazy"><b>${item.name}</b></button>`).join('')}</div>
+        <p class="grow-call-text" aria-live="polite">${Object.values(calls)[0].text}</p>
+      </div>
+      <div class="grow-card grow-forge rise">
+        <p class="eyebrow">Yours alone</p><h3>The Forge</h3>
+        <div class="forge-try">
+          <div class="forge-try-art"><img src="${root}assets/awakener/forge/gold-owl-ember.webp" alt="The artifact you are forging" width="320" height="320" loading="lazy"><strong>Emberheart</strong><span>Gold owl of Ember</span></div>
+          <div class="forge-try-wheels">
+            ${[['material', 'Made of', Object.entries(forge.materials)], ['shape', 'Shape', Object.entries(forge.shapes)], ['realm', 'Realm', forge.realms.map(id => [id, factions[id].name])]].map(([key, label, options]) => `<div class="forge-try-row" role="group" aria-label="${label}" data-key="${key}"><em>${label}</em>${options.map(([id, text], index) => `<button type="button" data-pick="${id}" data-text="${text}" aria-pressed="${index === 0}">${text}</button>`).join('')}</div>`).join('')}
+          </div>
+        </div>
+        <p class="small">Three wheels, 480 artifacts. Wake your first Warden and the Forge opens. Your Call shines from the one you make.</p>
+      </div>
+    </div>
+    <div class="grow-leagues rise">
+      <p class="eyebrow">Climb at your own pace</p><h3>Five leagues</h3>
+      <ol>${leagues.map((step, index) => `<li data-league="${step.id}" style="--i:${index}"><i aria-hidden="true"></i><b>${step.name.replace(' League', '')}</b><span>${step.wins ? `${step.wins} wins` : 'Everyone starts here'}</span>${Object.values(outfits).find(item => item.league === step.id) ? `<small>${Object.values(outfits).find(item => item.league === step.id).name} outfit</small>` : ''}</li>`).join('')}</ol>
+      <p class="small">You never lose a league you have reached, and there is nothing to do every day. Play when you want to.</p>
+    </div>
+    <div class="closing rise"><a class="play big needs-play" href="${root}">Make my Awakener</a></div>
   </div>
 </section>
 

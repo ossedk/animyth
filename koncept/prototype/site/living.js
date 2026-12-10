@@ -260,12 +260,55 @@ void main() {
   // ---- The Awakener: six of the many you could be ----
   const you = $('.you-portrait');
   if (you) {
-    const dots = $$('.you-dots button'), sets = JSON.parse(you.dataset.set), still = $('img', you);
+    const dots = $$('.you-stage .you-dots button'), sets = JSON.parse(you.dataset.set), still = $('img', you);
     let at = 0, timer = null;
     const pick = index => { at = index; dots.forEach((dot, n) => dot.setAttribute('aria-pressed', String(n === index))); still.src = sets[index].art; you.portrait?.load(sets[index]); };
     const turn = () => { clearInterval(timer); if (!calm) timer = setInterval(() => { if (you.portrait?.shown) pick((at + 1) % sets.length); }, 5200); };
     dots.forEach((dot, index) => dot.addEventListener('click', () => { pick(index); sound.one('card-land', .5); turn(); }));
     turn();
+  }
+
+  // ---- Your hero grows: looks, the Call, the Forge ----
+  const grow = $('.grow');
+  if (grow) {
+    const frame = $('.grow-frame', grow), [front, back] = $$('.grow-art', grow), looks = $$('.grow-looks button', grow), who = $$('.grow-who button', grow);
+    const tier = $('.grow-tier', grow), name = $('.grow-name', grow), how = $('.grow-how', grow), base = front.src.slice(0, front.src.lastIndexOf('/') + 1);
+    const tiers = { start: 'Where you begin', awake: 'The Awakened form', rare: 'Rare outfit', epic: 'Epic outfit', legendary: 'Legendary outfit' };
+    let hero = who[0].dataset.hero, look = '', shown = front, token = 0;
+    const file = () => { const own = look.startsWith('o-') && look.slice(2) === hero.split('-')[3]; return `${base}${hero}${look && !own ? '-' + look : ''}.webp`; };
+    const paint = () => {
+      const button = looks.find(item => item.dataset.look === look), own = look.startsWith('o-') && look.slice(2) === hero.split('-')[3], mine = ++token;
+      looks.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      frame.dataset.rarity = button.dataset.rarity;
+      tier.textContent = tiers[button.dataset.rarity]; name.textContent = look ? $('b', button).textContent : 'You, today';
+      how.textContent = !look ? 'This is your Awakener on day one, in the clothes of the realm you come from.' : own ? 'This Awakener comes from this realm, so this outfit is the one they start in.' : button.dataset.how;
+      const next = shown === front ? back : front, image = new Image();
+      image.onload = () => { if (mine !== token) return; next.src = image.src; next.classList.add('on'); shown.classList.remove('on'); shown = next; frame.classList.remove('flash'); void frame.offsetWidth; frame.classList.add('flash'); };
+      image.src = file();
+    };
+    front.classList.add('on');
+    looks.forEach(button => button.addEventListener('click', () => { look = button.dataset.look; paint(); sound.one(look === 'awake' ? 'awaken' : 'card-land', .5); }));
+    who.forEach(button => button.addEventListener('click', () => { hero = button.dataset.hero; who.forEach(dot => dot.setAttribute('aria-pressed', String(dot === button))); paint(); sound.one('card-lift', .5); }));
+    // Until someone touches it, the showcase walks through the looks by itself while it is on screen.
+    let auto = null, touched = false, at = 0;
+    const order = ['', 'awake', 'o-dragonscale', 'o-starborn', 'o-tide', 'o-grove'];
+    grow.addEventListener('pointerdown', () => { touched = true; clearInterval(auto); }, { once: true });
+    grow.addEventListener('keydown', () => { touched = true; clearInterval(auto); }, { once: true });
+    if (!calm) new IntersectionObserver(([entry]) => { clearInterval(auto); if (entry.isIntersecting && !touched) auto = setInterval(() => { look = order[at = (at + 1) % order.length]; paint(); }, 2600); }, { threshold: .5 }).observe($('.grow-hero', grow));
+
+    const calls = $$('.grow-calls button', grow), callText = $('.grow-call-text', grow);
+    calls.forEach(button => button.addEventListener('click', () => { calls.forEach(item => item.setAttribute('aria-pressed', String(item === button))); callText.textContent = button.dataset.text; sound.one('call-' + button.dataset.call, .6); }));
+
+    const art = $('.forge-try-art img', grow), title = $('.forge-try-art strong', grow), kind = $('.forge-try-art span', grow), made = { material: 'gold', shape: 'owl', realm: 'ember' };
+    const firsts = { ember: 'Ember', tide: 'Tide', grove: 'Root', veil: 'Moon', bastion: 'Iron', lumen: 'Bright' }, seconds = { owl: 'watcher', key: 'keeper', horn: 'call', lantern: 'light', compass: 'wish', feather: 'song', bell: 'song', hourglass: 'keeper', dragon: 'heart', star: 'spark' };
+    $$('.forge-try-row button', grow).forEach(button => button.addEventListener('click', () => {
+      const row = button.parentElement; made[row.dataset.key] = button.dataset.pick;
+      $$('button', row).forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      const text = key => $(`.forge-try-row[data-key="${key}"] [aria-pressed="true"]`, grow).dataset.text;
+      art.src = `${base.replace('ready/', 'forge/')}${made.material}-${made.shape}-${made.realm}.webp`;
+      title.textContent = firsts[made.realm] + seconds[made.shape]; kind.textContent = `${text('material')} ${text('shape').toLowerCase()} of ${text('realm')}`;
+      art.classList.remove('struck'); void art.offsetWidth; art.classList.add('struck'); sound.one('forge-strike', .55);
+    }));
   }
 
   // ---- The codex: realm, rarity and name ----
