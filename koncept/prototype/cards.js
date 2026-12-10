@@ -288,7 +288,26 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     restore: { name: 'Restore', from: 2, n: 1, text: 'Your legends on this bridge gain 1 Health and are healed to full before they fight.' },
     gale: { name: 'Gale', from: 2, n: 3, text: 'The enemy\'s front legend on this bridge has 3 less Power this round.' },
   };
+  // The Forge: a hero's own artifact, turned on three wheels and named on two. Every combination is painted (tools/forge-art.mjs).
+  const forge = {
+    materials: { gold: 'Gold', silver: 'Moon-silver', crystal: 'Crystal', oak: 'Old oak', stone: 'Rune-stone', pearl: 'Pearl', copper: 'Copper', starglass: 'Starglass' },
+    shapes: { owl: 'Owl', key: 'Key', horn: 'Horn', lantern: 'Lantern', compass: 'Compass', feather: 'Feather', bell: 'Bell', hourglass: 'Hourglass', dragon: 'Dragon', star: 'Star' },
+    realms: ['ember', 'tide', 'grove', 'veil', 'bastion', 'lumen'],
+    names: [['Dawn', 'Ember', 'Storm', 'Moon', 'Star', 'Root', 'Tide', 'Iron', 'Bright', 'Whisper', 'Thunder', 'Glimmer'], ['song', 'heart', 'keeper', 'spark', 'wish', 'watcher', 'call', 'light', 'bloom', 'guard']],
+  };
+  // Outfits for the Awakener. A hero's own realm outfit is the look they start in. The others are earned:
+  // a realm's outfit by healing that realm, the wild ones in the leagues, and any of them, rarely, from a pack.
+  const outfits = {
+    ember: { name: 'Ember Coat', rarity: 'rare', realm: 'ember' }, tide: { name: 'Tide Coat', rarity: 'rare', realm: 'tide' },
+    grove: { name: 'Leaf Cloak', rarity: 'rare', realm: 'grove' }, veil: { name: 'Star Cloak', rarity: 'rare', realm: 'veil' },
+    bastion: { name: 'Shield Mantle', rarity: 'rare', realm: 'bastion' }, lumen: { name: 'Sun Robe', rarity: 'rare', realm: 'lumen' },
+    dragonscale: { name: 'Dragonscale', rarity: 'epic', league: 'gold' },
+    starborn: { name: 'Starborn', rarity: 'legendary', league: 'legend' },
+  };
+  // The leagues. Until matches against other players exist, a league is reached by battles won.
+  const leagues = [{ id: 'bronze', name: 'Bronze League', wins: 0 }, { id: 'silver', name: 'Silver League', wins: 5 }, { id: 'gold', name: 'Gold League', wins: 12 },
+    { id: 'crystal', name: 'Crystal League', wins: 24 }, { id: 'legend', name: 'Legend League', wins: 40 }];
   const giftSlots = [['dawn', 0, 'Dawn gift', 'At the start of a match'], ['heart', 3, 'Heart gift', 'All match long'], ['dusk', 8, 'Dusk gift', 'In the last round']];
 
-  globalThis.Animyth = { ...globalThis.Animyth, gifts, giftSlots, calls, placeRules, cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
+  globalThis.Animyth = { ...globalThis.Animyth, gifts, giftSlots, calls, forge, outfits, leagues, placeRules, cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
 })();

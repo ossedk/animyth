@@ -415,6 +415,7 @@
           <ul class="guide-list">
             <li>Every pack has ${collection.packSize} cards. The last card is always Rare or better.</li>
             <li>If ${odds.epicPity} packs pass without an Epic, the next last card is Epic or better. After ${odds.legendaryPity} packs without a Legendary, it is Legendary.</li>
+            <li>A pack can also carry an outfit for your Awakener: Rare in ${(odds.outfit[2][1] * 100).toFixed(0)} of 100 packs, Epic in ${(odds.outfit[1][1] * 100).toFixed(0)} of 100, Legendary in about 1 of ${Math.round(1 / odds.outfit[0][1])}. You never get the same outfit twice, and while there is one left to find, one comes at the latest every ${odds.outfitPity}th pack.</li>
             <li>A card you do not own yet always comes before one you already have.</li>
             <li>Finish of each card: ${odds.finish.map(([name, share]) => `${finishes[name].name} ${percent(share)}`).reverse().join(', ')}, otherwise Standard.</li>
           </ul>`,

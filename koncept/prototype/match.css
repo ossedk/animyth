@@ -1336,7 +1336,7 @@ body:has(#arenaStage:is(.cinematic,[data-phase="reveal"],[data-phase="clash"])) 
 @keyframes call-ring { 0% { scale: .7; opacity: .9; } 100% { scale: 1.7; opacity: 0; } }
 .call-banner { display: grid; justify-items: center; gap: 3px; text-align: center; animation: call-banner 2.3s ease both; text-shadow: 0 2px 10px #000, 0 0 22px #000; white-space: nowrap; }
 .call-banner small { font: 600 clamp(13px,2vh,18px)/1.1 var(--display); color: #f1e4c4; }
-.call-banner strong { font: 700 clamp(30px,6.4vh,62px)/1 var(--title); letter-spacing: .08em; text-transform: uppercase; color: #fff3cf; text-shadow: 0 0 26px var(--glow), 0 3px 12px #000; }
+.call-banner strong { font: 700 clamp(26px,min(6.4vh,10.5vw),62px)/1 var(--title); letter-spacing: .08em; text-transform: uppercase; color: #fff3cf; text-shadow: 0 0 26px var(--glow), 0 3px 12px #000; }
 .call-banner span { font: 700 clamp(11px,1.7vh,15px)/1.1 var(--title); letter-spacing: .16em; text-transform: uppercase; color: var(--glow); }
 @keyframes call-banner { 0%, 14% { opacity: 0; translate: 0 14px; } 26%, 82% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
 .call-show.has-hero[data-side="0"] .call-core { left: 62%; }
@@ -1344,10 +1344,15 @@ body:has(#arenaStage:is(.cinematic,[data-phase="reveal"],[data-phase="clash"])) 
   .call-button { min-height: 34px; padding: 2px 9px 2px 2px; gap: 6px; } .call-button img { width: 28px; height: 28px; } .call-button b { font-size: 11px; } .call-button small { font-size: 9.5px; }
   .call-target img { width: 38px; height: 38px; }
   /* On a phone the hero fills the middle of the screen above the hand, and the Call is named across their chest. */
-  .call-hero { left: 50%; margin-left: -41vw; width: 82vw; bottom: var(--hand-top, 30%); -webkit-mask-image: linear-gradient(0deg,transparent,#000 34%), linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent); mask-image: linear-gradient(0deg,transparent,#000 34%), linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent); }
+  .call-hero { left: 50%; margin-left: -41vw; width: 82vw; bottom: var(--hand-top, 30%); -webkit-mask-image: linear-gradient(0deg,transparent,#000 34%), linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent); mask-image: linear-gradient(0deg,transparent,#000 30%,#000 92%,transparent), linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
   .call-show[data-side="1"] .call-hero { right: auto; }
   .call-show.has-hero[data-side="0"] .call-core { left: 50%; top: auto; bottom: calc(var(--hand-top, 30%) + 6px); translate: -50% 0; gap: 4px; }
   .call-show.has-hero .call-flare { width: 26vw; }
   .call-show.has-hero .call-banner { padding: 10px 26px 12px; background: radial-gradient(ellipse at 50% 50%,#05070ce6,#05070c99 55%,transparent 75%); }
 }
+.call-relic { position: absolute; left: 4%; top: 12%; display: grid; justify-items: center; gap: 6px; animation: call-banner 2.3s ease both; }
+.call-relic img { width: min(15vh,120px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: #000; border: 2px solid var(--glow); box-shadow: 0 0 0 3px #1b1408, 0 0 44px var(--glow); animation: call-relic 1.2s ease-in-out infinite alternate; }
+.call-relic span { font: 700 clamp(11px,1.7vh,15px)/1 var(--title); letter-spacing: .12em; text-transform: uppercase; color: #fff3cf; text-shadow: 0 2px 8px #000, 0 0 14px #000; }
+@keyframes call-relic { to { box-shadow: 0 0 0 3px #1b1408, 0 0 70px var(--glow); scale: 1.05; } }
+@media (max-width: 700px) { .call-relic { z-index: 2; left: 5%; top: 15%; } .call-relic img { width: 17vw; } }
 @media (prefers-reduced-motion: reduce) { .call-show, .call-show *, .call-button, .call-target, .call-mark { animation: none !important; } }

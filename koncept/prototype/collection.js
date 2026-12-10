@@ -15,6 +15,10 @@
     finish: [['premium', .004], ['gold', .016], ['foil', .08]],
     epicPity: 10,
     legendaryPity: 30,
+    // An outfit for the Awakener can ride along in a pack. Published like the card odds; the rarest are the wildest.
+    outfit: [['legendary', .006], ['epic', .02], ['rare', .06]],
+    // A pack carries an outfit at the latest every 25th pack, while there is one left to find.
+    outfitPity: 25,
   };
 
   // The six starter packs are fixed: together they hold each of the thirty starter cards once.
@@ -74,6 +78,9 @@
       wins: number('wins'),
       sinceEpic: number('sinceEpic'),
       sinceLegendary: number('sinceLegendary'),
+      // Outfits found in packs, and packs opened since the last one.
+      outfits: Array.isArray(value?.outfits) ? [...new Set(value.outfits.filter(id => Animyth.outfits?.[id]))] : [],
+      sinceOutfit: number('sinceOutfit'),
     };
   }
 
@@ -235,7 +242,16 @@
           return { id, finish, edition: null };
         }).sort((a, b) => rank(a.id) - rank(b.id) || finishes[a.finish].order - finishes[b.finish].order);
         const { owned, results, fresh } = grant(progress, pulls);
-        save({ ...progress, cards: owned, fresh, packs: progress.packs - 1, sinceEpic, sinceLegendary });
+        // The outfit roll comes last, so the cards in a pack are the same with or without it.
+        const all = Animyth.outfits ?? {}, missing = tier => Object.keys(all).filter(id => all[id].rarity === tier && !progress.outfits.includes(id));
+        const roll = random(), choice = random();
+        let edge = 0, tier = odds.outfit.find(([, share]) => roll < (edge += share))?.[0] ?? null;
+        if (!tier && progress.sinceOutfit + 1 >= odds.outfitPity) tier = 'rare';
+        // A tier with nothing left to find gives the next one down, then up.
+        const pool = tier ? [tier, 'rare', 'epic', 'legendary'].map(missing).find(list => list.length) ?? [] : [];
+        const outfit = pool.length ? pool[Math.floor(choice * pool.length)] : null;
+        save({ ...progress, cards: owned, fresh, packs: progress.packs - 1, sinceEpic, sinceLegendary, outfits: outfit ? [...progress.outfits, outfit] : progress.outfits, sinceOutfit: outfit ? 0 : progress.sinceOutfit + 1 });
+        if (outfit) results.outfit = outfit;
         return results;
       },
       // A woken Warden's card takes a gold finish, unless it already has a better one.

@@ -221,6 +221,8 @@
   let wake = null;
   // The bridge the Call is laid on this round, and whether the player is choosing one.
   let call = null, callPick = false;
+  // An outfit that rode along in the pack just opened; shown when the pack is done.
+  let foundOutfit = null;
   let resolving = false;
   let coachEnabled = false;
   let inspection = { id: 'ombi', side: 0 };
@@ -520,9 +522,10 @@
     const who = mine ? Animyth.awakener?.name?.() ?? t('you') : $('botName').textContent;
     const show = document.createElement('div');
     show.className = 'call-show' + (hero?.portrait ? ' has-hero' : ''); show.dataset.side = event.side; show.dataset.kind = event.kind; show.setAttribute('aria-hidden', 'true');
+    const relic = mine ? Animyth.awakener?.artifact?.() : null;
     const risen = mine ? Animyth.awakener?.awakened?.()?.portrait ?? hero?.portrait : null;
     show.innerHTML = `${risen ? `<div class="call-hero"><img alt="" src="${risen}" onerror="this.onerror=null;this.src='${hero.portrait}'"></div>` : ''}
-      <div class="call-core"><div class="call-flare"><i></i><i></i><img alt="" src="assets/awakener/calls/${event.kind}.webp"></div>
+      ${relic ? `<div class="call-relic"><img alt="" src="${relic.art}"><span>${relic.title}</span></div>` : ''}<div class="call-core"><div class="call-flare"><i></i><i></i><img alt="" src="assets/awakener/calls/${event.kind}.webp"></div>
       <div class="call-banner"><small>${t('callsOut', { name: who })}</small><strong>${info.name}</strong><span>${lanes[event.lane]}</span></div></div>`;
     $('arenaStage').append(show);
     if (!soundscape.cue?.('call-' + event.kind)) soundscape.wake?.('call');
@@ -770,8 +773,8 @@
     unbox.open({
       title: t('legendPack'), total: 1,
       remaining: () => collection.read().packs,
-      next: () => collection.openPack(),
-      onDone: refreshCollection,
+      next: () => { const pulls = collection.openPack(); if (pulls?.outfit) foundOutfit = pulls.outfit; return pulls; },
+      onDone: () => { refreshCollection(); if (foundOutfit) { const id = foundOutfit; foundOutfit = null; Animyth.awakener?.gotOutfit?.(id); } },
     });
   }
 

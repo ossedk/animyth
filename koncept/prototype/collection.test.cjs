@@ -124,3 +124,27 @@ test('deck slots keep their own cards, bond grows by battles, and packs avoid du
     assert.equal(new Set(ids).size, ids.length);
   }
 });
+
+test('a pack can carry an outfit: at the published odds, never twice, and at the latest every 25th pack', () => {
+  const { saved, reload } = profile();
+  let collection = reload();
+  const { odds } = collection;
+  assert.ok(Math.abs(odds.outfit.reduce((sum, [, share]) => sum + share, 0) - .086) < 1e-9);
+  // Enough packs to find all eight outfits; none is ever given twice.
+  const key = [...saved.keys()].find(name => name.includes('collection')) ?? 'animyth.collection.v3';
+  const give = packs => saved.set(key, JSON.stringify({ ...JSON.parse(saved.get(key) ?? '{}'), packs }));
+  collection.read(); give(600); collection = reload();
+  const random = seeded(11), got = [];
+  let dry = 0, longest = 0;
+  for (let pack = 0; pack < 600; pack += 1) {
+    const pulls = collection.openPack(random);
+    assert.equal(pulls.length, 5);
+    if (pulls.outfit) { got.push(pulls.outfit); dry = 0; } else if (got.length < 8) longest = Math.max(longest, dry += 1);
+  }
+  assert.equal(new Set(got).size, got.length);
+  assert.equal(got.length, Object.keys(Animyth.outfits).length);
+  assert.ok(longest < odds.outfitPity, `longest wait was ${longest}`);
+  assert.deepEqual([...collection.read().outfits].sort(), Object.keys(Animyth.outfits).sort());
+  // What was found is kept across a reload.
+  assert.equal(reload().read().outfits.length, 8);
+});
