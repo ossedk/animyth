@@ -228,8 +228,8 @@ function home() {
     <div class="head rise"><p class="eyebrow">Made for families</p><h2>What we promise</h2></div>
     <div class="vows">
       <div class="vow rise" style="--i:0"><h3>Earned, never bought</h3><p>Card packs come from playing. There is nothing to buy in the game.</p></div>
-      <div class="vow rise" style="--i:1"><h3>No chat with strangers</h3><p>There is no chat. Rival decks are played by the computer, so nobody can write to your child.</p></div>
-      <div class="vow rise" style="--i:2"><h3>No account</h3><p>No sign-up, no e-mail, no name. Progress is saved in the browser on your own device.</p></div>
+      <div class="vow rise" style="--i:1"><h3>No chat</h3><p>Nobody can write to your child. Most rival decks are played by the computer; in a live match the other player can only send six fixed emotes.</p></div>
+      <div class="vow rise" style="--i:2"><h3>No account</h3><p>No sign-up and no name. The game never asks your child for an e-mail. Progress is saved in the browser on your own device.</p></div>
       <div class="vow rise" style="--i:3"><h3>No pressure to return</h3><p>Missing a day costs nothing. There are no streaks to lose and nothing is ever taken away.</p></div>
     </div>
     <div class="closing rise"><a class="play big needs-play" href="${root}">Play free</a><a href="parents/">Read more on the page for parents</a></div>
@@ -321,7 +321,7 @@ const arenaLeagues = ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'];
 function arenaPage() {
   const root = '../../';
   const callNames = Object.fromEntries(Object.entries(calls).map(([id, item]) => [id, item.name]));
-  return `${head({ root, title: 'The Arena · Animyth', about: 'Rival matches in Animyth: climb five leagues, win a piece of the chapter outfit every week and play the top decks of the week. No chat, no strangers.', path: 'arena/', share: 'arena', ld: crumbs(['Arena', 'arena/']) })}
+  return `${head({ root, title: 'The Arena · Animyth', about: 'Rival matches in Animyth: climb five leagues, win a piece of the chapter outfit every week and play the top decks of the week. No chat: other players can only send six fixed emotes.', path: 'arena/', share: 'arena', ld: crumbs(['Arena', 'arena/']) })}
 <body class="page-arena">${bar(root, 'arena')}
 <main id="main" class="arena" data-api="/painter/rival" data-calls='${JSON.stringify(callNames)}'>
 <section class="page-head"><div class="wrap">
