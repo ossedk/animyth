@@ -284,7 +284,7 @@ function build(root) {
         tag.addEventListener('click', () => inspect(id));
         labels.append(tag); entry.tag = tag;
         creatures.push(entry);
-        loader.loadAsync(`assets/${id}-tripo.glb?v=roster-9`).then(({ scene: model }) => {
+        loader.loadAsync(`assets/${id}-tripo.glb?v=${id === 'kazrith' ? 'roster-10' : 'roster-9'}`).then(({ scene: model }) => {
           const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
           const body = new T.Group(), holder = new T.Group();
           model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
@@ -316,6 +316,7 @@ function build(root) {
 
   // Realm labels follow their continents.
   const labels = root.querySelector('.world-labels');
+  let labelTick = 0, panelBox = null;
   for (const realm of realms) {
     const faction = factions[realm.id];
     const button = document.createElement('button');
@@ -624,14 +625,20 @@ function build(root) {
     surface.uniforms.uTime.value = clouds.material.uniforms.uTime.value = ring.material.uniforms.uTime.value = time;
     pivot.updateMatrixWorld(true);
     spill.userData.update(globe, time);
+    if (!(labelTick++ % 45)) panelBox = root.querySelector('.world-journey')?.getBoundingClientRect() ?? null;
     for (const realm of realms) {
       projected.copy(realm.point).multiplyScalar(1.035).applyMatrix4(globe.matrixWorld);
       normal.copy(projected).sub(pivot.position).normalize();
       const front = normal.dot(camera.position.clone().sub(projected).normalize());
       projected.project(camera);
-      realm.label.style.transform = `translate(-50%,-50%) translate(${((projected.x + 1) / 2 * root.clientWidth).toFixed(1)}px,${((1 - projected.y) / 2 * root.clientHeight).toFixed(1)}px)`;
-      realm.label.style.opacity = T.MathUtils.smoothstep(front, .12, .4).toFixed(2);
-      realm.label.style.pointerEvents = front > .25 ? 'auto' : 'none';
+      const wide = root.clientWidth, x = (projected.x + 1) / 2 * wide, y = (1 - projected.y) / 2 * root.clientHeight;
+      realm.label.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      // A label never hangs half off the screen or slides in under the journey panel: it fades out before it gets there.
+      const half = (realm.wide ??= realm.label.offsetWidth || 110) / 2, room = Math.min(x, wide - x) - half;
+      const under = panelBox && x > panelBox.left - half && x < panelBox.right + half && y < panelBox.bottom + 14 ? panelBox.top - y : 99;
+      const shown = T.MathUtils.smoothstep(front, .12, .4) * T.MathUtils.smoothstep(room, -half * .5, 6) * T.MathUtils.smoothstep(under, 4, 26);
+      realm.label.style.opacity = shown.toFixed(2);
+      realm.label.style.pointerEvents = front > .25 && shown > .5 ? 'auto' : 'none';
     }
     for (const step of steps) {
       projected.copy(step.point).applyMatrix4(globe.matrixWorld);

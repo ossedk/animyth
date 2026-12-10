@@ -37,7 +37,7 @@ const wantFull = (() => {
 function loadLegend(id) {
   if (legendReady(id)) return Promise.resolve();
   if (!pending.has(id)) {
-    pending.set(id,loader.loadAsync('assets/' + id + '-tripo.glb?v=roster-9').then(({scene})=>{
+    pending.set(id,loader.loadAsync('assets/' + id + '-tripo.glb?v=' + (id === 'kazrith' ? 'roster-10' : 'roster-9')).then(({scene})=>{
       // A legend whose file carries a real skeleton needs nothing else.
       if (scene.userData.bones) { legends.set(id,fitTextures(scene)); return; }
       if (!scene.getObjectByName('head')?.isBone || !scene.getObjectByName('fore_L')?.isBone) {
@@ -504,6 +504,25 @@ function boneRig(id, model, heat, materials) {
   // Ears, tufts, horns: whatever hangs off the head or body and is none of the above.
   const under = (bone, pattern) => { for (let above = bone.parent; above && above !== model; above = above.parent) if (pattern.test(above.name)) return true; return false; };
   const loose = bones.filter(bone => !sorted.has(bone) && /bone_\d+$/.test(bone.name) && under(bone,/Head_\d+$/) && !under(bone,/Limb_\d+$/) && !bone.children.some(child => sorted.has(child)));
+  // A walker with wings on its back (marked in the file): each wing is an arm of unnamed joints off the spine that ends
+  // in a hand of fingers with the membrane between them. Shoulder and elbow raise and sweep the wing, the fingers open it.
+  const mantle = [];
+  if (model.userData.wings && !flyer) for (const root of bones) {
+    if (!/^bone_\d+$/.test(root.name) || !spine.includes(root.parent)) continue;
+    const below = []; root.traverse(bone => { if (bone !== root) below.push(bone); });
+    if (below.length < 4 || below.some(bone => sorted.has(bone))) continue;
+    const arm = [root];
+    while (arm.at(-1).children.length === 1) arm.push(arm.at(-1).children[0]);
+    const fingers = arm.at(-1).children.filter(bone => bone.isBone).sort((x, y) => at(y.children[0] ?? y).z - at(x.children[0] ?? x).z);
+    if (arm.length < 2 || fingers.length < 2) continue;
+    mantle.push({ arm, fingers, side: Math.sign(at(arm.at(-1)).dot(right)) || 1 });
+  }
+  const entrance = mantle.length ? entryProfiles[id] : null;
+  // Its feet, and how high each one's last joint rides when it stands, so a heavy move can be kept on top of the ground.
+  const spot = new T.Vector3(), soles = mantle.length ? legs.map(leg => leg.chain.at(-1)) : [];
+  const height = bone => model.worldToLocal(bone.getWorldPosition(spot)).y;
+  model.updateWorldMatrix(true, true);
+  const standing = soles.map(height);
   const rest = new Map(bones.map(bone => [bone, { q: bone.quaternion.clone(), w: bone.getWorldQuaternion(new T.Quaternion()) }]));
 
   const now = new T.Box3().setFromObject(model);
@@ -535,7 +554,7 @@ function boneRig(id, model, heat, materials) {
     // How far the muzzle reaches ahead of where the creature stands, so an attacker stops before it runs its target through.
     nose: (now.max.z - now.min.z) * .5 * size,
     about: { forward: fwd.toArray().map(n => +n.toFixed(2)), legs: legs.map(leg => (leg.front ? 'F' : 'H')+(leg.side < 0 ? 'L' : 'R')+leg.chain.length+':'+leg.length.toFixed(2)), spine: spine.length, neck: neck.length, tail: tail.length, loose: loose.length, size: +size.toFixed(3) },
-    pose({ t, action, progress: p = 0, charged, recoil = 0, look = 0, tilt = 0, style = null, hand = 1, power = .4 }) {
+    pose({ t, action, progress: p = 0, charged, recoil = 0, look = 0, tilt = 0, style = null, hand = 1, power = .4, facing = 1 }) {
       for (const [bone, { q }] of rest) bone.quaternion.copy(q);
       pitched.clear();
       const keyed = action === 'attack' ? moves[style] ?? moves.core : null;
@@ -551,23 +570,25 @@ function boneRig(id, model, heat, materials) {
       const shake = k('shake') * Math.sin(p * 190);
       const run = k('run') + step, gait = action === 'attack' ? p * 58 : p * 24 * pace;
       const still = action === 'idle' ? 1 : 0;
+      // A staged walk out of the card (crouch, bank, stamping beat, wings opening), where the legend has one.
+      const arrival = entrance && step ? entrancePose(entrance, p, facing) : null;
 
       // The body: how high it rides, and how the spine arches and turns.
       // A body with legs the skeleton cannot fold stays up: it would only sink into the ground if it ducked.
       const duck = flyer ? 1 : legs.length < 4 ? .15 : 1;
       const aloft = flyer ? (hover + Math.sin(t * 2.1 * pace) * .035) * (1 - fall) : 0;
       const lift = aloft + Math.max(0, k('y')) + Math.min(0, k('y')) * duck + flare * .1 - fall * .3 - hit * .03 * duck + cheer * .04 + run * Math.abs(Math.sin(gait)) * .03 + breathe * .006;
-      const crouch = flyer ? 0 : (Math.max(0, -k('y')) + hit * .06) * duck + fall * .25 + still * (.012 + .008 * breathe) * duck;
+      const crouch = flyer ? 0 : (Math.max(0, -k('y')) + hit * .06) * duck + fall * .25 + still * (.012 + .008 * breathe) * duck + (arrival?.fold ?? 0) * .4;
       model.position.y = ground + lift / size;
-      const arch = k('bx') - flare * .14 - hit * .22 - stagger * .28 - cheer * .34 + run * Math.sin(gait * 2) * .07 + shake * .012;
-      const twist = hand * k('by') + still * shift * .03;
+      const arch = k('bx') - flare * .14 - hit * .22 - stagger * .28 - cheer * .34 + run * Math.sin(gait * 2) * .07 + shake * .012 + (arrival?.fold ?? 0) * .8;
+      const twist = hand * k('by') + still * shift * .03 + (arrival?.turn ?? 0) * .41;
       pitch(spine[0], arch * .55); pitch(spine[1] ?? spine[0], arch * .45 + breathe * .012);
       turn(spine[0], up, twist * .4); turn(spine[1] ?? spine[0], up, twist * .6);
       turn(spine[0], fwd, hand * hit * .1 + still * shift * .015);
 
       // The neck shares the head's movement out over its joints and keeps the head from following the body blindly.
-      const nod = k('hx') - flare * .19 - hit * .36 + fall * .5 - cheer * .2 - arch * .45 + breathe * .015;
-      const turnHead = hand * k('hy') + look + shake * .05 - hand * hit * .12 + still * Math.sin(t * 1.41 * pace) * .05;
+      const nod = k('hx') - flare * .19 - hit * .36 + fall * .5 - cheer * .2 - arch * .45 + breathe * .015 - (arrival?.head ?? 0);
+      const turnHead = hand * k('hy') + look + shake * .05 - hand * hit * .12 + still * Math.sin(t * 1.41 * pace) * .05 - (arrival?.turn ?? 0) * .34;
       for (const [index, bone] of neck.entries()) {
         const share = 1 / neck.length, late = k('hx', p - .02 * index) - k('hx');
         pitch(bone, (nod + late) * share); turn(bone, up, turnHead * share);
@@ -584,7 +605,9 @@ function boneRig(id, model, heat, materials) {
         // An arm is free of the ground, so it swings wider than a foreleg, throws the blow itself, and goes up in triumph.
         const swing = leg.arm ? arm * 1.5 + gallop * .8 - strike * (leads ? 1.25 : .3) - cheer * 2.3 + hit * .5 + fall * .5
           : front ? arm * .8 + gallop - cheer * .9 + hit * .2 + fall * .3 : kick * .85 - gallop + hit * .1 - fall * .25;
-        const depth = leg.arm ? 0 : Math.min(.92, crouch / (1.15 * length * size));
+        // When a winged walker throws its chest down, its forelegs fold under it instead of going through the ground.
+        const dive = mantle.length && front ? Math.max(0, Math.sin(arch)) * Math.max(0, leg.along) * size * 2.6 : 0;
+        const depth = leg.arm ? 0 : Math.min(.92, (crouch + dive) / (1.15 * length * size));
         const fold = Math.acos(1 - depth) * .9 + tuck * (leg.arm ? .5 : 1) + fall * .7 + (leg.arm ? Math.max(0, arm) * 1.1 + cheer * .25 - strike * .3 : front ? Math.max(0, arm) * .55 + cheer * .5 : Math.max(0, -kick) * .5)
           + (still && leg === legs[seed % Math.max(1, legs.length)] ? Math.max(0, Math.sin(t * .31 + seed) - .93) * 5 : 0);
         const zig = front ? 1 : -1;
@@ -607,10 +630,24 @@ function boneRig(id, model, heat, materials) {
         }
       }
 
+      // Wings on a walker's back are never still: they breathe with it and now and then shake out. They rise and open as it
+      // gathers itself, beat down and forward with the blow, flare wide when it wakes, are thrown back by a hit, and sink
+      // folded when it falls. The fingers trail the arm, so the membrane arrives a moment after the shoulder.
+      for (const { arm, fingers, side } of mantle) {
+        const sway = Math.sin(t * 1.7 * pace + side * .3), rustle = Math.max(0, Math.sin(t * .43 + seed + side) - .9) * 10 * Math.sin(t * 17);
+        const gather = when => Math.max(0, k('fs', when)) + Math.max(0, -k('fa', when)) * .35, open = arrival?.open ?? 0;
+        const blow = action === 'attack' ? strikeSnap(p) : 0, late = action === 'attack' ? strikeSnap(p - .05) : 0;
+        const raise = sway * .06 + rustle * .04 + gather(p) * .4 - blow * .55 + flare * .4 - hit * .2 - fall * .8 + cheer * (.3 + .12 * Math.sin(t * 11)) + open * .3 + (arrival?.rhythm ?? 0) * .16 + run * Math.sin(gait) * .08;
+        const sweep = gather(p) * .22 - blow * .4 + hit * .42 + fall * .3 - flare * .1 - open * .12 + still * shift * .03;
+        const spread = Math.sin(t * 1.7 * pace + side * .3 - .7) * .09 + rustle * .06 + gather(p - .04) * .32 + late * .3 + flare * .5 - hit * .12 - fall * .6 + cheer * .3 + open * .3;
+        turn(arm[0], fwd, side * raise * .6); turn(arm[1], fwd, side * raise * .4); turn(arm[0], up, side * sweep);
+        for (const [index, finger] of fingers.entries()) turn(finger, fwd, side * spread * (.75 + .25 * index / (fingers.length - 1)));
+      }
+
       // The tail follows the body a moment late, joint after joint, and wags when it is pleased.
       for (const [index, bone] of tail.entries()) {
         const late = p - .03 * (index + 1), reach = (index + 1) / tail.length;
-        turn(bone, up, Math.sin(t * (3.2 + cheer * 9) * pace - index * .62) * (.07 + cheer * .22 + still * .03) + hand * k('ty', late) * (.25 + reach * .3) - twist * .3 + shake * .05);
+        turn(bone, up, Math.sin(t * (3.2 + cheer * 9) * pace - index * .62) * (.07 + cheer * .22 + still * .03) + hand * k('ty', late) * (.25 + reach * .3) - twist * .3 + shake * .05 + (arrival?.rhythm ?? 0) * .12 * reach);
         pitch(bone, k('tx', late) * .35 + hit * .14 * reach - fall * .2 - arch * .25 * (index === 0 ? 1 : 0) + breathe * .012);
       }
       // Ears and tufts lag behind every sudden movement.
@@ -619,6 +656,12 @@ function boneRig(id, model, heat, materials) {
         pitch(bone, hit * .45 + strike * .28 - cheer * .2 + flick * .25 + Math.sin(t * 2.1 + index) * .02);
       }
 
+      if (soles.length && !fall) {
+        model.updateWorldMatrix(true, true);
+        let under = 0;
+        for (const [index, bone] of soles.entries()) under = Math.max(under, standing[index] - height(bone) - lift / size);
+        model.position.y += under;
+      }
       tip.rotation.z = fall * .76;
       heat.value = .29 + flare * 1.12 + strike * .35 + Number(charged) * .17 + cheer * .25;
       for (const material of materials.values()) material.emissiveIntensity = .015 + flare * .15 + strike * .033 + Number(charged) * .026;

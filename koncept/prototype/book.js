@@ -158,9 +158,10 @@
   const build = { element: null, cost: null, rarity: null, owned: true, tip: 0 };
   const foeAhead = () => {
     const node = Animyth.campaign?.node();
-    if (!node) return null;
-    const boss = Animyth.campaign.paths[node.realm].at(-1).match().boss;
-    return node.kind === 'rival' ? cards[Animyth.campaign.rivalPal()].faction : boss ? cards[boss].faction : node.realm;
+    if (!node || node.ending) return null;
+    // The Warden ahead is named by id in the first realm and as { id, rule } in the later ones.
+    const boss = Animyth.campaign.paths[node.realm]?.at(-1)?.match().boss, warden = cards[boss?.id ?? boss];
+    return node.kind === 'rival' ? cards[Animyth.campaign.rivalPal()]?.faction ?? node.realm : warden ? warden.faction : node.realm;
   };
   function deckTile(id, progress) {
     const card = cards[id], owned = progress.cards[id], inDeck = progress.deck.includes(id), full = progress.deck.length >= deckTools.SIZE;

@@ -93,6 +93,7 @@
     document.body.append(dialog);
     dialog.addEventListener('click', event => {
       if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
+      else if (event.target.closest('[data-copy]')) copy(event.target.closest('[data-copy]'));
       else if (event.target.closest('[data-find]')) find();
       else if (event.target.closest('[data-friends]')) friends();
       else if (event.target.closest('[data-board]')) board();
@@ -107,32 +108,53 @@
     });
     return dialog;
   }
-  const shell = inner => `<button type="button" class="quiet rival-close" data-close aria-label="Close">✕</button>${inner}`;
+  // One frame for every view of the arena: a title bar with the three places to go, and the view below it.
+  const places = [['league', 'League', 'data-back'], ['friends', 'Friends', 'data-friends'], ['board', 'Board', 'data-board']];
+  const shell = (inner, at = '') => `<header class="arena-head"><p class="arena-name"><i aria-hidden="true"></i>The Rival Arena</p>
+      ${at ? `<nav class="arena-tabs" aria-label="Arena">${places.map(([id, label, attr]) => `<button type="button" ${attr}${id === at ? ' aria-current="page"' : ''}>${label}</button>`).join('')}</nav>` : ''}
+      <button type="button" class="quiet rival-close" data-close aria-label="Close">✕</button></header>
+    <div class="arena-body" data-view="${at || 'plain'}">${inner}</div>`;
+  const crest = (league, tier, small = false) => `<span class="arena-crest${small ? ' is-small' : ''}" data-league="${league}" aria-hidden="true"><svg viewBox="0 0 100 112"><path class="crest-back" d="M50 3 93 21v39c0 27-19 41-43 49C26 101 7 87 7 60V21z"/><path class="crest-face" d="M50 13 84 27v33c0 21-14 32-34 39-20-7-34-18-34-39V27z"/><path class="crest-shine" d="M50 13 84 27v10C62 30 38 30 16 37V27z"/><path class="crest-flame" d="M50 31c9 10 17 17 17 29a17 17 0 0 1-34 0c0-7 3-11 8-15 1 5 3 8 6 9-2-9 0-16 3-23z"/></svg>${small ? '' : `<b>${tier ? roman[tier - 1] : '★'}</b>`}</span>`;
+  async function copy(button) {
+    try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = 'Copied ✓'; } catch { button.textContent = 'Press and hold the code'; }
+    setTimeout(() => { button.textContent = 'Copy'; }, 1800);
+  }
   function draw(me, note = '') {
     const league = me.league, bar = me.tier ? me.into : Math.min(100, me.into % 100);
     panel().dataset.league = league;
+    const hero = A.awakener.get(), goal = me.tier ? `${100 - me.into} points to ${me.tier === 3 ? A.rival.leagues[league + 1] : `${me.leagueName} ${roman[me.tier]}`}` : `${me.into} points on the Legend ladder`;
     panel().innerHTML = shell(`
-      <p class="rival-kicker">Rival matches</p>
-      <div class="rival-rank"><i class="rival-medal" aria-hidden="true"></i><div><h2 id="rivalTitle">${me.leagueName}${me.tier ? ` <span>${roman[me.tier - 1]}</span>` : ''}</h2>
-        <div class="rival-bar" role="img" aria-label="${me.into} of 100 points to the next step"><i style="width:${bar}%"></i></div>
-        <p>${me.tier ? `${me.into} of 100 points to ${me.tier === 3 ? A.rival.leagues[league + 1] : `${me.leagueName} ${roman[me.tier]}`}` : `${me.into} points on the Legend ladder`}</p></div></div>
-      <ol class="rival-ladder" aria-label="The five leagues">${A.rival.leagues.map((name, index) => `<li data-league="${index}"${index === league ? ' aria-current="true"' : ''}><i aria-hidden="true"></i>${name}</li>`).join('')}</ol>
-      <div class="rival-week"><span>This week</span><span class="rival-dots" role="img" aria-label="${Math.min(3, me.week)} of 3 matches played this week">${[0, 1, 2].map(index => `<i${index < me.week ? ' class="on"' : ''}></i>`).join('')}</span><span>${me.week >= 3 ? 'Three matches played. Well done.' : `${3 - me.week} to go. No hurry: the week ends on Sunday.`}</span></div>
-      ${chapter(me)}
+      <section class="arena-hero">
+        <figure class="arena-me"><img alt="" src="${hero.portrait}"><figcaption><strong>${A.awakener.name()}</strong><span>Your Awakener</span></figcaption></figure>
+        <div class="arena-standing">
+          <div class="arena-rank">${crest(league, me.tier)}<div><p class="arena-label">Your league</p><h2 id="rivalTitle">${me.leagueName}${me.tier ? ` <span>${roman[me.tier - 1]}</span>` : ''}</h2></div></div>
+          <div class="rival-bar" role="img" aria-label="${me.into} of 100 points to the next step"><i style="width:${bar}%"></i></div>
+          <p class="arena-goal"><b>${me.into}</b>${me.tier ? ' / 100' : ''} · ${goal}</p>
+          <ol class="rival-ladder" aria-label="The five leagues">${A.rival.leagues.map((name, index) => `<li data-league="${index}"${index === league ? ' aria-current="true"' : index < league ? ' class="is-passed"' : ''}>${crest(index, 0, true)}<span>${name}</span></li>`).join('')}</ol>
+        </div>
+      </section>
+      <section class="arena-tiles">
+        <div class="arena-tile arena-week"><p class="arena-label">This week</p>
+          <span class="rival-dots" role="img" aria-label="${Math.min(3, me.week)} of 3 matches played this week">${[0, 1, 2].map(index => `<i${index < me.week ? ' class="on"' : ''}></i>`).join('')}</span>
+          <p>${me.week >= 3 ? 'Three matches played. Well done.' : `${3 - me.week} ${3 - me.week === 1 ? 'match' : 'matches'} to go. No hurry: the week ends on Sunday.`}</p></div>
+        ${chapter(me)}
+      </section>
       ${me.defended ? `<p class="rival-note">Your deck defended itself ${me.defended === 1 ? 'once' : `${me.defended} times`} while you were away.</p>` : ''}
       ${note ? `<p class="rival-note">${note}</p>` : ''}
-      <p class="rival-how">You meet another Awakener's deck, played by the computer. You never talk to anyone, and you can never fall out of a league you reached${league < 2 ? '. In this league a loss costs nothing' : ''}.</p>
-      <div class="rival-actions"><button type="button" class="primary" data-find>Find a rival</button></div>
-      <div class="rival-more"><button type="button" class="quiet" data-friends>Friends</button><button type="button" class="quiet" data-board>League board</button></div>
-      <label class="rival-hide"><input type="checkbox" data-hide ${me.hidden ? 'checked' : ''}> Hide my name and look from other players</label>
-      <p class="rival-small">The arena remembers this device's deck and league, never who you are. <a href="site/privacy/" target="_blank" rel="noopener">What is stored</a> · <button type="button" class="rival-forget" data-forget>Delete my rival record</button></p>`);
+      <footer class="arena-foot">
+        <div class="rival-actions"><button type="button" class="primary" data-find>Find a rival</button></div>
+        <p class="rival-how">You meet another Awakener's deck, played by the computer. You never talk to anyone, and you can never fall out of a league you reached${league < 2 ? '. In this league a loss costs nothing' : ''}.</p>
+        <details class="arena-record"><summary>Privacy and my record</summary>
+          <label class="rival-hide"><input type="checkbox" data-hide ${me.hidden ? 'checked' : ''}> Hide my name and look from other players</label>
+          <p class="rival-small">The arena remembers this device's deck and league, never who you are. <a href="site/privacy/" target="_blank" rel="noopener">What is stored</a> · <button type="button" class="rival-forget" data-forget>Delete my rival record</button></p></details>
+      </footer>`, 'league');
   }
   // The chapter's outfit: three pieces, one for each week with three matches. Each piece keeps the colour of the league it was won in.
   function chapter(me) {
     const item = A.outfits?.[me.chapterOutfit];
     if (!item) return '';
     const have = me.pieces.length, done = have >= me.piecesNeeded, art = A.awakener.outfitArt?.(me.chapterOutfit) ?? A.awakener.get().portrait;
-    return `<div class="rival-chapter" data-done="${done}"><img alt="" src="${art}"><div><p class="rival-chapter-name">Chapter ${me.chapter} · <strong>${item.name}</strong></p>
+    return `<div class="arena-tile rival-chapter" data-done="${done}"><img alt="" src="${art}"><div><p class="arena-label">Chapter ${me.chapter} outfit</p><p class="rival-chapter-name"><strong>${item.name}</strong></p>
       <span class="rival-pieces" role="img" aria-label="${Math.min(have, me.piecesNeeded)} of ${me.piecesNeeded} pieces">${Array.from({ length: me.piecesNeeded }, (_, index) => `<i${index < have ? ` class="on" data-league="${me.pieces[index]}"` : ''}></i>`).join('')}</span>
       <p>${done ? `The ${item.name} outfit is yours. Wear it from your Awakener.` : `Play three matches in a week to win a piece. ${me.piecesNeeded - have} to go, ${me.weeksLeft} ${me.weeksLeft === 1 ? 'week' : 'weeks'} left.`}</p></div></div>`;
   }
@@ -159,7 +181,7 @@
   const notYet = error => error.status === 409 ? `Some legends in your deck have not reached the arena yet (${(error.answer?.missing ?? []).slice(0, 3).map(id => A.cards[id]?.name ?? id).join(', ')}). A few arrive each day. Choose a deck without them for now.` : null;
   async function show() {
     if (!ready()) return;
-    panel().innerHTML = shell('<p class="rival-kicker">Rival matches</p><p class="rival-wait" role="status">Opening the arena…</p>');
+    panel().innerHTML = shell('<p class="rival-wait" role="status"><i class="arena-spin" aria-hidden="true"></i>Opening the arena…</p>');
     if (!dialog.open) dialog.showModal();
     try {
       await withAccount(storeDeck);
@@ -188,15 +210,15 @@
   async function friends(path = '/friends', body = {}, note = '') {
     try {
       const answer = await ask(path, body);
-      panel().innerHTML = shell(`<p class="rival-kicker">Friends</p>
-        <div class="rival-code"><span>Your friend code</span><b aria-label="${answer.code.split('').join(' ')}">${answer.code}</b><small>Give it only to friends you know. It shows them your Awakener's name and league, nothing else.</small></div>
-        <div class="rival-add"><input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="7" placeholder="FRIEND CODE" aria-label="A friend's code" data-code><button type="button" class="primary" data-add>Add</button></div>
-        ${note ? `<p class="rival-note" role="status">${note}</p>` : ''}
-        <ul class="rival-list">${answer.friends.map(friend => `<li>${row(friend, `<button type="button" class="primary" data-friendly="${friend.code}"${friend.ready ? '' : ' disabled'}>Play</button><button type="button" class="quiet" data-unfriend="${friend.code}" aria-label="Remove this friend">✕</button>`)}</li>`).join('') || '<li class="rival-empty">No friends yet. Ask a friend for their code.</li>'}</ul>
-        <p class="rival-how">A friendly match is against your friend's deck, played by the computer. It never changes points or leagues.</p>
-        <div class="rival-more"><button type="button" class="quiet" data-back>Back</button></div>`);
+      panel().innerHTML = shell(`<div class="arena-friends">
+        <div class="rival-code"><span>Your friend code</span><b aria-label="${answer.code.split('').join(' ')}">${answer.code}</b><button type="button" class="quiet arena-copy" data-copy="${answer.code}">Copy</button><small>Give it only to friends you know. It shows them your Awakener's name and league, nothing else.</small></div>
+        <div class="arena-add"><p class="arena-label">Add a friend</p><div class="rival-add"><input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="7" placeholder="FRIEND CODE" aria-label="A friend's code" data-code><button type="button" class="primary" data-add>Add</button></div>
+          ${note ? `<p class="rival-note" role="status">${note}</p>` : ''}
+          <p class="rival-how">A friendly match is against your friend's deck, played by the computer. It never changes points or leagues.</p></div></div>
+        <p class="arena-label arena-count">${answer.friends.length ? `${answer.friends.length} ${answer.friends.length === 1 ? 'friend' : 'friends'}` : 'Your friends'}</p>
+        <ul class="rival-list">${answer.friends.map(friend => `<li>${row(friend, `<button type="button" class="primary" data-friendly="${friend.code}"${friend.ready ? '' : ' disabled'}>Play</button><button type="button" class="quiet" data-unfriend="${friend.code}" aria-label="Remove this friend">✕</button>`)}</li>`).join('') || '<li class="rival-empty"><i aria-hidden="true"></i><strong>No friends here yet</strong>Ask a friend for their code and type it in above.</li>'}</ul>`, 'friends');
     } catch (error) {
-      if (path === '/friends') { panel().innerHTML = shell('<p class="rival-kicker">Friends</p><p class="rival-wait" role="status">The arena is resting right now. Try again a little later.</p>'); return; }
+      if (path === '/friends') { panel().innerHTML = shell('<p class="rival-wait" role="status">The arena is resting right now. Try again a little later.</p>', 'friends'); return; }
       friends('/friends', {}, error.status === 404 ? 'No Awakener has that code. Check the letters and try again.' : error.status === 429 ? 'That was many tries. Wait a while before the next one.' : error.status === 409 ? 'Your friend list is full.' : 'No answer from the arena. Try again in a moment.');
     }
   }
@@ -208,11 +230,14 @@
   async function board() {
     try {
       const answer = await ask('/board');
-      panel().innerHTML = shell(`<p class="rival-kicker">${answer.leagueName} league board</p>
-        <ol class="rival-list rival-board">${answer.rows.map((entry, index) => `<li${entry.me ? ' class="is-me" aria-current="true"' : ''}><i>${index + 1}</i>${row(entry.me ? { ...entry, name: A.awakener.get().name, look: mine(false).portrait } : entry, entry.me ? '<em>You</em>' : '')}</li>`).join('')}</ol>
-        <p class="rival-how">A small group of Awakeners in your league, new every week. There are no prizes for a place here: it is just for looking.</p>
-        <div class="rival-more"><button type="button" class="quiet" data-back>Back</button></div>`);
-    } catch { panel().innerHTML = shell('<p class="rival-kicker">League board</p><p class="rival-wait" role="status">The arena is resting right now. Try again a little later.</p>'); }
+      const at = answer.rows.findIndex(entry => entry.me);
+      panel().dataset.league = answer.league;
+      panel().innerHTML = shell(`<div class="arena-board-head">${crest(answer.league, 0, true)}<div><p class="arena-label">This week's group</p><h2 id="rivalTitle">${answer.leagueName} league</h2></div>
+          <p class="arena-place"><b>${at + 1}</b><span>of ${answer.rows.length}</span></p></div>
+        <ol class="rival-list rival-board">${answer.rows.map((entry, index) => `<li${entry.me ? ' class="is-me" aria-current="true"' : ''} data-place="${index + 1}"><i>${index + 1}</i>${row(entry.me ? { ...entry, name: A.awakener.get().name, look: mine(false).portrait } : entry, entry.me ? '<em>You</em>' : '')}</li>`).join('')}</ol>
+        <p class="rival-how">A small group of Awakeners in your league, new every week. There are no prizes for a place here: it is just for looking.</p>`, 'board');
+      dialog.querySelector('.rival-board .is-me')?.scrollIntoView({ block: 'center' });
+    } catch { panel().innerHTML = shell('<p class="rival-wait" role="status">The arena is resting right now. Try again a little later.</p>', 'board'); }
   }
   let found = null;
   async function find(friend = null) {
@@ -224,10 +249,10 @@
       panel().innerHTML = shell(`
         <p class="rival-kicker">${rival.friendly ? 'A friendly match' : rival.training ? 'No rival is near your strength right now' : 'Your rival'}</p>
         <div class="rival-versus"><figure><img alt="" src="${A.awakener.get().portrait}"><figcaption><strong>${A.awakener.name()}</strong><span>You</span></figcaption></figure>
-          <b aria-hidden="true">VS</b>
+          <b aria-hidden="true"><i></i>VS</b>
           <figure class="${rival.training ? 'is-training' : ''}"><img alt="" src="${face(rival)}"><figcaption><strong>${title(rival)}</strong><span>${rival.training ? 'Played by the computer' : place(rival)}</span></figcaption></figure></div>
         <p class="rival-how">${rival.training ? 'This is a training rival, not another player. The match still counts for your league.' : rival.friendly ? 'This is your friend\'s deck. The computer plays it for them, and nothing changes in your league.' : 'This is another Awakener\'s deck. The computer plays it for them; they are not here right now.'}</p>
-        <div class="rival-actions"><button type="button" class="primary" data-battle>Battle</button></div>`);
+        <div class="rival-actions"><button type="button" class="primary" data-battle>Battle</button><button type="button" class="quiet" data-back>Not now</button></div>`);
       dialog.querySelector('[data-battle]').focus({ preventScroll: true });
       A.soundscape?.cue?.('call-ready', { volume: .7 });
     } catch (error) {

@@ -929,6 +929,7 @@
     const result = t(resultNames[state.outcome]);
     const [you, opponent] = state.sides;
     $('resultHeading').textContent = result;
+    $('resultDialog').dataset.outcome = state.outcome === 1 ? 'win' : state.outcome === 0 ? 'draw' : 'loss';
     $('resultScore').textContent = t('finalScore', { you: you.points, bot: opponent.points, keeper: opponent.deckName });
     renderCollectionBadge();
     renderResultReward();
