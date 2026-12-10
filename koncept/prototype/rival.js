@@ -147,7 +147,7 @@
       ${me.defended ? `<p class="rival-note">Your deck defended itself ${me.defended === 1 ? 'once' : `${me.defended} times`} while you were away.</p>` : ''}
       ${note ? `<p class="rival-note">${note}</p>` : ''}
       <footer class="arena-foot">
-        <div class="rival-actions"><button type="button" class="primary" data-find>Find a rival</button></div>
+        <div class="rival-actions"><button type="button" class="primary" data-find>Find a rival<small>A rival's deck, played by the computer</small></button></div>
         <p class="rival-how">You meet another Awakener's deck, played by the computer. You never talk to anyone, and you can never fall out of a league you reached${league < 2 ? '. In this league a loss costs nothing' : ''}.</p>
         <details class="arena-record"><summary>Privacy and my record</summary>
           <label class="rival-hide"><input type="checkbox" data-hide ${me.hidden ? 'checked' : ''}> Hide my name and look from other players</label>
@@ -264,7 +264,7 @@
   }
   let found = null;
   async function find(friend = null) {
-    const button = dialog.querySelector(friend ? `[data-friendly="${friend}"]` : '[data-find]'), label = button.textContent; button.disabled = true; button.textContent = friend ? '…' : 'Looking for a rival…';
+    const button = dialog.querySelector(friend ? `[data-friendly="${friend}"]` : '[data-find]'), label = button.innerHTML; button.disabled = true; button.textContent = friend ? '…' : 'Looking for a rival…';
     try {
       await storeDeck();
       found = await ask(friend ? '/friend/match' : '/match', friend ? { code: friend } : {});
@@ -279,7 +279,7 @@
       dialog.querySelector('[data-battle]').focus({ preventScroll: true });
       A.soundscape?.cue?.('call-ready', { volume: .7 });
     } catch (error) {
-      button.disabled = false; button.textContent = label;
+      button.disabled = false; button.innerHTML = label;
       const note = document.createElement('p'); note.className = 'rival-note'; note.setAttribute('role', 'status');
       note.textContent = notYet(error) ?? (error.status === 429 ? 'That was many matches in a short while. Take a breather and come back soon.' : 'No answer from the arena. Try again in a moment.');
       (dialog.querySelector('.rival-actions') ?? dialog.querySelector('.rival-list')).after(note);
