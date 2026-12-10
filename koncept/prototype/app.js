@@ -1069,6 +1069,12 @@
     if (open && !state.lesson) try { if (!localStorage.getItem('animyth.guideTip')) { localStorage.setItem('animyth.guideTip', '1'); say('ani', 'Every part of a card is explained in Legends, under Card guide.', 5200); } } catch {}
     if (focus) (open ? $('closeInspector') : $('openInspector')).focus({ preventScroll: true });
   }
+  // On a phone the card panel stops above the hand, so Play round is never covered. The hand's height varies with the plan.
+  {
+    const hand = document.querySelector('.player-panel');
+    const measure = () => document.body.style.setProperty('--hand-top', Math.round(innerHeight - hand.getBoundingClientRect().top) + 'px');
+    if (hand && window.ResizeObserver) { new ResizeObserver(measure).observe(hand); addEventListener('resize', measure); measure(); }
+  }
   $('openInspector').setAttribute('aria-expanded','false');
   $('openInspector').addEventListener('click', () => setInspector(true, true));
   $('closeInspector').addEventListener('click', () => setInspector(false, true));

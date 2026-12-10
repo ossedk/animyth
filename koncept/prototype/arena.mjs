@@ -2351,8 +2351,9 @@ function projectOverlay(lane = focusedLane()) {
   for (const entry of overlay) {
     const { element,point,clearance,piece,gutter } = entry;
     // In a duel only the two who fight keep their plates; a supporter behind the camera would be pinned to the screen's edge.
-    const fighting = currentDuel();
-    const onCamera = lane === undefined || !piece || (piece.lane === lane && (!fighting || fighting.pieces.includes(piece)));
+    // They stay alone until the round is counted, so no plate flickers back while the camera pulls away.
+    const fighting = currentDuel() ?? (lane === undefined && stage.dataset.phase === 'clash' && !reduce.matches ? cinematic?.duels.at(-1) : null);
+    const onCamera = !piece || (fighting ? fighting.pieces.includes(piece) : lane === undefined || piece.lane === lane);
     element.toggleAttribute('data-off-camera',!onCamera);
     if (!onCamera) continue;
     helper.copy(point);
