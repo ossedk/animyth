@@ -1,7 +1,7 @@
 // The player's own Awakener. Built from choices only (never a photo, never typed text), painted by the image
 // model, and shown as a card of its own: on the player's side of the board, in Legends, on results and in the menu.
 (() => {
-  const KEY = 'animyth.awakener.v1', PAINTER = 'http://127.0.0.1:8766';
+  const KEY = 'animyth.awakener.v1', PAINTER = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8766' : '/painter';
   const A = (globalThis.Animyth ??= {});
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(value) { try { localStorage.setItem(KEY, JSON.stringify(value)); return true; } catch { return false; } } };
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;

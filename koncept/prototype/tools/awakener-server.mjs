@@ -1,32 +1,36 @@
-// The Awakener painter. A small local service the game calls to paint one portrait from menu choices.
+// The Awakener painter. A small service the game calls to paint one portrait from menu choices.
 //   node tools/awakener-server.mjs        (from prototype/; listens on 127.0.0.1:8766)
+// Hosted, it runs the same way behind the web server at /painter/, with PAINTER_HOSTED=1: then only the game's
+// own pages may call it and each visitor gets a few new paintings a day. It only ever listens on this machine.
 // It accepts only the fixed choices in awakener-prompt.mjs: no photo, no free text ever reaches the image model.
 // Portraits are cached on disk by their choices, so the same look is painted once. The key never leaves this process.
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, mkdirSync } from 'node:fs';
 import { options, valid, keyOf, prompt } from './awakener-prompt.mjs';
+import sharp from 'sharp';
 import { layers } from './living-layers.mjs';
 
-const PORT = 8766, CACHE = 'assets/awakener/cache', DAILY_LIMIT = 200;
+const PORT = Number(process.env.PAINTER_PORT) || 8766, CACHE = 'assets/awakener/cache', DAILY_LIMIT = 200, EACH_LIMIT = 8, HOSTED = Boolean(process.env.PAINTER_HOSTED);
 const art = { ombi: 'assets/duel-ombi-art.webp', mossum: 'assets/mossum.webp', rillik: 'assets/rillik.webp' };
-const allowed = origin => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin ?? '');
+const allowed = origin => (HOSTED ? /^https:\/\/animyth\.wecode\.dev$/ : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/).test(origin ?? '');
+const visits = new Map();
 mkdirSync(CACHE, { recursive: true });
 const running = new Map();
 let painted = 0, day = new Date().toDateString();
 const run = (command, args) => new Promise(done => spawn(command, args, { stdio: 'ignore' }).on('close', code => done(code === 0)));
 
-async function paint(choice, variant) {
+async function paint(choice, variant, who) {
   const key = `${keyOf(choice)}-${variant}`, file = `${CACHE}/${key}.webp`;
   if (existsSync(file)) return file;
   if (running.has(key)) return running.get(key);
-  if (new Date().toDateString() !== day) { day = new Date().toDateString(); painted = 0; }
-  if (painted >= DAILY_LIMIT) return null;
-  painted++;
+  if (new Date().toDateString() !== day) { day = new Date().toDateString(); painted = 0; visits.clear(); }
+  if (painted >= DAILY_LIMIT || (HOSTED && (visits.get(who) ?? 0) >= EACH_LIMIT)) return null;
+  painted++; visits.set(who, (visits.get(who) ?? 0) + 1);
   const job = (async () => {
     const raw = `${CACHE}/${key}.png`;
     const ok = await run('node', ['tools/paint.mjs', raw, '2:3', art[choice.companion], prompt(choice)])
-      && await run('magick', [raw, '-resize', '640x960^', '-gravity', 'center', '-extent', '640x960', '-quality', '84', file]);
+      && await sharp(raw).resize(640, 960, { fit: 'cover' }).webp({ quality: 84 }).toFile(file).then(() => true, () => false);
     await run('rm', ['-f', raw]);
     return ok && existsSync(file) ? file : null;
   })();
@@ -39,18 +43,20 @@ createServer(async (request, response) => {
   const headers = { 'access-control-allow-origin': allowed(origin) ? origin : 'http://localhost:8765', 'access-control-allow-headers': 'content-type', vary: 'origin' };
   if (request.method === 'OPTIONS') { response.writeHead(204, headers).end(); return; }
   if (request.method === 'GET' && request.url === '/health') { response.writeHead(200, { ...headers, 'content-type': 'application/json' }).end('{"ok":true}'); return; }
-  if (request.method !== 'POST' || !['/paint', '/living'].includes(request.url) || (origin && !allowed(origin))) { response.writeHead(404, headers).end(); return; }
+  if (request.method !== 'POST' || !['/paint', '/living'].includes(request.url) || (HOSTED ? !allowed(origin) : origin && !allowed(origin))) { response.writeHead(404, headers).end(); return; }
   let body = '';
   for await (const chunk of request) { body += chunk; if (body.length > 2000) { response.writeHead(413, headers).end(); return; } }
   let choice; try { choice = JSON.parse(body); } catch { choice = null; }
   const variant = Number.isInteger(choice?.variant) && choice.variant >= 0 && choice.variant < 20 ? choice.variant : 0;
   const clean = choice && Object.fromEntries(Object.keys(options).map(key => [key, choice[key]]));
   if (!clean || !valid(clean)) { response.writeHead(400, headers).end(); return; }
-  const file = await paint(clean, variant);
+  const who = String(request.headers['x-real-ip'] ?? request.socket.remoteAddress);
+  const file = await paint(clean, variant, who);
   if (!file) { response.writeHead(503, headers).end(); return; }
   if (request.url === '/living') {
     // The layers that make the card alive: a depth map and a closed-eyes layer, made once per portrait.
     const prefix = file.slice(0, -5), key = `${prefix}-living`;
+    if (!existsSync(`${prefix}-blink.webp`) && !running.has(key) && painted >= DAILY_LIMIT) { response.writeHead(503, headers).end(); return; }
     if (!running.has(key)) running.set(key, layers(file, prefix).finally(() => running.delete(key)));
     if (!await running.get(key)) { response.writeHead(503, headers).end(); return; }
     const data = kind => `data:image/webp;base64,${readFileSync(`${prefix}-${kind}.webp`).toString('base64')}`;
