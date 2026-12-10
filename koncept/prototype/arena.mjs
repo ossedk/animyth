@@ -3458,7 +3458,7 @@ function viewCamera() {
     shotFill.color.lerp(endingTint.setHex(win ? 0xffc27a : loss ? 0xe3d3ff : 0xffe0a8),warmth);
     shotFill.intensity += warmth*(win ? 1.7 : loss ? .8 : 1.1);
   }
-  renderer.toneMappingExposure = 1.28+warmth*(ending?.outcome === 1 ? .14 : ending?.outcome === -1 ? -.05 : .06);
+  renderer.toneMappingExposure = (1.28+warmth*(ending?.outcome === 1 ? .14 : ending?.outcome === -1 ? -.05 : .06))*(places[terrain.place]?.expose ?? 1);
 }
 
 function animate(timestamp) {

@@ -23,10 +23,14 @@ function bridgeX(bridge,z) {
 export const bankColor = [0xe8a264, 0x92c9e8];
 export const laneCenters = bridges.map(bridge=>bridgeX(bridge,0));
 
+let walled = false;
 export function seat(side,lane,row) {
   const bridge = bridges[lane];
-  const z = bridge.seats[side][row];
-  return v(bridgeX(bridge,z)+bridge.offset[side][row],bridge.elevation,z);
+  // Where a place has walls along its bridges, the west bridge's near corner stands between the camera and the
+  // player's legends, so they step a little up the bridge and in from the wall.
+  const [dx,dz] = walled && side === 0 && lane === 0 ? [.42,-.6] : [0,0];
+  const z = bridge.seats[side][row]+dz;
+  return v(bridgeX(bridge,z)+bridge.offset[side][row]+dx,bridge.elevation,z);
 }
 
 export function approachAnchor(lane,distance) {
@@ -822,6 +826,7 @@ function bakeStatic(scene) {
 
 // One place per realm. Colours: [low sky, high sky], fog [colour, density], ambient [sky, ground, strength], sun and rim
 // [colour, strength], gate [glow, deep, bright], seam [core, glow], motes [colour, drift (below zero falls), size].
+// Pale stone throws far more light back than the Ash Chamber's basalt, so a bright place turns its lamps down (lamps).
 export const places = {
   ember:   { id:'ember', name:'The Ash Chamber', horizon:'assets/askekammeret-skyline.webp', gain:1.07, back:0x1a324e, fog:[0x405e7a,.023],
     sky:[0x0b141f,0x030913], mist:0xffffff, water:0xffffff, ambient:[0xb8cdef,0x8c6347,1.51], sun:[0xffd5a4,3.45], rim:[0x82baff,2.05],
@@ -830,11 +835,11 @@ export const places = {
     sky:[0x0d2016,0x04110b], mist:0xb9f0b4, water:0x9fe6a2, ambient:[0xd6e6c8,0x7a6238,1.5], sun:[0xffe3a0,3.5], rim:[0x9fe88a,2.0],
     gate:[0x4fe08a,0x03381a,0x1fd65c], seam:[0xd8ff7a,0x58e03a], motes:[0xd8ff9a,.45,.09], lamp:0xe9ff8a },
   bastion: { id:'bastion', name:'The High Wall', horizon:'assets/skyline-bastion.webp?v=1', gain:.62, back:0x2a3a4c, fog:[0x6f8498,.024],
-    sky:[0x1b2836,0x0a121d], mist:0xe6f0ff, water:0xd8e6f6, ambient:[0xd6e6f8,0x6c6f78,1.55], sun:[0xf2f5ff,3.3], rim:[0xbfe3ff,2.3],
-    gate:[0x8fd0ff,0x0a2c52,0x5fb4ff], seam:[0xd6f0ff,0x4aa8ff], motes:[0xffffff,-1.6,.07], lamp:0xa8d8ff },
+    sky:[0x1b2836,0x0a121d], mist:0xe6f0ff, water:0xd8e6f6, ambient:[0xd6e6f8,0x6c6f78,1.42], sun:[0xf2f5ff,2.8], rim:[0xbfe3ff,1.9],
+    gate:[0x8fd0ff,0x0a2c52,0x5fb4ff], seam:[0xd6f0ff,0x4aa8ff], motes:[0xffffff,-1.6,.07], lamp:0xa8d8ff, lamps:.3, expose:.9 },
   lumen:   { id:'lumen', name:'The Sun Stair', horizon:'assets/skyline-lumen.webp?v=1', gain:.6, back:0x1d2148, fog:[0x6b6470,.021],
-    sky:[0x1a1b3c,0x080a22], mist:0xffe9b8, water:0xe8ecc8, ambient:[0xfff0c8,0x7d6b48,1.55], sun:[0xffe7a6,3.7], rim:[0xfff3c2,2.1],
-    gate:[0xffd86a,0x4a2c04,0xffb83a], seam:[0xfff3b0,0xffc23a], motes:[0xfff6c9,.7,.085], lamp:0xffd878 },
+    sky:[0x1a1b3c,0x080a22], mist:0xffe9b8, water:0xe8ecc8, ambient:[0xfff0c8,0x7d6b48,1.38], sun:[0xffe7a6,3.05], rim:[0xfff3c2,1.6],
+    gate:[0xffd86a,0x4a2c04,0xffb83a], seam:[0xfff3b0,0xffc23a], motes:[0xfff6c9,.7,.085], lamp:0xffd878, lamps:.16, expose:.86 },
   veil:    { id:'veil', name:'The Moon Court', horizon:'assets/skyline-veil.webp?v=1', gain:.85, back:0x1d1736, fog:[0x4f4278,.025],
     sky:[0x151029,0x070414], mist:0xd9c4ff, water:0xc9a8ff, ambient:[0xcbbcf2,0x5c4160,1.5], sun:[0xead6ff,3.15], rim:[0xff9ad5,2.2],
     gate:[0xb06aff,0x22064e,0x9a3cf0], seam:[0xf0b4ff,0xa03cff], motes:[0xff9ad5,.3,.085], lamp:0xd8a8ff },
@@ -1023,7 +1028,7 @@ export function buildMatchTerrain(scene, glow, source) {
   const welded = bakeStatic(scenery);
   scenery.userData.live = true; emberOnly.push(scenery);
   bakeStatic(scene);
-  let drift = 1, lamp = null;
+  let drift = 1, lamp = null, lampGain = 1;
   // A place with structures of its own: its bridges, gate and lamps take the Ash Chamber's spots.
   const raised = {};
   function raise(id,models) {
@@ -1054,6 +1059,7 @@ export function buildMatchTerrain(scene, glow, source) {
   function settle() {
     const own = raised[current];
     for (const piece of emberOnly) piece.visible = !own;
+    walled = Boolean(own);
     for (const [id,{group}] of Object.entries(raised)) group.visible = id === current;
     deck = own?.profiles ?? emberDeck;
     rock.userData.growth.growth.value = own?.ground ? 1 : 0;
@@ -1073,7 +1079,7 @@ export function buildMatchTerrain(scene, glow, source) {
     ambient.color.set(look.ambient[0]); ambient.groundColor.set(look.ambient[1]); ambient.intensity = look.ambient[2];
     overhead.color.set(look.sun[0]); overhead.intensity = look.sun[1];
     rim.color.set(look.rim[0]); rim.intensity = look.rim[1];
-    eastFill.color.set(look.gate[0]);
+    eastFill.color.set(look.gate[0]); eastFill.intensity = 52*(look.lamps ?? 1); lampGain = look.lamps ?? 1;
     portal.aperture.uniforms.deep.value.setHex(look.gate[1],T.LinearSRGBColorSpace); portal.aperture.uniforms.bright.value.setHex(look.gate[2],T.LinearSRGBColorSpace);
     portal.veil.material.color.set(look.gate[0]); portal.light.color.set(look.gate[0]);
     seams.hot.color.set(look.seam[0]); seams.crust.emissive.set(look.seam[1]); seams.bounce.color.set(look.seam[1]);
@@ -1117,7 +1123,7 @@ export function buildMatchTerrain(scene, glow, source) {
       for (const {lantern,aura,flame,seed,cold} of torches) {
         if (flame) flame.value = time+seed;
         const flicker = Math.sin(time*7.7+seed)*1.8+Math.cos(time*10.2+seed)*.86;
-        lantern.intensity = lamp ? 15+Math.sin(time*1.3+seed)*2.4 : cold ? 12 : 23+flicker;
+        lantern.intensity = (lamp ? 15+Math.sin(time*1.3+seed)*2.4 : cold ? 12 : 23+flicker)*lampGain;
         aura.material.opacity = lamp ? .34+Math.sin(time*1.3+seed)*.05 : cold ? .29 : .26+flicker*.026;
       }
     },

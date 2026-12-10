@@ -232,3 +232,91 @@
   :is(.battle-live .hand .mini-card,.placement-flyover,.game-card) .mini-stats .icon { width: .76em; height: .76em; }
   :is(.battle-live .hand .mini-card,.placement-flyover,.game-card) .mini-gem { width: 5%; }
 }
+
+/* ── Name plates on the board ─────────────────────────────────────────────────────────────────────────────────
+   A slim plate of dark glass under each legend: gold hairlines that fade at the ends, a round realm medallion
+   that breaks the left edge, the name in the title face and the two numbers below. No stone, no thick frame:
+   the creature is the picture, the plate is its caption. */
+.battle-live .board-unit .mini-card {
+  min-width: clamp(84px,8.6vw,150px); min-height: 0; height: auto; padding: 5px 13px 5px 31px; overflow: visible;
+  border: 0; border-image: none; border-radius: 3px; clip-path: none;
+  background:
+    linear-gradient(90deg,#0000,#e9c583 16%,#fff3cf 50%,#e9c583 84%,#0000) top / 100% 1px no-repeat,
+    linear-gradient(90deg,#0000,color-mix(in srgb,var(--rarity,#b9b4a8) 85%,#0000) 20%,color-mix(in srgb,var(--rarity,#b9b4a8) 85%,#0000) 80%,#0000) bottom / 100% 1px no-repeat,
+    linear-gradient(180deg,#1d1712f0,#0b0908f5 58%,#120e0bf2);
+  box-shadow: 0 0 0 1px #000b, inset 0 1px 0 #fff1, 0 7px 18px -4px #000c;
+  backdrop-filter: blur(3px);
+}
+.battle-live .board-unit .mini-card:not([data-rarity=common]) { box-shadow: 0 0 0 1px #000b, inset 0 1px 0 #fff1, 0 7px 18px -4px #000c, 0 9px 14px -9px var(--rarity); }
+.battle-live .board-unit .mini-card[data-rarity=legendary] { animation: none; }
+.battle-live .board-unit .mini-card .unit-crest {
+  inset: 0 auto 0 -9px; margin-block: auto; width: 30px; height: 30px; clip-path: none; border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb,var(--faction) 55%,#f4d79a);
+  background: radial-gradient(at 50% 28%,#3a2e22,#0d0a08 78%);
+  box-shadow: 0 0 0 2px #0b0908, 0 0 10px color-mix(in srgb,var(--faction) 55%,#0000), inset 0 0 6px #000c;
+}
+.battle-live .board-unit .unit-crest .icon { width: 16px; height: 16px; filter: drop-shadow(0 0 3px color-mix(in srgb,var(--faction) 70%,#0000)); }
+.battle-live .board-unit .mini-name {
+  padding: 0 0 3px; border-bottom: 0; color: #f8ead0; font-family: var(--title); font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+  font-size: clamp(9px, calc(.86vw * min(1, 8 / var(--len, 6))), 15px); text-shadow: 0 1px 2px #000;
+  background: linear-gradient(90deg,#d2ab6e99,#d2ab6e22 70%,#0000) bottom left / 100% 1px no-repeat;
+}
+.battle-live .board-unit .mini-stats { margin: 3px 0 0; gap: 11px; font: 700 clamp(12px,1.05vw,18px)/1 var(--title); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
+.battle-live .board-unit .mini-stats .icon { width: .82em; height: .82em; }
+.battle-live .board-unit .mini-card:not([data-rarity=common]) .mini-gem { right: -4px; width: 8px; box-shadow: 0 0 0 1.5px #0b0908, 0 0 7px var(--rarity); }
+
+/* Awakened: the top hairline burns gold and a slow light runs along it. */
+.battle-live .board-unit .mini-card.awoken {
+  background:
+    linear-gradient(90deg,#0000,#ffd98a 12%,#fffbe6 50%,#ffd98a 88%,#0000) top / 100% 2px no-repeat,
+    linear-gradient(90deg,#0000,#ffcf7acc 20%,#ffcf7acc 80%,#0000) bottom / 100% 1px no-repeat,
+    radial-gradient(120% 90% at 50% 0,#5a3c1299,#0000 70%),
+    linear-gradient(180deg,#221a10f2,#0c0907f5 58%,#140f0af2);
+  box-shadow: 0 0 0 1px #000b, inset 0 1px 0 #fff3, 0 7px 18px -4px #000c, 0 -6px 16px -8px #ffc869, 0 0 18px -6px #ffc869aa;
+}
+.battle-live .board-unit .mini-card.awoken .unit-crest { border-color: #ffe2a0; box-shadow: 0 0 0 2px #0b0908, 0 0 12px #ffcf7a, inset 0 0 6px #000c; }
+.battle-live .board-unit .mini-card.awoken .mini-name { color: #fff3cf; text-shadow: 0 1px 2px #000, 0 0 10px #ffc86988; }
+
+/* Planned: the same plate, not yet solid, with its label engraved on a small tab instead of a yellow pill. */
+.board-unit.is-planned .mini-card {
+  outline: 0; opacity: 1;
+  background:
+    repeating-linear-gradient(90deg,#f0cf8acc 0 6px,#0000 6px 11px) top / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg,#f0cf8a88 0 6px,#0000 6px 11px) bottom / 100% 1px no-repeat,
+    linear-gradient(180deg,#1d1712b8,#0b0908c4);
+  box-shadow: 0 0 0 1px #0008, 0 7px 18px -6px #000a;
+  animation: plate-planned 2.2s ease-in-out infinite;
+}
+.board-unit.is-planned .mini-name, .board-unit.is-planned .mini-stats { opacity: .82; }
+.battle-live .planned-tag {
+  left: 24px; top: -10px; translate: 0 0; padding: 2px 7px 1px; border-radius: 2px;
+  font: 700 8.5px/1.2 var(--title) !important; letter-spacing: .2em; text-transform: uppercase;
+  color: #f3d596; background: linear-gradient(180deg,#2a1f12,#0e0b08); border: 0;
+  box-shadow: 0 0 0 1px #e9c58366, 0 2px 6px #000a;
+}
+@keyframes plate-planned { 50% { box-shadow: 0 0 0 1px #0008, 0 7px 18px -6px #000a, 0 0 14px -3px #f0cf8a99; } }
+
+/* The Awaken button beside a plate: the same glass, with a warm core. */
+.battle-live .board-unit .wake-control {
+  inset: 50% auto auto calc(100% + 9px); translate: 0 -50%; height: 26px; padding: 0 10px 0 8px; gap: 6px;
+  border: 0; border-radius: 3px; clip-path: none; color: #ffe9bf;
+  font: 700 clamp(9px,.74vw,12px)/1 var(--title); letter-spacing: .09em; text-transform: uppercase;
+  background:
+    linear-gradient(90deg,#0000,#ffd98a 20%,#ffd98a 80%,#0000) top / 100% 1px no-repeat,
+    linear-gradient(180deg,#3a2810f0,#150e07f5);
+  box-shadow: 0 0 0 1px #000b, 0 0 14px -4px #ffc869aa, 0 6px 14px -4px #000c;
+}
+.battle-live .board-unit .wake-control[aria-pressed="true"], .battle-live .board-unit .wake-control:hover {
+  background: linear-gradient(90deg,#0000,#fff3cf 20%,#fff3cf 80%,#0000) top / 100% 1px no-repeat, linear-gradient(180deg,#6a4a1cf5,#2a1b0af5);
+  box-shadow: 0 0 0 1px #000b, 0 0 18px -2px #ffc869, 0 6px 14px -4px #000c;
+}
+.battle-live .board-unit .wake-control .icon { width: 13px; height: 13px; }
+@media (max-width: 700px) {
+  .battle-live .board-unit .mini-card { min-width: 62px; padding: 3px 8px 3px 20px; }
+  .battle-live .board-unit .mini-card .unit-crest { width: 20px; height: 20px; inset: 0 auto 0 -6px; }
+  .battle-live .board-unit .unit-crest .icon { width: 11px; height: 11px; }
+  .battle-live .board-unit .mini-stats { gap: 7px; }
+  .battle-live .board-unit .wake-control { inset: 0 auto auto calc(100% + 4px); translate: 0 0; width: 24px; height: 100%; padding: 0; justify-content: center; }
+  .battle-live .planned-tag { left: 14px; font-size: 7px !important; letter-spacing: .14em; }
+}
+@media (prefers-reduced-motion: reduce) { .board-unit.is-planned .mini-card { animation: none; } }
