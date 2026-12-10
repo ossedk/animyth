@@ -520,7 +520,8 @@
     const who = mine ? Animyth.awakener?.name?.() ?? t('you') : $('botName').textContent;
     const show = document.createElement('div');
     show.className = 'call-show' + (hero?.portrait ? ' has-hero' : ''); show.dataset.side = event.side; show.dataset.kind = event.kind; show.setAttribute('aria-hidden', 'true');
-    show.innerHTML = `${hero?.portrait ? `<div class="call-hero"><img alt="" src="${hero.portrait}"></div>` : ''}
+    const risen = mine ? Animyth.awakener?.awakened?.()?.portrait ?? hero?.portrait : null;
+    show.innerHTML = `${risen ? `<div class="call-hero"><img alt="" src="${risen}" onerror="this.onerror=null;this.src='${hero.portrait}'"></div>` : ''}
       <div class="call-core"><div class="call-flare"><i></i><i></i><img alt="" src="assets/awakener/calls/${event.kind}.webp"></div>
       <div class="call-banner"><small>${t('callsOut', { name: who })}</small><strong>${info.name}</strong><span>${lanes[event.lane]}</span></div></div>`;
     $('arenaStage').append(show);

@@ -35,6 +35,23 @@
   // The layers that make the card alive (depth-card.js): ready-made heroes ship theirs, painted ones get theirs from the painter.
   const layersOf = awakener => awakener.depth && awakener.blink ? { depth: awakener.depth, blink: awakener.blink }
     : awakener.portrait?.startsWith('assets/awakener/ready/') ? { depth: awakener.portrait.replace('.webp', '-depth.webp'), blink: awakener.portrait.replace('.webp', '-blink.webp') } : null;
+  // The Awakened form: the same hero, transformed. Ready-made heroes ship theirs; painted ones get theirs from the painter.
+  const awakeOf = awakener => awakener?.awake ? { portrait: awakener.awake, depth: awakener.awakeDepth, blink: awakener.awakeBlink }
+    : awakener?.portrait?.startsWith('assets/awakener/ready/') ? { portrait: awakener.portrait.replace('.webp', '-awake.webp'), depth: awakener.portrait.replace('.webp', '-awake-depth.webp'), blink: awakener.portrait.replace('.webp', '-awake-blink.webp') } : null;
+  const transforming = new Set();
+  function awakenPortrait(target, after) {
+    if (!target?.painted || target.awake || transforming.has(target.portrait)) return;
+    const portrait = target.portrait; transforming.add(portrait);
+    fetch(`${PAINTER}/awaken`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(choiceOf(target)) })
+      .then(response => response.ok ? response.json() : null)
+      .then(made => {
+        transforming.delete(portrait);
+        if (!made?.awake) return;
+        const saved = store.get();
+        if (saved?.portrait === portrait && !store.set({ ...saved, ...made })) store.set({ ...saved, awake: made.awake });
+        after?.();
+      }).catch(() => transforming.delete(portrait));
+  }
   const choiceOf = awakener => ({ skin: awakener.skin, hair: awakener.hair, color: awakener.color, realm: awakener.realm, companion: awakener.companion, variant: awakener.variant ?? 0 });
   // Asks the painter for the living layers of a painted portrait and stores them on the saved Awakener when they arrive.
   const waking = new Set();
@@ -245,7 +262,7 @@
     const dialog = document.createElement('dialog');
     dialog.className = 'awk-dialog';
     dialog.innerHTML = `<div class="awk-sheet"><div class="awk-side"><div class="awk-holder">${card(awakener, { tilt: true })}</div>
-      <p class="awk-welcome">Awakener of ${A.factions[awakener.realm].name}, with ${A.cards[awakener.companion]?.name ?? 'a friend'} at your side.</p>${carried(awakener)}</div>
+      <p class="awk-welcome">Awakener of ${A.factions[awakener.realm].name}, with ${A.cards[awakener.companion]?.name ?? 'a friend'} at your side.</p>${awakeOf(awakener) && wins() >= CALL_OPENS ? `<button type="button" class="awk-awaken" data-awaken aria-pressed="false"><i aria-hidden="true"></i><span>Awakened form</span></button>` : ''}${carried(awakener)}</div>
       <div class="awk-build"><h3>Your Call</h3><p class="awk-fine">Your one great move in a match. Lay it on a bridge together with your cards: it is shown with them and lands before the legends fight.</p><div class="awk-call-list">${callRow(awakener)}</div>
       <h3>Your gifts</h3><p class="awk-fine">Carry one gift from each row into battle. Every gift is as strong as the others; they change how you play. A change counts from your next battle.</p><div class="awk-gift-list">${giftRows(awakener)}</div></div></div>
       <div class="awk-actions"><button type="button" class="quiet" data-change>Change my look</button><button type="button" class="awk-next" data-close>Close</button></div>`;
@@ -254,6 +271,15 @@
     dialog.addEventListener('click', event => {
       if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
       if (event.target.closest('[data-change]')) { dialog.close(); create({}); }
+      const turn = event.target.closest('[data-awaken]');
+      if (turn) {
+        // The same hero, awake: the card turns to the form that rises when the Call is made.
+        const on = turn.getAttribute('aria-pressed') !== 'true', saved = store.get(), holder = dialog.querySelector('.awk-holder');
+        turn.setAttribute('aria-pressed', String(on));
+        holder.classList.add('is-turning');
+        setTimeout(() => { holder.innerHTML = card(on ? { ...saved, ...awakeOf(saved), painted: false } : saved, { tilt: true }); holder.classList.toggle('is-awake', on); holder.classList.remove('is-turning'); A.depthCard?.scan?.(holder); }, 260);
+        A.soundscape?.cue?.('ui-select');
+      }
       const picked = event.target.closest('[data-call]');
       if (picked && !picked.closest('fieldset').disabled) {
         const saved = store.set({ ...store.get(), call: picked.dataset.call }) ?? store.get();
@@ -276,6 +302,8 @@
   function refresh() {
     const awakener = store.get();
     if (awakener) wakePortrait(awakener);
+    // A painted hero gets their Awakened form once they have a Call to rise for.
+    if (awakener?.painted && awakener.depth && wins() >= CALL_OPENS) awakenPortrait(awakener);
     const chip = document.getElementById('openAwakener');
     if (chip) chip.innerHTML = awakener
       ? `<span class="awk-face"><img alt="" src="${awakener.portrait}"></span><span class="awk-chip-name">${nameOf(awakener)}</span>`
@@ -295,7 +323,7 @@
     grid.insertAdjacentHTML('afterbegin', `<button type="button" class="atlas-tile awk-tile" aria-label="${nameOf(awakener)}, your Awakener card">${card(awakener, { small: true })}</button>`);
   }
 
-  A.awakener = { get: () => store.get(), build: () => chosen(), call: () => { const awakener = store.get(); return awakener && wins() >= CALL_OPENS ? calling(awakener) : null; }, create, card, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
+  A.awakener = { get: () => store.get(), build: () => chosen(), awakened: () => awakeOf(store.get()), call: () => { const awakener = store.get(); return awakener && wins() >= CALL_OPENS ? calling(awakener) : null; }, create, card, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
   if (globalThis.document) window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('openAwakener')?.addEventListener('click', showCard);
     document.addEventListener('click', event => { if (event.target.closest('.awk-tile')) { event.stopPropagation(); showCard(); } }, true);

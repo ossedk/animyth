@@ -10,6 +10,7 @@ import { existsSync, readFileSync, mkdirSync } from 'node:fs';
 import { options, valid, keyOf, prompt } from './awakener-prompt.mjs';
 import sharp from 'sharp';
 import { layers } from './living-layers.mjs';
+import { awakened } from './awakened.mjs';
 
 const PORT = Number(process.env.PAINTER_PORT) || 8766, CACHE = 'assets/awakener/cache', DAILY_LIMIT = 200, EACH_LIMIT = 8, HOSTED = Boolean(process.env.PAINTER_HOSTED);
 const art = { ombi: 'assets/duel-ombi-art.webp', mossum: 'assets/mossum.webp', rillik: 'assets/rillik.webp' };
@@ -43,7 +44,7 @@ createServer(async (request, response) => {
   const headers = { 'access-control-allow-origin': allowed(origin) ? origin : 'http://localhost:8765', 'access-control-allow-headers': 'content-type', vary: 'origin' };
   if (request.method === 'OPTIONS') { response.writeHead(204, headers).end(); return; }
   if (request.method === 'GET' && request.url === '/health') { response.writeHead(200, { ...headers, 'content-type': 'application/json' }).end('{"ok":true}'); return; }
-  if (request.method !== 'POST' || !['/paint', '/living'].includes(request.url) || (HOSTED ? !allowed(origin) : origin && !allowed(origin))) { response.writeHead(404, headers).end(); return; }
+  if (request.method !== 'POST' || !['/paint', '/living', '/awaken'].includes(request.url) || (HOSTED ? !allowed(origin) : origin && !allowed(origin))) { response.writeHead(404, headers).end(); return; }
   let body = '';
   for await (const chunk of request) { body += chunk; if (body.length > 2000) { response.writeHead(413, headers).end(); return; } }
   let choice; try { choice = JSON.parse(body); } catch { choice = null; }
@@ -53,6 +54,16 @@ createServer(async (request, response) => {
   const who = String(request.headers['x-real-ip'] ?? request.socket.remoteAddress);
   const file = await paint(clean, variant, who);
   if (!file) { response.writeHead(503, headers).end(); return; }
+  if (request.url === '/awaken') {
+    // The Awakened form of this very portrait: painted once, kept beside it, with its own living layers.
+    const out = file.replace(/\.webp$/, '-awake.webp'), prefix = out.slice(0, -5), key = `${prefix}-job`;
+    if (!existsSync(`${prefix}-blink.webp`) && !running.has(key) && painted >= DAILY_LIMIT) { response.writeHead(503, headers).end(); return; }
+    if (!running.has(key)) { if (!existsSync(out)) painted++; running.set(key, awakened(file, out, clean.realm, clean.hair === 'scarf').finally(() => running.delete(key))); }
+    if (!await running.get(key)) { response.writeHead(503, headers).end(); return; }
+    const data = name => `data:image/webp;base64,${readFileSync(name).toString('base64')}`;
+    response.writeHead(200, { ...headers, 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ awake: data(out), awakeDepth: data(`${prefix}-depth.webp`), awakeBlink: data(`${prefix}-blink.webp`) }));
+    return;
+  }
   if (request.url === '/living') {
     // The layers that make the card alive: a depth map and a closed-eyes layer, made once per portrait.
     const prefix = file.slice(0, -5), key = `${prefix}-living`;
