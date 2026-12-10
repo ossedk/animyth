@@ -1283,16 +1283,19 @@ function damageNumber(piece,dealt,heavy) {
   map.colorSpace = T.SRGBColorSpace;
   const sprite = new T.Sprite(new T.SpriteMaterial({ map, transparent:true, depthTest:false, depthWrite:false, toneMapped:false }));
   sprite.renderOrder = 41;
-  const from = piece.home.clone().add(v(0,.55+.3*(piece.rig?.bulk ?? 1),0));
+  const phone = width/height < .85;
+  const from = piece.home.clone().add(v(0,phone ? .3+.2*(piece.rig?.bulk ?? 1) : .55+.3*(piece.rig?.bulk ?? 1),0));
   // Off to the side of the body, away from the camera's line to the hearts.
-  const aside = v(camera.matrixWorld.elements[0],0,camera.matrixWorld.elements[2]).normalize().multiplyScalar((piece.side ? -1 : 1)*(duelHud?.duel.side ?? 1)*(width/height < .85 ? -.3 : -.7));
+  const aside = v(camera.matrixWorld.elements[0],0,camera.matrixWorld.elements[2]).normalize().multiplyScalar((piece.side ? -1 : 1)*(duelHud?.duel.side ?? 1)*-.7);
+  // On a phone the foe's hearts sit over its head and yours at your side, so the number lands on the body instead, clear of both.
+  if (phone) aside.set(0,0,0);
   scene.add(sprite);
   const born = realNow(), bornAt = time, life = 1.35;
   progress({ duration: life*authored*1.6, render() {
     const age = Math.max((realNow()-born)/life,(time-bornAt)/(life*authored));
     const jump = 1-Math.pow(1-clamp(age/.16),3), settle = 1+.5*Math.sin(clamp(age/.22)*Math.PI)*(1-clamp(age/.22));
-    sprite.position.copy(from).addScaledVector(aside,jump).add(v(0,.5*jump+.25*smooth((age-.75)/.25),0));
-    const reach = camera.position.distanceTo(sprite.position), wide = reach*Math.tan(T.MathUtils.degToRad(camera.fov)/2)*(width < 700 ? .36 : .3)*(heavy ? 1.15 : 1);
+    sprite.position.copy(from).addScaledVector(aside,jump).add(v(0,(phone ? .22 : .5)*jump+.25*smooth((age-.75)/.25),0));
+    const reach = camera.position.distanceTo(sprite.position), wide = reach*Math.tan(T.MathUtils.degToRad(camera.fov)/2)*(width < 700 ? .3 : .3)*(heavy ? 1.15 : 1);
     sprite.scale.set(wide*settle,wide*settle*.75,1);
     sprite.material.opacity = clamp(age/.05)*(1-smooth((age-.8)/.2));
     sprite.visible = age < 1;
@@ -2358,8 +2361,18 @@ function projectOverlay(lane = focusedLane()) {
     if (!onCamera) continue;
     helper.copy(point);
     if (lane !== undefined && piece?.rig) helper.copy(piece.current).add(v(0,.05,.33));
+    // On an upright phone the camera looks steeply down on a duel, so a plate at the feet would lie on the fighters.
+    // There it stands beside the body, on the side away from your legend's hearts.
+    const besideDuel = fighting && piece?.rig && lane !== undefined && width/height < .85;
+    let shift = 0;
+    if (besideDuel) {
+      const away = -(fighting.side ?? 1), bulk = piece.rig.bulk ?? 1;
+      const right = v(camera.matrixWorld.elements[0],0,camera.matrixWorld.elements[2]).normalize();
+      helper.copy(piece.current).addScaledVector(right,away*(.3+.22*bulk)).add(v(0,.42,0));
+      shift = away*(gutter-4);
+    }
     helper.project(camera);
-    const x = T.MathUtils.clamp((helper.x+1)*width*.5,gutter,width-gutter);
+    const x = T.MathUtils.clamp((helper.x+1)*width*.5+shift,gutter,width-gutter);
     // An upright phone looks almost straight down, so a plate pinned at a creature's feet would lie on top of it.
     // There the lane names and plates move down the screen into the open strip above the hand.
     const upright = lane === undefined && width < 900 && width/height < .85;
