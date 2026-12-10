@@ -121,7 +121,7 @@ let latest;
 let width = 1, height = 1, dockTop = 1;
 const overviewYaw = arenaOverview.yaw;
 let focus = 0, yaw = overviewYaw, aim = arenaOverview.lookDepth, shot = 0;
-let cinematic = null;
+let cinematic = null, featuredSide = null;
 let frame = 0;
 let time = clockStart;
 let restored = false;
@@ -136,12 +136,14 @@ function featured(phase) {
 
 function duration(phase) {
   if (reduce.matches) return 80;
-  return baseDuration(phase) / speed + (phase.name === 'clash' ? phase.events.length * 110 : 0);
+  // Freezes and slow motion stop the arena clock, so they are added in real time.
+  const held = pairedClashes(phase).reduce((sum,hit) => sum+(hit.fallen.some(Boolean) ? 620 : 0)+hit.damage.filter(Boolean).length*150,0);
+  return baseDuration(phase) / speed + held + (phase.name === 'clash' ? phase.events.length * 60 : 0);
 }
 
 function baseDuration(phase) {
   const duels = pairedClashes(phase);
-  if (duels.length) return (duels.reduce((sum,hit) => sum+duelPlan(hit).length,0) + (signaturePair(duels.at(-1)) ? 1.2 : .9))*1000;
+  if (duels.length) return (duels.reduce((sum,hit) => sum+duelPlan(hit).length,0) + .55*authored)*1000;
   if (phase.name === 'reveal') {
     const last = cardArrivals(phase).at(-1);
     if (last) return (last.offset + entryProfiles[last.event.id].seconds + .23) * 1000;
@@ -1105,8 +1107,26 @@ function fightStyle(id) {
   styles.set(id,style);
   return style;
 }
+// A duel is written in real seconds and played on the arena clock, which runs a quarter faster than real time.
+const authored = 1.25;
+// The beats of one blow. A child needs a long wind-up to see who is about to strike, a fast blow to feel it,
+// and a held reaction to read what it did.
+const blowBeats = (id,heavy) => {
+  const style = fightStyle(id);
+  const windUp = (heavy ? .72 : .58)+(style.heavy ? .06 : 0), travel = style.ranged ? .34 : .14, after = heavy ? 1.0 : .85;
+  return { windUp, travel, after, seconds:(windUp+travel+after)*authored };
+};
+// The body's own attack animation is cut for an even pace. In a duel its three parts are stretched apart:
+// the gathering, the blow itself, and the recovery.
+function duelWarp(id,beats) {
+  const style = fightStyle(id), ranged = style.ranged;
+  const from = ranged ? .5 : style.heavy ? .36 : .46, hitAt = ranged ? .74 : .59;
+  const total = beats.windUp+beats.travel+beats.after, a = beats.windUp/total, b = (beats.windUp+beats.travel)/total;
+  return { a, b, from, hitAt, at:x => x < a ? x/a*from : x < b ? from+(x-a)/(b-a)*(hitAt-from) : hitAt+(x-b)/(1-b)*(1-hitAt) };
+}
 const attackSeconds = (id,close) => !hasRig(id) ? .73 : fightStyle(id).ranged ? 1.7 : close ? 1.5 : 1.14;
 const hitMoment = id => hasRig(id) && fightStyle(id).ranged ? .74 : .59;
+const stepIn = .62*authored, stepBack = .5*authored;
 // A duel is an exchange, not a collision: one strikes, the other answers. Whoever is about to fall strikes first,
 // so the blow that ends it comes last. Otherwise the quicker legend leads.
 function duelPlan(hit) {
@@ -1116,17 +1136,147 @@ function duelPlan(hit) {
     const first = hit.fallen[0] !== hit.fallen[1] ? (hit.fallen[0] ? 0 : 1) : pace(1) > pace(0) ? 1 : 0;
     if (first === 1) order.reverse();
   }
-  const starts = [];
-  let at = .46, end = at;
+  // Both fall: they strike in the same breath, one clash instead of two turns.
+  const together = hit.fallen[0] && hit.fallen[1] && order.length === 2;
+  const starts = [], beats = [];
+  // First both step out to meet in the middle of the bridge.
+  let at = stepIn+.1*authored, end = at;
   for (const side of order) {
-    const seconds = attackSeconds(hit.ids[side],true);
+    const beat = blowBeats(hit.ids[side],hit.fallen[1-side]);
+    beats[side] = beat;
     starts[side] = at;
-    end = at+seconds;
-    at += hitMoment(hit.ids[side])*seconds+.5;
+    end = Math.max(end,at+beat.seconds);
+    if (!together) at += beat.seconds;
   }
-  // When one of them is left standing over the other, the camera stays for its moment of triumph.
-  const triumph = hit.fallen[0] !== hit.fallen[1] && hit.ids.every(hasRig) ? 1.25 : 0;
-  return { order, starts, length: end+.15+triumph };
+  // Someone falls: it sinks down, turns to light and the one left standing gets its moment.
+  const falls = hit.fallen.some(Boolean);
+  const triumph = hit.fallen[0] !== hit.fallen[1] && hit.ids.every(hasRig);
+  const outcome = (falls ? (triumph ? 1.4 : 1.1) : .2)*authored;
+  return { order, starts, beats, together, close:end, length:end+outcome };
+}
+// Life is shown where the child is already looking: hearts over each fighter's head. A blow breaks them one by one,
+// and the number of the blow hangs in the air long enough to be read.
+function heartPath(ink,x,y,r) {
+  ink.beginPath();
+  ink.moveTo(x,y+r*.9);
+  ink.bezierCurveTo(x-r*1.5,y-r*.05,x-r*.75,y-r*1.15,x,y-r*.42);
+  ink.bezierCurveTo(x+r*.75,y-r*1.15,x+r*1.5,y-r*.05,x,y+r*.9);
+  ink.closePath();
+}
+function lifeBoard() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 128;
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  const sprite = new T.Sprite(new T.SpriteMaterial({ map, transparent:true, depthTest:false, depthWrite:false, toneMapped:false }));
+  sprite.renderOrder = 40;
+  return { canvas, map, sprite, ink:canvas.getContext('2d') };
+}
+function drawLife(board,full,left,crack = 0) {
+  const { ink, canvas } = board;
+  ink.clearRect(0,0,canvas.width,canvas.height);
+  ink.lineJoin = 'round';
+  const heart = (x,y,r,alive,breaking) => {
+    heartPath(ink,x,y,r);
+    ink.lineWidth = r*.34; ink.strokeStyle = '#1b0d10'; ink.stroke();
+    if (alive) {
+      const fill = ink.createLinearGradient(0,y-r,0,y+r);
+      fill.addColorStop(0,'#ff8a8f'); fill.addColorStop(.55,'#f0344b'); fill.addColorStop(1,'#b3152f');
+      ink.fillStyle = fill; ink.fill();
+      ink.fillStyle = '#ffffffcc'; ink.beginPath(); ink.ellipse(x-r*.42,y-r*.34,r*.2,r*.13,-.6,0,Math.PI*2); ink.fill();
+    } else { ink.fillStyle = breaking ? '#fff4d6' : '#2b2430'; ink.fill(); }
+  };
+  if (full <= 6) {
+    // Few enough to see at a glance without counting.
+    const r = 30, gap = 74, x0 = canvas.width/2-(full-1)*gap/2;
+    for (let index = 0; index < full; index++) heart(x0+index*gap,64,r,index < left,index >= left && index < left+crack);
+  } else {
+    heart(190,64,38,left > 0,crack > 0 && left === 0);
+    ink.font = '900 84px Cinzel, Georgia, serif'; ink.textAlign = 'left'; ink.textBaseline = 'middle';
+    ink.lineWidth = 14; ink.strokeStyle = '#1b0d10'; ink.strokeText(String(left),250,70);
+    ink.fillStyle = crack ? '#fff4d6' : '#ffffff'; ink.fillText(String(left),250,70);
+  }
+  board.map.needsUpdate = true;
+}
+let duelHud = null;
+function showDuelHud(duel) {
+  hideDuelHud();
+  if (!duel || duel.pieces.length !== 2 || reduce.matches) return;
+  const before = duel.hit.lifeBefore ?? duel.pieces.map((piece,side) => (piece.unit?.life ?? 0)+duel.hit.damage[side]);
+  duelHud = { duel, boards:duel.pieces.map((piece,side) => {
+    const board = lifeBoard();
+    board.full = Math.max(1,before[side]); board.left = before[side]; board.piece = piece; board.pulse = -9;
+    drawLife(board,board.full,board.left);
+    scene.add(board.sprite);
+    return board;
+  }) };
+}
+function hideDuelHud() {
+  if (!duelHud) return;
+  for (const board of duelHud.boards) { board.sprite.removeFromParent(); board.map.dispose(); board.sprite.material.dispose(); }
+  duelHud = null;
+}
+function updateDuelHud() {
+  const duel = currentDuel();
+  if (duel !== (duelHud?.duel ?? null)) showDuelHud(duel);
+  if (!duelHud) return;
+  const age = time-duelHud.duel.start, leaving = duelHud.duel.start+duelHud.duel.length-time;
+  const seen = smooth((age-stepIn*.5)/(stepIn*.5))*smooth(leaving/(.3*authored));
+  for (const board of duelHud.boards) {
+    const piece = board.piece, tall = .92+.7*(piece.rig?.bulk ?? 1);
+    const beat = clamp((realNow()-board.pulse)/.45), pop = 1+.32*Math.sin(beat*Math.PI)*(1-beat);
+    const gone = piece.hit?.fallen ? smooth((time-piece.hit.start-.5)/.4) : 0;
+    board.sprite.position.copy(piece.current).add(v(0,tall,0));
+    // On an upright phone the two stand one above the other on the screen, so your own legend carries its hearts at its side.
+    if (width/height < .85 && piece.side === 0) {
+      const right = v(camera.matrixWorld.elements[0],0,camera.matrixWorld.elements[2]).normalize();
+      board.sprite.position.copy(piece.current).addScaledVector(right,(duelHud.duel.side ?? 1)*(.55+.4*(piece.rig?.bulk ?? 1))).add(v(0,.75,0));
+    }
+    // The same size on the screen for the near fighter and the far one.
+    const reach = camera.position.distanceTo(board.sprite.position), wide = reach*Math.tan(T.MathUtils.degToRad(camera.fov)/2)*(width < 700 ? .5 : .56);
+    board.sprite.scale.set(wide*pop,wide*pop/4,1);
+    board.sprite.material.opacity = seen*(1-gone);
+    if (board.crackUntil && realNow() > board.crackUntil) { board.crackUntil = 0; drawLife(board,board.full,board.left); }
+  }
+}
+function woundHud(piece,dealt) {
+  const board = duelHud?.boards.find(item => item.piece === piece);
+  if (!board || !dealt) return;
+  const lost = Math.min(board.left,dealt);
+  board.left -= lost;
+  board.pulse = realNow();
+  board.crackUntil = realNow()+.3;
+  drawLife(board,board.full,board.left,lost);
+}
+// "−3", big, where the blow landed. It jumps up, hangs there for a second and drifts away.
+function damageNumber(piece,dealt,heavy) {
+  if (!dealt || reduce.matches) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 192;
+  const ink = canvas.getContext('2d');
+  ink.font = '900 150px Cinzel, Georgia, serif'; ink.textAlign = 'center'; ink.textBaseline = 'middle'; ink.lineJoin = 'round';
+  ink.lineWidth = 26; ink.strokeStyle = '#2a0a08'; ink.strokeText('\u2212'+dealt,128,100);
+  const fill = ink.createLinearGradient(0,30,0,170);
+  fill.addColorStop(0,'#fff6c9'); fill.addColorStop(.5,heavy ? '#ff9a3a' : '#ffd25a'); fill.addColorStop(1,heavy ? '#ff4d2e' : '#ff8a2e');
+  ink.fillStyle = fill; ink.fillText('\u2212'+dealt,128,100);
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  const sprite = new T.Sprite(new T.SpriteMaterial({ map, transparent:true, depthTest:false, depthWrite:false, toneMapped:false }));
+  sprite.renderOrder = 41;
+  const from = piece.home.clone().add(v(0,.55+.3*(piece.rig?.bulk ?? 1),0));
+  // Off to the side of the body, away from the camera's line to the hearts.
+  const aside = v(camera.matrixWorld.elements[0],0,camera.matrixWorld.elements[2]).normalize().multiplyScalar((piece.side ? -1 : 1)*(duelHud?.duel.side ?? 1)*-.7);
+  scene.add(sprite);
+  const born = realNow(), bornAt = time, life = 1.35;
+  progress({ duration: life*authored*1.6, render() {
+    const age = Math.max((realNow()-born)/life,(time-bornAt)/(life*authored));
+    const jump = 1-Math.pow(1-clamp(age/.16),3), settle = 1+.5*Math.sin(clamp(age/.22)*Math.PI)*(1-clamp(age/.22));
+    sprite.position.copy(from).addScaledVector(aside,jump).add(v(0,.5*jump+.25*smooth((age-.75)/.25),0));
+    const reach = camera.position.distanceTo(sprite.position), wide = reach*Math.tan(T.MathUtils.degToRad(camera.fov)/2)*(width < 700 ? .5 : .3)*(heavy ? 1.15 : 1);
+    sprite.scale.set(wide*settle,wide*settle*.75,1);
+    sprite.material.opacity = clamp(age/.05)*(1-smooth((age-.8)/.2));
+    sprite.visible = age < 1;
+  }, clear() { sprite.removeFromParent(); map.dispose(); sprite.material.dispose(); } });
 }
 // What the blow itself looks like where it lands.
 function strikeMark(piece, enemy, style, weight) {
@@ -1603,7 +1753,7 @@ function attack(piece,motion,p) {
   const hold = Math.sin(clamp((p-hitAt)/.09)*Math.PI);
   const recover = smooth((p-hitAt-.09)/.30);
   const approach = (drive*(1+.06*hold) - move.pull*pull*(1-drive))*(1-recover);
-  const displacement = reduce.matches ? 0 : reach * approach;
+  const displacement = reduce.matches ? 0 : reach * approach * (motion.together ? .52 : 1);
   const flight = Math.sin(launch*Math.PI);
   piece.stretch = reduce.matches ? null : [
     1+.07*pull*(1-launch)-.09*flight+.05*hold,
@@ -1655,10 +1805,10 @@ function attack(piece,motion,p) {
   trigger(motion,'swing',p>=.24,()=>{
     if (piece.rig) noise('swing',id);
     if (id !== 'tuffel' && id !== 'skifer' && !motion.close) trace(worldPoint(piece),worldPoint(enemy),hue);
-    if (ranged) gather(worldPoint(piece).add(v(0,.2,0)),style.hue,(.5-.24)*motion.seconds);
+    if (ranged) gather(worldPoint(piece).add(v(0,.2,0)),style.hue,motion.beats ? motion.beats.windUp*.5*authored : (.5-.24)*motion.seconds);
   });
   trigger(motion,'loose',ranged&&p>=.5,()=>{
-    loose(piece,enemy,style,(hitAt-.5)*motion.seconds);
+    loose(piece,enemy,style,motion.beats ? motion.beats.travel*authored : (hitAt-.5)*motion.seconds);
     noise('strike-accent',id);
   });
   trigger(motion,'vanish',style.kind==='blink'&&motion.close&&p>=.30,()=>{
@@ -1696,7 +1846,6 @@ function attack(piece,motion,p) {
   trigger(motion,'signature',p>=.49&&style.staged,()=>strikeEffect(piece,enemy));
   trigger(motion,'grand',p>=.30&&Boolean(grand[id])&&piece.rig,()=>{
     // A Warden gathers itself: the board dims and time slows before the blow.
-    if (!reduce.matches) { stage.dataset.awakening = ''; dimUntil = realNow()+1.15; }
     slowMo(.34,.4);
     pillar(piece.home,hue,.9);
     ripple(piece.home,hue,1.5,.6);
@@ -1712,15 +1861,16 @@ function attack(piece,motion,p) {
     if (grand[id] && piece.rig) { grand[id](piece,enemy,hue); jolt(.45,.5); }
     if (motion.finale) {
       // The decisive blow: a long breath of slow motion, a hard push in, and the light drains from the board.
-      if (!reduce.matches) { stage.dataset.awakening = ''; dimUntil = realNow()+1.3; }
-      slowMo(.85,.16);
+      slowMo(.95,.18);
       jolt(.9,1);
       burst(worldPoint(enemy),0xffffff,2.2,.45);
       streaks(worldPoint(enemy),hue,few(26),2.4,.55);
       ripple(enemy.home,0xffffff,2.6,.6);
     }
     // Both fighters freeze for a few frames on contact; heavier blows hold longer and shake the camera.
-    hitStop(falls ? .13 : dealt >= 3 ? .09 : .06);
+    hitStop(motion.close ? (falls ? .25 : dealt >= 3 ? .17 : .12) : falls ? .13 : dealt >= 3 ? .09 : .06);
+    // The blow that ends it gets a breath of slow motion once the freeze lets go.
+    if (motion.close && falls && !motion.finale) slowMo(.25+.32,.3);
     jolt(falls ? .8 : .22 + dealt*.13, falls ? .9 : .25 + dealt*.12);
     impact(piece,enemy,dealt,falls,ranged ? .08 : .3);
     if (piece.rig && !reduce.matches) strikeMark(piece,enemy,style,weight);
@@ -1728,8 +1878,9 @@ function attack(piece,motion,p) {
     if (move.lift > 2.5) { jolt(.35); scatterStone(enemy.home); }
     if (piece.rig) noise(style.heavy || style.kind === 'erupt' ? 'slam' : 'impact',id);
     if (enemy.rig && falls) noise('fall',enemy.id);
-    if (motion.hit.fallen[enemy.side] && !motion.hit.fallen[piece.side]) piece.cheer = time+(1-hitAt)*(motion.seconds ?? 1.5)+.12;
+    if (motion.hit.fallen[enemy.side] && !motion.hit.fallen[piece.side]) piece.cheer = time+(motion.beats ? .55*authored : (1-hitAt)*(motion.seconds ?? 1.5)+.12);
     impactUi(motion.hit,enemy.side,owes);
+    if (motion.close) { woundHud(enemy,dealt); damageNumber(enemy,dealt,motion.hit.fallen[enemy.side] || dealt >= 3); }
   });
 }
 
@@ -1773,6 +1924,18 @@ function awake(piece,motion,p) {
 
 function updatePiece(piece) {
   piece.home.lerp(piece.wanted, reduce.matches ? 1 : .22);
+  piece.stride = 0;
+  const stance = piece.stance;
+  if (stance && !reduce.matches) {
+    // Out to the middle of the bridge for the duel, and home again when it is over.
+    const out = smooth((time-stance.start)/stance.walk), back = smooth((time-stance.out)/stance.back);
+    const there = out*(1-back);
+    piece.home.copy(piece.wanted).lerp(stance.mark,there);
+    piece.home.y = terrain.heightAt(piece.home.x,piece.home.z)+.018;
+    const moving = out < 1 ? out : back > 0 && back < 1 ? back : 0;
+    piece.stride = moving ? Math.abs(Math.sin(moving*Math.PI*3))*Math.sin(moving*Math.PI) : 0;
+    if (back >= 1) piece.stance = null;
+  } else if (stance) piece.stance = null;
   piece.current.copy(piece.home);
   piece.stretch = null;
   piece.spin = 0;
@@ -1790,7 +1953,7 @@ function updatePiece(piece) {
     contact.visible = false;
   } else if (rig) {
     const seen = piece.hit ? clamp((time-piece.hit.start)/.48) : 0;
-    const down = piece.hit?.fallen ? smooth((time-piece.hit.start)/.47) : 0;
+    const down = piece.hit?.fallen ? smooth((time-piece.hit.start)/(piece.stance ? 1.05 : .47)) : 0;
     // Whoever has just felled its opponent gets a moment to be pleased about it.
     const glad = piece.cheer && !piece.hit?.fallen && !piece.doomed && !reduce.matches ? (time-piece.cheer)/1.0 : -1;
     const cheering = glad > 0 && glad < 1 && !(seen > 0 && seen < 1);
@@ -1804,7 +1967,7 @@ function updatePiece(piece) {
       motes(heart,hue,34,1.25,{ spread:.55, rise:1.5, gravity:-.5 });
       motes(heart,0xffffff,12,.9,{ spread:.3, rise:2.1, gravity:-.8, size:.07 });
     }
-    applyRig(piece,piece.home,action,action === 'fall' ? down : cheering ? glad : seen,1-fade,undefined,fade*.5+(cheering ? Math.abs(Math.sin(glad*Math.PI*2))*.34*(1-glad*.45) : 0));
+    applyRig(piece,piece.home,action,action === 'fall' ? down : cheering ? glad : seen,1-fade,undefined,fade*.5+piece.stride*.11+(cheering ? Math.abs(Math.sin(glad*Math.PI*2))*.34*(1-glad*.45) : 0));
     if (cheering && !piece.cheered) {
       piece.cheered = true;
       const hue = fightStyle(piece.id).hue;
@@ -1821,7 +1984,8 @@ function updatePiece(piece) {
   if (!motion || time < motion.start) return;
   const age = time - motion.start;
   const d = motion.type==='enter' ? (motion.entrance ? motion.entrance.profile.seconds : 1.63) : motion.type==='attack' ? (rig ? motion.seconds ?? (motion.close ? 1.50 : 1.14) : .73) : rig ? 1.28 : .70;
-  const p = reduce.matches ? 1 : clamp(age/d);
+  const linear = reduce.matches ? 1 : clamp(age/d);
+  const p = motion.warp && linear < 1 ? motion.warp.at(linear) : linear;
   if (motion.entrance) signatureEntry(piece,motion,p);
   else if (motion.type==='enter') entry(piece,motion,p);
   if (motion.type==='attack') attack(piece,motion,p);
@@ -1905,6 +2069,21 @@ function processPhase(phase,score) {
       const plan = duelPlan(hit), duel = { hit, plan, start:opens, length:plan.length,
         pieces:hit.ids.map((id,side)=>pieces.get(side+'-'+id)).filter(Boolean) };
       opens += plan.length;
+      if (duel.pieces.length === 2) {
+        // They meet in the middle of the bridge, close enough to fill the frame and far enough apart for a lunge.
+        const [a,b] = duel.pieces.map(piece => piece.wanted), middle = a.clone().lerp(b,.5), along = b.clone().sub(a).setY(0).normalize();
+        const apart = .92+((fighters[hit.ids[0]]?.scale ?? 1)+(fighters[hit.ids[1]]?.scale ?? 1))*.2;
+        duel.middle = middle;
+        duel.pieces.forEach((piece,side) => {
+          if (piece.rig && !piece.rig.bulk) {
+            const size = new T.Box3().setFromObject(piece.rig.root).getSize(v(0,0,0));
+            piece.rig.bulk = T.MathUtils.clamp(Math.max(size.x,size.y,size.z)/1.25,1,2.2) || 1;
+          }
+          const mark = middle.clone().addScaledVector(along,(side ? 1 : -1)*apart);
+          piece.stance = { mark, start:duel.start, walk:stepIn, out:duel.start+plan.length-.15*authored, back:stepBack };
+        });
+        duel.middle.y = terrain.heightAt(middle.x,middle.z);
+      }
       return duel;
     });
     const heroes = duels[0]?.hit ?? phase.events.find(hit => hit.ids.some(hasRig));
@@ -1922,7 +2101,10 @@ function processPhase(phase,score) {
         const delay = reduce.matches ? 0 : (duel ? duel.start-time+duel.plan.starts[side] : 0) + (piece.rig && piece.id==='ombi' ? .04 : 0);
         begin(piece,'attack',delay,enemy,hit);
         piece.motion.close = Boolean(duel);
-        piece.motion.seconds = attackSeconds(piece.id,Boolean(duel));
+        piece.motion.seconds = duel ? duel.plan.beats[side].seconds : attackSeconds(piece.id,false);
+        piece.motion.warp = duel && piece.rig ? duelWarp(piece.id,duel.plan.beats[side]) : null;
+        piece.motion.beats = duel ? duel.plan.beats[side] : null;
+        piece.motion.together = Boolean(duel?.plan.together);
         piece.doomed = null; piece.cheer = null; piece.cheered = false;
         // The last blow of the last duel of the last round gets the finishing-blow camera.
         piece.motion.finale = lastRound && Boolean(duel) && duel === duels.at(-1) && side === duel.plan.order.at(-1);
@@ -1945,7 +2127,7 @@ function processPhase(phase,score) {
     duels,
     arrivals,
     began: time,
-    until: time + duration(phase)/1000 - .20,
+    until: duels.length ? duels.at(-1).start+duels.at(-1).length+.25 : time + duration(phase)/1000*speed - .20,
   } : null;
 }
 
@@ -2178,6 +2360,32 @@ function projectOverlay(lane = focusedLane()) {
 const tuneQuery = new URLSearchParams(location.search);
 const tune = (key,value) => tuneQuery.has(key) ? Number(tuneQuery.get(key)) : value;
 let lastCamera = 0;
+// Which side of the bridge the duel is watched from. Each arena has its own towers and rocks, so the camera
+// looks from both sides once and takes the one with a clear view of both fighters.
+const sightRay = new T.Raycaster();
+function duelSide(duel,angle,reach,rise) {
+  if (duel.side) return duel.side;
+  const mine = new Set(duel.pieces.flatMap(piece => [piece.rig?.root,piece.card.group,piece.contact]).filter(Boolean));
+  const own = object => { for (let at = object; at; at = at.parent) if (mine.has(at)) return true; return false; };
+  const blocked = sign => {
+    const eye = v(duel.middle.x+Math.sin(angle*sign)*reach,duel.middle.y+rise,duel.middle.z+Math.cos(angle*sign)*reach);
+    let count = 0;
+    for (const piece of duel.pieces) for (const lift of [.25,.9]) {
+      const mark = piece.stance.mark.clone().add(v(0,lift,0)), way = mark.clone().sub(eye);
+      sightRay.set(eye,way.clone().normalize());
+      sightRay.far = way.length()-.35;
+      sightRay.camera = camera;
+      count += sightRay.intersectObjects(scene.children,true).filter(hit => hit.object.isMesh && hit.object.visible
+        && !hit.object.material?.transparent && !own(hit.object)).length ? 1 : 0;
+    }
+    return count;
+  };
+  // Outside the board first on the side bridges, where nothing stands between; the middle bridge takes either.
+  const first = duel.hit.lane === 0 ? -1 : 1;
+  let pick = first;
+  try { const a = blocked(first); if (a && blocked(-first) < a) pick = -first; } catch { /* a view is still chosen */ }
+  return duel.side = pick;
+}
 function viewCamera() {
   const aspect = width/height;
   const narrow = width < 900 || aspect < .85;
@@ -2210,12 +2418,21 @@ function viewCamera() {
     ? arrival.entrance.origin.clone().lerp(arrival.piece.home,.52+.29*smooth((time-arrival.start-.97)/.69))
     : null;
   // When one of them is left standing, the camera goes to it for its moment.
-  const victor = duelists.find(piece => piece.cheer && time >= piece.cheer-.25 && time < piece.cheer+1.1 && !piece.hit?.fallen) ?? null;
-  const duelTarget = victor ? victor.current.clone() : duelists.length === 2 ? duelists[0].current.clone().lerp(duelists[1].current,.5) : null;
+  const victor = null;
+  // The duel is watched from one place: behind and beside your own legend, looking down the bridge at its opponent.
+  const duelTarget = duelists.length === 2 && duel.middle ? duel.middle.clone() : null;
   const focusX = entranceTarget?.x ?? duelTarget?.x ?? (observed || focusNow ? laneCenters[lane]*(narrow ? .99 : .94) : 0);
   focus += (focusX-focus)*response;
+  const upright = narrow && aspect < .85;
+  // A wide screen sees the two more from the side, an upright one more from behind: either way both fit, as large as they can.
+  const wideScreen = clamp((aspect-1)/.8);
+  const duelYaw = tune('dyaw',upright ? .36 : .70+.28*wideScreen);
+  // Big bodies need a wider frame and a camera that stands further back.
+  const bulk = duelTarget ? Math.max(1,...duelists.map(piece => piece.rig?.bulk ?? 1)) : 1;
+  const duelRise = tune('drise',upright ? 6.6 : 5.0-1.3*wideScreen)*(.75+.25*bulk), duelReach = tune('dreach',upright ? 8.4 : 9.0)*(.75+.25*bulk);
   const sweep = close && !observed ? smooth(age/(duel?.length ?? 2.62)) : 0;
   const shotYaw = observed ? orbitYaw : arrival ? arrival.entrance.angle-.25+.30*smooth((time-arrival.start)/1.9)
+    : duelTarget ? duelYaw*duelSide(duel,duelYaw,duelReach,duelRise)
     : close ? (bridgeDuel ? -1.39-.16*sweep : lane===2 ? -1.01-.32*sweep : .80+.69*sweep)
     : focusNow && cinematic.phase==='clash' ? (lane === 2 ? -.53 : .58)
     : focusNow ? .56 : overviewYaw;
@@ -2229,7 +2446,7 @@ function viewCamera() {
   // On tablet-shaped screens the hand covers more of the lower board, so the overview steps back until the whole field sits between the scoreboard and the hand.
   const squarish = narrow ? 0 : clamp((1.72-aspect)/.36);
   const overview = (narrow ? (aspect < .85 ? tune('w',15.1) : 13.45) : aspect > 2.05 ? 16.3 : arenaOverview.fieldWidth)*(1+.30*squarish);
-  const push = victor ? smooth((time-victor.cheer+.25)/.35) : duelTarget ? smooth((age-.37)/.93)*(1-.83*smooth((age-((duel?.length ?? 3.1)-1.2))/1.1)) : 0;
+  const push = 0;
   const separation = duelTarget && !victor ? duelists[0].current.clone().sub(duelists[1].current) : null;
   const projectedSpan = separation ? Math.abs(separation.x*Math.cos(yaw)-separation.z*Math.sin(yaw)) : 0;
   // Before and after the blow the frame holds everyone in the lane, so a supporter is never cut in half at the edge.
@@ -2241,7 +2458,9 @@ function viewCamera() {
   }
   const combatWidth = Math.max(narrow ? 5.85-2.25*push : 6.75-2.3*push, projectedSpan+(narrow ? 2.3 : 3.0),
     (1-push)*(laneSpan*2+(narrow ? 1.5 : 1.9)));
-  const cut = arrival ? (narrow ? 4.65 : 5.5) : close ? combatWidth : (narrow ? 6.70 : 8.00);
+  // Wide enough for both of them on a wide screen, tall enough for both on an upright one.
+  const duelWidth = duelTarget ? Math.max(tune('dw',upright ? 3.1 : 4.0),tune('dh',upright ? 2.6 : 3.9-.75*wideScreen)*aspect)*(.62+.38*bulk) : 0;
+  const cut = arrival ? (narrow ? 4.65 : 5.5) : duelTarget ? duelWidth : close ? combatWidth : (narrow ? 6.70 : 8.00);
   const viewWidth = (overview - shot*(overview-cut))*(1-.055*punch*punch);
   const viewHeight = viewWidth/aspect;
   const sway = reduce.matches ? 0 : Math.sin((time-clockStart)*.29)*.09;
@@ -2251,11 +2470,11 @@ function viewCamera() {
   const overviewHeight = narrow ? (aspect < .85 ? tune('h',15.5) : 9.75) : arenaOverview.elevation;
   const closeHeight = (narrow ? 9.75 : arenaOverview.elevation)-(arrival ? (narrow ? 6.0 : 2.74)
     : close ? (narrow ? 5.15+push*.48 : 2.08+push*1.0) : (narrow ? 3.45 : 1.98));
-  const cameraHeight = overviewHeight+shot*(closeHeight-overviewHeight);
-  const cameraDistance = bridgeDuel ? 6.12+(1-shot)*5.68 : arenaOverview.distance;
+  const cameraHeight = overviewHeight+shot*((duelTarget ? duelTarget.y+duelRise : closeHeight)-overviewHeight);
+  const cameraDistance = duelTarget ? duelReach+(1-shot)*(arenaOverview.distance-duelReach) : bridgeDuel ? 6.12+(1-shot)*5.68 : arenaOverview.distance;
   camera.position.set(atX + Math.sin(yaw)*cameraDistance + sway+(Math.sin(realT*61)+Math.sin(realT*97.3+1.3))*.05*tremor,
-    cameraHeight+(bridgeDuel ? .35*shot : 0)+(Math.sin(realT*73+2.1)+Math.sin(realT*113.7))*.055*tremor,atZ + Math.cos(yaw)*cameraDistance);
-  center.set(atX,(narrow ? .58 : arenaOverview.lookHeight)+shot*(tallArrival ? .90 : arrival ? .61 : .48),atZ);
+    cameraHeight+(bridgeDuel && !duelTarget ? .35*shot : 0)+(Math.sin(realT*73+2.1)+Math.sin(realT*113.7))*.055*tremor,atZ + Math.cos(yaw)*cameraDistance);
+  center.set(atX,duelTarget ? (narrow ? .58 : arenaOverview.lookHeight)*(1-shot)+shot*(duelTarget.y+tune('dlook',.9)) : (narrow ? .58 : arenaOverview.lookHeight)+shot*(tallArrival ? .90 : arrival ? .61 : .48),atZ);
   camera.aspect = aspect;
   camera.fov = T.MathUtils.radToDeg(2*Math.atan(viewHeight/(2*camera.position.distanceTo(center))));
   camera.lookAt(center);
@@ -2296,10 +2515,11 @@ function draw(timestamp) {
   time = now();
   if (dimUntil && realNow() > dimUntil) { dimUntil = 0; delete stage.dataset.awakening; }
   viewCamera();
+  updateDuelHud();
   const lane = focusedLane();
   for (const piece of pieces.values()) {
     updatePiece(piece);
-    const visible = lane===undefined || piece.lane===lane;
+    const visible = lane===undefined || piece.lane===lane || Boolean(currentDuel());
     if (!visible) {
       if (piece.rig) piece.rig.root.visible = false;
       piece.contact.visible = false;
@@ -2475,6 +2695,13 @@ window.Animyth.arena = {
     return told;
   },
   setSpeed(value) { speed = 1.25 * value; },
+  // Resolves when the duels of this phase have played to their end on the arena's own clock, freezes and slow motion included.
+  settled() {
+    return new Promise(done => {
+      const check = () => !cinematic?.duels.length || now() >= cinematic.until ? done() : setTimeout(check,50);
+      check();
+    });
+  },
   tier: () => lite ? 'light' : 'full',
   // Numbers for the performance budget: draw calls and triangles of the last frame.
   stats: () => renderer ? { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, tier: lite ? 'light' : 'full' } : null,

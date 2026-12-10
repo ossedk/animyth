@@ -1033,6 +1033,9 @@
         document.body.dataset.skippable = '';
         await Promise.race([wait(pause), new Promise(resolve => { skipShow = resolve; })]);
         skipShow = null; delete document.body.dataset.skippable;
+      } else if (phase.name === 'clash' && Animyth.arena?.settled && !reduceMotion.matches) {
+        // The duels end when the arena says so. The clock is only a guard, for a tab that was put away mid-fight.
+        await Promise.race([Animyth.arena.settled().then(() => wait(120)), wait(pause * 1.5 + 1500)]);
       } else await wait(pause);
     }
     state = next.state;
@@ -1139,7 +1142,7 @@
   $('fast').addEventListener('click', () => {
     const fast = $('fast').getAttribute('aria-pressed') !== 'true';
     $('fast').setAttribute('aria-pressed', String(fast));
-    Animyth.arena?.setSpeed(fast ? 2.2 : 1);
+    Animyth.arena?.setSpeed(fast ? 1.7 : 1);
     try { localStorage.setItem('animyth.fast', fast ? '1' : ''); } catch {}
   });
   try { if (localStorage.getItem('animyth.fast')) queueMicrotask(() => $('fast').click()); } catch {}

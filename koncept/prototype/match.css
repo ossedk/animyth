@@ -224,7 +224,8 @@
   background: linear-gradient(115deg,#161416dc,#1a1718ed 60%,#221916f2);
   box-shadow: 0 17px 45px #09090ad7;
 }
-.battle-live .arena-stage.cinematic::after { background: radial-gradient(ellipse at 50% 55%,transparent 24%,#0d0e1296 96%); }
+/* A fight is watched in full light: nothing is laid over the stage. */
+.battle-live .arena-stage.cinematic::after { background: none; }
 .battle-live .hand-heading h2 { color: var(--ink); font-weight: 500; }
 .battle-live .turn-buttons .primary:not(:disabled), .opening-actions .primary {
   clip-path: polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
@@ -1259,7 +1260,7 @@ body[data-lift-glow] .hand .mini-card[aria-pressed="true"]::after {
 .battle-live .board-unit .damage-flag { font-size: 20px; padding: 3px 9px; animation: hit-pop .5s cubic-bezier(.2,1.6,.4,1) both; text-shadow: 0 2px 0 #2a0a08; }
 @keyframes hit-pop { 0% { opacity: 0; transform: scale(.2) rotate(-8deg); } 35% { opacity: 1; transform: scale(1.55) rotate(4deg); } 60% { transform: scale(.92); } 100% { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .battle-live .board-unit .damage-flag { animation: none; } }
-body[data-skippable] #arenaStage::after { content: 'Tap to skip'; position: absolute; right: 18px; bottom: 16px; z-index: 6; padding: 5px 12px; border-radius: 99px; background: #0b0d10cc; border: 1px solid #ffffff33; color: #e9dcbd; font: 700 10px/1 var(--title); letter-spacing: .18em; text-transform: uppercase; pointer-events: none; }
+body[data-skippable] #arenaStage::after { content: 'Tap to skip'; position: absolute; inset: auto 18px 16px auto; z-index: 6; padding: 5px 12px; border-radius: 99px; background: #0b0d10cc; border: 1px solid #ffffff33; color: #e9dcbd; font: 700 10px/1 var(--title); letter-spacing: .18em; text-transform: uppercase; pointer-events: none; }
 @media (max-width: 750px) {
   /* The element badge sits in the corner of the art; it must never cover the picture. */
   :is(.battle-live .hand .mini-card,.placement-flyover,.game-card) .mini-top .icon { width: 15px !important; height: 15px !important; left: auto !important; bottom: auto !important; }
@@ -1274,3 +1275,7 @@ body[data-skippable] #arenaStage::after { content: 'Tap to skip'; position: abso
 .ghost-hand[data-kind="drag"] i { animation-duration: 2.4s; }
 @keyframes ghost-ring { 0%, 20% { transform: scale(.4); opacity: 0; } 35% { opacity: .9; } 70%, 100% { transform: scale(1.7); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ghost-hand i { animation: none; } }
+
+/* While legends fight, nothing stands in front of them: the card panel steps aside and comes back afterwards. */
+.spectator { transition: opacity .25s ease; }
+body:has(.arena-stage.cinematic) .spectator { opacity: 0; pointer-events: none; }
