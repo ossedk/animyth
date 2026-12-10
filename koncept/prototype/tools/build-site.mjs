@@ -203,7 +203,7 @@ ${order.map(realmBlock).join('\n')}
         <div class="grow-looks rise" role="group" aria-label="Choose a look">
           <button type="button" data-look="" data-rarity="start" aria-pressed="true"><b>Today</b><small>Start</small></button>
           <button type="button" data-look="awake" data-rarity="awake" data-how="Win two battles and you learn the Call. When you use it in a match, your hero rises in this shining form."><b>Awakened</b><small>The Call</small></button>
-          ${Object.entries(outfits).map(([id, item]) => `<button type="button" data-look="o-${id}" data-realm="${item.realm ?? ''}" data-rarity="${item.rarity}" data-how="${item.chapter ? 'Win it in rival matches: three matches in a week earn one piece, and three pieces make the outfit.' : item.league ? `Reach the ${leagues.find(step => step.id === item.league).name}, or find it very rarely in a pack you earned.` : `Heal the realm of ${factions[item.realm].name}, or find it in a pack you earned.`}"><b>${item.name}</b><small>${item.rarity}</small></button>`).join('')}
+          ${Object.entries(outfits).map(([id, item]) => `<button type="button" data-look="o-${id}" data-realm="${item.realm ?? ''}" data-rarity="${item.rarity}" data-how="${item.chapter ? (item.chapter > 1 ? `Chapter ${item.chapter} of the rival matches brings it.` : 'Win it in rival matches: three matches in a week earn one piece, and three pieces make the outfit.') : item.league ? `Reach the ${leagues.find(step => step.id === item.league).name}, or find it very rarely in a pack you earned.` : `Heal the realm of ${factions[item.realm].name}, or find it in a pack you earned.`}"><b>${item.name}</b><small>${item.rarity}</small></button>`).join('')}
         </div>
         <p class="rise small">The rarer the outfit, the wilder it looks. Outfits never make you stronger, and nothing here can be bought.</p>
       </div>
@@ -237,6 +237,7 @@ ${order.map(realmBlock).join('\n')}
         <p>When you have played three battles, the rival arena opens. You meet a deck another child built, and the computer plays it for them. Nobody talks to anybody, a lost match takes nothing from your collection, and you can never fall out of a league you reached.</p>
         <ul>
           <li><span class="grow-pieces" aria-hidden="true"><i></i><i></i><i></i></span><b>A piece a week.</b> Three matches in a week win one piece of the chapter's outfit. Three pieces make it yours: this chapter, the Wavecrest.</li>
+          <li><b>Friends and a league board.</b> Swap six-letter friend codes to play a friendly match against a friend's deck, and see a small group from your own league. No chat, no searching for strangers.</li>
           <li><b>One legend to keep.</b> When a chapter ends after eight weeks, everyone who won a piece chooses one legend of three.</li>
           <li><b>Fair packs.</b> Every pack follows the same published odds for everyone, and once you play rival matches our server decides what is in it before it is opened. Packs are only ever earned by playing.</li>
         </ul>
