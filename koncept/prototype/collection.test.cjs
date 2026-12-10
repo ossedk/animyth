@@ -145,6 +145,15 @@ test('a pack can carry an outfit: at the published odds, never twice, and at the
   assert.equal(got.length, Object.keys(Animyth.outfits).length);
   assert.ok(longest < odds.outfitPity, `longest wait was ${longest}`);
   assert.deepEqual([...collection.read().outfits].sort(), Object.keys(Animyth.outfits).sort());
+  // An outfit the hero already has another way (their own realm's, a healed realm's) never comes from a pack.
+  Animyth.awakener = { outfits: () => ['ember', 'tide', 'grove', 'veil', 'bastion', 'lumen', 'dragonscale'] };
+  saved.set(key, JSON.stringify({ ...JSON.parse(saved.get(key)), packs: 40, outfits: [], sinceOutfit: 0 }));
+  collection = reload();
+  const second = [];
+  for (let pack = 0; pack < 40; pack += 1) { const pulls = collection.openPack(random); if (pulls.outfit) second.push(pulls.outfit); }
+  assert.deepEqual(second, ['starborn']);
+  delete Animyth.awakener;
+  saved.set(key, JSON.stringify({ ...JSON.parse(saved.get(key)), outfits: Object.keys(Animyth.outfits) }));
   // What was found is kept across a reload.
   assert.equal(reload().read().outfits.length, 8);
 });

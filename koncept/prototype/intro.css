@@ -51,3 +51,40 @@ body.opening .bark, body.world-open .bark, body.intro-open .bark { display: none
 .today-back ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } .today-back li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; font-size: 14px; line-height: 1.4; color: #e9dcbd; }
 .today-rest[data-resting="true"] { padding: 12px; border-radius: 10px; background: #12151c; border: 1px solid #7f8fd066; }
 
+
+/* ---- After the hero is made: who they can become ----------------------------------------------------------- */
+.intro[data-stage="promise"] .intro-film { filter: brightness(.34) saturate(.8) blur(3px); transition: filter 1s; }
+.intro[data-stage="promise"] :is(.intro-skip,.intro-dots,.intro-line) { display: none; }
+.intro-promise { position: absolute; inset: 0; z-index: 4; display: grid; align-content: center; justify-items: center; gap: clamp(8px,1.6vh,16px); padding: clamp(14px,3vh,34px) clamp(12px,3vw,40px); text-align: center; overflow-y: auto; animation: promise-in .7s ease both; }
+.intro-promise h2 { margin: 0; font: 700 clamp(24px,4.6vh,46px)/1.05 var(--title); letter-spacing: .06em; color: #fff0c2; text-shadow: 0 0 30px #ffc46b88, 0 3px 12px #000; }
+.promise-row { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(8px,1.6vw,22px); width: min(100%,1180px); margin: clamp(4px,1.4vh,14px) 0; align-items: start; }
+.promise-row figure { margin: 0; display: grid; gap: 8px; justify-items: center; }
+.promise-art { position: relative; display: block; width: 100%; max-width: 230px; aspect-ratio: 2/3; border-radius: 16px; overflow: hidden; background: #000; border: 2px solid #f6d08a; box-shadow: 0 0 0 3px #1b1408, 0 14px 34px #000c; }
+.promise-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.promise-now .promise-art { border-color: #8b7a55; filter: saturate(.85) brightness(.9); scale: .9; transform-origin: 50% 100%; }
+.promise-step { opacity: 0; animation: promise-step .9s cubic-bezier(.2,1.3,.4,1) both; animation-delay: calc(.7s + var(--at) * .75s); }
+.promise-step .promise-art { box-shadow: 0 0 0 3px #1b1408, 0 0 44px #ffd98a77, 0 14px 34px #000c; }
+.promise-step[data-kind="awake"] .promise-art { border-color: #fff3cf; box-shadow: 0 0 0 3px #1b1408, 0 0 60px #fff0c2aa, 0 14px 34px #000c; }
+.promise-step[data-kind="outfit"] .promise-art { border-color: #ffcf6b; }
+.promise-step[data-kind="forge"] .promise-art { aspect-ratio: 1; border-radius: 50%; align-self: center; margin: 16.6% 0; width: 86%; }
+.promise-step .promise-art i { position: absolute; inset: -40% -60%; background: linear-gradient(105deg,transparent 42%,#ffffff66 50%,transparent 58%); translate: -60% 0; animation: promise-shine 3.4s ease-in-out infinite; animation-delay: calc(1.6s + var(--at) * .75s); pointer-events: none; }
+/* A painted hero's own pictures are made later, so these two are shown as a glowing dream of the hero. */
+.promise-step.is-dream[data-kind="awake"] img { filter: brightness(1.25) saturate(1.3) drop-shadow(0 0 12px #fff); } .promise-step.is-dream[data-kind="awake"] .promise-art::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 30%,#fff6d066,transparent 60%); mix-blend-mode: screen; }
+.promise-step.is-dream[data-kind="outfit"] .promise-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg,transparent 34%,#5f6dff 100%); mix-blend-mode: color; }
+.promise-row figcaption { display: grid; gap: 4px; max-width: 250px; } .promise-row figcaption strong { font: 700 clamp(13px,2.1vh,20px)/1.1 var(--title); letter-spacing: .06em; text-transform: uppercase; color: #ffe2a0; }
+.promise-row figcaption span { font: 500 clamp(12px,1.75vh,15.5px)/1.3 var(--display); color: #efe3c6; text-shadow: 0 2px 8px #000; }
+.promise-now figcaption strong { color: #cdbb93; }
+.promise-go { opacity: 0; animation: promise-in .6s ease 2.9s both; }
+@keyframes promise-in { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+@keyframes promise-step { from { opacity: 0; translate: 0 30px; scale: .86; filter: brightness(2.4); } to { opacity: 1; translate: 0 0; scale: 1; filter: none; } }
+@keyframes promise-shine { 0%, 60% { translate: -60% 0; } 100% { translate: 60% 0; } }
+@media (max-width: 700px) {
+  .intro-promise { align-content: start; padding-top: max(18px,env(safe-area-inset-top)); }
+  .promise-row { grid-template-columns: 1fr; gap: 10px; }
+  .promise-now { display: none !important; }
+  .promise-row figure { grid-template-columns: 30vw 1fr; align-items: center; justify-items: start; text-align: left; gap: 14px; }
+  .promise-step[data-kind="forge"] .promise-art { margin: 0; width: 100%; } .promise-row figcaption { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { .intro-promise, .promise-step, .promise-go, .promise-step .promise-art i { animation: none !important; opacity: 1; } }
+.intro[data-stage="promise"] .intro-wake { display: none; }
+@media (max-width: 700px) { .intro-promise { padding-top: max(64px,calc(env(safe-area-inset-top) + 56px)); } .intro-promise h2 { font-size: clamp(22px,7vw,34px); } }

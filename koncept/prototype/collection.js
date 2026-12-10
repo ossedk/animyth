@@ -243,7 +243,9 @@
         }).sort((a, b) => rank(a.id) - rank(b.id) || finishes[a.finish].order - finishes[b.finish].order);
         const { owned, results, fresh } = grant(progress, pulls);
         // The outfit roll comes last, so the cards in a pack are the same with or without it.
-        const all = Animyth.outfits ?? {}, missing = tier => Object.keys(all).filter(id => all[id].rarity === tier && !progress.outfits.includes(id));
+        // Never one the hero already has: their own realm's look, a healed realm's outfit or a league's.
+        const have = new Set([...progress.outfits, ...(Animyth.awakener?.outfits?.() ?? [])]);
+        const all = Animyth.outfits ?? {}, missing = tier => Object.keys(all).filter(id => all[id].rarity === tier && !have.has(id));
         const roll = random(), choice = random();
         let edge = 0, tier = odds.outfit.find(([, share]) => roll < (edge += share))?.[0] ?? null;
         if (!tier && progress.sinceOutfit + 1 >= odds.outfitPity) tier = 'rare';

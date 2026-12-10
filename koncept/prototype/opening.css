@@ -384,7 +384,8 @@ body.intro-open .topbar { visibility: hidden; }
 .awk-outfit[data-rarity="epic"] { --tier: #c98bff; } .awk-outfit[data-rarity="legendary"] { --tier: #ffcf6b; }
 .awk-outfit-art { position: relative; display: block; width: 92px; aspect-ratio: 2/3; border-radius: 12px; overflow: hidden; background: #0c0f14; border: 2px solid color-mix(in srgb,var(--tier) 60%,#000); box-shadow: 0 6px 14px #0009; transition: transform .2s cubic-bezier(.2,1.4,.4,1), box-shadow .2s, border-color .2s; }
 .awk-outfit-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.awk-outfit-art i { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%,var(--faction),#0c0f14 75%); opacity: .6; }
+.awk-outfit-art i { position: absolute; inset: 0; background: linear-gradient(180deg,transparent 30%,var(--faction) 100%); mix-blend-mode: color; opacity: .95; }
+.awk-outfit-art i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg,transparent 45%,color-mix(in srgb,var(--faction) 55%,transparent)); mix-blend-mode: normal; }
 .awk-outfit strong { font: 700 12px/1.1 var(--title); letter-spacing: .03em; color: #f1e4c4; text-align: center; } .awk-outfit small { font: 700 10px/1 var(--title); letter-spacing: .12em; text-transform: uppercase; color: var(--tier); }
 .awk-outfit:hover .awk-outfit-art { transform: translateY(-3px); }
 .awk-outfit[aria-pressed="true"] .awk-outfit-art { border-color: var(--tier); box-shadow: 0 0 0 2px #14100a, 0 0 0 4px var(--tier), 0 0 22px var(--tier); transform: scale(1.04); }

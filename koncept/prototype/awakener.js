@@ -110,7 +110,7 @@
     return `<div class="awk-outfits">${order.map(id => {
       const item = A.outfits[id], own = ownsOutfit(awakener, id), art = ready ? (id === awakener.realm ? awakener.portrait : outfitArt(awakener, id)) : id === awakener.realm ? awakener.portrait : awakener.worn?.id === id ? awakener.worn.portrait : null;
       return `<button type="button" class="awk-outfit" data-outfit="${id}" data-rarity="${item.rarity}" aria-pressed="${id === wearing}" aria-label="${item.name}, ${tierName[item.rarity]}. ${own ? 'Yours' : how(id)}"${own ? '' : ' data-locked'}${id === fresh ? ' data-fresh' : ''}>
-        <span class="awk-outfit-art">${art ? `<img alt="" loading="lazy" src="${art}">` : `<i style="--faction:${A.factions[item.realm ?? awakener.realm]?.color ?? '#f3c672'}"></i>`}</span><strong>${item.name}</strong><small>${tierName[item.rarity]}</small></button>`;
+        <span class="awk-outfit-art">${art ? `<img alt="" loading="lazy" src="${art}">` : `<img alt="" loading="lazy" src="${awakener.portrait}"><i style="--faction:${item.realm ? A.factions[item.realm].color : id === 'dragonscale' ? '#d2452c' : '#5f6dff'}"></i>`}</span><strong>${item.name}</strong><small>${tierName[item.rarity]}</small></button>`;
     }).join('')}</div><p class="awk-outfit-told" data-rarity="${A.outfits[fresh ?? wearing].rarity}">${fresh && !ownsOutfit(awakener, fresh) ? `<strong>${A.outfits[fresh].name}</strong> ${how(fresh)}.` : `You wear the <strong>${told.name}</strong>.`}</p>`;
   }
   // A new outfit, from a pack or a healed realm: shown on the hero at once, to wear or keep.
@@ -119,7 +119,7 @@
     if (!awakener || !item) return;
     const art = outfitArt(awakener, id), dialog = document.createElement('dialog');
     dialog.className = 'awk-dialog awk-got'; dialog.dataset.rarity = item.rarity;
-    dialog.innerHTML = `<p class="awk-got-tier">${tierName[item.rarity]} outfit</p><h3>${item.name}</h3><div class="awk-got-art">${art ? `<img alt="" src="${art}">` : `<img alt="" src="${awakener.portrait}"><span>Your painter is sewing it…</span>`}</div>
+    dialog.innerHTML = `<p class="awk-got-tier">${tierName[item.rarity]} outfit</p><h3>${item.name}</h3><div class="awk-got-art">${art ? `<img alt="" src="${art}">` : `<img alt="" src="${awakener.portrait}"><span>Your painter sews it for you when you wear it.</span>`}</div>
       <div class="awk-actions"><button type="button" class="quiet" data-close>Keep it for later</button><button type="button" class="awk-next" data-wear>Wear it</button></div>`;
     document.body.append(dialog); dialog.showModal();
     if (!A.soundscape?.cue?.('outfit-found')) A.soundscape?.finish?.(1);

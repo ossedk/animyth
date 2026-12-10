@@ -167,10 +167,37 @@
           if (A.awakener?.create && !A.awakener.get()) {
             root.dataset.stage = 'creator';
             say('who'); duck(.32);
-            A.awakener.create({ companion: id, first: true, done: finish });
+            A.awakener.create({ companion: id, first: true, done: promise });
           } else finish();
         });
       }
+    }
+    // The hero is made. Before the first battle the child sees who that hero can become: the Awakened form,
+    // the wilder outfits, and an artifact of their own. Shown on their own hero, three pictures, one button.
+    function promise() {
+      const hero = A.awakener?.get?.();
+      if (!hero?.portrait) { finish(); return; }
+      stage = 'promise'; root.dataset.stage = 'promise';
+      duck(.5);
+      const ready = hero.portrait.startsWith('assets/awakener/ready/'), base = hero.portrait.replace('.webp', '');
+      const wild = hero.realm === 'veil' ? 'dragonscale' : 'starborn';
+      const relic = `assets/awakener/forge/${{ ember: 'gold-dragon', tide: 'pearl-compass', grove: 'oak-owl', veil: 'starglass-lantern', bastion: 'silver-key', lumen: 'crystal-star' }[hero.realm] ?? 'gold-owl'}-${hero.realm}.webp`;
+      const steps = [
+        ['awake', ready ? `${base}-awake.webp` : hero.portrait, 'Awaken', 'Win battles and learn the Call. When you use it, your hero rises in a new, shining form.'],
+        ['outfit', ready ? `${base}-o-${wild}.webp` : hero.portrait, 'Wear wilder outfits', 'Heal realms, climb the leagues and open packs. The rarer the outfit, the wilder it looks.'],
+        ['forge', relic, 'Forge your own artifact', 'Wake your first Warden and the Forge opens. You choose every part, and no one else has yours.'],
+      ];
+      const view = document.createElement('div');
+      view.className = 'intro-promise';
+      view.innerHTML = `<p class="intro-kicker">${A.awakener.name?.() ?? 'Awakener'}, this is only the beginning</p><h2>See who you can become</h2>
+        <div class="promise-row"><figure class="promise-now"><span class="promise-art"><img alt="" src="${hero.portrait}"></span><figcaption><strong>You, today</strong></figcaption></figure>
+        ${steps.map(([kind, art, title, words], index) => `<figure class="promise-step${ready || kind === 'forge' ? '' : ' is-dream'}" data-kind="${kind}" style="--at:${index}"><span class="promise-art"><img alt="" src="${art}"><i aria-hidden="true"></i></span><figcaption><strong>${title}</strong><span>${words}</span></figcaption></figure>`).join('')}</div>
+        <button type="button" class="intro-begin intro-next promise-go">Start my journey</button>`;
+      root.append(view);
+      setTimeout(() => say('become'), 500);
+      const go = view.querySelector('.promise-go');
+      setTimeout(() => go.focus({ preventScroll: true }), 2600);
+      go.addEventListener('click', () => { if (stage !== 'promise') return; stage = 'done'; A.funnel?.mark?.('promise_seen'); finish(); });
     }
     function finish() {
       store.set(SEEN, '1');
