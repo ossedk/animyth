@@ -159,12 +159,13 @@
   }
 
   // ---- The creator -------------------------------------------------------------------------------------------
-  function create({ companion, first = false, done } = {}) {
+  function create({ companion, first = false, done, at = 0, back: goBack } = {}) {
     const pal = A.cards[companion] && ['ombi', 'mossum', 'rillik'].includes(companion) ? companion : (A.intro?.companion?.() && ['ombi', 'mossum', 'rillik'].includes(A.intro.companion()) ? A.intro.companion() : 'ombi');
     const before = store.get();
     const draft = before ? { ...before } : { skin: 'tan', hair: 'curly', color: 'chestnut', realm: A.cards[pal].faction, companion: pal, sigil: 'star', name: [Math.floor(Math.random() * firsts.length), Math.floor(Math.random() * seconds.length)], portrait: '' };
     draft.companion = before?.companion ?? pal;
-    let step = 0, painter = false, painting = false, paints = 0, mode = 'gallery';
+    let step = before?.portrait ? Math.min(3, Math.max(0, at)) : 0, painter = false, painting = false, paints = 0, mode = 'gallery';
+    if (step === 3) draft.born ??= new Date().toISOString();
     const root = document.createElement('section');
     root.className = 'awk'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Create your Awakener'); root.tabIndex = -1;
     root.innerHTML = `
@@ -201,7 +202,7 @@
       root.dataset.step = step;
       root.querySelector('.awk-kicker').textContent = titles[step][0];
       root.querySelector('h2').textContent = titles[step][1];
-      back.hidden = step === 0 || step === 3;
+      back.hidden = step === 0 ? !goBack : step === 3 && !first;
       next.textContent = step === 2 ? 'Make my card' : step === 3 ? (first ? 'Enter Kalyra' : 'Done') : 'Next';
       preview();
       next.disabled = painting || !draft.portrait;
@@ -283,7 +284,10 @@
       if (target.dataset.word) { draft.name[Number(target.dataset.word)] = Number(target.dataset.index); render(); return; }
       if ('shuffle' in target.dataset) { draft.name = [Math.floor(Math.random() * firsts.length), Math.floor(Math.random() * seconds.length)]; render(); return; }
       if (target.dataset.sigil) { draft.sigil = target.dataset.sigil; render(); return; }
-      if (target.matches('.awk-back')) { step = Math.max(0, step - 1); render(); return; }
+      if (target.matches('.awk-back')) {
+        if (step === 0) { if (goBack) { root.remove(); document.body.classList.remove('awk-open'); goBack(); } return; }
+        root.classList.remove('reveal'); step--; render(); return;
+      }
       if (target.matches('.awk-next')) {
         if (step === 2) { draft.born ??= new Date().toISOString(); root.classList.add('reveal'); A.soundscape?.cue?.('pack-rarity-legendary'); }
         if (step === 3) { finish(); return; }

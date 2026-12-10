@@ -12,6 +12,9 @@
   ];
   const starters = [['ombi', 'A brave little flame'], ['mossum', 'A patient forest guard'], ['rillik', 'A quick river friend']];
   const HOLD = 1000;
+  // What a pressed card wears while it is held: a ring that runs round its edge, sparks, and a chip that says so.
+  const holdRing = (idle = 'Hold me') => `<span class="hold-ring" aria-hidden="true"><svg viewBox="0 0 208 308" preserveAspectRatio="none"><rect class="hold-track" x="4" y="4" width="200" height="300" rx="16"/><rect class="hold-fill" x="4" y="4" width="200" height="300" rx="16" pathLength="1"/></svg><span class="hold-sparks">${Array.from({ length: 10 }, (_, at) => { const turn = at / 10 * Math.PI * 2; return `<i style="--x:${(50 + Math.cos(turn) * 52).toFixed(1)}%;--y:${(50 + Math.sin(turn) * 52).toFixed(1)}%;--dx:${(Math.cos(turn) * 34).toFixed(0)}px;--dy:${(Math.sin(turn) * 34).toFixed(0)}px;--n:${at}"></i>`; }).join('')}</span><b class="hold-chip" data-idle="${idle}"><i></i><span>${idle}</span></b></span>`;
+  A.holdRing = holdRing;
   const store = { get(key) { try { return localStorage.getItem(key); } catch { return null; } }, set(key, value) { try { localStorage.setItem(key, value); } catch {} } };
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const companion = () => (cards[store.get(PAL)] ? store.get(PAL) : null);
@@ -40,12 +43,16 @@
       <p class="intro-line" aria-live="polite"></p>
       <div class="intro-dots" aria-hidden="true">${shots.map(() => '<i></i>').join('')}</div>
       <button type="button" class="quiet intro-skip">Skip ${icon('fast')}</button>
-      <button type="button" class="quiet intro-mute" aria-label="Sound" aria-pressed="true">${icon('volume')}</button>`;
+      <button type="button" class="quiet intro-mute" aria-label="Sound" aria-pressed="true">${icon('volume')}</button>
+      <nav class="intro-nav" aria-label="Steps"><button type="button" class="intro-prev">${icon('arrow')}<span>Back</span></button><button type="button" class="intro-fwd"><span>Next</span>${icon('arrow')}</button></nav>`;
     document.body.append(root);
     document.body.classList.add('intro-open');
     const videos = [...root.querySelectorAll('video')], dots = [...root.querySelectorAll('.intro-dots i')], line = root.querySelector('.intro-line');
     videos[0].classList.add('on');
-    let step = -1, timer = 0, front = 0, muted = A.soundscape?.on?.() === false, stage = 'title';
+    let step = -1, timer = 0, front = 0, muted = A.soundscape?.on?.() === false, stage = 'title', making = false;
+    const fwd = root.querySelector('.intro-fwd');
+    // Next waits in the one place where a choice has to be made first.
+    const setStage = name => { stage = name; root.dataset.stage = name; fwd.disabled = name === 'wake' && !companion(); };
 
     // Sound: one theme under everything, one narrator line per shot, two effects. Silent if the player muted the game.
     const theme = new Audio(`${sounds}theme.mp3`); theme.loop = true; theme.volume = .5; theme.preload = 'auto';
@@ -62,7 +69,7 @@
 
     function begin() {
       if (stage !== 'title') return;
-      stage = 'film'; root.dataset.stage = 'film';
+      setStage('film');
       A.funnel?.mark?.('story_started');
       if (!muted) theme.play().catch(() => {});
       show(0);
@@ -96,7 +103,8 @@
     // The film stops being a film: three sleeping cards, and the player wakes one by holding it.
     function wakeStage() {
       if (stage === 'wake' || stage === 'done') return;
-      stage = 'wake'; root.dataset.stage = 'wake';
+      root.querySelector('.intro-wake')?.remove();
+      setStage('wake');
       clearTimeout(timer); voice.pause();
       A.funnel?.mark?.('story_seen');
       videos.forEach(video => { video.onended = null; video.pause(); });
@@ -106,37 +114,47 @@
       picker.className = 'intro-wake';
       picker.innerHTML = `
         <p class="intro-kicker">You are an Awakener</p>
-        <h2>Hold a card to wake your first legend</h2>
+        <h2>Press and hold a card to wake your first legend</h2>
         <div class="intro-cards">${starters.map(([id, words]) => `
           <button type="button" data-id="${id}" style="--faction:${factions[cards[id].faction].color}" aria-label="Wake ${cards[id].name}. ${words}">
-            <span class="wake-card">${A.cardFace(id, { alive: false })}<span class="wake-ring" aria-hidden="true"></span></span>
+            <span class="wake-card">${A.cardFace(id, { alive: false })}${holdRing()}</span>
             <strong>${cards[id].name}</strong>
             <em>${words}</em>
           </button>`).join('')}</div>
-        <p class="intro-note" data-hint="Keep holding…">You get all three. This one walks beside you.</p>`;
+        <p class="intro-note" data-hint="Keep it pressed until the ring is full.">You get all three. This one walks beside you.</p>`;
       root.append(picker);
       setTimeout(() => say('wake'), 500);
       picker.querySelector('button').focus({ preventScroll: true });
 
-      let held = null, began = 0, frame = 0;
+      let held = null, began = 0, frame = 0, hum = null, remind = 0;
+      const chip = (button, words) => { const label = button.querySelector('.hold-chip'); label.lastElementChild.textContent = words ?? label.dataset.idle; };
       const release = () => {
         if (!held) return;
-        cancelAnimationFrame(frame);
-        if (performance.now() - began < 380) { const note = picker.querySelector('.intro-note'); note.classList.remove('nudge'); void note.offsetWidth; note.classList.add('nudge'); }
-        held.classList.remove('charging'); held.style.removeProperty('--charge'); held = null;
+        cancelAnimationFrame(frame); hum?.pause(); hum = null;
+        const button = held, note = picker.querySelector('.intro-note');
+        held = null;
+        button.classList.remove('charging'); button.style.removeProperty('--charge');
+        // Let go too soon: the card says so itself, right where the finger is.
+        note.classList.remove('nudge'); void note.offsetWidth; note.classList.add('nudge');
+        button.classList.remove('too-soon'); void button.offsetWidth; button.classList.add('too-soon');
+        chip(button, 'Hold longer!');
+        clearTimeout(remind); remind = setTimeout(() => { button.classList.remove('too-soon'); chip(button); }, 1400);
       };
       const charge = now => {
         if (!held) return;
         const amount = Math.min(1, (now - began) / HOLD);
         held.style.setProperty('--charge', amount.toFixed(3));
-        if (amount >= 1) { const button = held; held = null; wake(button); return; }
+        if (amount >= 1) { const button = held; held = null; hum?.pause(); hum = null; wake(button); return; }
         frame = requestAnimationFrame(charge);
       };
       picker.addEventListener('pointerdown', event => {
         const button = event.target.closest('button[data-id]');
         if (!button || stage !== 'wake') return;
         event.preventDefault();
-        held = button; began = performance.now(); button.classList.add('charging');
+        clearTimeout(remind);
+        picker.querySelectorAll('.too-soon').forEach(other => { other.classList.remove('too-soon'); chip(other); });
+        held = button; began = performance.now(); button.classList.add('charging'); chip(button, 'Waking…');
+        if (!muted) { hum = new Audio('assets/audio/pack-charge.mp3'); hum.volume = .55; hum.play().catch(() => {}); }
         button.setPointerCapture?.(event.pointerId);
         frame = requestAnimationFrame(charge);
       });
@@ -147,7 +165,7 @@
 
       function wake(button) {
         if (stage !== 'wake') return;
-        stage = 'woken'; root.dataset.stage = 'woken';
+        setStage('woken');
         const id = button.dataset.id;
         store.set(PAL, id);
         A.funnel?.mark?.('companion_picked');
@@ -158,27 +176,40 @@
         picker.querySelector('.intro-kicker').textContent = factions[cards[id].faction].name;
         picker.querySelector('h2').textContent = `${cards[id].name} is awake!`;
         picker.querySelector('.intro-note').textContent = `${cards[id].name} will walk beside you.`;
-        const go = document.createElement('button');
-        go.type = 'button'; go.className = 'intro-begin intro-next'; go.textContent = 'Continue';
-        picker.append(go);
-        setTimeout(() => go.focus({ preventScroll: true }), 1300);
-        go.addEventListener('click', () => {
-          if (stage !== 'woken') return;
-          stage = 'done';
-          if (A.awakener?.create && !A.awakener.get()) {
-            root.dataset.stage = 'creator';
-            say('who'); duck(.32);
-            A.awakener.create({ companion: id, first: true, done: promise });
-          } else finish();
-        });
+        // The legend is awake: a breath to see it, then straight on. Next goes at once, Back picks again.
+        fwd.focus({ preventScroll: true });
+        timer = setTimeout(() => { if (stage === 'woken') creator(0); }, calm ? 900 : 1500);
       }
+    }
+    // The creator, from its first step or (coming back from what follows it) from the finished card.
+    function creator(at) {
+      clearTimeout(timer);
+      if (!A.awakener?.create || (!making && A.awakener.get())) { stage = 'done'; finish(); return; }
+      making = true;
+      setStage('creator');
+      if (!at) say('who');
+      duck(.32);
+      A.awakener.create({ companion: companion(), first: true, at, done: promise, back: () => { setStage('film'); wakeStage(); } });
+    }
+    function toTitle() { clearTimeout(timer); voice.pause(); videos.forEach(video => { video.onended = null; video.pause(); }); line.classList.remove('on'); setStage('title'); }
+    function back() {
+      if (stage === 'film') { if (step > 0) show(step - 1); else toTitle(); }
+      else if (stage === 'wake') { root.querySelector('.intro-wake')?.remove(); setStage('film'); show(shots.length - 1); }
+      else if (stage === 'woken') { clearTimeout(timer); setStage('film'); wakeStage(); }
+      else if (stage === 'promise') { root.querySelector('.intro-promise')?.remove(); voice.pause(); creator(3); }
+    }
+    function forward() {
+      if (stage === 'film') show(step + 1);
+      else if (stage === 'wake' && companion()) creator(0);
+      else if (stage === 'woken') creator(0);
     }
     // The hero is made. Before the first battle the child sees who that hero can become: the Awakened form,
     // the wilder outfits, and an artifact of their own. Shown on their own hero, three pictures, one button.
     function promise() {
       const hero = A.awakener?.get?.();
       if (!hero?.portrait) { finish(); return; }
-      stage = 'promise'; root.dataset.stage = 'promise';
+      root.querySelector('.intro-promise')?.remove();
+      setStage('promise');
       duck(.5);
       const ready = hero.portrait.startsWith('assets/awakener/ready/'), base = hero.portrait.replace('.webp', '');
       const wild = hero.realm === 'veil' ? 'dragonscale' : 'starborn';
@@ -197,7 +228,7 @@
       root.append(view);
       setTimeout(() => say('become'), 500);
       const go = view.querySelector('.promise-go');
-      setTimeout(() => go.focus({ preventScroll: true }), 2600);
+      setTimeout(() => go.focus({ preventScroll: true }), 700);
       go.addEventListener('click', () => { if (stage !== 'promise') return; stage = 'done'; A.funnel?.mark?.('promise_seen'); finish(); });
     }
     function finish() {
@@ -214,6 +245,8 @@
     root.addEventListener('click', event => {
       if (event.target.closest('[data-save]')) return;
       if (event.target.closest('.intro-mute')) { setMuted(!muted); return; }
+      if (event.target.closest('.intro-prev')) { back(); return; }
+      if (event.target.closest('.intro-fwd')) { forward(); return; }
       if (event.target.closest('.intro-skip')) { if (!muted && theme.paused) theme.play().catch(() => {}); wakeStage(); return; }
       if (event.target.closest('.intro-begin:not(.intro-next)')) { begin(); return; }
       if (stage === 'title') begin(); else if (stage === 'film') show(step + 1);
@@ -221,6 +254,7 @@
     root.addEventListener('keydown', event => {
       if (stage !== 'title' && stage !== 'film') return;
       if (event.key === 'Escape') { wakeStage(); return; }
+      if (event.key === 'ArrowLeft' && stage === 'film') { event.preventDefault(); back(); return; }
       if (event.target.closest('button')) return;
       if (['Enter', ' ', 'ArrowRight'].includes(event.key)) { event.preventDefault(); if (stage === 'title') begin(); else show(step + 1); }
     });

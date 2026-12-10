@@ -211,3 +211,15 @@ div.cl-card { cursor: default; }
   .card-lesson, .card-lesson *, .card-lesson *::before, .card-lesson *::after { animation: none !important; transition: none !important; }
   .cl-scene i { display: none; }
 }
+
+/* Back and Next either side of the progress dots. */
+.cl-nav { display: flex; align-items: center; justify-content: center; gap: clamp(12px,2.4vw,26px); }
+.cl-prev, .cl-next { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: .55em; min-height: 42px; padding: 0 16px; border-radius: 999px; font: 700 clamp(10.5px,1.7vh,12.5px)/1 var(--title, var(--display)); letter-spacing: .18em; text-transform: uppercase; color: #f1e2bd;
+  background: linear-gradient(#1a202be6,#0a0d12f0) padding-box, linear-gradient(160deg,#f6d08a,#7c5223 50%,#e7b566) border-box; border: 1.5px solid transparent; box-shadow: 0 6px 16px #000a, inset 0 1px 0 #ffffff14; transition: transform .15s, filter .15s, opacity .2s; -webkit-tap-highlight-color: transparent; }
+.cl-prev .icon, .cl-next .icon { width: 1.15em; height: 1.15em; } .cl-prev .icon { transform: scaleX(-1); }
+.cl-next { background: linear-gradient(#f6d08a,#c98b35) padding-box, linear-gradient(160deg,#fff3c4,#7c5223) border-box; color: #1c1204; }
+:is(.cl-prev,.cl-next):hover, :is(.cl-prev,.cl-next):focus-visible { transform: translateY(-1px); filter: brightness(1.15); }
+:is(.cl-prev,.cl-next):focus-visible { outline: 2px solid #fff3d2; outline-offset: 3px; }
+.cl-prev:disabled { opacity: .3; cursor: default; transform: none; filter: none; }
+.cl-next[hidden] { display: inline-flex; visibility: hidden; }
+.cl-hero .hold-ring { inset: -3.5%; }
