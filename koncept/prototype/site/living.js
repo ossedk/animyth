@@ -318,6 +318,21 @@ void main() {
     // It wakes by itself when you reach it; the button is for those who asked for less motion.
     if (!calm) new IntersectionObserver((entries, watch) => { if (entries[0].isIntersecting) { watch.disconnect(); begin(); } }, { threshold: .35 }).observe(stage);
   }
+  // A story read aloud by the narrator. Asking for it is asking for sound, so it plays whatever the sound button says.
+  const listen = $('.listen');
+  if (listen) {
+    let tale = null;
+    const label = $('span', listen);
+    listen.addEventListener('click', () => {
+      if (!tale) {
+        tale = new Audio(listen.dataset.tale);
+        tale.addEventListener('timeupdate', () => listen.style.setProperty('--done', tale.duration ? tale.currentTime / tale.duration : 0));
+        tale.addEventListener('ended', () => { listen.setAttribute('aria-pressed', 'false'); label.textContent = 'Listen again'; listen.style.setProperty('--done', 0); if (sound.bed) sound.fade(sound.bed.clip, sound.bed.volume, 900); });
+      }
+      if (tale.paused) { tale.play().catch(() => {}); listen.setAttribute('aria-pressed', 'true'); label.textContent = 'Pause the story'; if (sound.bed) sound.fade(sound.bed.clip, sound.bed.volume * .25, 500); }
+      else { tale.pause(); listen.setAttribute('aria-pressed', 'false'); label.textContent = 'Go on with the story'; if (sound.bed) sound.fade(sound.bed.clip, sound.bed.volume, 900); }
+    });
+  }
   const keepsake = $('.keepsake');
   if (keepsake) {
     const parts = $$('.chapter');

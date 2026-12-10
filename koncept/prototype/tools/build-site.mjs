@@ -10,7 +10,7 @@ const here = join(dirname(fileURLToPath(import.meta.url)), '..'), site = join(he
 globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
 const { cards, factions, placeRules } = globalThis.Animyth;
-const V = 16;   // bump when living.css, living.js or the stage change
+const V = 17;   // bump when living.css, living.js or the stage change
 
 const esc = text => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const words = readFileSync(join(here, 'locale-en.js'), 'utf8');
@@ -277,7 +277,7 @@ function legend(item) {
 </section>
 
 ${item.story.length ? `<section class="lg-story" id="story">
-  <div class="wrap"><div class="head rise"><p class="eyebrow">The story of ${esc(item.name)}</p><h2>${esc(item.title || item.name)}</h2></div></div>
+  <div class="wrap"><div class="head rise"><p class="eyebrow">The story of ${esc(item.name)}</p><h2>${esc(item.title || item.name)}</h2>${existsSync(join(here, 'assets', 'audio', 'tales', `${item.id}.mp3`)) ? `<button type="button" class="ghost listen" data-tale="${root}assets/audio/tales/${item.id}.mp3" aria-pressed="false"><i aria-hidden="true"></i><span>Listen to the story</span></button>` : ''}</div></div>
   <div class="wrap tale">
     <aside class="keepsake" data-part="0" aria-hidden="true"><div class="keepsake-card"><img src="${root}assets/thumbs/${item.id}.webp" alt="" width="420" height="525" loading="lazy"><i></i></div><p><span>Awake in Kalyra</span><span>Asleep in a card</span><span>Awake again</span></p></aside>
     <div class="chapters">
