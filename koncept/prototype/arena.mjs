@@ -122,6 +122,7 @@ let width = 1, height = 1, dockTop = 1;
 const overviewYaw = arenaOverview.yaw;
 let focus = 0, yaw = overviewYaw, aim = arenaOverview.lookDepth, shot = 0;
 let cinematic = null, featuredSide = null;
+let driven = 0;
 let frame = 0;
 let time = clockStart;
 let restored = false;
@@ -1284,14 +1285,14 @@ function damageNumber(piece,dealt,heavy) {
   sprite.renderOrder = 41;
   const from = piece.home.clone().add(v(0,.55+.3*(piece.rig?.bulk ?? 1),0));
   // Off to the side of the body, away from the camera's line to the hearts.
-  const aside = v(camera.matrixWorld.elements[0],0,camera.matrixWorld.elements[2]).normalize().multiplyScalar((piece.side ? -1 : 1)*(duelHud?.duel.side ?? 1)*-.7);
+  const aside = v(camera.matrixWorld.elements[0],0,camera.matrixWorld.elements[2]).normalize().multiplyScalar((piece.side ? -1 : 1)*(duelHud?.duel.side ?? 1)*(width/height < .85 ? -.3 : -.7));
   scene.add(sprite);
   const born = realNow(), bornAt = time, life = 1.35;
   progress({ duration: life*authored*1.6, render() {
     const age = Math.max((realNow()-born)/life,(time-bornAt)/(life*authored));
     const jump = 1-Math.pow(1-clamp(age/.16),3), settle = 1+.5*Math.sin(clamp(age/.22)*Math.PI)*(1-clamp(age/.22));
     sprite.position.copy(from).addScaledVector(aside,jump).add(v(0,.5*jump+.25*smooth((age-.75)/.25),0));
-    const reach = camera.position.distanceTo(sprite.position), wide = reach*Math.tan(T.MathUtils.degToRad(camera.fov)/2)*(width < 700 ? .5 : .3)*(heavy ? 1.15 : 1);
+    const reach = camera.position.distanceTo(sprite.position), wide = reach*Math.tan(T.MathUtils.degToRad(camera.fov)/2)*(width < 700 ? .36 : .3)*(heavy ? 1.15 : 1);
     sprite.scale.set(wide*settle,wide*settle*.75,1);
     sprite.material.opacity = clamp(age/.05)*(1-smooth((age-.8)/.2));
     sprite.visible = age < 1;
@@ -2349,7 +2350,9 @@ function projectOverlay(lane = focusedLane()) {
   const placed = [];
   for (const entry of overlay) {
     const { element,point,clearance,piece,gutter } = entry;
-    const onCamera = lane === undefined || !piece || piece.lane === lane;
+    // In a duel only the two who fight keep their plates; a supporter behind the camera would be pinned to the screen's edge.
+    const fighting = currentDuel();
+    const onCamera = lane === undefined || !piece || (piece.lane === lane && (!fighting || fighting.pieces.includes(piece)));
     element.toggleAttribute('data-off-camera',!onCamera);
     if (!onCamera) continue;
     helper.copy(point);
@@ -2530,7 +2533,7 @@ function animate(timestamp) {
 }
 function draw(timestamp) {
   // The world globe covers the whole screen while it is open; drawing the arena under it would only cost frames.
-  if (!renderer || restored || document.hidden || document.body.classList.contains('world-open')) return;
+  if (!renderer || restored || (document.hidden && !driven) || document.body.classList.contains('world-open')) return;
   // Twenty slow frames in a row switch the lighter effects on for the rest of the session.
   if (!lite && lastFrame) {
     const gap = timestamp-lastFrame;
@@ -2721,6 +2724,16 @@ window.Animyth.arena = {
     return told;
   },
   setSpeed(value) { speed = 1.25 * value; },
+  // A picture of the arena as it is this instant, for tests that cannot rely on the screen being shown.
+  snap(wide = 240) {
+    draw(performance.now());
+    const shot = document.createElement('canvas');
+    shot.width = wide; shot.height = Math.round(wide*height/width);
+    shot.getContext('2d').drawImage(canvas,0,0,shot.width,shot.height);
+    return shot.toDataURL('image/jpeg',.7);
+  },
+  // For testing in a window that is not on screen: draws on a timer, since a hidden page gets no animation frames.
+  drive(on = true) { clearInterval(driven); driven = on ? setInterval(() => draw(performance.now()),16) : 0; return Boolean(driven); },
   // Resolves when the duels of this phase have played to their end on the arena's own clock, freezes and slow motion included.
   settled() {
     return new Promise(done => {

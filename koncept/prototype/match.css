@@ -1278,4 +1278,4 @@ body[data-skippable] #arenaStage::after { content: 'Tap to skip'; position: abso
 
 /* While legends fight, nothing stands in front of them: the card panel steps aside and comes back afterwards. */
 .spectator { transition: opacity .25s ease; }
-body:has(.arena-stage.cinematic) .spectator { opacity: 0; pointer-events: none; }
+body:has(#arenaStage:is(.cinematic,[data-phase="reveal"],[data-phase="clash"])) .spectator { opacity: 0; pointer-events: none; }
