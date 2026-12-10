@@ -43,6 +43,24 @@
       if (!this.on) return null;
       const clip = new Audio(`${assets}audio/${name}.mp3`); clip.volume = volume; clip.play().catch(() => {}); return clip;
     },
+    // A legend's cry: its realm's call at a pitch of its own. Legends that share a call are spread evenly from low to
+    // high, so no two of the 150 ever sound the same.
+    pitches: null,
+    async cry(id, realm, large, volume = .9) {
+      if (!this.on) return null;
+      this.pitches ??= fetch(`${root}site/legends.json?v=${version}`).then(answer => answer.json()).then(list => {
+        const big = item => ['epic', 'legendary'].includes(item.rarity), groups = {}, rates = {};
+        for (const item of list) (groups[`${item.realm}-${big(item)}`] ??= []).push(item.id);
+        for (const ids of Object.values(groups)) ids.sort().forEach((one, at) => { rates[one] = 0.78 + 0.44 * (ids.length > 1 ? at / (ids.length - 1) : .5); });
+        return rates;
+      }).catch(() => ({}));
+      const rate = (await this.pitches)[id] ?? 1;
+      // The legend page's Hear button plays even with sound off, so the switch is held on for this one clip.
+      const was = this.on; this.on = true;
+      const clip = this.one(`cry-${realm}-${large ? 'large' : 'small'}`, volume); this.on = was;
+      if (clip) { clip.preservesPitch = false; clip.playbackRate = rate; }
+      return clip;
+    },
     fade(clip, to, ms = 900, then) {
       const from = clip.volume, start = performance.now();
       const step = now => { const k = clamp((now - start) / ms); clip.volume = clamp(from + (to - from) * k); if (k < 1) requestAnimationFrame(step); else then?.(); };
@@ -247,7 +265,7 @@ void main() {
     const wake = () => {
       const item = legends?.[waiting] ?? { id: waiting, name: waiting, realm: 'ember', rarity: 'rare', title: '', line: '' };
       sleeper.classList.remove('held'); sleeper.classList.add('awake'); hint.hidden = true;
-      charge?.pause(); sound.one('pack-wake', .8); setTimeout(() => sound.one(`cry-${item.realm}-${['epic', 'legendary'].includes(item.rarity) ? 'large' : 'small'}`, .8), 420);
+      charge?.pause(); sound.one('pack-wake', .8); setTimeout(() => sound.cry(item.id, item.realm, ['epic', 'legendary'].includes(item.rarity), .8), 420);
       $('.eyebrow', told).textContent = `${item.realm[0].toUpperCase()}${item.realm.slice(1)} · ${item.rarity}`;
       $('h3', told).textContent = item.name; $('.woken-line', told).textContent = item.line; $('a', told).href = `legends/${item.id}/`;
       told.hidden = false; navigator.vibrate?.(30);
@@ -373,7 +391,7 @@ void main() {
   const cry = $('.cry');
   if (cry) cry.addEventListener('click', () => {
     const was = sound.on; sound.on = true;
-    sound.one(`cry-${pageRealm}-${body.dataset.big === 'true' ? 'large' : 'small'}`, .9); sound.on = was;
+    sound.cry(body.dataset.id, pageRealm, body.dataset.big === 'true'); sound.on = was;
     const shout = $('.lg-sound'); if (shout) { shout.classList.remove('shout'); void shout.offsetWidth; shout.classList.add('shout'); }
     const art = $('.lg-portrait'); art?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05) rotate(-1.5deg)' }, { transform: 'scale(1)' }], { duration: 520, easing: 'ease-out' });
   });

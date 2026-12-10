@@ -11,7 +11,7 @@ globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
 const { cards, factions, placeRules, outfits, calls, forge, leagues } = globalThis.Animyth;
 const growHeroes = ['tan-braids-brown-ember-rillik', 'olive-scarf-black-veil-ombi', 'beige-curly-chestnut-lumen-mossum', 'ebony-braids-black-grove-mossum'];
-const V = 21;   // bump when living.css, living.js or the stage change
+const V = 22;  // bump when living.css, living.js or the stage change
 // Link previews need whole addresses, so shared pictures point at the live site.
 const SITE = 'https://animyth.wecode.dev/';
 // The pages in the top bar: the world, the legends, your hero, the arena and the page for grown-ups.
