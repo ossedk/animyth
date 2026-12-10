@@ -105,7 +105,7 @@
   function outfitRows(awakener, fresh = null) {
     const wearing = awakener.outfit && ownsOutfit(awakener, awakener.outfit) ? awakener.outfit : awakener.realm;
     const order = [awakener.realm, ...Object.keys(A.outfits).filter(id => id !== awakener.realm)];
-    const how = id => A.outfits[id].chapter ? `Win it in rival matches: three matches a week earn one piece, and three pieces make the outfit` : A.outfits[id].league ? `Reach the ${leagueAt(A.outfits[id].league).name} (${leagueAt(A.outfits[id].league).wins} wins) or the ${A.rival?.leagues?.[A.outfits[id].rival] ?? 'higher'} league in rival matches, or find it very rarely in a pack` : `Heal ${A.factions[id].name}, or find it in a pack`;
+    const how = id => A.outfits[id].chapter ? (A.outfits[id].chapter > (A.rival?.chapter?.() ?? 1) ? `Chapter ${A.outfits[id].chapter} of the rival matches brings it` : `Win it in rival matches: three matches a week earn one piece, and three pieces make the outfit`) : A.outfits[id].league ? `Reach the ${leagueAt(A.outfits[id].league).name} (${leagueAt(A.outfits[id].league).wins} wins) or the ${A.rival?.leagues?.[A.outfits[id].rival] ?? 'higher'} league in rival matches, or find it very rarely in a pack` : `Heal ${A.factions[id].name}, or find it in a pack`;
     const told = A.outfits[wearing], ready = awakener.portrait?.startsWith('assets/awakener/ready/');
     return `<div class="awk-outfits">${order.map(id => {
       const item = A.outfits[id], own = ownsOutfit(awakener, id), art = ready ? (id === awakener.realm ? awakener.portrait : outfitArt(awakener, id)) : id === awakener.realm ? awakener.portrait : awakener.worn?.id === id ? awakener.worn.portrait : null;

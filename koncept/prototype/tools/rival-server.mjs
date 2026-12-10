@@ -113,11 +113,23 @@ function cleanLook(body) {
   return { realm, name, look: portrait };
 }
 
+// Later additions to the first tables.
+for (const sql of ['alter table players add column code text', 'alter table players add column login text', 'alter table matches add column friendly integer not null default 0']) { try { db.exec(sql); } catch {} }
+db.exec(`
+  create unique index if not exists players_code on players (code);
+  create index if not exists players_login on players (login);
+  -- Other devices signed in with the save code. Each has its own key.
+  create table if not exists devices (secret text primary key, player text not null, made integer not null);
+  -- The saved game, only for players who asked for a save code.
+  create table if not exists saves (player text primary key, data text not null, version integer not null, updated integer not null);
+  -- Friends are one-way: the codes I typed in.
+  create table if not exists friends (player text not null, friend text not null, made integer not null, primary key (player, friend));
+`);
 export const clock = { shift: 0 };
 const now = () => Date.now() + clock.shift;
 // Chapters: eight weeks each, counted from Monday 7 December 2026. Each has one outfit, earned a piece a week.
 const EPOCH = Date.UTC(2026, 11, 7), WEEK = 7 * 864e5;
-export const chapterOutfits = { 1: 'wavecrest' };
+export const chapterOutfits = { 1: 'wavecrest', 2: 'stormfeather' };
 export const PIECES = 3;
 const chapterOf = (time = now()) => Math.floor((time - EPOCH) / (8 * WEEK)) + 1;
 const chapterEnds = chapter => EPOCH + chapter * 8 * WEEK;
@@ -202,7 +214,9 @@ function who(request) {
   const row = db.prepare('select * from players where id = ?').get(id);
   if (!row) return null;
   const a = Buffer.from(row.secret, 'hex'), b = Buffer.from(hash(secret), 'hex');
-  return a.length === b.length && timingSafeEqual(a, b) ? row : null;
+  if (a.length === b.length && timingSafeEqual(a, b)) return row;
+  // A device that signed in with the save code has its own key.
+  return db.prepare('select 1 from devices where secret = ? and player = ?').get(hash(secret), id) ? row : null;
 }
 
 // Rate limits, in memory: new accounts per address, and match starts per player.
@@ -226,8 +240,50 @@ function findRival(player, mine) {
   return (pool.length ? pool : rows)[Math.floor(Math.random() * (pool.length || rows.length))] ?? null;
 }
 
+function start(player, mine, found, friendly) {
+  const league = leagueOf(player.points), seed = randomBytes(4).readUInt32LE(0);
+  // No fitting deck: a training rival, and it is always told as one.
+  const keeper = keepers[Math.min(keepers.length - 1, league)];
+  const foe = found ? JSON.parse(found.deck) : keeper.deck, foeBuild = found ? JSON.parse(found.build) : [], foeCall = found ? found.call : null;
+  const rival = found
+    ? { training: false, friendly, name: found.hidden ? null : [found.name0, found.name1], look: found.hidden ? null : found.look, realm: found.realm, ...standing(found.points) }
+    : { training: true, keeper: keeper.name, ...standing(league * 300) };
+  const state = battle.createMatch(player.matches, {
+    deck: JSON.parse(mine.deck), foe, random: seeded(seed), gifts: [JSON.parse(mine.build), foeBuild], calls: [mine.call, foeCall],
+    realms: [player.realm, found?.realm ?? null], foeName: 'Rival',
+  });
+  const id = randomBytes(12).toString('base64url');
+  // One open match at a time: an abandoned one is closed without a result.
+  db.prepare('update matches set done = 1 where player = ? and done = 0').run(player.id);
+  db.prepare('insert into matches (id, player, rival, training, state, started, friendly) values (?, ?, ?, ?, ?, ?, ?)').run(id, player.id, found?.player ?? null, found ? 0 : 1, JSON.stringify(state), now(), friendly ? 1 : 0);
+  db.prepare('update players set seen = ? where id = ?').run(now(), player.id);
+  return [200, { match: id, state, rival }];
+}
+// Codes are typed by children: no letters or digits that look alike, and spaces, dashes and case never matter.
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const code = length => Array.from(randomBytes(length), byte => LETTERS[byte % LETTERS.length]).join('');
+const tidy = value => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+function friendCode(player) {
+  if (player.code) return player.code;
+  for (let tries = 0; tries < 8; tries += 1) { const mine = code(6); try { db.prepare('update players set code = ? where id = ?').run(mine, player.id); return mine; } catch {} }
+  return null;
+}
+const friendsOf = id => db.prepare(`select p.code, p.name0, p.name1, p.look, p.realm, p.points, (select count(*) from decks d where d.player = p.id) as deck from friends f join players p on p.id = f.friend where f.player = ? order by f.made`).all(id)
+  .map(row => ({ code: row.code, name: row.name0 == null ? null : [row.name0, row.name1], look: row.look, realm: row.realm, ready: Boolean(row.deck), ...standing(row.points) }));
+export const BOARD = 40, SAVE_LIMIT = 1_800_000;
+
 const routes = {
   // A new anonymous account. The secret is shown once and kept on the device.
+  // Sign in on another device with the save code. The device gets its own key; the code itself is never stored.
+  'POST /login': (body, request) => {
+    if (!allowed('login:' + (request.headers['x-forwarded-for'] ?? request.socket.remoteAddress), 8, 3600e3)) return [429, { error: 'slow' }];
+    const typed = tidy(body?.code), player = typed.length === 12 ? db.prepare('select id from players where login = ?').get(hash(typed)) : null;
+    if (!player) return [404, { error: 'code' }];
+    const secret = randomBytes(24).toString('base64url');
+    db.prepare('insert into devices (secret, player, made) values (?, ?, ?)').run(hash(secret), player.id, now());
+    const row = db.prepare('select data, version from saves where player = ?').get(player.id);
+    return [200, { id: player.id, secret, version: row?.version ?? 0, data: row ? JSON.parse(row.data) : null }];
+  },
   'POST /account': (body, request) => {
     if (!allowed('new:' + (request.headers['x-forwarded-for'] ?? request.socket.remoteAddress), 6, 3600e3)) return [429, { error: 'slow' }];
     const id = randomBytes(9).toString('base64url'), secret = randomBytes(24).toString('base64url');
@@ -255,23 +311,16 @@ const routes = {
     const mine = db.prepare('select * from decks where player = ?').get(player.id);
     if (!mine) return [400, { error: 'deck' }];
     if (!allowed('match:' + player.id, 12, 600e3)) return [429, { error: 'slow' }];
-    const found = findRival(player, mine), league = leagueOf(player.points), seed = randomBytes(4).readUInt32LE(0);
-    // No fitting deck: a training rival, and it is always told as one.
-    const keeper = keepers[Math.min(keepers.length - 1, league)];
-    const foe = found ? JSON.parse(found.deck) : keeper.deck, foeBuild = found ? JSON.parse(found.build) : [], foeCall = found ? found.call : null;
-    const rival = found
-      ? { training: false, name: found.hidden ? null : [found.name0, found.name1], look: found.hidden ? null : found.look, realm: found.realm, ...standing(found.points) }
-      : { training: true, keeper: keeper.name, ...standing(league * 300) };
-    const state = battle.createMatch(player.matches, {
-      deck: JSON.parse(mine.deck), foe, random: seeded(seed), gifts: [JSON.parse(mine.build), foeBuild], calls: [mine.call, foeCall],
-      realms: [player.realm, found?.realm ?? null], foeName: 'Rival',
-    });
-    const id = randomBytes(12).toString('base64url');
-    // One open match at a time: an abandoned one is closed without a result.
-    db.prepare('update matches set done = 1 where player = ? and done = 0').run(player.id);
-    db.prepare('insert into matches (id, player, rival, training, state, started) values (?, ?, ?, ?, ?, ?)').run(id, player.id, found?.player ?? null, found ? 0 : 1, JSON.stringify(state), now());
-    db.prepare('update players set seen = ? where id = ?').run(now(), player.id);
-    return [200, { match: id, state, rival }];
+    return start(player, mine, findRival(player, mine), false);
+  },
+  // A friendly match against a friend's stored deck. It changes no points, no league and no weekly count.
+  'POST /friend/match': (body, request, player) => {
+    const mine = db.prepare('select * from decks where player = ?').get(player.id);
+    if (!mine) return [400, { error: 'deck' }];
+    if (!allowed('match:' + player.id, 12, 600e3)) return [429, { error: 'slow' }];
+    const found = db.prepare(`select d.*, p.rating, p.rd, p.points, p.name0, p.name1, p.look, p.realm, 0 as hidden from friends f join players p on p.id = f.friend join decks d on d.player = p.id
+      where f.player = ? and p.code = ?`).get(player.id, tidy(body?.code));
+    return found ? start(player, mine, found, true) : [404, { error: 'friend' }];
   },
   // One round: the player's plan in, the rival's plan out. The server's own copy of the match is the one that counts.
   'POST /round': (body, request, player) => {
@@ -289,6 +338,7 @@ const routes = {
       return [200, { bot, round: next.state.round }];
     }
     db.prepare('update matches set state = ?, done = 1 where id = ?').run(JSON.stringify(next.state), row.id);
+    if (row.friendly) return [200, { bot, outcome, result: { friendly: true, change: 0, me: publicPlayer(player) } }];
     const won = outcome === 1, before = standing(player.points), week = weekOf(), result = outcome === 0 ? null : score(player, won);
     const foe = row.rival ? db.prepare('select rating, rd from players where id = ?').get(row.rival) : null;
     const rated = rate(player, foe ?? { rating: player.rating, rd: 200 }, outcome === 1 ? 1 : outcome === 0 ? 0.5 : 0);
@@ -360,11 +410,64 @@ const routes = {
     db.prepare("update prizes set chosen = ? where player = ? and kind = 'pick' and chapter = ?").run(id, player.id, row.chapter);
     return [200, { card: { id, finish: 'foil' }, me: publicPlayer(db.prepare('select * from players where id = ?').get(player.id)) }];
   },
+  // ---- Friends: a six-character code, typed in. Nobody can be searched for. ----
+  'POST /friends': (body, request, player) => [200, { code: friendCode(player), friends: friendsOf(player.id) }],
+  'POST /friend/add': (body, request, player) => {
+    if (!allowed('friend:' + player.id, 10, 3600e3)) return [429, { error: 'slow' }];
+    const friend = db.prepare('select id from players where code = ?').get(tidy(body?.code));
+    if (!friend || friend.id === player.id) return [404, { error: 'friend' }];
+    if (db.prepare('select count(*) as n from friends where player = ?').get(player.id).n >= 30) return [409, { error: 'full' }];
+    db.prepare('insert or ignore into friends (player, friend, made) values (?, ?, ?)').run(player.id, friend.id, now());
+    return [200, { code: friendCode(player), friends: friendsOf(player.id) }];
+  },
+  'POST /friend/remove': (body, request, player) => {
+    db.prepare('delete from friends where player = ? and friend = (select id from players where code = ?)').run(player.id, tidy(body?.code));
+    return [200, { code: friendCode(player), friends: friendsOf(player.id) }];
+  },
+  // ---- The board: a small group in my own league, this week. No prizes hang on it. ----
+  'POST /board': (body, request, player) => {
+    const league = leagueOf(player.points), low = league * 300, high = league === 4 ? 1e9 : low + 299, week = weekOf();
+    const all = db.prepare('select id, name0, name1, look, points, hidden from players where points between ? and ? and (matches > 0 or id = ?) and seen > ?').all(low, high, player.id, now() - 14 * 864e5);
+    // Groups of forty, shuffled anew each week.
+    const order = all.map(row => [hash(row.id + week), row]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(pair => pair[1]);
+    const group = Math.floor(order.findIndex(row => row.id === player.id) / BOARD), rows = order.slice(group * BOARD, (group + 1) * BOARD).sort((a, b) => b.points - a.points);
+    return [200, { league, leagueName: leagueNames[league], rows: rows.map(row => ({ me: row.id === player.id, name: row.hidden && row.id !== player.id ? null : row.name0 == null ? null : [row.name0, row.name1], look: row.hidden && row.id !== player.id ? null : row.look, ...standing(row.points) })) }];
+  },
+  // ---- Saving the game, only for those who ask: a save code moves it to another device or browser. ----
+  'POST /save/code': (body, request, player) => {
+    if (!allowed('code:' + player.id, 5, 3600e3)) return [429, { error: 'slow' }];
+    const mine = code(12);
+    db.prepare('update players set login = ? where id = ?').run(hash(mine), player.id);
+    return [200, { code: mine.replace(/(.{4})(?=.)/g, '$1-') }];
+  },
+  'POST /save/put': (body, request, player) => {
+    if (!player.login) return [403, { error: 'code' }];
+    const data = body?.data;
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !Object.entries(data).every(([key, value]) => key.startsWith('animyth.') && key.length < 60 && typeof value === 'string')) return [400, { error: 'save' }];
+    const text = JSON.stringify(data);
+    if (text.length > SAVE_LIMIT) return [413, { error: 'large' }];
+    const have = db.prepare('select version from saves where player = ?').get(player.id)?.version ?? 0;
+    // Another device saved in between: this one must take that save first.
+    if (Number(body.base) !== have) return [409, { error: 'behind', version: have }];
+    db.prepare('insert into saves (player, data, version, updated) values (?, ?, ?, ?) on conflict(player) do update set data = excluded.data, version = excluded.version, updated = excluded.updated').run(player.id, text, have + 1, now());
+    return [200, { version: have + 1 }];
+  },
+  'POST /save/get': (body, request, player) => {
+    const row = db.prepare('select data, version from saves where player = ?').get(player.id);
+    if (!row) return [200, { version: 0, saving: Boolean(player.login) }];
+    return [200, body?.only === 'version' ? { version: row.version, saving: Boolean(player.login) } : { version: row.version, saving: Boolean(player.login), data: JSON.parse(row.data) }];
+  },
+  // Stop saving: the save, the code and every other device's key are removed. This device keeps playing.
+  'POST /save/stop': (body, request, player) => {
+    db.prepare('delete from saves where player = ?').run(player.id); db.prepare('delete from devices where player = ?').run(player.id);
+    db.prepare('update players set login = null where id = ?').run(player.id);
+    return [200, { stopped: true }];
+  },
   // Hide my name and look from others, or show them again.
   'POST /hide': (body, request, player) => { db.prepare('update players set hidden = ? where id = ?').run(body?.hidden ? 1 : 0, player.id); return [200, { hidden: Boolean(body?.hidden) }]; },
   // Delete everything about this account, at once.
   'POST /forget': (body, request, player) => {
-    for (const sql of ['delete from matches where player = ?', 'delete from decks where player = ?', 'delete from owned where player = ?', 'delete from sealed where player = ?', 'delete from prizes where player = ?', 'delete from players where id = ?']) db.prepare(sql).run(player.id);
+    for (const sql of ['delete from matches where player = ?', 'delete from decks where player = ?', 'delete from owned where player = ?', 'delete from sealed where player = ?', 'delete from prizes where player = ?', 'delete from saves where player = ?', 'delete from devices where player = ?', 'delete from friends where player = ? or friend = ?', 'delete from players where id = ?']) db.prepare(sql).run(...Array(sql.split('?').length - 1).fill(player.id));
     db.prepare('update matches set rival = null where rival = ?').run(player.id);
     return [200, { forgotten: true }];
   },
@@ -373,7 +476,8 @@ const routes = {
 // Accounts nobody has used for a year are deleted, with their decks and matches. Finished matches are kept 30 days.
 function sweep() {
   const old = now() - 365 * 864e5;
-  for (const table of ['decks', 'owned', 'sealed', 'prizes']) db.prepare(`delete from ${table} where player in (select id from players where seen < ?)`).run(old);
+  db.prepare('delete from friends where friend in (select id from players where seen < ?)').run(old);
+  for (const table of ['decks', 'owned', 'sealed', 'prizes', 'saves', 'devices', 'friends']) db.prepare(`delete from ${table} where player in (select id from players where seen < ?)`).run(old);
   db.prepare('delete from sealed where opened = 1 and made < ?').run(now() - 30 * 864e5);
   db.prepare('delete from matches where player in (select id from players where seen < ?) or started < ?').run(old, now() - 30 * 864e5);
   db.prepare('delete from players where seen < ?').run(old);
@@ -382,7 +486,7 @@ function sweep() {
 export function handle(method, path, body, request) {
   const route = routes[`${method} ${path}`];
   if (!route) return [404, { error: 'unknown' }];
-  if (path === '/account') return route(body, request);
+  if (path === '/account' || path === '/login') return route(body, request);
   const player = who(request);
   if (!player) return [401, { error: 'account' }];
   return route(body, request, player);
@@ -392,7 +496,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   sweep(); setInterval(sweep, 6 * 3600e3).unref();
   createServer((request, response) => {
     const chunks = []; let size = 0;
-    request.on('data', chunk => { size += chunk.length; if (size > 20000) request.destroy(); else chunks.push(chunk); });
+    request.on('data', chunk => { size += chunk.length; if (size > (request.url.startsWith('/save/put') ? SAVE_LIMIT + 2000 : 20000)) request.destroy(); else chunks.push(chunk); });
     request.on('end', () => {
       let body = null, status = 400, answer = { error: 'body' };
       try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}; } catch { body = null; }

@@ -190,3 +190,71 @@ test('three matches in a week earn one piece of the chapter outfit, three pieces
   assert.deepEqual(picked.me.outfits, [chapterOutfits[1]], 'the outfit stays after the chapter');
   clock.shift = 0;
 });
+
+// ---- Friends, the board and the save code ----
+test('a friend is added by a six-character code, and a friendly match changes nothing', () => {
+  const me = join(starterDeck, {}, 'friend-1'), pal = join(starterDeck, { name: [4, 4], hidden: true }, 'friend-2');
+  const mine = ask('POST', '/friends', {}, me)[1], theirs = ask('POST', '/friends', {}, pal)[1];
+  assert.match(mine.code, /^[A-HJKMNP-Z2-9]{6}$/); assert.notEqual(mine.code, theirs.code);
+  assert.equal(ask('POST', '/friends', {}, me)[1].code, mine.code, 'the code stays the same');
+  assert.equal(ask('POST', '/friend/add', { code: 'ZZZZZZ' }, me)[0], 404);
+  assert.equal(ask('POST', '/friend/add', { code: mine.code }, me)[0], 404, 'not yourself');
+  const [status, list] = ask('POST', '/friend/add', { code: ` ${theirs.code.toLowerCase().slice(0, 3)}-${theirs.code.slice(3)} ` }, me);
+  assert.equal(status, 200); assert.deepEqual(list.friends[0].name, [4, 4], 'a friend who gave their code is shown by name');
+  assert.equal(ask('POST', '/friends', {}, pal)[1].friends.length, 0, 'it is one-way');
+  const before = ask('POST', '/me', {}, me)[1].me;
+  const [code, begun] = ask('POST', '/friend/match', { code: theirs.code }, me);
+  assert.equal(code, 200); assert.equal(begun.rival.friendly, true); assert.deepEqual(begun.rival.name, [4, 4]);
+  let state = begun.state, last;
+  while (state.outcome === null) { const plan = battle.choosePlan(state, 0); last = ask('POST', '/round', { match: begun.match, plan }, me)[1]; state = battle.resolveRound(state, [plan, last.bot], false).state; }
+  assert.equal(last.result.friendly, true);
+  const after = ask('POST', '/me', {}, me)[1].me;
+  assert.deepEqual([after.points, after.matches, after.week, after.wins], [before.points, before.matches, before.week, before.wins]);
+  assert.equal(ask('POST', '/me', {}, pal)[1].me.defended, 0);
+  assert.equal(ask('POST', '/friend/match', { code: mine.code }, pal)[0], 404, 'only against someone you added');
+  assert.equal(ask('POST', '/friend/remove', { code: theirs.code }, me)[1].friends.length, 0);
+});
+test('the board shows my league only, hides those who asked, and marks me', () => {
+  const me = join(starterDeck, { name: [6, 6] }, 'board-1'), shy = join(starterDeck, { name: [7, 7], hidden: true }, 'board-2');
+  play(me); play(shy);
+  const [status, board] = ask('POST', '/board', {}, me);
+  assert.equal(status, 200); assert.equal(board.league, 0);
+  assert.equal(board.rows.filter(row => row.me).length, 1); assert.ok(board.rows.length <= 40);
+  assert.ok(board.rows.every(row => row.points < 300));
+  assert.ok(!board.rows.some(row => !row.me && row.name && row.name[0] === 7 && row.name[1] === 7), 'a hidden player has no name on the board');
+  for (let index = 1; index < board.rows.length; index += 1) assert.ok(board.rows[index - 1].points >= board.rows[index].points);
+});
+test('a save is only kept for a player who asked for a save code, and the code signs in another device', () => {
+  const me = join(starterDeck, {}, 'save-1'), data = { 'animyth.collection.v3': '{"packs":2}', 'animyth.awakener.v1': '{}' };
+  assert.equal(ask('POST', '/save/put', { data, base: 0 }, me)[0], 403, 'nothing is saved unasked');
+  const [, made] = ask('POST', '/save/code', {}, me);
+  assert.match(made.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  assert.equal(ask('POST', '/save/put', { data: { other: 'x' }, base: 0 }, me)[0], 400);
+  assert.equal(ask('POST', '/save/put', { data: { 'animyth.big': 'x'.repeat(1_900_000) }, base: 0 }, me)[0], 413);
+  assert.equal(ask('POST', '/save/put', { data, base: 0 }, me)[1].version, 1);
+  assert.equal(ask('POST', '/login', { code: 'AAAA-BBBB-CCCC' }, null, 'save-2')[0], 404);
+  const [status, device] = ask('POST', '/login', { code: made.code.toLowerCase().replaceAll('-', ' ') }, null, 'save-2');
+  assert.equal(status, 200); assert.equal(device.id, me.id); assert.notEqual(device.secret, me.secret); assert.deepEqual(device.data, data);
+  const second = { id: device.id, secret: device.secret };
+  assert.equal(ask('POST', '/me', {}, second)[0], 200, 'the second device is the same player');
+  assert.equal(ask('POST', '/save/put', { data: { ...data, 'animyth.x': '1' }, base: 1 }, second)[1].version, 2);
+  const [late, answer] = ask('POST', '/save/put', { data, base: 1 }, me);
+  assert.equal(late, 409); assert.equal(answer.version, 2, 'a device that is behind is told so');
+  assert.equal(ask('POST', '/save/get', {}, me)[1].data['animyth.x'], '1');
+  assert.equal(ask('POST', '/save/get', { only: 'version' }, me)[1].data, undefined);
+  // Wrong codes are limited for each address.
+  for (let tries = 0; tries < 8; tries += 1) ask('POST', '/login', { code: 'AAAA-BBBB-CCCC' }, null, 'save-3');
+  assert.equal(ask('POST', '/login', { code: made.code }, null, 'save-3')[0], 429);
+  // Stopping removes the save and signs the other device out.
+  assert.equal(ask('POST', '/save/stop', {}, me)[0], 200);
+  assert.equal(ask('POST', '/me', {}, second)[0], 401);
+  assert.equal(ask('POST', '/login', { code: made.code }, null, 'save-4')[0], 404);
+  assert.equal(ask('POST', '/save/get', {}, me)[1].version, 0);
+});
+test('forgetting a player removes their save, devices and friendships', () => {
+  const me = join(starterDeck, {}, 'gone-1'), pal = join(starterDeck, {}, 'gone-2');
+  const code = ask('POST', '/friends', {}, me)[1].code;
+  ask('POST', '/friend/add', { code }, pal); ask('POST', '/save/code', {}, me); ask('POST', '/save/put', { data: { 'animyth.a': '1' }, base: 0 }, me);
+  assert.equal(ask('POST', '/forget', {}, me)[0], 200);
+  assert.equal(ask('POST', '/friends', {}, pal)[1].friends.length, 0);
+});

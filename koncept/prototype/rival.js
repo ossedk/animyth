@@ -36,7 +36,7 @@
   const sync = () => ask('/collection', { cards: Object.fromEntries(Object.entries(A.collection.read().cards).map(([id, entry]) => [id, { copies: entry.copies, finish: entry.finish }])) });
   // What the server says about me is remembered here: the league opens outfits, and a chapter's outfit comes home.
   function remember(me) {
-    store.set(ME, { league: Math.max(me.league, store.get(ME)?.league ?? 0), outfits: me.outfits ?? [] });
+    store.set(ME, { league: Math.max(me.league, store.get(ME)?.league ?? 0), outfits: me.outfits ?? [], chapter: me.chapter ?? 1 });
     for (const id of me.outfits ?? []) A.collection.addOutfit(id);
     return me;
   }
@@ -67,6 +67,7 @@
   const title = rival => rival.training ? 'Training rival' : rival.name ? A.awakener.nameOf({ name: rival.name }) : 'A hidden rival';
 
   function resultLine(result, outcome) {
+    if (result.friendly) return `<strong>A friendly match.</strong> ${outcome === 1 ? 'Well played!' : outcome === 0 ? 'A draw.' : 'Your friend\'s deck held.'} Nothing changes in your league.`;
     const me = result.me, parts = [];
     if (result.promoted) parts.push(`<strong>Promoted to ${me.leagueName}!</strong> Your next three matches cannot cost points.`);
     else if (outcome === 1) parts.push(`<strong>+${result.change} points</strong>${result.streak >= 2 && result.change > 10 ? ` · ${result.streak} wins in a row` : ''}`);
@@ -92,6 +93,12 @@
     dialog.addEventListener('click', event => {
       if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
       else if (event.target.closest('[data-find]')) find();
+      else if (event.target.closest('[data-friends]')) friends();
+      else if (event.target.closest('[data-board]')) board();
+      else if (event.target.closest('[data-back]')) show();
+      else if (event.target.closest('[data-add]')) addFriend();
+      else if (event.target.closest('[data-unfriend]')) friends('/friend/remove', { code: event.target.closest('[data-unfriend]').dataset.unfriend });
+      else if (event.target.closest('[data-friendly]')) find(event.target.closest('[data-friendly]').dataset.friendly);
       else if (event.target.closest('[data-battle]')) battle();
       else if (event.target.closest('[data-pick]')) pick(event.target.closest('[data-pick]'));
       else if (event.target.closest('[data-hide]')) hide(event.target.closest('[data-hide]'));
@@ -115,6 +122,7 @@
       ${note ? `<p class="rival-note">${note}</p>` : ''}
       <p class="rival-how">You meet another Awakener's deck, played by the computer. You never talk to anyone, and you can never fall out of a league you reached${league < 2 ? '. In this league a loss costs nothing' : ''}.</p>
       <div class="rival-actions"><button type="button" class="primary" data-find>Find a rival</button></div>
+      <div class="rival-more"><button type="button" class="quiet" data-friends>Friends</button><button type="button" class="quiet" data-board>League board</button></div>
       <label class="rival-hide"><input type="checkbox" data-hide ${me.hidden ? 'checked' : ''}> Hide my name and look from other players</label>
       <p class="rival-small">The arena remembers this device's deck and league, never who you are. <a href="site/privacy/" target="_blank" rel="noopener">What is stored</a> · <button type="button" class="rival-forget" data-forget>Delete my rival record</button></p>`);
   }
@@ -170,31 +178,62 @@
   async function forget(button) {
     if (!button.dataset.sure) { button.dataset.sure = '1'; button.textContent = 'Press again to delete league and deck'; return; }
     try { await ask('/forget'); } catch (error) { if (error.status !== 401) { button.textContent = 'Could not reach the arena. Try again.'; delete button.dataset.sure; return; } }
-    try { for (const key of [KEY, ME, OPENED]) localStorage.removeItem(key); } catch {}
+    try { for (const key of [KEY, ME, OPENED, 'animyth.save.v1']) localStorage.removeItem(key); } catch {}
     waiting = [];
     panel().innerHTML = shell('<p class="rival-kicker">Rival matches</p><p class="rival-wait" role="status">Your rival record is deleted. Opening rival matches again starts a new one in Spark.</p>');
   }
+  // Friends: a code typed in, never a search. A friendly match changes nothing in the league.
+  const row = (who, extra = '') => `<img alt="" src="${who.look ? `assets/awakener/ready/${who.look}.webp` : 'assets/brand/emblem.webp'}"><span><strong>${who.name ? A.awakener.nameOf({ name: who.name }) : 'A hidden rival'}</strong><small>${place(who)}</small></span>${extra}`;
+  async function friends(path = '/friends', body = {}, note = '') {
+    try {
+      const answer = await ask(path, body);
+      panel().innerHTML = shell(`<p class="rival-kicker">Friends</p>
+        <div class="rival-code"><span>Your friend code</span><b aria-label="${answer.code.split('').join(' ')}">${answer.code}</b><small>Give it only to friends you know. It shows them your Awakener's name and league, nothing else.</small></div>
+        <div class="rival-add"><input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="7" placeholder="FRIEND CODE" aria-label="A friend's code" data-code><button type="button" class="primary" data-add>Add</button></div>
+        ${note ? `<p class="rival-note" role="status">${note}</p>` : ''}
+        <ul class="rival-list">${answer.friends.map(friend => `<li>${row(friend, `<button type="button" class="primary" data-friendly="${friend.code}"${friend.ready ? '' : ' disabled'}>Play</button><button type="button" class="quiet" data-unfriend="${friend.code}" aria-label="Remove this friend">✕</button>`)}</li>`).join('') || '<li class="rival-empty">No friends yet. Ask a friend for their code.</li>'}</ul>
+        <p class="rival-how">A friendly match is against your friend's deck, played by the computer. It never changes points or leagues.</p>
+        <div class="rival-more"><button type="button" class="quiet" data-back>Back</button></div>`);
+    } catch (error) {
+      if (path === '/friends') { panel().innerHTML = shell('<p class="rival-kicker">Friends</p><p class="rival-wait" role="status">The arena is resting right now. Try again a little later.</p>'); return; }
+      friends('/friends', {}, error.status === 404 ? 'No Awakener has that code. Check the letters and try again.' : error.status === 429 ? 'That was many tries. Wait a while before the next one.' : error.status === 409 ? 'Your friend list is full.' : 'No answer from the arena. Try again in a moment.');
+    }
+  }
+  function addFriend() {
+    const typed = dialog.querySelector('[data-code]').value.trim();
+    if (typed) friends('/friend/add', { code: typed });
+  }
+  // The board: a small group from my own league. It is only for looking; no prize hangs on it.
+  async function board() {
+    try {
+      const answer = await ask('/board');
+      panel().innerHTML = shell(`<p class="rival-kicker">${answer.leagueName} league board</p>
+        <ol class="rival-list rival-board">${answer.rows.map((entry, index) => `<li${entry.me ? ' class="is-me" aria-current="true"' : ''}><i>${index + 1}</i>${row(entry.me ? { ...entry, name: A.awakener.get().name, look: mine(false).portrait } : entry, entry.me ? '<em>You</em>' : '')}</li>`).join('')}</ol>
+        <p class="rival-how">A small group of Awakeners in your league, new every week. There are no prizes for a place here: it is just for looking.</p>
+        <div class="rival-more"><button type="button" class="quiet" data-back>Back</button></div>`);
+    } catch { panel().innerHTML = shell('<p class="rival-kicker">League board</p><p class="rival-wait" role="status">The arena is resting right now. Try again a little later.</p>'); }
+  }
   let found = null;
-  async function find() {
-    const button = dialog.querySelector('[data-find]'); button.disabled = true; button.textContent = 'Looking for a rival…';
+  async function find(friend = null) {
+    const button = dialog.querySelector(friend ? `[data-friendly="${friend}"]` : '[data-find]'), label = button.textContent; button.disabled = true; button.textContent = friend ? '…' : 'Looking for a rival…';
     try {
       await storeDeck();
-      found = await ask('/match');
+      found = await ask(friend ? '/friend/match' : '/match', friend ? { code: friend } : {});
       const rival = found.rival;
       panel().innerHTML = shell(`
-        <p class="rival-kicker">${rival.training ? 'No rival is near your strength right now' : 'Your rival'}</p>
+        <p class="rival-kicker">${rival.friendly ? 'A friendly match' : rival.training ? 'No rival is near your strength right now' : 'Your rival'}</p>
         <div class="rival-versus"><figure><img alt="" src="${A.awakener.get().portrait}"><figcaption><strong>${A.awakener.name()}</strong><span>You</span></figcaption></figure>
           <b aria-hidden="true">VS</b>
           <figure class="${rival.training ? 'is-training' : ''}"><img alt="" src="${face(rival)}"><figcaption><strong>${title(rival)}</strong><span>${rival.training ? 'Played by the computer' : place(rival)}</span></figcaption></figure></div>
-        <p class="rival-how">${rival.training ? 'This is a training rival, not another player. The match still counts for your league.' : 'This is another Awakener\'s deck. The computer plays it for them; they are not here right now.'}</p>
+        <p class="rival-how">${rival.training ? 'This is a training rival, not another player. The match still counts for your league.' : rival.friendly ? 'This is your friend\'s deck. The computer plays it for them, and nothing changes in your league.' : 'This is another Awakener\'s deck. The computer plays it for them; they are not here right now.'}</p>
         <div class="rival-actions"><button type="button" class="primary" data-battle>Battle</button></div>`);
       dialog.querySelector('[data-battle]').focus({ preventScroll: true });
       A.soundscape?.cue?.('call-ready', { volume: .7 });
     } catch (error) {
-      button.disabled = false; button.textContent = 'Find a rival';
+      button.disabled = false; button.textContent = label;
       const note = document.createElement('p'); note.className = 'rival-note'; note.setAttribute('role', 'status');
       note.textContent = notYet(error) ?? (error.status === 429 ? 'That was many matches in a short while. Take a breather and come back soon.' : 'No answer from the arena. Try again in a moment.');
-      dialog.querySelector('.rival-actions').after(note);
+      (dialog.querySelector('.rival-actions') ?? dialog.querySelector('.rival-list')).after(note);
     }
   }
   function battle() {
@@ -202,7 +241,7 @@
     const match = found.match, rival = found.rival;
     A.rivalRun = {
       state: found.state, result: null,
-      rival: { ...rival, title: title(rival), line: rival.training ? 'Played by the computer' : place(rival) },
+      rival: { ...rival, title: title(rival), line: rival.friendly ? 'A friendly match' : rival.training ? 'Played by the computer' : place(rival) },
       // One round: my plan goes up, the rival's plan comes back. The server's copy of the match is the one that counts.
       async round(plan) {
         try { const answer = await ask('/round', { match, plan }); if (answer.result) streakHere += 1; return answer; }
@@ -215,7 +254,7 @@
     document.getElementById('skipOpening')?.click();
   }
 
-  A.rival = { open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
+  A.rival = { api: { ask, account, key: KEY, base: BASE }, open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, chapter: () => store.get(ME)?.chapter ?? 1, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
   document.addEventListener('click', event => { if (event.target.closest('[data-rival]')) show(); });
   packs();
 })();

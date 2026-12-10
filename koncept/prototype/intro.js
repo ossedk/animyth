@@ -35,6 +35,7 @@
         <img class="intro-word" alt="Animyth" src="assets/brand/wordmark.webp">
         <p class="intro-tagline">Every legend wakes</p>
         <button type="button" class="intro-begin">Begin</button>
+        <button type="button" class="intro-code" data-save="enter">I have a save code</button>
       </div>
       <p class="intro-line" aria-live="polite"></p>
       <div class="intro-dots" aria-hidden="true">${shots.map(() => '<i></i>').join('')}</div>
@@ -211,6 +212,7 @@
       done?.(companion());
     }
     root.addEventListener('click', event => {
+      if (event.target.closest('[data-save]')) return;
       if (event.target.closest('.intro-mute')) { setMuted(!muted); return; }
       if (event.target.closest('.intro-skip')) { if (!muted && theme.paused) theme.play().catch(() => {}); wakeStage(); return; }
       if (event.target.closest('.intro-begin:not(.intro-next)')) { begin(); return; }

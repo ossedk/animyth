@@ -303,7 +303,7 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     bastion: { name: 'Shield Mantle', rarity: 'rare', realm: 'bastion' }, lumen: { name: 'Sun Robe', rarity: 'rare', realm: 'lumen' },
     dragonscale: { name: 'Dragonscale', rarity: 'epic', league: 'gold', rival: 2 },
     // A chapter's outfit is won in rival matches, a piece a week. It is never in a pack.
-    wavecrest: { name: 'Wavecrest', rarity: 'epic', chapter: 1 },
+    wavecrest: { name: 'Wavecrest', rarity: 'epic', chapter: 1 }, stormfeather: { name: 'Stormfeather', rarity: 'epic', chapter: 2 },
     starborn: { name: 'Starborn', rarity: 'legendary', league: 'legend', rival: 4 },
   };
   // The leagues. Until matches against other players exist, a league is reached by battles won.

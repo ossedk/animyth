@@ -49,10 +49,10 @@ createServer(async (request, response) => {
   if (request.method === 'POST' && request.url.startsWith('/rival/')) {
     if (HOSTED ? !allowed(origin) : origin && !allowed(origin)) { response.writeHead(404, headers).end(); return; }
     let sent = '';
-    for await (const chunk of request) { sent += chunk; if (sent.length > 20000) { response.writeHead(413, headers).end(); return; } }
+    for await (const chunk of request) { sent += chunk; if (sent.length > (request.url.startsWith('/rival/save/put') ? 1_810_000 : 20000)) { response.writeHead(413, headers).end(); return; } }
     try {
       const answer = await fetch(`http://127.0.0.1:${process.env.RIVAL_PORT ?? 8767}${request.url.slice(6)}`, { method: 'POST', body: sent || '{}',
-        headers: { 'content-type': 'application/json', authorization: request.headers.authorization ?? '', 'x-forwarded-for': String(request.headers['x-forwarded-for'] ?? request.socket.remoteAddress).split(',')[0].trim() } });
+        headers: { 'content-type': 'application/json', authorization: request.headers.authorization ?? '', 'x-forwarded-for': String(request.headers['x-real-ip'] ?? request.headers['x-forwarded-for'] ?? request.socket.remoteAddress).split(',')[0].trim() } });
       response.writeHead(answer.status, { ...headers, 'content-type': 'application/json', 'cache-control': 'no-store' }).end(await answer.text());
     } catch { response.writeHead(503, { ...headers, 'content-type': 'application/json' }).end('{"error":"asleep"}'); }
     return;
