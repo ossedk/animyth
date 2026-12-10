@@ -6,7 +6,8 @@
   const A = window.Animyth, KEY = 'animyth.rival.v1', ME = 'animyth.rival.me', OPENED = 'animyth.rival.opened';
   const BASE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8766/rival' : '/painter/rival';
   const store = { get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }, set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} } };
-  const ready = () => Boolean(A.awakener?.get?.()) && (A.collection?.read().matches ?? 0) >= 3;
+  // On a game portal the game cannot reach our own server, so rival matches stay closed there.
+  const ready = () => !A.portal?.active && Boolean(A.awakener?.get?.()) && (A.collection?.read().matches ?? 0) >= 3;
   const roman = ['I', 'II', 'III'];
   const place = me => me.tier ? `${me.leagueName} ${roman[me.tier - 1]}` : `${me.leagueName} · ${me.into} points`;
   let streakHere = 0;
