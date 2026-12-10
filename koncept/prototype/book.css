@@ -209,3 +209,22 @@ button.term:focus-visible { outline: 2px solid #fff3bb; outline-offset: 2px; }
   .deck-tray { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 15.5vw; overflow-x: auto; scrollbar-width: none; gap: 5px; }
   .deck-guide { bottom: 100px; }
 }
+
+/* The deck page before the starter packs are open: the twelve that are coming, asleep, and one way forward. */
+.deck-locked { grid-column: 1/-1; grid-row: 1/-1; display: grid; align-content: center; justify-items: center; gap: clamp(12px,2.2vh,24px); padding: clamp(14px,3vh,34px) clamp(10px,2vw,30px); text-align: center; min-height: 0; overflow: auto; }
+.deck-locked-words { display: grid; justify-items: center; gap: clamp(6px,1.2vh,12px); max-width: 620px; }
+.deck-locked-kicker { margin: 0; font: 600 clamp(10px,1vw,13px)/1 var(--title); letter-spacing: .32em; text-indent: .32em; text-transform: uppercase; color: #dcc491; }
+.deck-locked h3 { margin: 0; font: 700 clamp(22px,3.2vw,40px)/1.08 var(--title); letter-spacing: .03em; color: #fff0c8; text-shadow: 0 0 26px #ffc46b66, 0 3px 10px #000; text-wrap: balance; }
+.deck-locked-words > p:not(.deck-locked-kicker) { margin: 0; font: 500 clamp(14px,1.3vw,17px)/1.4 var(--display); color: #e8dab8; text-wrap: balance; }
+.deck-locked .primary { margin-top: clamp(4px,1vh,10px); min-height: 52px; padding: 0 34px; }
+.deck-locked-row { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: clamp(4px,.7vw,12px); width: min(100%,1180px); }
+.deck-locked-card { display: block; aspect-ratio: 2/3; animation: deck-locked-in .5s cubic-bezier(.2,1.2,.4,1) both; animation-delay: calc(var(--at) * 35ms); }
+.deck-locked-card .grand-card { width: 100%; height: 100%; pointer-events: none; }
+.deck-locked-card:not(.is-owned) .grand-card { filter: grayscale(.92) brightness(.55) contrast(1.05) !important; }
+.deck-locked-card:not(.is-owned) :is(.grand-aura,.card-finish) { opacity: 0 !important; }
+.deck-locked-card.is-owned { filter: drop-shadow(0 0 12px #f3c67288); }
+@keyframes deck-locked-in { from { opacity: 0; transform: translateY(14px) scale(.94); } }
+.deck-locked-note { margin: 0; font: 600 clamp(10px,.95vw,12px)/1.2 var(--title); letter-spacing: .2em; text-transform: uppercase; color: #b9a67f; }
+@media (max-width: 900px) { .deck-locked-row { grid-template-columns: repeat(6,minmax(0,1fr)); } }
+@media (max-width: 520px) { .deck-locked-row { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; } .deck-locked { align-content: start; } }
+@media (prefers-reduced-motion: reduce) { .deck-locked-card { animation: none; } }

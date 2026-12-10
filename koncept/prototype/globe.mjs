@@ -3,6 +3,7 @@
 import * as T from '../showcase/vendor/three/build/three.module.min.js';
 import { GLTFLoader } from '../showcase/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../showcase/vendor/three/addons/libs/meshopt_decoder.module.js';
+import { handheld } from './device.mjs';
 
 const { cards, factions, playable } = window.Animyth;
 const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -193,7 +194,7 @@ function build(root) {
     <aside class="world-journey" aria-label="Your journey"></aside>
     <p class="world-hint">Drag to turn the world · Scroll to fly closer · Choose a realm</p>
     <div class="world-actions opening-actions"><button type="button" class="primary world-play">Play</button></div>`;
-  const canvas = root.querySelector('canvas');
+  const canvas = root.querySelector('canvas'), life = new AbortController();
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
@@ -566,7 +567,7 @@ function build(root) {
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape' && state.focused) { state.inspected ? focus(state.focused) : overview(); event.stopPropagation(); }
     if (event.key === 'ArrowLeft') state.spin = .03; if (event.key === 'ArrowRight') state.spin = -.03;
-  });
+  }, { signal: life.signal });
 
   const ray = new T.Raycaster(), unit = new T.Sphere(new T.Vector3(), 1.02), hit = new T.Vector3();
   function pick(event) {
@@ -589,7 +590,7 @@ function build(root) {
     const scale = renderer.getPixelRatio() * height / 330;
     ring.material.uniforms.uScale.value = scale; spill.material.uniforms.uScale.value = scale;
   }
-  new ResizeObserver(resize).observe(root);
+  const watcher = new ResizeObserver(resize); watcher.observe(root);
 
   const clock = new T.Clock(), projected = new T.Vector3(), normal = new T.Vector3();
   let running = false, frame = 0;
@@ -684,6 +685,22 @@ function build(root) {
   return {
     start() { if (running) return; running = true; clock.start(); resize(); tick(); },
     stop() { running = false; cancelAnimationFrame(frame); },
+    // Gives everything back to the graphics card: on a phone the globe and a battle do not fit in memory together.
+    // The world is built again, from the browser's cache, the next time it is opened.
+    destroy() {
+      running = false; cancelAnimationFrame(frame); life.abort(); watcher.disconnect();
+      scene.traverse(object => {
+        object.geometry?.dispose();
+        for (const material of [].concat(object.material ?? [])) {
+          for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
+          for (const uniform of Object.values(material.uniforms ?? {})) if (uniform?.value?.isTexture) uniform.value.dispose();
+          material.dispose();
+        }
+      });
+      canvas.dataset.freed = '1';
+      renderer.dispose(); renderer.forceContextLoss();
+      canvas.width = canvas.height = 1;
+    },
     overview, refresh,
     // A realm has just been healed: fly to it and say so.
     homecoming,
@@ -738,7 +755,11 @@ function close() {
   if (!root || root.hidden) return;
   window.Animyth.soundscape?.ambience?.(null);
   root.classList.add('leaving');
-  setTimeout(() => { root.hidden = true; root.classList.remove('leaving'); document.body.classList.remove('world-open'); world?.stop(); }, 650);
+  setTimeout(() => {
+    root.hidden = true; root.classList.remove('leaving'); document.body.classList.remove('world-open'); world?.stop();
+    // A phone cannot hold the globe and a battle at once (the page is thrown away); a computer keeps it for a quick return.
+    if (handheld && world) { world.destroy(); world = null; window.Animyth.trail?.mark('globe-freed'); }
+  }, 650);
 }
 window.Animyth.world = { open, close, refresh: first => world?.refresh(first) };
 

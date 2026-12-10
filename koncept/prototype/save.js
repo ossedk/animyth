@@ -5,7 +5,7 @@
   const A = window.Animyth, FLAG = 'animyth.save.v1', LIMIT = 1_750_000;
   if (A.portal?.active) { document.documentElement.dataset.portal = '1'; A.save = { open() {}, on: () => false }; return; }
   // What belongs to this device alone and is never part of the save.
-  const device = new Set([FLAG, 'animyth.rival.v1', 'animyth.rival.opened', 'animyth.funnel.v1', 'animyth.rig']);
+  const device = new Set([FLAG, 'animyth.rival.v1', 'animyth.rival.opened', 'animyth.funnel.v1', 'animyth.trail.v1', 'animyth.rig']);
   const ours = key => typeof key === 'string' && key.startsWith('animyth.') && !device.has(key);
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const flag = () => read(FLAG);

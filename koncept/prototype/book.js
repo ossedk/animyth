@@ -173,6 +173,22 @@
       ${owned ? `<button type="button" class="deck-info" data-deck-info="${id}" aria-label="About ${card.name}">i</button>` : ''}</div>`;
   }
   function renderDeck(focus) {
+    // Before the starter packs are open there is no deck to build yet: say so, show the twelve that are coming,
+    // and give the one button that leads there.
+    if (collection.needsStarter()) {
+      const progress = collection.read(), waiting = collection.waiting(), left = collection.starterLeft();
+      const [kicker, title, words, label, act] = waiting
+        ? [`${waiting} ${waiting === 1 ? 'pack' : 'packs'} waiting`, 'Open your starter packs', 'When all six are open, your deck of twelve is ready and you can change it here.', 'Open my packs', 'packs']
+        : progress.matches > 0 ? [`${left} starter ${left === 1 ? 'pack' : 'packs'} to go`, 'Your deck is nearly here', 'Win a battle to earn the next pack. When all six are open, your deck of twelve is ready.', 'Back to the battle', 'play']
+        : ['Your first deck', 'Twelve legends are waiting for you', 'Play your first battle. Your prize is six starter packs: thirty legends, and this deck of twelve ready to play.', 'Play my first battle', 'play'];
+      $('deckView').innerHTML = `<section class="deck-locked" aria-label="Your first deck">
+        <div class="deck-locked-words"><p class="deck-locked-kicker">${kicker}</p><h3>${title}</h3><p>${words}</p>
+          <button type="button" class="primary" data-deck-start="${act}">${label}</button></div>
+        <div class="deck-locked-row" aria-label="The twelve you start with">${Animyth.starterDeck.map((id, at) => `<span class="deck-locked-card${progress.cards[id] ? ' is-owned' : ''}" style="--at:${at}">${Animyth.cardFace(id, { ...(progress.cards[id] ?? {}), alive: false, lazy: true })}</span>`).join('')}</div>
+        <p class="deck-locked-note">${Object.keys(progress.cards).length ? `${Animyth.starterDeck.filter(id => progress.cards[id]).length} of these twelve are already yours.` : 'The twelve you start with.'}</p>
+      </section>`;
+      return;
+    }
     const progress = collection.read(), deck = [...progress.deck].sort((a, b) => cards[a].cost - cards[b].cost || playable.indexOf(a) - playable.indexOf(b));
     const bars = deckTools.curve(deck), mix = deckTools.mix(deck), tall = Math.max(4, ...Object.values(bars));
     const pool = playable.filter(id => (!build.owned || progress.cards[id]) && (!build.element || cards[id].faction === build.element)
@@ -509,6 +525,14 @@
   dialog.addEventListener('click', event => {
     const next = event.target.closest('[data-book]');
     if (next) { show(next.dataset.book); return; }
+    const begin = event.target.closest('[data-deck-start]');
+    if (begin) {
+      if (begin.dataset.deckStart === 'packs') { show('album'); $('legendPack')?.click(); return; }
+      dialog.close();
+      const world = document.getElementById('world');
+      if (world && !world.hidden) world.querySelector('.world-play')?.click();
+      return;
+    }
     const shot = event.target.closest('[data-picture]');
     if (shot) { void savePicture(shot.dataset.picture); return; }
     const realm = event.target.closest('[data-album]');

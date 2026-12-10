@@ -473,6 +473,25 @@ const routes = {
   },
 };
 
+// Crash trails: what a game was doing when its page died. No account, no key, nothing that names a player:
+// the last steps of the session, the screen and the browser family. Kept 60 days, at most 5000.
+db.exec('create table if not exists trails (id integer primary key, at integer, kind text, version text, device text, lasted integer, trail text)');
+const trailHits = new Map();
+const short = (value, most) => String(value ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, most);
+export function trail(body, request) {
+  const from = String(request?.headers?.['x-forwarded-for'] ?? request?.socket?.remoteAddress ?? ''), day = Math.floor(now() / 864e5);
+  const key = `${day}:${from}`, count = (trailHits.get(key) ?? 0) + 1;
+  if (trailHits.size > 5000) trailHits.clear();
+  trailHits.set(key, count);
+  if (count > 20) return [429, { error: 'many' }];
+  const steps = Array.isArray(body?.trail) ? body.trail.slice(-40).map(step => [Math.round((Number(step?.[0]) || 0) * 10) / 10, short(step?.[1], 24), short(step?.[2], 140)]) : [];
+  if (!steps.length) return [400, { error: 'trail' }];
+  const device = { ua: short(request?.headers?.['user-agent'], 160), ...Object.fromEntries(['w', 'h', 'dpr', 'mem', 'cores', 'gpu', 'lite'].map(name => [name, short(body?.device?.[name], 60)])) };
+  db.prepare('insert into trails (at, kind, version, device, lasted, trail) values (?, ?, ?, ?, ?, ?)')
+    .run(now(), ['crash', 'error', 'lost'].includes(body?.kind) ? body.kind : 'crash', short(body?.version, 20), JSON.stringify(device), Math.round(Number(body?.lasted) || 0), JSON.stringify(steps));
+  return [200, { kept: true }];
+}
+
 // Accounts nobody has used for a year are deleted, with their decks and matches. Finished matches are kept 30 days.
 function sweep() {
   const old = now() - 365 * 864e5;
@@ -481,9 +500,11 @@ function sweep() {
   db.prepare('delete from sealed where opened = 1 and made < ?').run(now() - 30 * 864e5);
   db.prepare('delete from matches where player in (select id from players where seen < ?) or started < ?').run(old, now() - 30 * 864e5);
   db.prepare('delete from players where seen < ?').run(old);
+  db.prepare('delete from trails where at < ? or id <= (select max(id) from trails) - 5000').run(now() - 60 * 864e5);
 }
 
 export function handle(method, path, body, request) {
+  if (method === 'POST' && path === '/trail') return trail(body, request);
   const route = routes[`${method} ${path}`];
   if (!route) return [404, { error: 'unknown' }];
   if (path === '/account' || path === '/login') return route(body, request);

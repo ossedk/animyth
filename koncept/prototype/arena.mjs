@@ -2783,7 +2783,7 @@ window.Animyth.arena = {
     await boardReady;
     for (const id of new Set(ids)) {
       if (round !== warming) return;
-      try { await loadLegendModels([id]); } catch (error) { console.warn('Could not load a combat model.',error); }
+      try { await loadLegendModels([id]); window.Animyth.trail?.mark('model',id); } catch (error) { console.warn('Could not load a combat model.',error); window.Animyth.trail?.mark('model-failed',id); }
     }
   },
   census() {
