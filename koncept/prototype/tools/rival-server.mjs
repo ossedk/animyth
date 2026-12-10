@@ -114,7 +114,7 @@ function cleanLook(body) {
 }
 
 // Later additions to the first tables.
-for (const sql of ['alter table players add column code text', 'alter table players add column login text', 'alter table matches add column friendly integer not null default 0']) { try { db.exec(sql); } catch {} }
+for (const sql of ['alter table players add column code text', 'alter table players add column login text', 'alter table matches add column friendly integer not null default 0', 'alter table players add column public_name integer not null default 0']) { try { db.exec(sql); } catch {} }
 db.exec(`
   create unique index if not exists players_code on players (code);
   create index if not exists players_login on players (login);
@@ -163,7 +163,7 @@ function pickFor(id, rows) {
   }
   return null;
 }
-const publicPlayer = row => ({ ...standing(row.points), week: row.week === weekOf() ? row.week_matches : 0, weekGoal: 3, wins: row.wins, matches: row.matches, defended: row.defended, hidden: Boolean(row.hidden), ...prizesOf(row.id) });
+const publicPlayer = row => ({ ...standing(row.points), week: row.week === weekOf() ? row.week_matches : 0, weekGoal: 3, wins: row.wins, matches: row.matches, defended: row.defended, hidden: Boolean(row.hidden), publicName: Boolean(row.public_name), ...prizesOf(row.id) });
 
 // ---- The collection on the server ----
 const finishRank = finish => finishes[finish]?.order ?? 0;
@@ -271,6 +271,28 @@ function friendCode(player) {
 const friendsOf = id => db.prepare(`select p.code, p.name0, p.name1, p.look, p.realm, p.points, (select count(*) from decks d where d.player = p.id) as deck from friends f join players p on p.id = f.friend where f.player = ? order by f.made`).all(id)
   .map(row => ({ code: row.code, name: row.name0 == null ? null : [row.name0, row.name1], look: row.look, realm: row.realm, ready: Boolean(row.deck), ...standing(row.points) }));
 export const BOARD = 40, SAVE_LIMIT = 1_800_000;
+
+// ---- The public Arena page: no account, nothing that points to a player. ----
+// The two name words, as the game shows them (awakener.js; the test checks the lists stay the same).
+export const nameWords = [
+  ['Ember', 'Moon', 'Star', 'River', 'Storm', 'Thorn', 'Sun', 'Frost', 'Sky', 'Stone', 'Dawn', 'Shadow', 'Wild', 'Silver', 'Bright', 'Cloud', 'Iron', 'Spark', 'Tide', 'Leaf', 'Mist', 'Gold', 'Swift', 'Brave'],
+  ['walker', 'keeper', 'heart', 'song', 'runner', 'whisper', 'guard', 'seeker', 'rider', 'weaver', 'finder', 'dancer', 'caller', 'watcher', 'wing', 'bloom', 'shield', 'light', 'wanderer', 'dreamer', 'friend', 'tamer', 'sage', 'spark'],
+];
+// A name and look appear only for a player who switched "show me on the Arena page" on, and never while they hide.
+const shown = row => Boolean(row.public_name) && !row.hidden;
+const publicName = row => shown(row) && row.name0 != null ? `${nameWords[0][row.name0] ?? nameWords[0][0]}${nameWords[1][row.name1] ?? nameWords[1][0]}` : null;
+// Every public answer is kept five minutes, so the page costs the server almost nothing.
+export const publicCache = new Map();
+const cached = (key, make) => {
+  const hit = publicCache.get(key);
+  if (hit && now() - hit.at < 300e3) return hit.answer;
+  if (publicCache.size > 200) publicCache.clear();
+  const answer = make(); publicCache.set(key, { at: now(), answer });
+  return answer;
+};
+const ACTIVE = 14 * 864e5;
+const leagueArg = (value, optional = false) => value == null && optional ? null : Number.isInteger(value) && value >= 0 && value <= 4 ? value : undefined;
+const pointsIn = league => [league * 300, league === 4 ? 1e9 : league * 300 + 299];
 
 const routes = {
   // A new anonymous account. The secret is shown once and kept on the device.
@@ -431,7 +453,7 @@ const routes = {
     // Groups of forty, shuffled anew each week.
     const order = all.map(row => [hash(row.id + week), row]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(pair => pair[1]);
     const group = Math.floor(order.findIndex(row => row.id === player.id) / BOARD), rows = order.slice(group * BOARD, (group + 1) * BOARD).sort((a, b) => b.points - a.points);
-    return [200, { league, leagueName: leagueNames[league], rows: rows.map(row => ({ me: row.id === player.id, name: row.hidden && row.id !== player.id ? null : row.name0 == null ? null : [row.name0, row.name1], look: row.hidden && row.id !== player.id ? null : row.look, ...standing(row.points) })) }];
+    return [200, { league, leagueName: leagueNames[league], publicName: Boolean(player.public_name), hidden: Boolean(player.hidden), rows: rows.map(row => ({ me: row.id === player.id, name: row.hidden && row.id !== player.id ? null : row.name0 == null ? null : [row.name0, row.name1], look: row.hidden && row.id !== player.id ? null : row.look, ...standing(row.points) })) }];
   },
   // ---- Saving the game, only for those who ask: a save code moves it to another device or browser. ----
   'POST /save/code': (body, request, player) => {
@@ -464,7 +486,48 @@ const routes = {
     return [200, { stopped: true }];
   },
   // Hide my name and look from others, or show them again.
-  'POST /hide': (body, request, player) => { db.prepare('update players set hidden = ? where id = ?').run(body?.hidden ? 1 : 0, player.id); return [200, { hidden: Boolean(body?.hidden) }]; },
+  'POST /hide': (body, request, player) => { db.prepare('update players set hidden = ? where id = ?').run(body?.hidden ? 1 : 0, player.id); publicCache.clear(); return [200, { hidden: Boolean(body?.hidden) }]; },
+  // Show my name and hero on the public Arena page. Off until the player turns it on.
+  'POST /public-name': (body, request, player) => { db.prepare('update players set public_name = ? where id = ?').run(body?.on === true ? 1 : 0, player.id); publicCache.clear(); return [200, { publicName: body?.on === true }]; },
+  // ---- The public Arena page. Open to anyone: no ids, codes, strength numbers or times, and names only for those who asked. ----
+  'POST /public/season': () => [200, cached('season', () => {
+    const week = weekOf(), chapter = chapterOf(), counts = [0, 0, 0, 0, 0];
+    for (const row of db.prepare('select points from players where matches > 0 and seen > ?').all(now() - ACTIVE)) counts[leagueOf(row.points)] += 1;
+    return { week, weekEnds: Date.parse(week) + WEEK, chapter, chapterOutfit: chapterOutfits[chapter] ?? null, weeksLeft: Math.max(0, Math.ceil((chapterEnds(chapter) - now()) / WEEK)),
+      leagues: leagueNames.map((name, league) => ({ league, name, players: counts[league] })) };
+  })],
+  'POST /public/board': body => {
+    const league = leagueArg(body?.league);
+    if (league === undefined) return [400, { error: 'league' }];
+    return [200, cached('board:' + league, () => {
+      const rows = db.prepare('select name0, name1, look, points, hidden, public_name from players where points between ? and ? and matches > 0 and seen > ? order by points desc limit 100').all(...pointsIn(league), now() - ACTIVE);
+      // Equal points share a place.
+      let rank = 0;
+      return { league, leagueName: leagueNames[league], week: weekOf(), rows: rows.map((row, index) => {
+        if (!index || rows[index - 1].points !== row.points) rank = index + 1;
+        const { tier, into } = standing(row.points);
+        return { rank, name: publicName(row), look: shown(row) ? row.look ?? null : null, points: row.points, tier, into };
+      }) };
+    })];
+  },
+  'POST /public/decks': body => {
+    const league = leagueArg(body?.league, true);
+    if (league === undefined) return [400, { error: 'league' }];
+    return [200, cached('decks:' + league, () => {
+      const [low, high] = league === null ? [0, 1e9] : pointsIn(league);
+      const rows = db.prepare('select d.deck, d.call, p.points, p.wins, p.matches from decks d join players p on p.id = d.player where p.matches > 0 and p.seen > ? and p.points between ? and ? order by p.points desc, p.wins desc limit 300').all(now() - ACTIVE, low, high);
+      // The same twelve legends are one deck, whoever plays them; its wins and matches are those of everyone who does.
+      const decks = new Map();
+      for (const row of rows) {
+        const cardsOf = JSON.parse(row.deck), key = [...cardsOf].sort().join('.'), have = decks.get(key);
+        if (have) { have.wins += row.wins; have.matches += row.matches; continue; }
+        if (decks.size >= 12) continue;
+        const { league: at, leagueName } = standing(row.points);
+        decks.set(key, { cards: cardsOf, call: row.call ?? null, league: at, leagueName, wins: row.wins, matches: row.matches });
+      }
+      return { week: weekOf(), decks: [...decks.values()] };
+    })];
+  },
   // Delete everything about this account, at once.
   'POST /forget': (body, request, player) => {
     for (const sql of ['delete from matches where player = ?', 'delete from decks where player = ?', 'delete from owned where player = ?', 'delete from sealed where player = ?', 'delete from prizes where player = ?', 'delete from saves where player = ?', 'delete from devices where player = ?', 'delete from friends where player = ? or friend = ?', 'delete from players where id = ?']) db.prepare(sql).run(...Array(sql.split('?').length - 1).fill(player.id));
@@ -508,6 +571,10 @@ export function handle(method, path, body, request) {
   const route = routes[`${method} ${path}`];
   if (!route) return [404, { error: 'unknown' }];
   if (path === '/account' || path === '/login') return route(body, request);
+  if (path.startsWith('/public/')) {
+    if (!allowed('public:' + (request.headers['x-forwarded-for'] ?? request.socket.remoteAddress), 120, 60e3)) return [429, { error: 'slow' }];
+    return route(body, request);
+  }
   const player = who(request);
   if (!player) return [401, { error: 'account' }];
   return route(body, request, player);

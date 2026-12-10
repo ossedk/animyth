@@ -19,6 +19,23 @@
   }, { rootMargin: '0px 0px -7% 0px' });
   $$('.rise').forEach(item => seen.observe(item));
 
+  // ---- The menu on small screens ----
+  const menu = $('.menu'), pages = $('.pages');
+  if (menu && pages) {
+    const open = on => { pages.classList.toggle('open', on); menu.setAttribute('aria-expanded', String(on)); };
+    menu.addEventListener('click', () => open(menu.getAttribute('aria-expanded') !== 'true'));
+    addEventListener('keydown', event => { if (event.key === 'Escape') open(false); });
+    document.addEventListener('click', event => { if (!event.target.closest('.bar nav')) open(false); });
+  }
+
+  // A slow or metered connection gets the pictures, not the films and the 3D stage, until it asks.
+  const net = navigator.connection, light = !!(net && (net.saveData || /(^|-)2g|3g/.test(net.effectiveType ?? '')));
+  // Large paintings far down the page are fetched only when they come near.
+  const coming = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) { entry.target.style.backgroundImage = `url(${entry.target.dataset.back})`; coming.unobserve(entry.target); }
+  }, { rootMargin: '600px 0px' });
+  $$('[data-back]').forEach(item => coming.observe(item));
+
   // ---- Sound: off until asked for. One bed of music or realm air at a time, with short sounds on top. ----
   const sound = {
     on: store.get('animyth.site.sound') === '1', bed: null, want: null, unlocked: false,
@@ -180,7 +197,7 @@ void main() {
   const tallScreen = () => innerHeight > innerWidth * 1.15;
   const feed = video => { const want = tallScreen() ? video.dataset.tall : video.dataset.wide; if (video.dataset.fed !== want) { video.dataset.fed = want; if (tallScreen() && video.dataset.posterTall) video.poster = video.dataset.posterTall; video.src = want; } };
   const heroFilm = $('.hero-film');
-  if (heroFilm && !calm) { feed(heroFilm); heroFilm.play().catch(() => {}); new IntersectionObserver(([entry]) => entry.isIntersecting ? heroFilm.play().catch(() => {}) : heroFilm.pause()).observe(heroFilm); }
+  if (heroFilm && !calm && !light) { feed(heroFilm); heroFilm.play().catch(() => {}); new IntersectionObserver(([entry]) => entry.isIntersecting ? heroFilm.play().catch(() => {}) : heroFilm.pause()).observe(heroFilm); }
   $('.enter')?.addEventListener('click', () => { sound.set(true); sound.one('world-dive', .6); $('#film').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); });
 
   const film = $('.film');
@@ -199,7 +216,17 @@ void main() {
       if (inside) show(Math.min(shots.length - 1, Math.floor(progress * shots.length * .999)));
       else if (showing >= 0) { shots[showing]?.pause(); voice?.pause(); }
     };
-    addEventListener('scroll', place, { passive: true }); addEventListener('resize', place); showing = 0; place();
+    if (film.classList.contains('film-short')) {
+      // One screen: the four pictures take turns while the film is in view.
+      let turn = null, at = 0;
+      const next = () => { show(at = (at + 1) % shots.length); };
+      new IntersectionObserver(([entry]) => {
+        inside = entry.isIntersecting; clearInterval(turn);
+        if (inside) { const first = showing < 0 ? 0 : showing; showing = -1; show(first); if (!calm) turn = setInterval(next, 5200); }
+        else if (showing >= 0) { shots[showing]?.pause(); voice?.pause(); }
+      }, { threshold: .55 }).observe(film);
+      film.addEventListener('click', next);
+    } else { addEventListener('scroll', place, { passive: true }); addEventListener('resize', place); showing = 0; place(); }
   }
 
   // ---- Home: press and hold a card to wake a legend ----
@@ -244,7 +271,7 @@ void main() {
     const backs = realmParts.map(part => [part, $('.realm-back', part)]);
     const drift = () => { for (const [part, back] of backs) { const box = part.getBoundingClientRect(); if (box.bottom > 0 && box.top < innerHeight) back.style.setProperty('--shift', ((box.top + box.height / 2 - innerHeight / 2) * -.08).toFixed(1)); } };
     if (!calm) { addEventListener('scroll', drift, { passive: true }); drift(); }
-    const zones = [...realmParts, ...$$('.hero, .film, .wake, .you, .battle, .promise')];
+    const zones = [...realmParts, ...$$('.hero, .film, .wake, .you, .battle, .promise, .cast, .tease')];
     const where = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
@@ -359,7 +386,7 @@ void main() {
     };
     wakeButton.addEventListener('click', begin);
     // It wakes by itself when you reach it; the button is for those who asked for less motion.
-    if (!calm) new IntersectionObserver((entries, watch) => { if (entries[0].isIntersecting) { watch.disconnect(); begin(); } }, { threshold: .35 }).observe(stage);
+    if (!calm && fine && !light) new IntersectionObserver((entries, watch) => { if (entries[0].isIntersecting) { watch.disconnect(); begin(); } }, { threshold: .35 }).observe(stage);
   }
   // A story read aloud by the narrator. Asking for it is asking for sound, so it plays whatever the sound button says.
   const listen = $('.listen');
@@ -381,5 +408,63 @@ void main() {
     const parts = $$('.chapter');
     const mark = () => { let on = 0; parts.forEach((part, index) => { if (part.getBoundingClientRect().top < innerHeight * .55) on = index; }); if (keepsake.dataset.part !== String(on)) { keepsake.dataset.part = on; if (on === 2) sound.one('awaken', .5); } };
     addEventListener('scroll', mark, { passive: true }); mark();
+  }
+  // ---- The Arena: the season, the top 100 of a league and this week's top decks, read from the rival server ----
+  // Only what the server makes public: a name and a hero for players who chose to show them, never ids, codes or history.
+  const arena = $('.arena');
+  if (arena) {
+    const api = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8766/rival' : arena.dataset.api;
+    const calls = JSON.parse(arena.dataset.calls || '{}');
+    const ask = (path, body = {}) => fetch(api + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(answer => answer.ok ? answer.json() : Promise.reject(answer.status));
+    const esc = text => String(text ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+    // Outfit looks are painted on the server and served from there; the plain looks ship with the site.
+    const face = look => /-o-/.test(look) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? `/painter/art/assets/awakener/ready/${encodeURIComponent(look)}.webp` : `${assets}awakener/ready/${encodeURIComponent(look)}.webp`;
+    const nameOf = name => Array.isArray(name) ? name.join(' ') : name;
+    const legends = fetch(`${root}site/legends.json?v=${version}`).then(answer => answer.json()).then(list => Object.fromEntries(list.map(item => [item.id, item]))).catch(() => ({}));
+    const tones = { common: '#b9b4a8', rare: '#6fb4ff', epic: '#c48bff', legendary: '#ffc861' };
+    const list = $('.board-list'), deckList = $('.deck-list');
+    const quiet = (where, text) => { where.innerHTML = `<${where.tagName === 'OL' ? 'li' : 'p'} class="board-wait">${text}</${where.tagName === 'OL' ? 'li' : 'p'}>`; };
+
+    // The week turns at Monday 00:00 UTC, so the countdown works even while the server rests.
+    const monday = () => { const day = new Date(); day.setUTCHours(0, 0, 0, 0); day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7) + 7); return day.getTime(); };
+    let endsAt = monday();
+    const tick = () => {
+      if (!endsAt) return;
+      const left = Math.max(0, endsAt - Date.now()), days = Math.floor(left / 864e5), hours = Math.floor(left / 36e5) % 24, minutes = Math.floor(left / 6e4) % 60;
+      $('.season-left').textContent = days ? `${days}d ${hours}h` : `${hours}h ${minutes}m`;
+    };
+    ask('/public/season').then(season => {
+      endsAt = season.weekEnds || endsAt; tick();
+      $('.season-chapter').textContent = season.chapter ?? '–';
+      $('.season-players').textContent = (season.leagues ?? []).reduce((sum, row) => sum + (row.players || 0), 0).toLocaleString('en');
+      // Start on the highest league that has anyone in it.
+      const top = [...(season.leagues ?? [])].reverse().find(row => row.players > 0);
+      if (top) board(top.league);
+    }).catch(() => {});
+    tick(); setInterval(tick, 30e3);
+
+    const board = league => {
+      $$('.league-tabs button').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.league) === league)));
+      quiet(list, 'Reading the board…');
+      ask('/public/board', { league }).then(answer => {
+        if (!answer.rows?.length) return quiet(list, `Nobody has reached the ${esc(answer.leagueName ?? '')} league this week yet. Could it be you?`);
+        list.innerHTML = answer.rows.map(row => {
+          const name = nameOf(row.name), shown = !!name;
+          return `<li><span class="rank">${row.rank}</span><span class="face${row.look ? '' : ' hidden'}"><img src="${row.look ? face(row.look) : `${assets}brand/emblem.webp`}" alt="" loading="lazy" decoding="async"></span><span class="who${shown ? '' : ' hidden'}">${shown ? esc(name) : 'A hidden Awakener'}</span><span class="pts">${row.points}</span></li>`;
+        }).join('');
+      }).catch(() => quiet(list, 'The board is resting right now. Try again a little later.'));
+    };
+    $$('.league-tabs button').forEach(button => button.addEventListener('click', () => { board(Number(button.dataset.league)); sound.one('card-lift', .4); }));
+    board(4);
+
+    Promise.all([ask('/public/decks'), legends]).then(([answer, cards]) => {
+      if (!answer.decks?.length) return quiet(deckList, 'The first decks of the week are still being played. Look again soon.');
+      deckList.innerHTML = answer.decks.map(deck => {
+        const link = `${root}?deck=${deck.cards.map(encodeURIComponent).join('.')}${deck.call ? `&call=${encodeURIComponent(deck.call)}` : ''}`;
+        return `<article class="deck rise seen"><div class="deck-top"><b>${esc(deck.leagueName ?? '')} league deck</b><span>${deck.wins ?? 0} wins${deck.call && calls[deck.call] ? ` · ${esc(calls[deck.call])}` : ''}</span></div>
+          <div class="deck-cards">${deck.cards.map(id => `<a href="${root}site/legends/${encodeURIComponent(id)}/" title="${esc(cards[id]?.name ?? id)}" style="--rarity:${tones[cards[id]?.rarity] ?? '#fff3'}"><img src="${assets}thumbs/${encodeURIComponent(id)}.webp" alt="${esc(cards[id]?.name ?? id)}" loading="lazy" decoding="async"></a>`).join('')}</div>
+          <a class="play needs-play" href="${link}">Play this deck</a></article>`;
+      }).join('');
+    }).catch(() => quiet(deckList, 'The top decks are resting right now. Try again a little later.'));
   }
 })();

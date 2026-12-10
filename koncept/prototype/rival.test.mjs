@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 process.env.RIVAL_DB = ':memory:';
-const { handle, score, rate, standing, leagueOf, strength, clock, limits, rollPack, chapterOutfits, PIECES } = await import('./tools/rival-server.mjs');
+const { handle, score, rate, standing, leagueOf, strength, clock, limits, rollPack, chapterOutfits, PIECES, nameWords, publicCache } = await import('./tools/rival-server.mjs');
 const { battle, cards, starterDeck, keepers, playable } = globalThis.Animyth;
 
 const ask = (method, path, body = {}, auth = null, address = '1.1.1.1') => handle(method, path, body, { headers: { authorization: auth ? `Bearer ${auth.id}.${auth.secret}` : '', 'x-forwarded-for': address }, socket: {} });
@@ -257,4 +257,60 @@ test('forgetting a player removes their save, devices and friendships', () => {
   ask('POST', '/friend/add', { code }, pal); ask('POST', '/save/code', {}, me); ask('POST', '/save/put', { data: { 'animyth.a': '1' }, base: 0 }, me);
   assert.equal(ask('POST', '/forget', {}, me)[0], 200);
   assert.equal(ask('POST', '/friends', {}, pal)[1].friends.length, 0);
+});
+
+// ---- The public Arena page ----
+test('the public Arena page answers without an account, and everything else still asks for one', () => {
+  for (const path of ['/public/season', '/public/board', '/public/decks']) assert.equal(ask('POST', path, { league: 0 }, null, 'pub-0')[0], 200, path);
+  assert.equal(ask('POST', '/public/board', { league: 7 }, null, 'pub-0')[0], 400);
+  assert.equal(ask('POST', '/public/board', {}, null, 'pub-0')[0], 400);
+  assert.equal(ask('POST', '/public/nothing', {}, null, 'pub-0')[0], 404);
+  for (const path of ['/me', '/board', '/friends', '/public-name']) assert.equal(ask('POST', path, {}, null, 'pub-0')[0], 401, path);
+  const [, season] = ask('POST', '/public/season', {}, null, 'pub-0');
+  assert.equal(season.leagues.length, 5); assert.equal(new Date(season.weekEnds).getUTCDay(), 1); assert.ok(season.weekEnds > Date.now());
+  assert.equal(season.chapterOutfit, chapterOutfits[season.chapter]);
+});
+test('a name and hero show on the Arena page only for a player who turned it on, and never while hidden', () => {
+  // Twelve epic legends in Spark league, with a name nobody else in these tests has.
+  const deck = playable.filter(id => cards[id].rarity === 'epic').slice(1, 13);
+  const me = join(deck, { name: [11, 13], portrait: 'olive-scarf-black-veil-ombi', realm: 'veil' }, 'pub-1');
+  play(me);
+  const mine = () => { publicCache.clear(); return ask('POST', '/public/board', { league: 0 }, null, 'pub-1')[1].rows; };
+  const named = rows => rows.filter(row => row.name === 'Shadowwatcher');
+  assert.equal(`${nameWords[0][11]}${nameWords[1][13]}`, 'Shadowwatcher');
+  assert.equal(ask('POST', '/me', {}, me)[1].me.publicName, false, 'off by default');
+  assert.equal(named(mine()).length, 0); assert.ok(mine().every(row => row.name === null && row.look === null));
+  assert.deepEqual(ask('POST', '/public-name', { on: true }, me)[1], { publicName: true });
+  assert.equal(ask('POST', '/me', {}, me)[1].me.publicName, true);
+  assert.equal(ask('POST', '/board', {}, me)[1].publicName, true);
+  const [row] = named(mine());
+  assert.ok(row); assert.equal(row.look, 'olive-scarf-black-veil-ombi'); assert.equal(typeof row.rank, 'number');
+  ask('POST', '/hide', { hidden: true }, me);
+  assert.equal(named(mine()).length, 0, 'hiding wins over the Arena page');
+  ask('POST', '/hide', { hidden: false }, me); ask('POST', '/public-name', { on: false }, me);
+  assert.equal(named(mine()).length, 0);
+  // Decks: the stored deck shows, with no owner, and the same twelve legends are merged.
+  publicCache.clear();
+  const [, decks] = ask('POST', '/public/decks', {}, null, 'pub-1'), [, spark] = ask('POST', '/public/decks', { league: 0 }, null, 'pub-1');
+  assert.ok(decks.decks.length <= 12 && spark.decks.length >= 1);
+  assert.ok(spark.decks.some(entry => [...entry.cards].sort().join() === [...deck].sort().join()));
+  assert.equal(new Set(spark.decks.map(entry => [...entry.cards].sort().join())).size, spark.decks.length, 'one entry per card set');
+  assert.ok(spark.decks.every(entry => entry.league === 0 && entry.cards.length === 12));
+});
+test('public answers never carry strength numbers, ids, codes, secrets or times', () => {
+  const me = join(starterDeck, { name: [2, 2] }, 'pub-2'); play(me); ask('POST', '/public-name', { on: true }, me);
+  ask('POST', '/friends', {}, me);
+  publicCache.clear();
+  const forbidden = /"(rating|rd|vol|id|player|code|login|secret|seen|created|updated|made|started|hidden|public_name|name0|name1|me)"/;
+  for (const [path, body] of [['/public/season', {}], ['/public/board', { league: 0 }], ['/public/decks', {}], ['/public/decks', { league: 0 }]]) {
+    const text = JSON.stringify(ask('POST', path, body, null, 'pub-2')[1]);
+    assert.doesNotMatch(text, forbidden, path);
+    assert.ok(!text.includes(me.id) && !text.includes(me.secret), path);
+  }
+});
+test('the name words match the ones the game shows', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('./awakener.js', import.meta.url), 'utf8');
+  const list = name => JSON.parse(source.match(new RegExp(`const ${name} = (\\[[^\\]]*\\]);`))[1].replaceAll("'", '"'));
+  assert.deepEqual([list('firsts'), list('seconds')], nameWords);
 });

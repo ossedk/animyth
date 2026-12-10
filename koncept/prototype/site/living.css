@@ -440,3 +440,111 @@ footer nav a { color: var(--soft); text-decoration: none; } footer nav a:hover {
 .grow-rival ul { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; } .grow-rival li { padding: 12px 16px; border-radius: 14px; background: #ffffff0d; border: 1px solid #ffffff1a; color: var(--quiet); } .grow-rival li b { color: var(--ink); }
 .grow-pieces { display: inline-flex; gap: 5px; margin-right: 10px; vertical-align: -4px; } .grow-pieces i { width: 18px; height: 18px; clip-path: polygon(50% 0,100% 38%,82% 100%,18% 100%,0 38%); background: linear-gradient(160deg,#fff,#9fe8ff 45%,#2f7fc4); filter: drop-shadow(0 0 5px #7fd6ee); } .grow-pieces i:last-child { background: #ffffff26; filter: none; }
 @media (max-width: 720px) { .grow-rival { grid-template-columns: 1fr; text-align: left; } .grow-rival img { max-width: 220px; justify-self: center; } }
+
+/* ---- v20: top menu, a faster first screen, the Awakener and Arena pages ---- */
+.pages { display: flex; align-items: center; gap: clamp(8px, 1.8vw, 26px); }
+.bar nav .pages a { font: 700 clamp(12px, 1vw + 8px, 15px)/1 var(--title); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; color: var(--soft); position: relative; padding: 10px 0; }
+.menu { all: unset; display: none; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; position: relative; box-shadow: inset 0 0 0 1.5px #ffffff30; }
+.menu i, .menu i::before, .menu i::after { position: absolute; left: 13px; width: 18px; height: 2px; border-radius: 2px; background: var(--ink); transition: transform .3s var(--ease), opacity .3s; }
+.menu i { top: 21px; } .menu i::before, .menu i::after { content: ''; left: 0; } .menu i::before { top: -6px; } .menu i::after { top: 6px; }
+.menu[aria-expanded="true"] i { background: transparent; } .menu[aria-expanded="true"] i::before { transform: translateY(6px) rotate(45deg); } .menu[aria-expanded="true"] i::after { transform: translateY(-6px) rotate(-45deg); }
+.menu:focus-visible { outline: 3px solid var(--gold-bright); outline-offset: 3px; }
+@media (max-width: 900px) {
+  .menu { display: block; }
+  .bar .pages { position: fixed; top: 64px; left: 12px; right: 12px; display: grid; gap: 4px; padding: 10px; border-radius: 20px; background: #0b0f16f2; backdrop-filter: blur(16px); box-shadow: 0 0 0 1px #ffffff1c, 0 30px 60px #000c;
+    opacity: 0; visibility: hidden; transform: translateY(-10px) scale(.98); transition: opacity .25s, transform .3s var(--ease), visibility 0s .3s; }
+  .bar .pages.open { opacity: 1; visibility: visible; transform: none; transition: opacity .25s, transform .3s var(--ease); }
+  .bar nav .pages a { padding: 16px 14px; border-radius: 12px; font-size: 16px; }
+  .bar nav .pages a[aria-current] { background: #ffffff10; color: #fff; }
+  .bar nav .pages a::after { display: none; }
+}
+
+/* The first screen says what the game is, and its buttons are there at once. */
+.hero .mark { animation-duration: .9s; }
+.hero h1 { animation: arrive .9s .1s var(--ease) both; }
+.hero .lede { animation: arrive .9s .15s var(--ease) both; max-width: 30ch; }
+.hero .actions, .hero .note { animation: none; }
+.hero { padding-bottom: clamp(30px, 5vh, 70px); }
+.hero-hand { display: flex; justify-content: center; margin-top: clamp(4px, 2vh, 20px); height: clamp(120px, 20vh, 200px); perspective: 900px; }
+.hand-card { width: clamp(84px, 13vh, 132px); aspect-ratio: 4 / 5; margin: 0 -10px; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1.5px var(--rarity), 0 0 30px color-mix(in srgb, var(--rarity) 45%, transparent), 0 18px 34px #000c;
+  transform: translateY(calc(var(--i) * var(--i) * 14px)) rotate(calc(var(--i) * 9deg)); transform-origin: 50% 120%; animation: deal .9s calc(.25s + (var(--i) + 1) * .12s) var(--ease) both; transition: transform .4s var(--ease); }
+.hand-card img { width: 100%; height: 100%; object-fit: cover; }
+.hand-card:hover { transform: translateY(-14px) rotate(calc(var(--i) * 5deg)) scale(1.06); z-index: 2; }
+@keyframes deal { from { opacity: 0; transform: translateY(80px) rotate(0); } }
+
+/* The story film: one screen, the four pictures take turns while it is in view. */
+.film-short .film-stage { position: relative; height: min(100svh, 820px); }
+.film-tag { position: absolute; top: clamp(70px, 10vh, 110px); left: 0; right: 0; text-align: center; z-index: 2; color: var(--gold-bright); }
+
+/* The cast: a row of legends on the home page */
+.cast { padding: clamp(60px, 9vw, 130px) 0 clamp(30px, 4vw, 60px); }
+.cast-row { display: grid; gap: clamp(10px, 1.6vw, 20px); grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 900px) { .cast-row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 6px var(--pad) 18px; margin: 0 calc(-1 * var(--pad)); scrollbar-width: none; } .cast-row .tile { flex: 0 0 40vw; scroll-snap-align: center; } }
+
+/* Two doors: your hero and the arena */
+.tease { padding: clamp(40px, 6vw, 90px) 0; }
+.tease-in { display: grid; gap: clamp(16px, 2.4vw, 30px); grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.tease-card { display: grid; grid-template-columns: minmax(110px, 40%) 1fr; gap: clamp(14px, 2vw, 26px); align-items: center; padding: clamp(14px, 2vw, 22px); border-radius: 24px; text-decoration: none; color: var(--ink);
+  background: radial-gradient(ellipse at 20% 30%, color-mix(in srgb, var(--hue) 22%, transparent), transparent 70%), linear-gradient(#151b26, #0d1118); box-shadow: inset 0 0 0 1px #ffffff1a, 0 24px 50px #0009; transition: transform .4s var(--ease), box-shadow .4s; }
+.tease-card:hover { transform: translateY(-6px); box-shadow: inset 0 0 0 1.5px var(--hue), 0 30px 60px #000b, 0 0 50px color-mix(in srgb, var(--hue) 30%, transparent); }
+.tease-art { border-radius: 16px; overflow: hidden; aspect-ratio: 2 / 3; box-shadow: 0 16px 34px #000a; }
+.tease-art img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease); }
+.tease-card:hover .tease-art img { transform: scale(1.06); }
+.tease-words { display: grid; gap: 10px; justify-items: start; }
+.tease-words h2 { font-size: clamp(24px, 2.6vw, 38px); color: #fff6e0; }
+.tease-words p:not(.eyebrow) { color: var(--soft); font-size: .95em; }
+
+/* Page heads for the Awakener and the Arena */
+.page-head { padding: clamp(110px, 13vw, 180px) 0 clamp(20px, 3vw, 40px); text-align: center; background: radial-gradient(ellipse at 50% 0, #241a2e, transparent 70%); }
+.page-arena .page-head { background: radial-gradient(ellipse at 50% 0, #0f2532, transparent 70%); --hue: #7fd0ff; }
+.page-head .wrap { display: grid; gap: 16px; justify-items: center; }
+.page-head h1 { font-size: clamp(40px, 8vw, 104px); line-height: .95; background: linear-gradient(#fff6e0, #e6b96d 70%, #b07a33); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.page-head .lede { max-width: 40ch; }
+.jump { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+.jump a { font: 700 12px/1 var(--title); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; color: var(--soft); padding: 11px 16px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px #ffffff26; transition: background .3s, color .3s; }
+.jump a:hover { background: var(--gold-bright); color: #10131a; }
+.page-awakener .you { padding-top: clamp(30px, 5vw, 70px); }
+
+/* The Arena */
+.season { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: min(640px, 100%); margin-top: 8px; }
+.season div { display: grid; gap: 6px; padding: 14px 10px; border-radius: 16px; background: #ffffff0b; box-shadow: inset 0 0 0 1px #ffffff1a; }
+.season span { font: 700 10px/1.2 var(--title); letter-spacing: .18em; text-transform: uppercase; color: var(--quiet); }
+.season b { font: 800 clamp(18px, 2.2vw, 26px)/1 var(--title); color: #fff6e0; }
+.arena-board, .arena-decks, .arena-friend, .arena-how { padding: clamp(40px, 6vw, 90px) 0; }
+.league-tabs { margin-bottom: 22px; } .league-tabs button { --hue: #7fd0ff; }
+.board-list { list-style: none; margin: 0 auto; padding: 0; display: grid; gap: 8px; max-width: 760px; counter-reset: none; }
+.board-list li { display: grid; grid-template-columns: 46px 52px 1fr auto; gap: 14px; align-items: center; padding: 10px 16px 10px 10px; border-radius: 16px; background: linear-gradient(90deg, #172030, #10151e); box-shadow: inset 0 0 0 1px #ffffff14; }
+.board-list li:nth-child(-n+3) { box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 24px #e7b96f22; }
+.board-list .rank { font: 800 20px/1 var(--title); text-align: center; color: var(--gold-bright); }
+.board-list .face { width: 52px; height: 52px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle, #2a3448, #121823); display: grid; place-items: center; box-shadow: 0 0 0 1.5px #ffffff2a; }
+.board-list .face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.board-list .face.hidden img { width: 60%; height: 60%; object-fit: contain; opacity: .55; }
+.board-list .who { font: 700 clamp(15px, 1vw + 11px, 19px)/1.2 var(--title); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-list .who.hidden { color: var(--quiet); font-style: italic; font-family: var(--text); font-weight: 400; }
+.board-list .pts { font: 800 16px/1 var(--title); color: #9fdcff; }
+.board-list li.board-wait, .deck-list .board-wait { display: block; text-align: center; color: var(--quiet); background: none; box-shadow: none; padding: 30px 10px; }
+.deck-list { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
+.deck { display: grid; gap: 12px; padding: 16px; border-radius: 20px; background: linear-gradient(#161d2a, #0e131b); box-shadow: inset 0 0 0 1px #ffffff1a, 0 20px 40px #0008; }
+.deck-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.deck-top b { font: 700 16px/1.2 var(--title); color: #fff6e0; } .deck-top span { font-size: .85em; color: var(--quiet); }
+.deck-cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.deck-cards a { aspect-ratio: 4 / 5; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1.5px var(--rarity, #fff3); }
+.deck-cards img { width: 100%; height: 100%; object-fit: cover; }
+.deck .play { justify-self: start; }
+.friend-box { display: grid; grid-template-columns: 1fr auto; gap: clamp(18px, 3vw, 40px); align-items: center; padding: clamp(20px, 3vw, 40px); border-radius: 26px; background: radial-gradient(ellipse at 0 0, #17384a, transparent 70%), #0e131b; box-shadow: inset 0 0 0 1px #ffffff1c; }
+.friend-box h2 { font-size: clamp(26px, 3vw, 40px); color: #fff6e0; margin: 6px 0 8px; } .friend-box p:not(.eyebrow) { color: var(--soft); max-width: 52ch; }
+.friend-find { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.friend-find input { width: 9.5ch; font: 800 22px/1 var(--title); letter-spacing: .2em; text-transform: uppercase; text-align: center; color: var(--ink); background: #ffffff10; border: 0; border-radius: 14px; padding: 14px 12px; box-shadow: inset 0 0 0 1.5px #ffffff38; }
+.friend-find input:focus { outline: 3px solid var(--gold-bright); outline-offset: 2px; }
+@media (max-width: 720px) { .friend-box { grid-template-columns: 1fr; } .board-list li { grid-template-columns: 34px 44px 1fr auto; gap: 10px; } .board-list .face { width: 44px; height: 44px; } .season { grid-template-columns: 1fr 1fr 1fr; } .season b { font-size: 17px; } }
+@media (prefers-reduced-motion: reduce) { .hand-card { animation: none; } }
+/* On a phone the six realms are one row you swipe through, not six screens. */
+.realms-swipe { display: none; }
+@media (max-width: 900px) {
+  .realms { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .realms::-webkit-scrollbar { display: none; }
+  .realms .realm { flex: 0 0 100%; scroll-snap-align: center; min-height: auto; padding-top: 40px; }
+  .realms .realm-back { inset: 0; }
+  .realms-swipe { display: block; text-align: center; margin: 4px 0 30px; font: 700 11px/1 var(--title); letter-spacing: .24em; text-transform: uppercase; color: var(--quiet); }
+  .realms-swipe::after { content: ' →'; }
+}

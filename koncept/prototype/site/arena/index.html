@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Arena · Animyth</title>
+<meta name="description" content="Rival matches in Animyth: climb five leagues, win a piece of the chapter outfit every week and play the top decks of the week. No chat, no strangers.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#07090d">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Animyth"><meta property="og:title" content="The Arena · Animyth"><meta property="og:description" content="Rival matches in Animyth: climb five leagues, win a piece of the chapter outfit every week and play the top decks of the week. No chat, no strangers."><meta property="og:image" content="https://animyth.wecode.dev/assets/awakener/ready/tan-braids-brown-ember-rillik-o-wavecrest.webp"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/brand/icon-128.png"><link rel="apple-touch-icon" href="../../assets/brand/icon-192.png">
+<link rel="preload" href="../../assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../site/living.css?v=20">
+</head>
+<body class="page-arena"><a class="skip" href="#main">Skip to content</a>
+<canvas class="motes" aria-hidden="true"></canvas><div class="glow" aria-hidden="true"></div>
+<header class="bar">
+  <a class="home" href="../../site/" aria-label="Animyth, the world of Kalyra"><img src="../../assets/brand/emblem.webp" alt="" width="42" height="42"><img class="word" src="../../assets/brand/wordmark-560.webp" alt="Animyth" height="26"></a>
+  <nav aria-label="Pages">
+    <div class="pages" id="pages"><a href="../../site/">World</a><a href="../../site/legends/">Legends</a><a href="../../site/awakener/">Awakener</a><a href="../../site/arena/" aria-current="page">Arena</a><a href="../../site/parents/">Parents</a></div>
+    <button type="button" class="menu" aria-expanded="false" aria-controls="pages" aria-label="Menu"><i aria-hidden="true"></i></button>
+    <button type="button" class="sound" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path class="waves" d="M15 9a4.200 4.200 0 010 6M17.500 6.500a7.800 7.800 0 010 11" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/><path class="mute" d="M15.500 9.500l5 5M20.500 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg></button>
+    <a class="play needs-play" href="../../">Play</a>
+  </nav>
+</header>
+<main id="main" class="arena" data-api="/painter/rival" data-calls='{"guard":"Guard","twin":"Twin Strike","restore":"Restore","gale":"Gale"}'>
+<section class="page-head"><div class="wrap">
+  <p class="eyebrow">Rival matches</p><h1>The Arena</h1><p class="lede">Meet decks other players built, climb from Spark to Legend, and win a piece of this chapter's outfit every week.</p>
+  <div class="season rise" aria-live="polite"><div><span>This week ends in</span><b class="season-left">–</b></div><div><span>Chapter</span><b class="season-chapter">–</b></div><div><span>Players this week</span><b class="season-players">–</b></div></div>
+</div></section>
+
+<section class="arena-board" id="board"><div class="wrap">
+  <div class="head rise"><p class="eyebrow">The top 100</p><h2>Who leads each league</h2><p>Players only show their name and hero here if they chose to. Everyone else is a hidden Awakener.</p></div>
+  <div class="tabs league-tabs" role="group" aria-label="League"><button type="button" data-league="0" aria-pressed="false">Spark</button><button type="button" data-league="1" aria-pressed="false">Kindle</button><button type="button" data-league="2" aria-pressed="false">Blaze</button><button type="button" data-league="3" aria-pressed="false">Radiant</button><button type="button" data-league="4" aria-pressed="true">Legend</button></div>
+  <ol class="board-list" aria-live="polite"><li class="board-wait">The board is waking up…</li></ol>
+</div></section>
+
+<section class="arena-decks" id="decks"><div class="wrap">
+  <div class="head rise"><p class="eyebrow">This week</p><h2>Top decks to try</h2><p>Decks the strongest players are using right now. Tap one to play it, with the legends you own.</p></div>
+  <div class="deck-list"><p class="board-wait">Looking for this week's best decks…</p></div>
+</div></section>
+
+<section class="arena-friend" id="friends"><div class="wrap">
+  <div class="friend-box rise">
+    <div><p class="eyebrow">Friends</p><h2>Play a friend's deck</h2><p>Got a six-letter friend code from someone you know? Open it in the game and press Add. There is no searching for strangers.</p></div>
+    <form class="friend-find" action="../../" method="get"><label><span class="sr">Friend code</span><input name="friend" required minlength="6" maxlength="6" pattern="[A-Za-z0-9]{6}" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC123"></label><button class="play" type="submit">Open in the game</button></form>
+  </div>
+</div></section>
+
+<section class="arena-how" id="how"><div class="wrap">
+    <div class="grow-rival rise">
+      <img alt="A young Awakener in the sea-blue Wavecrest outfit" loading="lazy" src="../../assets/awakener/ready/tan-braids-brown-ember-rillik-o-wavecrest.webp">
+      <div>
+        <p class="eyebrow">Rival matches</p><h3>Meet another player's deck</h3>
+        <p>When you have played three battles, the rival arena opens. You meet a deck another child built, and the computer plays it for them. Nobody talks to anybody, a lost match takes nothing from your collection, and you can never fall out of a league you reached.</p>
+        <ul>
+          <li><span class="grow-pieces" aria-hidden="true"><i></i><i></i><i></i></span><b>A piece a week.</b> Three matches in a week win one piece of the chapter's outfit. Three pieces make it yours: this chapter, the Wavecrest.</li>
+          <li><b>Friends and a league board.</b> Swap six-letter friend codes to play a friendly match against a friend's deck, and see a small group from your own league. No chat, no searching for strangers.</li>
+          <li><b>One legend to keep.</b> When a chapter ends after eight weeks, everyone who won a piece chooses one legend of three.</li>
+          <li><b>Fair packs.</b> Every pack follows the same published odds for everyone, and once you play rival matches our server decides what is in it before it is opened. Packs are only ever earned by playing.</li>
+        </ul>
+      </div>
+    </div>
+  <div class="closing rise"><a class="play big needs-play" href="../../">Play free</a><a href="../parents/">How we keep it safe, for parents</a></div>
+</div></section>
+</main>
+<footer>
+  <img src="../../assets/brand/emblem.webp" alt="" width="56" height="56" loading="lazy">
+  <nav aria-label="More"><a href="../../site/">The world</a><a href="../../site/legends/">All legends</a><a href="../../site/parents/">For parents</a><a href="../../site/privacy/">Privacy</a><a class="needs-play" href="../../">Play</a></nav>
+  <p>Animyth · Every legend wakes.</p>
+  <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
+</footer>
+<script src="../../site/living.js?v=20" data-root="../../"></script>
+</body>
+</html>

@@ -212,3 +212,9 @@ footer nav a:hover { color: var(--gold-bright); }
 footer .imprint { max-width: 62ch; margin: 12px auto 0; font-size: .86em; line-height: 1.6; color: var(--quiet); }
 footer .imprint a { color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
 footer .imprint a:hover { color: var(--gold-bright); }
+/* The five pages fit a phone as a strip you can swipe. */
+@media (max-width: 720px) {
+  .bar nav { overflow-x: auto; scrollbar-width: none; max-width: calc(100vw - 80px); gap: 14px; }
+  .bar nav::-webkit-scrollbar { display: none; }
+  .bar nav a { flex: 0 0 auto; }
+}

@@ -104,6 +104,8 @@
       else if (event.target.closest('[data-battle]')) battle();
       else if (event.target.closest('[data-pick]')) pick(event.target.closest('[data-pick]'));
       else if (event.target.closest('[data-hide]')) hide(event.target.closest('[data-hide]'));
+      else if (event.target.closest('[data-public]')) showPublic(event.target.closest('[data-public]'));
+      else if (event.target.closest('[data-use-deck]')) useDeck();
       else if (event.target.closest('[data-forget]')) forget(event.target.closest('[data-forget]'));
     });
     return dialog;
@@ -197,6 +199,11 @@
     store.set(KEY, { ...account, hidden: box.checked });
     ask('/hide', { hidden: box.checked }).catch(() => { box.checked = !box.checked; });
   }
+  // The public Arena page on the website: my name and hero appear there only if I turn this on. Off by default, and nothing is won by it.
+  function showPublic(box) {
+    box.disabled = true;
+    ask('/public-name', { on: box.checked }).then(answer => { box.checked = answer.publicName; }, () => { box.checked = !box.checked; }).finally(() => { box.disabled = false; });
+  }
   // Deleting takes two presses, so it is never done by accident. It removes the record on the server and the key here.
   async function forget(button) {
     if (!button.dataset.sure) { button.dataset.sure = '1'; button.textContent = 'Press again to delete league and deck'; return; }
@@ -208,17 +215,19 @@
   // Friends: a code typed in, never a search. A friendly match changes nothing in the league.
   const row = (who, extra = '') => `<img alt="" src="${who.look ? `assets/awakener/ready/${who.look}.webp` : 'assets/brand/emblem.webp'}"><span><strong>${who.name ? A.awakener.nameOf({ name: who.name }) : 'A hidden rival'}</strong><small>${place(who)}</small></span>${extra}`;
   async function friends(path = '/friends', body = {}, note = '') {
+    // A code that came in a link waits in the add box once; the child still presses Add.
+    const linked = friendLink ?? ''; friendLink = null;
     try {
       const answer = await ask(path, body);
       panel().innerHTML = shell(`<div class="arena-friends">
         <div class="rival-code"><span>Your friend code</span><b aria-label="${answer.code.split('').join(' ')}">${answer.code}</b><button type="button" class="quiet arena-copy" data-copy="${answer.code}">Copy</button><small>Give it only to friends you know. It shows them your Awakener's name and league, nothing else.</small></div>
-        <div class="arena-add"><p class="arena-label">Add a friend</p><div class="rival-add"><input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="7" placeholder="FRIEND CODE" aria-label="A friend's code" data-code><button type="button" class="primary" data-add>Add</button></div>
-          ${note ? `<p class="rival-note" role="status">${note}</p>` : ''}
+        <div class="arena-add"><p class="arena-label">Add a friend</p><div class="rival-add"><input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="7" placeholder="FRIEND CODE" aria-label="A friend's code" data-code value="${linked}"><button type="button" class="primary" data-add>Add</button></div>
+          ${note ? `<p class="rival-note" role="status">${note}</p>` : linked ? '<p class="rival-note" role="status">A friend\'s code from a link is filled in. Press Add if you know who gave it to you.</p>' : ''}
           <p class="rival-how">A friendly match is against your friend's deck, played by the computer. It never changes points or leagues.</p></div></div>
         <p class="arena-label arena-count">${answer.friends.length ? `${answer.friends.length} ${answer.friends.length === 1 ? 'friend' : 'friends'}` : 'Your friends'}</p>
         <ul class="rival-list">${answer.friends.map(friend => `<li>${row(friend, `<button type="button" class="primary" data-friendly="${friend.code}"${friend.ready ? '' : ' disabled'}>Play</button><button type="button" class="quiet" data-unfriend="${friend.code}" aria-label="Remove this friend">✕</button>`)}</li>`).join('') || '<li class="rival-empty"><i aria-hidden="true"></i><strong>No friends here yet</strong>Ask a friend for their code and type it in above.</li>'}</ul>`, 'friends');
     } catch (error) {
-      if (path === '/friends') { panel().innerHTML = shell('<p class="rival-wait" role="status">The arena is resting right now. Try again a little later.</p>', 'friends'); return; }
+      if (path === '/friends') { friendLink ??= linked || null; panel().innerHTML = shell('<p class="rival-wait" role="status">The arena is resting right now. Try again a little later.</p>', 'friends'); return; }
       friends('/friends', {}, error.status === 404 ? 'No Awakener has that code. Check the letters and try again.' : error.status === 429 ? 'That was many tries. Wait a while before the next one.' : error.status === 409 ? 'Your friend list is full.' : 'No answer from the arena. Try again in a moment.');
     }
   }
@@ -235,7 +244,9 @@
       panel().innerHTML = shell(`<div class="arena-board-head">${crest(answer.league, 0, true)}<div><p class="arena-label">This week's group</p><h2 id="rivalTitle">${answer.leagueName} league</h2></div>
           <p class="arena-place"><b>${at + 1}</b><span>of ${answer.rows.length}</span></p></div>
         <ol class="rival-list rival-board">${answer.rows.map((entry, index) => `<li${entry.me ? ' class="is-me" aria-current="true"' : ''} data-place="${index + 1}"><i>${index + 1}</i>${row(entry.me ? { ...entry, name: A.awakener.get().name, look: mine(false).portrait } : entry, entry.me ? '<em>You</em>' : '')}</li>`).join('')}</ol>
-        <p class="rival-how">A small group of Awakeners in your league, new every week. There are no prizes for a place here: it is just for looking.</p>`, 'board');
+        <p class="rival-how">A small group of Awakeners in your league, new every week. There are no prizes for a place here: it is just for looking.</p>
+        <div class="arena-public"><label class="rival-hide"><input type="checkbox" data-public ${answer.publicName ? 'checked' : ''}> Show my name and hero on the Arena page</label>
+          <p class="rival-small">Anyone can see the Arena page. Your friend code and matches are never shown.${answer.hidden ? ' While "Hide my name and look" is on, you stay hidden there too.' : ''}</p></div>`, 'board');
       dialog.querySelector('.rival-board .is-me')?.scrollIntoView({ block: 'center' });
     } catch { panel().innerHTML = shell('<p class="rival-wait" role="status">The arena is resting right now. Try again a little later.</p>', 'board'); }
   }
@@ -279,6 +290,48 @@
     A.world?.close?.();
     document.getElementById('skipOpening')?.click();
   }
+
+  // ---- Links from the website ----
+  // ?friend=ABC123 opens Friends with the code in the add box. ?deck=id.id.… (&call=…) offers that deck, if every legend in it is mine.
+  const query = new URLSearchParams(location.search);
+  let friendLink = String(query.get('friend') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7) || null;
+  const linkedDeck = (() => {
+    const ids = String(query.get('deck') ?? '').split('.');
+    return ids.length === 12 && new Set(ids).size === 12 && ids.every(id => A.playable?.includes(id) && A.cards?.[id]) ? ids : null;
+  })();
+  const linkedCall = A.calls?.[query.get('call')] ? query.get('call') : null;
+  // Nothing opens over the opening, the first steps, a lesson or another window.
+  const calm = () => !['opening', 'intro-open', 'lesson-open', 'awk-open'].some(name => document.body.classList.contains(name)) && !document.querySelector('dialog[open]');
+  function whenCalm(run, tries = 400) { if (calm()) run(); else if (tries > 0) setTimeout(() => whenCalm(run, tries - 1), 1500); }
+  async function openFriendLink() {
+    if (!friendLink || !ready()) return;
+    panel().innerHTML = shell('<p class="rival-wait" role="status"><i class="arena-spin" aria-hidden="true"></i>Opening the arena…</p>');
+    if (!dialog.open) dialog.showModal();
+    try { await withAccount(storeDeck); } catch {}
+    friends();
+  }
+  function offerDeck() {
+    if (!linkedDeck || !Object.keys(A.collection?.read().cards ?? {}).length) return;
+    const have = A.collection.read().cards, missing = linkedDeck.filter(id => !have[id]);
+    const chip = id => `<li>${A.cards[id].name}</li>`, call = linkedCall ? A.calls[linkedCall].name : null;
+    panel().innerHTML = shell(`<p class="rival-kicker">A deck from the Arena page</p><h2 id="rivalTitle" class="rival-pick-title">${missing.length ? 'You do not have every legend yet' : 'Use this deck?'}</h2>
+      <ul class="arena-deck-link">${linkedDeck.map(chip).join('')}</ul>
+      ${missing.length ? `<p class="rival-how">Still missing: <strong>${missing.map(id => A.cards[id].name).join(', ')}</strong>. Nothing was changed. Keep opening packs and try again later.</p>
+        <div class="rival-actions"><button type="button" class="quiet" data-close>Close</button></div>`
+      : `<p class="rival-how">You have all twelve legends. The deck goes into an empty deck slot, or replaces the deck you use now if every slot is full.${call ? ` It was played with the ${call} Call: you can choose your Call from your Awakener.` : ''}</p>
+        <div class="rival-actions"><button type="button" class="primary" data-use-deck>Use this deck</button><button type="button" class="quiet" data-close>Not now</button></div>`}`);
+    if (!dialog.open) dialog.showModal();
+  }
+  function useDeck() {
+    const progress = A.collection.read();
+    if (!linkedDeck || linkedDeck.some(id => !progress.cards[id])) return;
+    const empty = progress.decks.findIndex(entry => !entry.cards.length);
+    if (empty >= 0 && empty !== progress.slot) A.collection.chooseSlot(empty);
+    A.collection.setDeck([...linkedDeck]);
+    panel().innerHTML = shell(`<p class="rival-kicker">Deck loaded</p><p class="rival-wait" role="status">The twelve legends are now your deck. Change it any time in the deck builder.</p>
+      <div class="rival-actions"><button type="button" class="primary" data-close>Done</button></div>`);
+  }
+  if (friendLink || linkedDeck) window.addEventListener('load', () => setTimeout(() => whenCalm(() => { if (linkedDeck) offerDeck(); else openFriendLink(); }), 1500));
 
   A.rival = { api: { ask, account, key: KEY, base: BASE }, open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, chapter: () => store.get(ME)?.chapter ?? 1, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
   document.addEventListener('click', event => { if (event.target.closest('[data-rival]')) show(); });

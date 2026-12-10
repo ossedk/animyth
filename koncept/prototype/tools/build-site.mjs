@@ -11,7 +11,11 @@ globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
 const { cards, factions, placeRules, outfits, calls, forge, leagues } = globalThis.Animyth;
 const growHeroes = ['tan-braids-brown-ember-rillik', 'olive-scarf-black-veil-ombi', 'beige-curly-chestnut-lumen-mossum', 'ebony-braids-black-grove-mossum'];
-const V = 19;   // bump when living.css, living.js or the stage change
+const V = 20;   // bump when living.css, living.js or the stage change
+// Link previews need whole addresses, so shared pictures point at the live site.
+const SITE = 'https://animyth.wecode.dev/';
+// The pages in the top bar: the world, the legends, your hero, the arena and the page for grown-ups.
+const pages = [['world', 'World', ''], ['legends', 'Legends', 'legends/'], ['awakener', 'Awakener', 'awakener/'], ['arena', 'Arena', 'arena/'], ['parents', 'Parents', 'parents/']];
 
 const esc = text => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const words = readFileSync(join(here, 'locale-en.js'), 'utf8');
@@ -67,8 +71,8 @@ const head = ({ root, title, about, image, extra = '' }) => `<!doctype html>
 <meta name="description" content="${esc(about)}">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#07090d">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(about)}">${image ? `<meta property="og:image" content="${image}">` : ''}
-<link rel="icon" href="${root}assets/brand/icon-128.png">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Animyth"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(about)}">${image ? `<meta property="og:image" content="${SITE}${image.slice(root.length)}"><meta name="twitter:card" content="summary_large_image">` : ''}
+<link rel="icon" href="${root}assets/brand/icon-128.png"><link rel="apple-touch-icon" href="${root}assets/brand/icon-192.png">
 <link rel="preload" href="${root}assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${root}site/living.css?v=${V}">${extra}
 </head>`;
@@ -77,9 +81,8 @@ const bar = (root, here) => `<a class="skip" href="#main">Skip to content</a>
 <header class="bar">
   <a class="home" href="${root}site/" aria-label="Animyth, the world of Kalyra"><img src="${root}assets/brand/emblem.webp" alt="" width="42" height="42"><img class="word" src="${root}assets/brand/wordmark-560.webp" alt="Animyth" height="26"></a>
   <nav aria-label="Pages">
-    <a href="${root}site/"${here === 'world' ? ' aria-current="page"' : ''}>World</a>
-    <a href="${root}site/legends/"${here === 'legends' ? ' aria-current="page"' : ''}>Legends</a>
-    <a class="wide-only" href="${root}site/parents/">Parents</a>
+    <div class="pages" id="pages">${pages.map(([id, label, path]) => `<a href="${root}site/${path}"${here === id ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</div>
+    <button type="button" class="menu" aria-expanded="false" aria-controls="pages" aria-label="Menu"><i aria-hidden="true"></i></button>
     <button type="button" class="sound" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path class="waves" d="M15 9a4.200 4.200 0 010 6M17.500 6.500a7.800 7.800 0 010 11" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/><path class="mute" d="M15.500 9.500l5 5M20.500 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg></button>
     <a class="play needs-play" href="${root}">Play</a>
   </nav>
@@ -97,7 +100,7 @@ const gem = item => `<i class="gem" style="--rarity:${rarities[item.rarity][1]}"
 const tile = (root, item, lazy = true) => `<a class="tile" href="${root}site/legends/${item.id}/" data-id="${item.id}" data-realm="${item.realm}" data-rarity="${item.rarity}" data-name="${esc(item.name.toLowerCase())}" style="--hue:${factions[item.realm].color};--rarity:${rarities[item.rarity][1]}">
   <img src="${root}assets/thumbs/${item.id}.webp" alt="" width="420" height="525"${lazy ? ' loading="lazy" decoding="async"' : ''}>${gem(item)}<span class="tile-name">${esc(item.name)}</span>${item.title ? `<span class="tile-title">${esc(item.title)}</span>` : ''}</a>`;
 // A living portrait: a canvas that gives the painting depth and lets it blink; the picture itself is what shows without scripts.
-const portrait = (root, item, cls = '') => `<div class="alive ${cls}" data-art="${root}assets/${item.art}"${item.living ? ` data-depth="${root}assets/living/${item.id}-depth.webp" data-blink="${root}assets/living/${item.id}-blink.webp"` : ''}><img src="${root}assets/${item.art}" alt="${esc(item.name)}, a legend of ${factions[item.realm].name}" width="660" height="990"><i class="sheen" aria-hidden="true"></i></div>`;
+const portrait = (root, item, cls = '', lazy = false) => `<div class="alive ${cls}" data-art="${root}assets/${item.art}"${item.living ? ` data-depth="${root}assets/living/${item.id}-depth.webp" data-blink="${root}assets/living/${item.id}-blink.webp"` : ''}><img src="${root}assets/${item.art}" alt="${esc(item.name)}, a legend of ${factions[item.realm].name}" width="660" height="990"${lazy ? ' loading="lazy" decoding="async"' : ''}><i class="sheen" aria-hidden="true"></i></div>`;
 
 // ---- The home page ------------------------------------------------------------------------------------------------
 const shots = [['whole', 'Kalyra was whole, and every legend was awake.'], ['shatter', 'Then the Hollow came, and the world broke apart.'],
@@ -107,23 +110,24 @@ const awakeners = ['beige-short-copper-ember-ombi', 'ebony-braids-black-grove-mo
 function home() {
   const root = '../';
   const realmBlock = (realm, index) => {
-    const data = realms[realm], hue = factions[realm].color, warden = by[data.warden], rule = placeRules?.[realm], list = ofRealm(realm);
+    const data = realms[realm], hue = factions[realm].color, warden = by[data.warden], list = ofRealm(realm);
     return `<section class="realm" id="${realm}" data-realm="${realm}" style="--hue:${hue}">
-  <div class="realm-back" style="background-image:url(${root}assets/story/${realm}.webp)"></div>
+  <div class="realm-back" data-back="${root}assets/story/${realm}.webp"></div>
   <div class="wrap realm-in${index % 2 ? ' flip' : ''}">
-    <a class="realm-warden rise" href="legends/${warden.id}/" aria-label="${esc(warden.name)}, Warden of ${factions[realm].name}">${portrait(root, warden)}<span class="plate"><b>${esc(warden.name)}</b>Warden of ${factions[realm].name}</span></a>
+    <a class="realm-warden rise" href="legends/${warden.id}/" aria-label="${esc(warden.name)}, Warden of ${factions[realm].name}">${portrait(root, warden, '', true)}<span class="plate"><b>${esc(warden.name)}</b>Warden of ${factions[realm].name}</span></a>
     <div class="realm-words">
       <p class="eyebrow rise">Realm ${index + 1} of 6 · ${esc(data.place)}</p>
       <h2 class="rise">${factions[realm].name}</h2>
       <p class="rise">${esc(data.about)}</p>
       <blockquote class="hollow rise"><span>${esc(data.hollow[0])}</span><span>${esc(data.hollow[1])}</span></blockquote>
-      ${rule ? `<p class="rule-chip rise"><b>${esc(rule.name)}</b>${esc(rule.text)}</p>` : ''}
       <div class="realm-row rise">${list.filter(item => item.id !== warden.id).slice(0, 6).map(item => `<a href="legends/${item.id}/" title="${esc(item.name)}" style="--rarity:${rarities[item.rarity][1]}"><img src="${root}assets/thumbs/${item.id}.webp" alt="${esc(item.name)}" width="84" height="105" loading="lazy" decoding="async"></a>`).join('')}</div>
       <a class="ghost rise" href="legends/?realm=${realm}">Meet all ${list.length} legends of ${factions[realm].name}</a>
     </div>
   </div>
 </section>`;
   };
+  const handIds = ['kazrith', 'calderon', 'lunessa'].filter(id => by[id]);
+  const castIds = all.filter(item => item.rarity === 'legendary' || item.rarity === 'epic').sort((x, y) => rank[x.rarity] - rank[y.rarity] || x.no - y.no).slice(0, 12).map(item => item.id);
   const sleepers = ['ombi', 'mossum', 'rillik', 'plumm', 'tuffel', 'olumo', 'kazrith', 'lunessa', 'aegisaur', 'bulo', 'cindrel', 'pipple', 'vexara', 'agerly', 'brontik', 'yggrum'].filter(id => by[id]);
   return `${head({ root, title: 'Animyth · Every legend wakes', about: 'Kalyra broke apart and its legends fell asleep inside cards. Step into the six realms, meet all 150 legends and read their stories. A free card battle adventure for families.', image: `${root}assets/world/hero.webp` })}
 <body class="page-home">${bar(root, 'world')}
@@ -131,23 +135,25 @@ function home() {
 <section class="hero">
   <video class="hero-film" muted loop playsinline preload="none" poster="${root}assets/intro/film/whole-wide.webp" data-wide="${root}assets/intro/film/whole-wide.mp4" data-tall="${root}assets/intro/film/whole-tall.mp4" data-poster-tall="${root}assets/intro/film/whole-tall.webp"></video>
   <div class="hero-in">
-    <img class="mark" src="${root}assets/brand/wordmark.webp" alt="Animyth" width="1400" height="394" fetchpriority="high">
+    <img class="mark" src="${root}assets/brand/wordmark-560.webp" srcset="${root}assets/brand/wordmark-560.webp 560w, ${root}assets/brand/wordmark.webp 1400w" sizes="min(760px, 88vw)" alt="Animyth" width="1400" height="394" fetchpriority="high">
     <h1>Every legend wakes</h1>
-    <p class="lede">A world broke apart. Its legends fell asleep inside cards. You are the one who can wake them.</p>
-    <div class="actions"><a class="play big needs-play" href="${root}">Play free</a><button type="button" class="ghost enter">Enter with sound</button></div>
-    <p class="note">Plays in your browser on phone, tablet and computer. Nothing to install, nothing to buy.</p>
+    <p class="lede">Collect 150 legends. Play a card, and watch your legend leap out of it to battle.</p>
+    <div class="actions"><a class="play big needs-play" href="${root}">Play free</a><a class="ghost" href="#battle">See how it plays</a></div>
+    <p class="note">A card battle game in your browser. Phone, tablet or computer. Nothing to install, nothing to buy.</p>
+    <div class="hero-hand" aria-hidden="true">${handIds.map((id, index) => `<a class="hand-card" href="legends/${id}/" tabindex="-1" style="--i:${index - 1};--rarity:${rarities[by[id].rarity][1]}"><img src="${root}assets/thumbs/${id}.webp" alt="" width="420" height="525" decoding="async"></a>`).join('')}</div>
   </div>
-  <a class="down" href="#film" aria-label="Scroll to the story"><i></i></a>
 </section>
 
-<section class="film" id="film" aria-label="The story of Kalyra">
-  <div class="film-stage">
-    ${shots.map(([name], index) => `<video class="shot" muted playsinline preload="none" loop poster="${root}assets/intro/film/${name}-wide.webp" data-wide="${root}assets/intro/film/${name}-wide.mp4" data-tall="${root}assets/intro/film/${name}-tall.mp4" data-poster-tall="${root}assets/intro/film/${name}-tall.webp" data-line="${root}assets/audio/film/line-${name}.mp3"${index ? '' : ' data-on'}></video>`).join('\n    ')}
-    <div class="film-shade"></div>
-    <div class="film-words">${shots.map(([, line], index) => `<p${index ? '' : ' data-on'}>${line.split(' ').map((word, at) => `<span style="--w:${at}">${word}</span>`).join(' ')}</p>`).join('')}</div>
-    <ol class="film-dots" aria-hidden="true">${shots.map((_, index) => `<li${index ? '' : ' data-on'}></li>`).join('')}</ol>
+<section class="battle" id="battle">
+  <div class="wrap">
+    <div class="head rise"><p class="eyebrow">How a battle goes</p><h2>Three bridges. One brave idea.</h2><p>Easy to learn in one match. Hard to master.</p></div>
+    <figure class="board rise"><img src="${root}assets/landing-board-wide.webp" alt="Three bridges in the Ash Chamber, seen from the player's side" loading="lazy" decoding="async"></figure>
+    <div class="steps">
+      <div class="step rise" style="--i:0"><b>1</b><h3>Play a card</h3><p>Each round brings a little more Energy. Spend it to send a legend to one of the three bridges.</p></div>
+      <div class="step rise" style="--i:1"><b>2</b><h3>Watch it step out</h3><p>Your legend leaves its card, in full 3D, and meets whoever stands across from it.</p></div>
+      <div class="step rise" style="--i:2"><b>3</b><h3>Hold the bridge</h3><p>The side with the most Power on a bridge scores it. Later rounds count for more, so a comeback is always possible.</p></div>
+    </div>
   </div>
-  ${shots.map(() => '<div class="film-step"></div>').join('')}
 </section>
 
 <section class="wake" id="wake">
@@ -167,14 +173,73 @@ function home() {
   </div>
 </section>
 
+<section class="cast" id="legends">
+  <div class="wrap">
+    <div class="head rise"><p class="eyebrow">150 legends, six realms</p><h2>Who will you wake first?</h2></div>
+    <div class="cast-row rise">${castIds.map(id => tile(root, by[id])).join('\n')}</div>
+    <div class="closing rise"><a class="ghost" href="legends/">Meet all 150 legends</a></div>
+  </div>
+</section>
+
+<section class="tease" id="awakener">
+  <div class="wrap tease-in">
+    <a class="tease-card rise" href="awakener/" style="--hue:#c4a0e3">
+      <div class="tease-art"><img src="${root}assets/awakener/ready/${awakeners[0]}.webp" alt="" width="660" height="990" loading="lazy" decoding="async"></div>
+      <div class="tease-words"><p class="eyebrow">Your hero</p><h2>This one is you</h2><p>Pick your look, your realm and the small legend at your side. Win outfits, learn your Call, forge an artifact nobody else has.</p><span class="ghost">Make your Awakener</span></div>
+    </a>
+    <a class="tease-card rise" href="arena/" style="--hue:#7fd0ff">
+      <div class="tease-art arena-art"><img src="${root}assets/awakener/ready/${growHeroes[0]}-o-wavecrest.webp" alt="" width="640" height="960" loading="lazy" decoding="async"></div>
+      <div class="tease-words"><p class="eyebrow">The Arena</p><h2>Climb the leagues</h2><p>Meet other players' decks, win a piece of this chapter's outfit every week, and see the top decks of the week.</p><span class="ghost">Open the Arena</span></div>
+    </a>
+  </div>
+</section>
+
+<section class="film film-short" id="film" aria-label="The story of Kalyra">
+  <div class="film-stage">
+    ${shots.map(([name], index) => `<video class="shot" muted playsinline preload="none" loop poster="${root}assets/intro/film/${name}-wide.webp" data-wide="${root}assets/intro/film/${name}-wide.mp4" data-tall="${root}assets/intro/film/${name}-tall.mp4" data-poster-tall="${root}assets/intro/film/${name}-tall.webp" data-line="${root}assets/audio/film/line-${name}.mp3"${index ? '' : ' data-on'}></video>`).join('\n    ')}
+    <div class="film-shade"></div>
+    <div class="film-words">${shots.map(([, line], index) => `<p${index ? '' : ' data-on'}>${line.split(' ').map((word, at) => `<span style="--w:${at}">${word}</span>`).join(' ')}</p>`).join('')}</div>
+    <p class="film-tag eyebrow">The story of Kalyra</p>
+    <ol class="film-dots" aria-hidden="true">${shots.map((_, index) => `<li${index ? '' : ' data-on'}></li>`).join('')}</ol>
+  </div>
+</section>
+
+
 <div class="realms-head wrap"><div class="head rise"><p class="eyebrow">Six realms</p><h2>A world in six pieces</h2><p>The Hollow took something from every realm. Travel through all six, wake the Warden at the end of each path, and watch the realm heal.</p></div>
   <nav class="realm-jump rise" aria-label="Realms">${order.map(realm => `<a href="#${realm}" style="--hue:${factions[realm].color}">${factions[realm].name}</a>`).join('')}</nav></div>
-${order.map(realmBlock).join('\n')}
+<div class="realms">${order.map(realmBlock).join('\n')}</div>
+<p class="realms-swipe" aria-hidden="true">Swipe for the next realm</p>
 
-<section class="you" id="awakener">
+<section class="promise" id="promise">
+  <div class="wrap">
+    <div class="head rise"><p class="eyebrow">Made for families</p><h2>What we promise</h2></div>
+    <div class="vows">
+      <div class="vow rise" style="--i:0"><h3>Earned, never bought</h3><p>Card packs come from playing. There is nothing to buy in the game.</p></div>
+      <div class="vow rise" style="--i:1"><h3>No chat with strangers</h3><p>There is no chat. Rival decks are played by the computer, so nobody can write to your child.</p></div>
+      <div class="vow rise" style="--i:2"><h3>No account</h3><p>No sign-up, no e-mail, no name. Progress is saved in the browser on your own device.</p></div>
+      <div class="vow rise" style="--i:3"><h3>No pressure to return</h3><p>Missing a day costs nothing. There are no streaks to lose and nothing is ever taken away.</p></div>
+    </div>
+    <div class="closing rise"><a class="play big needs-play" href="${root}">Play free</a><a href="parents/">Read more on the page for parents</a></div>
+  </div>
+</section>
+</main>
+${foot(root)}`;
+}
+
+// ---- Your Awakener: the hero, the looks, the Call, the Forge and the outfit leagues ------------------------------------
+function awakenerPage() {
+  const root = '../../';
+  return `${head({ root, title: 'Your Awakener · Animyth', about: 'Your hero in Animyth: choose your look and realm, win outfits, learn a Call and forge an artifact that is yours alone. Nothing can be bought.', image: `${root}assets/awakener/ready/${awakeners[0]}.webp` })}
+<body class="page-awakener">${bar(root, 'awakener')}
+<main id="main">
+<section class="page-head"><div class="wrap">
+  <p class="eyebrow">Your hero</p><h1>The Awakener</h1><p class="lede">Every card holds a sleeping legend, and you are the one who wakes them. Here is everything your hero can become. All of it is earned by playing.</p>
+  <nav class="jump" aria-label="On this page"><a href="#you">Your look</a><a href="#grow">Outfits</a><a href="#call">Your Call</a><a href="#forge">The Forge</a><a href="#leagues">Leagues</a></nav>
+</div></section>
+<section class="you" id="you">
   <div class="wrap you-in">
     <div class="you-stage rise">
-      <div class="alive you-portrait" data-set='${JSON.stringify(awakeners.map(name => ({ art: `${root}assets/awakener/ready/${name}.webp`, depth: `${root}assets/awakener/ready/${name}-depth.webp`, blink: `${root}assets/awakener/ready/${name}-blink.webp` })))}'><img src="${root}assets/awakener/ready/${awakeners[0]}.webp" alt="An Awakener with a companion legend" width="660" height="990" loading="lazy"></div>
+      <div class="alive you-portrait" data-set='${JSON.stringify(awakeners.map(name => ({ art: `${root}assets/awakener/ready/${name}.webp`, depth: `${root}assets/awakener/ready/${name}-depth.webp`, blink: `${root}assets/awakener/ready/${name}-blink.webp` })))}'><img src="${root}assets/awakener/ready/${awakeners[0]}.webp" alt="An Awakener with a companion legend" width="660" height="990"></div>
       <div class="you-dots" role="group" aria-label="See another Awakener">${awakeners.map((_, index) => `<button type="button" aria-label="Awakener ${index + 1}" aria-pressed="${index === 0}"></button>`).join('')}</div>
     </div>
     <div class="you-words">
@@ -209,12 +274,12 @@ ${order.map(realmBlock).join('\n')}
       </div>
     </div>
     <div class="grow-pair">
-      <div class="grow-card rise">
+      <div class="grow-card rise" id="call">
         <p class="eyebrow">Once a match</p><h3>Your Call</h3>
         <div class="grow-calls" role="group" aria-label="The four Calls">${Object.entries(calls).map(([id, item], index) => `<button type="button" data-call="${id}" data-text="${item.text}" aria-pressed="${index === 0}"><img src="${root}assets/awakener/calls/${id}.webp" alt="" width="160" height="160" loading="lazy"><b>${item.name}</b></button>`).join('')}</div>
         <p class="grow-call-text" aria-live="polite">${Object.values(calls)[0].text}</p>
       </div>
-      <div class="grow-card grow-forge rise">
+      <div class="grow-card grow-forge rise" id="forge">
         <p class="eyebrow">Yours alone</p><h3>The Forge</h3>
         <div class="forge-try">
           <div class="forge-try-art"><img src="${root}assets/awakener/forge/gold-owl-ember.webp" alt="The artifact you are forging" width="320" height="320" loading="lazy"><strong>Emberheart</strong><span>Gold owl of Ember</span></div>
@@ -225,11 +290,51 @@ ${order.map(realmBlock).join('\n')}
         <p class="small">Three wheels, 480 artifacts. Wake your first Warden and the Forge opens. Your Call shines from the one you make.</p>
       </div>
     </div>
-    <div class="grow-leagues rise">
+    <div class="grow-leagues rise" id="leagues">
       <p class="eyebrow">Climb at your own pace</p><h3>Five leagues</h3>
       <ol>${leagues.map((step, index) => `<li data-league="${step.id}" style="--i:${index}"><i aria-hidden="true"></i><b>${step.name.replace(' League', '')}</b><span>${step.wins ? `${step.wins} wins` : 'Everyone starts here'}</span>${Object.values(outfits).find(item => item.league === step.id) ? `<small>${Object.values(outfits).find(item => item.league === step.id).name} outfit</small>` : ''}</li>`).join('')}</ol>
       <p class="small">You never lose a league you have reached, and there is nothing to do every day. Play when you want to.</p>
     </div>
+    <div class="closing rise"><a class="play big needs-play" href="${root}">Make my Awakener</a></div>
+  </div>
+</section>
+
+</main>
+${foot(root)}`;
+}
+
+// ---- The Arena: the season, the top of each league, this week's top decks, and friends by code ----------------------
+const arenaLeagues = ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'];
+function arenaPage() {
+  const root = '../../';
+  const callNames = Object.fromEntries(Object.entries(calls).map(([id, item]) => [id, item.name]));
+  return `${head({ root, title: 'The Arena · Animyth', about: 'Rival matches in Animyth: climb five leagues, win a piece of the chapter outfit every week and play the top decks of the week. No chat, no strangers.', image: `${root}assets/awakener/ready/${growHeroes[0]}-o-wavecrest.webp` })}
+<body class="page-arena">${bar(root, 'arena')}
+<main id="main" class="arena" data-api="/painter/rival" data-calls='${JSON.stringify(callNames)}'>
+<section class="page-head"><div class="wrap">
+  <p class="eyebrow">Rival matches</p><h1>The Arena</h1><p class="lede">Meet decks other players built, climb from Spark to Legend, and win a piece of this chapter's outfit every week.</p>
+  <div class="season rise" aria-live="polite"><div><span>This week ends in</span><b class="season-left">–</b></div><div><span>Chapter</span><b class="season-chapter">–</b></div><div><span>Players this week</span><b class="season-players">–</b></div></div>
+</div></section>
+
+<section class="arena-board" id="board"><div class="wrap">
+  <div class="head rise"><p class="eyebrow">The top 100</p><h2>Who leads each league</h2><p>Players only show their name and hero here if they chose to. Everyone else is a hidden Awakener.</p></div>
+  <div class="tabs league-tabs" role="group" aria-label="League">${arenaLeagues.map((name, index) => `<button type="button" data-league="${index}" aria-pressed="${index === 4}">${name}</button>`).join('')}</div>
+  <ol class="board-list" aria-live="polite"><li class="board-wait">The board is waking up…</li></ol>
+</div></section>
+
+<section class="arena-decks" id="decks"><div class="wrap">
+  <div class="head rise"><p class="eyebrow">This week</p><h2>Top decks to try</h2><p>Decks the strongest players are using right now. Tap one to play it, with the legends you own.</p></div>
+  <div class="deck-list"><p class="board-wait">Looking for this week's best decks…</p></div>
+</div></section>
+
+<section class="arena-friend" id="friends"><div class="wrap">
+  <div class="friend-box rise">
+    <div><p class="eyebrow">Friends</p><h2>Play a friend's deck</h2><p>Got a six-letter friend code from someone you know? Open it in the game and press Add. There is no searching for strangers.</p></div>
+    <form class="friend-find" action="${root}" method="get"><label><span class="sr">Friend code</span><input name="friend" required minlength="6" maxlength="6" pattern="[A-Za-z0-9]{6}" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC123"></label><button class="play" type="submit">Open in the game</button></form>
+  </div>
+</div></section>
+
+<section class="arena-how" id="how"><div class="wrap">
     <div class="grow-rival rise">
       <img alt="A young Awakener in the sea-blue Wavecrest outfit" loading="lazy" src="${root}assets/awakener/ready/${growHeroes[0]}-o-wavecrest.webp">
       <div>
@@ -243,34 +348,8 @@ ${order.map(realmBlock).join('\n')}
         </ul>
       </div>
     </div>
-    <div class="closing rise"><a class="play big needs-play" href="${root}">Make my Awakener</a></div>
-  </div>
-</section>
-
-<section class="battle" id="battle">
-  <div class="wrap">
-    <div class="head rise"><p class="eyebrow">How a battle goes</p><h2>Three bridges. One brave idea.</h2><p>Simple enough for a seven-year-old to follow, with room for a grown-up to think.</p></div>
-    <figure class="board rise"><img src="${root}assets/landing-board-wide.webp" alt="Three bridges in the Ash Chamber, seen from the player's side" loading="lazy" decoding="async"></figure>
-    <div class="steps">
-      <div class="step rise" style="--i:0"><b>1</b><h3>Play a card</h3><p>Each round brings a little more Energy. Spend it to send a legend to one of the three bridges.</p></div>
-      <div class="step rise" style="--i:1"><b>2</b><h3>Watch it step out</h3><p>Your legend leaves its card, in full 3D, and meets whoever stands across from it.</p></div>
-      <div class="step rise" style="--i:2"><b>3</b><h3>Hold the bridge</h3><p>The side with the most Power on a bridge scores it. Later rounds count for more, so a comeback is always possible.</p></div>
-    </div>
-  </div>
-</section>
-
-<section class="promise" id="promise">
-  <div class="wrap">
-    <div class="head rise"><p class="eyebrow">Made for families</p><h2>What we promise</h2></div>
-    <div class="vows">
-      <div class="vow rise" style="--i:0"><h3>Earned, never bought</h3><p>Card packs come from playing. There is nothing to buy in the game.</p></div>
-      <div class="vow rise" style="--i:1"><h3>No chat with strangers</h3><p>Every opponent is played by the game. Nobody can write to your child.</p></div>
-      <div class="vow rise" style="--i:2"><h3>No account</h3><p>No sign-up, no e-mail, no name. Progress is saved in the browser on your own device.</p></div>
-      <div class="vow rise" style="--i:3"><h3>No pressure to return</h3><p>Missing a day costs nothing. There are no streaks to lose and nothing is ever taken away.</p></div>
-    </div>
-    <div class="closing rise"><a class="play big needs-play" href="${root}">Play free</a><a href="parents/">Read more on the page for parents</a></div>
-  </div>
-</section>
+  <div class="closing rise"><a class="play big needs-play" href="${root}">Play free</a><a href="../parents/">How we keep it safe, for parents</a></div>
+</div></section>
 </main>
 ${foot(root)}`;
 }
@@ -369,6 +448,8 @@ ${foot(root)}`;
 // ---- Write everything ---------------------------------------------------------------------------------------------
 const put = (path, text) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); };
 put(join(site, 'index.html'), home());
+put(join(site, 'awakener', 'index.html'), awakenerPage());
+put(join(site, 'arena', 'index.html'), arenaPage());
 rmSync(join(site, 'legends'), { recursive: true, force: true });
 put(join(site, 'legends', 'index.html'), codex());
 for (const item of all) put(join(site, 'legends', item.id, 'index.html'), legend(item));

@@ -562,7 +562,8 @@
   });
 
   // A deck link opens the builder with the code already filled in.
-  const shared = new URLSearchParams(location.search).get('deck');
+  // A deck from the Arena page (card ids joined by dots) is offered by rival.js instead.
+  const shared = (deck => deck?.includes('.') ? null : deck)(new URLSearchParams(location.search).get('deck'));
 
   Animyth.book = {
     show, gem, wheel, gloss, numberOf, picture, albumIds, detail, lockedDetail, importCode,
