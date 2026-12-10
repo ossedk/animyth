@@ -6,3 +6,6 @@ for name in arena:arena globe:globe; do
     --alias:three=./koncept/showcase/vendor/three/build/three.module.min.js --legal-comments=inline \
     --outfile="koncept/prototype/${name##*:}.bundle.js" || exit 1
 done
+npx --yes esbuild "koncept/prototype/site/stage.mjs" --bundle --minify --format=iife --global-name=KalyraStage \
+  --alias:three=./koncept/showcase/vendor/three/build/three.module.min.js --legal-comments=inline \
+  --outfile="koncept/prototype/site/stage.bundle.js" || exit 1

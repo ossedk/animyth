@@ -3,96 +3,213 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Animyth · The world of Kalyra</title>
-<meta name="description" content="Kalyra broke apart and its legends fell asleep inside cards. Meet the six realms and 150 legends of Animyth, a free card battle adventure for families.">
+<title>Animyth · Every legend wakes</title>
+<meta name="description" content="Kalyra broke apart and its legends fell asleep inside cards. Step into the six realms, meet all 150 legends and read their stories. A free card battle adventure for families.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0a0d13">
+<meta name="theme-color" content="#07090d">
+<meta property="og:title" content="Animyth · Every legend wakes"><meta property="og:description" content="Kalyra broke apart and its legends fell asleep inside cards. Step into the six realms, meet all 150 legends and read their stories. A free card battle adventure for families."><meta property="og:image" content="../assets/world/hero.webp">
 <link rel="icon" href="../assets/brand/icon-128.png">
 <link rel="preload" href="../assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site.css?v=2">
+<link rel="stylesheet" href="../site/living.css?v=16">
 </head>
-<body><a class="skip" href="#main">Skip to content</a>
+<body class="page-home"><a class="skip" href="#main">Skip to content</a>
+<canvas class="motes" aria-hidden="true"></canvas><div class="glow" aria-hidden="true"></div>
 <header class="bar">
-  <a class="home" href="./" aria-label="Animyth, the world of Kalyra"><img src="../assets/brand/emblem.webp" alt="" width="42" height="42"><img src="../assets/brand/wordmark-560.webp" alt="Animyth" height="26"></a>
+  <a class="home" href="../site/" aria-label="Animyth, the world of Kalyra"><img src="../assets/brand/emblem.webp" alt="" width="42" height="42"><img class="word" src="../assets/brand/wordmark-560.webp" alt="Animyth" height="26"></a>
   <nav aria-label="Pages">
-    <a href="./" aria-current="page">The world</a>
-    <a href="parents/">For parents</a>
-    <a class="play" href="../">Play</a>
+    <a href="../site/" aria-current="page">World</a>
+    <a href="../site/legends/">Legends</a>
+    <a class="wide-only" href="../site/parents/">Parents</a>
+    <button type="button" class="sound" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path class="waves" d="M15 9a4.200 4.200 0 010 6M17.500 6.500a7.800 7.800 0 010 11" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/><path class="mute" d="M15.500 9.500l5 5M20.500 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg></button>
+    <a class="play needs-play" href="../">Play</a>
   </nav>
 </header>
 <main id="main">
 <section class="hero">
-  <img class="mark" src="../assets/brand/wordmark.webp" alt="Animyth" width="1400" height="394">
-  <h1>Wake the legends of Kalyra</h1>
-  <p class="lede">A card battle adventure where every card holds a sleeping legend, and you are the one who wakes it.</p>
-  <div class="actions"><a class="play big" href="../">Play free</a><a class="ghost" href="#story">See the world</a></div>
-  <p class="note">Plays in your browser on phone, tablet and computer. Nothing to install, nothing to buy.</p>
+  <video class="hero-film" muted loop playsinline preload="none" poster="../assets/intro/film/whole-wide.webp" data-wide="../assets/intro/film/whole-wide.mp4" data-tall="../assets/intro/film/whole-tall.mp4" data-poster-tall="../assets/intro/film/whole-tall.webp"></video>
+  <div class="hero-in">
+    <img class="mark" src="../assets/brand/wordmark.webp" alt="Animyth" width="1400" height="394" fetchpriority="high">
+    <h1>Every legend wakes</h1>
+    <p class="lede">A world broke apart. Its legends fell asleep inside cards. You are the one who can wake them.</p>
+    <div class="actions"><a class="play big needs-play" href="../">Play free</a><button type="button" class="ghost enter">Enter with sound</button></div>
+    <p class="note">Plays in your browser on phone, tablet and computer. Nothing to install, nothing to buy.</p>
+  </div>
+  <a class="down" href="#film" aria-label="Scroll to the story"><i></i></a>
 </section>
 
-<section class="story" id="story">
-  <div class="wrap">
-    <div class="head rise"><p class="eyebrow">The story</p><h2>A world that fell asleep</h2><div class="rule"></div></div>
-    <div class="beats">
-      <figure class="beat rise" style="--i:0"><img src="../assets/intro/film/whole-wide.webp" alt="" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Kalyra was whole, and every legend was awake.</figcaption></figure><figure class="beat rise" style="--i:1"><img src="../assets/intro/film/shatter-wide.webp" alt="" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Then the Hollow came, and the world broke apart.</figcaption></figure><figure class="beat rise" style="--i:2"><img src="../assets/intro/film/asleep-wide.webp" alt="" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Its legends fell asleep inside cards.</figcaption></figure><figure class="beat rise" style="--i:3"><img src="../assets/intro/film/found-wide.webp" alt="" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Until someone found them.</figcaption></figure>
+<section class="film" id="film" aria-label="The story of Kalyra">
+  <div class="film-stage">
+    <video class="shot" muted playsinline preload="none" loop poster="../assets/intro/film/whole-wide.webp" data-wide="../assets/intro/film/whole-wide.mp4" data-tall="../assets/intro/film/whole-tall.mp4" data-poster-tall="../assets/intro/film/whole-tall.webp" data-line="../assets/audio/film/line-whole.mp3" data-on></video>
+    <video class="shot" muted playsinline preload="none" loop poster="../assets/intro/film/shatter-wide.webp" data-wide="../assets/intro/film/shatter-wide.mp4" data-tall="../assets/intro/film/shatter-tall.mp4" data-poster-tall="../assets/intro/film/shatter-tall.webp" data-line="../assets/audio/film/line-shatter.mp3"></video>
+    <video class="shot" muted playsinline preload="none" loop poster="../assets/intro/film/asleep-wide.webp" data-wide="../assets/intro/film/asleep-wide.mp4" data-tall="../assets/intro/film/asleep-tall.mp4" data-poster-tall="../assets/intro/film/asleep-tall.webp" data-line="../assets/audio/film/line-asleep.mp3"></video>
+    <video class="shot" muted playsinline preload="none" loop poster="../assets/intro/film/found-wide.webp" data-wide="../assets/intro/film/found-wide.mp4" data-tall="../assets/intro/film/found-tall.mp4" data-poster-tall="../assets/intro/film/found-tall.webp" data-line="../assets/audio/film/line-found.mp3"></video>
+    <div class="film-shade"></div>
+    <div class="film-words"><p data-on><span style="--w:0">Kalyra</span> <span style="--w:1">was</span> <span style="--w:2">whole,</span> <span style="--w:3">and</span> <span style="--w:4">every</span> <span style="--w:5">legend</span> <span style="--w:6">was</span> <span style="--w:7">awake.</span></p><p><span style="--w:0">Then</span> <span style="--w:1">the</span> <span style="--w:2">Hollow</span> <span style="--w:3">came,</span> <span style="--w:4">and</span> <span style="--w:5">the</span> <span style="--w:6">world</span> <span style="--w:7">broke</span> <span style="--w:8">apart.</span></p><p><span style="--w:0">Its</span> <span style="--w:1">legends</span> <span style="--w:2">fell</span> <span style="--w:3">asleep</span> <span style="--w:4">inside</span> <span style="--w:5">cards.</span></p><p><span style="--w:0">Until</span> <span style="--w:1">someone</span> <span style="--w:2">found</span> <span style="--w:3">them.</span></p></div>
+    <ol class="film-dots" aria-hidden="true"><li data-on></li><li></li><li></li><li></li></ol>
+  </div>
+  <div class="film-step"></div><div class="film-step"></div><div class="film-step"></div><div class="film-step"></div>
+</section>
+
+<section class="wake" id="wake">
+  <div class="wrap wake-in">
+    <div class="head rise"><p class="eyebrow">You are the Awakener</p><h2>Hold a card. Believe in it.</h2><p>Every card holds a sleeping legend. Press and hold the card, and see who has been waiting for you.</p></div>
+    <div class="wake-table">
+      <button type="button" class="sleeper" aria-label="Press and hold to wake a legend" data-ids="ombi,mossum,rillik,plumm,tuffel,olumo,kazrith,lunessa,aegisaur,bulo,cindrel,pipple,vexara,agerly,brontik,yggrum">
+        <span class="sleeper-turn">
+          <span class="sleeper-back"><img src="../assets/brand/emblem.webp" alt="" width="120" height="120"><i class="ring"></i></span>
+          <span class="sleeper-face"><img alt="" width="420" height="525"></span>
+        </span>
+        <i class="burst"></i>
+      </button>
+      <div class="woken" aria-live="polite" hidden><p class="eyebrow"></p><h3></h3><p class="woken-line"></p><div class="actions"><a class="play" href="#">Read its story</a><button type="button" class="ghost again">Wake another</button></div></div>
+      <p class="wake-hint">Press and hold</p>
     </div>
   </div>
 </section>
 
-<section class="realms" id="realms">
-  <div class="wrap">
-    <div class="head rise"><p class="eyebrow">Six realms</p><h2>Each one waits for its Warden</h2><p>The Hollow took something from every realm. Travel through all six, wake the Warden at the end of each path, and watch the realm heal.</p><div class="rule"></div></div>
-    <div class="realm-grid">
-      <article class="realm rise" style="--hue:#f19665;--i:0"><img src="../assets/thumbs/realm-ember.webp" alt="" loading="lazy" decoding="async"><h3>Ember</h3><p class="place">The Ash Chamber</p><p>Forges, warm stone and stubborn little flames. Under the forge sleeps Kazrith, Warden of Ember.</p></article><article class="realm rise" style="--hue:#81cdc5;--i:1"><img src="../assets/thumbs/realm-tide.webp" alt="" loading="lazy" decoding="async"><h3>Tide</h3><p class="place">The Reef Gate</p><p>Reefs, rain and quick river friends. Beside the whirlpool drifts Bulo, with a village asleep on its back.</p></article><article class="realm rise" style="--hue:#b0cd83;--i:2"><img src="../assets/thumbs/realm-grove.webp" alt="" loading="lazy" decoding="async"><h3>Grove</h3><p class="place">The Rootway</p><p>Old trees and lantern light. High in the oldest tree sleeps Cindervale, the last warm glow of the Grove.</p></article><article class="realm rise" style="--hue:#c4a0e3;--i:0"><img src="../assets/thumbs/realm-veil.webp" alt="" loading="lazy" decoding="async"><h3>Veil</h3><p class="place">The Moon Court</p><p>Mist, moonlight and gentle secrets. By the still lake sits Lunessa, who counted every sleeping thing.</p></article><article class="realm rise" style="--hue:#b0cbdf;--i:1"><img src="../assets/thumbs/realm-bastion.webp" alt="" loading="lazy" decoding="async"><h3>Bastion</h3><p class="place">The High Wall</p><p>Gates, gears and patient stone. Across the great gate lies Aegisaur, who let nothing through for a thousand years.</p></article><article class="realm rise" style="--hue:#ebd59b;--i:2"><img src="../assets/thumbs/realm-lumen.webp" alt="" loading="lazy" decoding="async"><h3>Lumen</h3><p class="place">The Sun Stair</p><p>Crystal and morning light. Among the dark crystals kneels Prismane, whose mane once held every colour.</p></article>
+<div class="realms-head wrap"><div class="head rise"><p class="eyebrow">Six realms</p><h2>A world in six pieces</h2><p>The Hollow took something from every realm. Travel through all six, wake the Warden at the end of each path, and watch the realm heal.</p></div>
+  <nav class="realm-jump rise" aria-label="Realms"><a href="#ember" style="--hue:#f19665">Ember</a><a href="#grove" style="--hue:#b0cd83">Grove</a><a href="#bastion" style="--hue:#b0cbdf">Bastion</a><a href="#lumen" style="--hue:#ebd59b">Lumen</a><a href="#veil" style="--hue:#c4a0e3">Veil</a><a href="#tide" style="--hue:#81cdc5">Tide</a></nav></div>
+<section class="realm" id="ember" data-realm="ember" style="--hue:#f19665">
+  <div class="realm-back" style="background-image:url(../assets/story/ember.webp)"></div>
+  <div class="wrap realm-in">
+    <a class="realm-warden rise" href="legends/kazrith/" aria-label="Kazrith, Warden of Ember"><div class="alive " data-art="../assets/kazrith.webp" data-depth="../assets/living/kazrith-depth.webp" data-blink="../assets/living/kazrith-blink.webp"><img src="../assets/kazrith.webp" alt="Kazrith, a legend of Ember" width="660" height="990"><i class="sheen" aria-hidden="true"></i></div><span class="plate"><b>Kazrith</b>Warden of Ember</span></a>
+    <div class="realm-words">
+      <p class="eyebrow rise">Realm 1 of 6 · The Ash Chamber</p>
+      <h2 class="rise">Ember</h2>
+      <p class="rise">Forges, warm stone and stubborn little flames. Everything here was made by hand and by heat, and nothing stays cold for long.</p>
+      <blockquote class="hollow rise"><span>Under the forge sleeps Kazrith, Warden of Ember.</span><span>The Hollow took its fire. It left the rest.</span></blockquote>
+      
+      <div class="realm-row rise"><a href="legends/calderon/" title="Calderon" style="--rarity:#ffc861"><img src="../assets/thumbs/calderon.webp" alt="Calderon" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/coalossus/" title="Coalossus" style="--rarity:#c48bff"><img src="../assets/thumbs/coalossus.webp" alt="Coalossus" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/ignarok/" title="Ignarok" style="--rarity:#c48bff"><img src="../assets/thumbs/ignarok.webp" alt="Ignarok" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/scoriax/" title="Scoriax" style="--rarity:#c48bff"><img src="../assets/thumbs/scoriax.webp" alt="Scoriax" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/solfurn/" title="Solfurn" style="--rarity:#c48bff"><img src="../assets/thumbs/solfurn.webp" alt="Solfurn" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/vulkit/" title="Vulkit" style="--rarity:#c48bff"><img src="../assets/thumbs/vulkit.webp" alt="Vulkit" width="84" height="105" loading="lazy" decoding="async"></a></div>
+      <a class="ghost rise" href="legends/?realm=ember">Meet all 25 legends of Ember</a>
     </div>
-    <p class="wheel rise">Every realm is strong against one neighbour and careful around another, so no deck wins everything and every legend has its day.</p>
+  </div>
+</section>
+<section class="realm" id="grove" data-realm="grove" style="--hue:#b0cd83">
+  <div class="realm-back" style="background-image:url(../assets/story/grove.webp)"></div>
+  <div class="wrap realm-in flip">
+    <a class="realm-warden rise" href="legends/cindervale/" aria-label="Cindervale, Warden of Grove"><div class="alive " data-art="../assets/cindervale.webp"><img src="../assets/cindervale.webp" alt="Cindervale, a legend of Grove" width="660" height="990"><i class="sheen" aria-hidden="true"></i></div><span class="plate"><b>Cindervale</b>Warden of Grove</span></a>
+    <div class="realm-words">
+      <p class="eyebrow rise">Realm 2 of 6 · The Rootway</p>
+      <h2 class="rise">Grove</h2>
+      <p class="rise">Roots as wide as roads, moss that remembers footsteps, and lanterns hung in trees older than the realm.</p>
+      <blockquote class="hollow rise"><span>High in the oldest tree sleeps Cindervale, the last warm glow of the Grove.</span><span>The Hollow asked what it was guarding. It had forgotten the word for home.</span></blockquote>
+      <p class="rule-chip rise"><b>Everything Grows</b>A legend that lives through a round gains 1 Health.</p>
+      <div class="realm-row rise"><a href="legends/heartwood/" title="Heartwood" style="--rarity:#ffc861"><img src="../assets/thumbs/heartwood.webp" alt="Heartwood" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/yggrum/" title="Yggrum" style="--rarity:#ffc861"><img src="../assets/thumbs/yggrum.webp" alt="Yggrum" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/oldbough/" title="Oldbough" style="--rarity:#c48bff"><img src="../assets/thumbs/oldbough.webp" alt="Oldbough" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/petalynx/" title="Petalynx" style="--rarity:#c48bff"><img src="../assets/thumbs/petalynx.webp" alt="Petalynx" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/sylvara/" title="Sylvara" style="--rarity:#c48bff"><img src="../assets/thumbs/sylvara.webp" alt="Sylvara" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/verdantler/" title="Verdantler" style="--rarity:#c48bff"><img src="../assets/thumbs/verdantler.webp" alt="Verdantler" width="84" height="105" loading="lazy" decoding="async"></a></div>
+      <a class="ghost rise" href="legends/?realm=grove">Meet all 25 legends of Grove</a>
+    </div>
+  </div>
+</section>
+<section class="realm" id="bastion" data-realm="bastion" style="--hue:#b0cbdf">
+  <div class="realm-back" style="background-image:url(../assets/story/bastion.webp)"></div>
+  <div class="wrap realm-in">
+    <a class="realm-warden rise" href="legends/aegisaur/" aria-label="Aegisaur, Warden of Bastion"><div class="alive " data-art="../assets/aegisaur.webp" data-depth="../assets/living/aegisaur-depth.webp" data-blink="../assets/living/aegisaur-blink.webp"><img src="../assets/aegisaur.webp" alt="Aegisaur, a legend of Bastion" width="660" height="990"><i class="sheen" aria-hidden="true"></i></div><span class="plate"><b>Aegisaur</b>Warden of Bastion</span></a>
+    <div class="realm-words">
+      <p class="eyebrow rise">Realm 3 of 6 · The High Wall</p>
+      <h2 class="rise">Bastion</h2>
+      <p class="rise">Blue stone, tall towers and gates that take their job very seriously. The legends here are patient, and they do not move first.</p>
+      <blockquote class="hollow rise"><span>Across the great gate lies Aegisaur, who let nothing through for a thousand years.</span><span>The Hollow knocked so politely that it opened.</span></blockquote>
+      <p class="rule-chip rise"><b>Hold the Wall</b>The front legend in every lane takes 1 less damage.</p>
+      <div class="realm-row rise"><a href="legends/bastior/" title="Bastior" style="--rarity:#ffc861"><img src="../assets/thumbs/bastior.webp" alt="Bastior" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/citadrel/" title="Citadrel" style="--rarity:#ffc861"><img src="../assets/thumbs/citadrel.webp" alt="Citadrel" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/colossum/" title="Colossum" style="--rarity:#c48bff"><img src="../assets/thumbs/colossum.webp" alt="Colossum" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/gearling/" title="Gearling" style="--rarity:#c48bff"><img src="../assets/thumbs/gearling.webp" alt="Gearling" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/keystone/" title="Keystone" style="--rarity:#c48bff"><img src="../assets/thumbs/keystone.webp" alt="Keystone" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/tuffel/" title="Lockstone" style="--rarity:#c48bff"><img src="../assets/thumbs/tuffel.webp" alt="Lockstone" width="84" height="105" loading="lazy" decoding="async"></a></div>
+      <a class="ghost rise" href="legends/?realm=bastion">Meet all 25 legends of Bastion</a>
+    </div>
+  </div>
+</section>
+<section class="realm" id="lumen" data-realm="lumen" style="--hue:#ebd59b">
+  <div class="realm-back" style="background-image:url(../assets/story/lumen.webp)"></div>
+  <div class="wrap realm-in flip">
+    <a class="realm-warden rise" href="legends/prismane/" aria-label="Prismane, Warden of Lumen"><div class="alive " data-art="../assets/prismane.webp"><img src="../assets/prismane.webp" alt="Prismane, a legend of Lumen" width="660" height="990"><i class="sheen" aria-hidden="true"></i></div><span class="plate"><b>Prismane</b>Warden of Lumen</span></a>
+    <div class="realm-words">
+      <p class="eyebrow rise">Realm 4 of 6 · The Sun Stair</p>
+      <h2 class="rise">Lumen</h2>
+      <p class="rise">Marble steps, gold rails and star domes along the Sun Stair. By day the crystals drink the noon light, and by night the legends of Lumen read the sky.</p>
+      <blockquote class="hollow rise"><span>Among the dark crystals kneels Prismane, whose mane once held every colour.</span><span>The Hollow has no colour. It only wanted to borrow one.</span></blockquote>
+      <p class="rule-chip rise"><b>High Noon</b>In the last round, every lane is worth 1 more.</p>
+      <div class="realm-row rise"><a href="legends/astralon/" title="Astralon" style="--rarity:#ffc861"><img src="../assets/thumbs/astralon.webp" alt="Astralon" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/novaryn/" title="Novaryn" style="--rarity:#ffc861"><img src="../assets/thumbs/novaryn.webp" alt="Novaryn" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/solarch/" title="Solarch" style="--rarity:#ffc861"><img src="../assets/thumbs/solarch.webp" alt="Solarch" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/auroram/" title="Auroram" style="--rarity:#c48bff"><img src="../assets/thumbs/auroram.webp" alt="Auroram" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/heliora/" title="Heliora" style="--rarity:#c48bff"><img src="../assets/thumbs/heliora.webp" alt="Heliora" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/solette/" title="Solette" style="--rarity:#c48bff"><img src="../assets/thumbs/solette.webp" alt="Solette" width="84" height="105" loading="lazy" decoding="async"></a></div>
+      <a class="ghost rise" href="legends/?realm=lumen">Meet all 25 legends of Lumen</a>
+    </div>
+  </div>
+</section>
+<section class="realm" id="veil" data-realm="veil" style="--hue:#c4a0e3">
+  <div class="realm-back" style="background-image:url(../assets/story/veil.webp)"></div>
+  <div class="wrap realm-in">
+    <a class="realm-warden rise" href="legends/lunessa/" aria-label="Lunessa, Warden of Veil"><div class="alive " data-art="../assets/lunessa.webp" data-depth="../assets/living/lunessa-depth.webp" data-blink="../assets/living/lunessa-blink.webp"><img src="../assets/lunessa.webp" alt="Lunessa, a legend of Veil" width="660" height="990"><i class="sheen" aria-hidden="true"></i></div><span class="plate"><b>Lunessa</b>Warden of Veil</span></a>
+    <div class="realm-words">
+      <p class="eyebrow rise">Realm 5 of 6 · The Moon Court</p>
+      <h2 class="rise">Veil</h2>
+      <p class="rise">Moonlight, mist and wisteria over a lake that never ripples. Dreams are kept here, carefully, like pressed flowers.</p>
+      <blockquote class="hollow rise"><span>By the still lake sits Lunessa, who counted every sleeping thing.</span><span>The Hollow asked to be counted too. She had no number for it.</span></blockquote>
+      <p class="rule-chip rise"><b>Moon Shadow</b>A legend standing behind another has 1 more Power.</p>
+      <div class="realm-row rise"><a href="legends/nihilune/" title="Nihilune" style="--rarity:#ffc861"><img src="../assets/thumbs/nihilune.webp" alt="Nihilune" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/umbralisk/" title="Umbralisk" style="--rarity:#ffc861"><img src="../assets/thumbs/umbralisk.webp" alt="Umbralisk" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/mirrow/" title="Mirrow" style="--rarity:#c48bff"><img src="../assets/thumbs/mirrow.webp" alt="Mirrow" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/noctilus/" title="Noctilus" style="--rarity:#c48bff"><img src="../assets/thumbs/noctilus.webp" alt="Noctilus" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/revenor/" title="Revenor" style="--rarity:#c48bff"><img src="../assets/thumbs/revenor.webp" alt="Revenor" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/somnol/" title="Somnol" style="--rarity:#c48bff"><img src="../assets/thumbs/somnol.webp" alt="Somnol" width="84" height="105" loading="lazy" decoding="async"></a></div>
+      <a class="ghost rise" href="legends/?realm=veil">Meet all 25 legends of Veil</a>
+    </div>
+  </div>
+</section>
+<section class="realm" id="tide" data-realm="tide" style="--hue:#81cdc5">
+  <div class="realm-back" style="background-image:url(../assets/story/tide.webp)"></div>
+  <div class="wrap realm-in flip">
+    <a class="realm-warden rise" href="legends/bulo/" aria-label="Bulo, Warden of Tide"><div class="alive " data-art="../assets/bulo.webp"><img src="../assets/bulo.webp" alt="Bulo, a legend of Tide" width="660" height="990"><i class="sheen" aria-hidden="true"></i></div><span class="plate"><b>Bulo</b>Warden of Tide</span></a>
+    <div class="realm-words">
+      <p class="eyebrow rise">Realm 6 of 6 · The Reef Gate</p>
+      <h2 class="rise">Tide</h2>
+      <p class="rise">Coral towers, pearl gates and currents that carry songs between the reefs. The sea here keeps what it is given.</p>
+      <blockquote class="hollow rise"><span>Beside the whirlpool drifts Bulo, with a village asleep on its back.</span><span>The Hollow fell into the sea. The sea could not swallow it.</span></blockquote>
+      <p class="rule-chip rise"><b>Rising Tide</b>Each round the tide washes one lane, west to east. Legends there swap front and back.</p>
+      <div class="realm-row rise"><a href="legends/leviarch/" title="Leviarch" style="--rarity:#ffc861"><img src="../assets/thumbs/leviarch.webp" alt="Leviarch" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/thalmora/" title="Thalmora" style="--rarity:#ffc861"><img src="../assets/thumbs/thalmora.webp" alt="Thalmora" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/abyssoth/" title="Abyssoth" style="--rarity:#c48bff"><img src="../assets/thumbs/abyssoth.webp" alt="Abyssoth" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/glacielle/" title="Glacielle" style="--rarity:#c48bff"><img src="../assets/thumbs/glacielle.webp" alt="Glacielle" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/marrowave/" title="Marrowave" style="--rarity:#c48bff"><img src="../assets/thumbs/marrowave.webp" alt="Marrowave" width="84" height="105" loading="lazy" decoding="async"></a><a href="legends/ondeel/" title="Ondeel" style="--rarity:#c48bff"><img src="../assets/thumbs/ondeel.webp" alt="Ondeel" width="84" height="105" loading="lazy" decoding="async"></a></div>
+      <a class="ghost rise" href="legends/?realm=tide">Meet all 25 legends of Tide</a>
+    </div>
   </div>
 </section>
 
-<section class="legends" id="legends">
-  <div class="wrap">
-    <div class="head rise"><p class="eyebrow">150 legends</p><h2>Who will you wake first?</h2><p>Small sparks, patient guardians and Wardens as old as the realms. Choose a realm and meet them.</p><div class="rule"></div></div>
-    <div class="tabs" role="group" aria-label="Choose a realm"></div>
-    <div class="gallery" aria-live="polite"></div>
-    <p class="count"></p>
+<section class="you" id="awakener">
+  <div class="wrap you-in">
+    <div class="you-stage rise">
+      <div class="alive you-portrait" data-set='[{"art":"../assets/awakener/ready/beige-short-copper-ember-ombi.webp","depth":"../assets/awakener/ready/beige-short-copper-ember-ombi-depth.webp","blink":"../assets/awakener/ready/beige-short-copper-ember-ombi-blink.webp"},{"art":"../assets/awakener/ready/ebony-braids-black-grove-mossum.webp","depth":"../assets/awakener/ready/ebony-braids-black-grove-mossum-depth.webp","blink":"../assets/awakener/ready/ebony-braids-black-grove-mossum-blink.webp"},{"art":"../assets/awakener/ready/beige-long-silver-veil-rillik.webp","depth":"../assets/awakener/ready/beige-long-silver-veil-rillik-depth.webp","blink":"../assets/awakener/ready/beige-long-silver-veil-rillik-blink.webp"},{"art":"../assets/awakener/ready/brown-puffs-black-ember-ombi.webp","depth":"../assets/awakener/ready/brown-puffs-black-ember-ombi-depth.webp","blink":"../assets/awakener/ready/brown-puffs-black-ember-ombi-blink.webp"},{"art":"../assets/awakener/ready/brown-scarf-black-lumen-rillik.webp","depth":"../assets/awakener/ready/brown-scarf-black-lumen-rillik-depth.webp","blink":"../assets/awakener/ready/brown-scarf-black-lumen-rillik-blink.webp"},{"art":"../assets/awakener/ready/ebony-bun-silver-bastion-rillik.webp","depth":"../assets/awakener/ready/ebony-bun-silver-bastion-rillik-depth.webp","blink":"../assets/awakener/ready/ebony-bun-silver-bastion-rillik-blink.webp"}]'><img src="../assets/awakener/ready/beige-short-copper-ember-ombi.webp" alt="An Awakener with a companion legend" width="660" height="990" loading="lazy"></div>
+      <div class="you-dots" role="group" aria-label="See another Awakener"><button type="button" aria-label="Awakener 1" aria-pressed="true"></button><button type="button" aria-label="Awakener 2" aria-pressed="false"></button><button type="button" aria-label="Awakener 3" aria-pressed="false"></button><button type="button" aria-label="Awakener 4" aria-pressed="false"></button><button type="button" aria-label="Awakener 5" aria-pressed="false"></button><button type="button" aria-label="Awakener 6" aria-pressed="false"></button></div>
+    </div>
+    <div class="you-words">
+      <p class="eyebrow rise">The Awakener</p><h2 class="rise">This one is you</h2>
+      <p class="rise">You choose how your Awakener looks, which realm you come from and which small legend walks beside you. No two are the same.</p>
+      <ul class="gifts">
+        <li class="rise" style="--i:0"><b>Dawn gift</b><span>How you begin. A spark of extra energy, a keener eye, a bolder first step.</span></li>
+        <li class="rise" style="--i:1"><b>Heart gift</b><span>Who you are all match long. A mender, a vanguard, kin of your realm.</span></li>
+        <li class="rise" style="--i:2"><b>Dusk gift</b><span>What you do when it matters most. A last rally, a last stand, a crown.</span></li>
+      </ul>
+      <p class="rise small">Three gifts, five choices each. That is 125 ways to play before you have picked a single card.</p>
+    </div>
   </div>
 </section>
 
-<section class="how" id="how">
+<section class="battle" id="battle">
   <div class="wrap">
-    <div class="head rise"><p class="eyebrow">How a battle goes</p><h2>Three gates, six rounds</h2><p>Simple enough for a six-year-old to follow, with room for a grown-up to think.</p><div class="rule"></div></div>
+    <div class="head rise"><p class="eyebrow">How a battle goes</p><h2>Three bridges. One brave idea.</h2><p>Simple enough for a seven-year-old to follow, with room for a grown-up to think.</p></div>
+    <figure class="board rise"><img src="../assets/landing-board-wide.webp" alt="Three bridges in the Ash Chamber, seen from the player's side" loading="lazy" decoding="async"></figure>
     <div class="steps">
-      <div class="step rise" style="--i:0"><h3>Play a card</h3><p>Each round you get a little more energy. Spend it to place a legend at one of the three gates.</p></div>
-      <div class="step rise" style="--i:1"><h3>Watch it step out</h3><p>Your legend steps out of its card onto the bridge and meets whoever stands across from it.</p></div>
-      <div class="step rise" style="--i:2"><h3>Hold the gates</h3><p>After each round, the side with the most Power at a gate scores it. Gates are worth more in later rounds, so a comeback is always possible.</p></div>
+      <div class="step rise" style="--i:0"><b>1</b><h3>Play a card</h3><p>Each round brings a little more Energy. Spend it to send a legend to one of the three bridges.</p></div>
+      <div class="step rise" style="--i:1"><b>2</b><h3>Watch it step out</h3><p>Your legend leaves its card, in full 3D, and meets whoever stands across from it.</p></div>
+      <div class="step rise" style="--i:2"><b>3</b><h3>Hold the bridge</h3><p>The side with the most Power on a bridge scores it. Later rounds count for more, so a comeback is always possible.</p></div>
     </div>
-    <figure class="board rise"><img src="../assets/landing-board-wide.webp" alt="The three gates of the Ash Chamber, seen from the player's side of the board" loading="lazy" decoding="async"></figure>
   </div>
 </section>
 
 <section class="promise" id="promise">
   <div class="wrap">
-    <div class="head rise"><p class="eyebrow">Made for families</p><h2>What we promise</h2><div class="rule"></div></div>
+    <div class="head rise"><p class="eyebrow">Made for families</p><h2>What we promise</h2></div>
     <div class="vows">
-      <div class="vow rise" style="--i:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.700 19.400l1.200-6L3.400 9.300l6-.7z"/></svg><h3>Earned, never bought</h3><p>Card packs come from playing. There is nothing to buy in the game.</p></div>
-      <div class="vow rise" style="--i:1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 9l6 4M15 9l-6 4"/></svg><h3>No chat with strangers</h3><p>Every opponent is played by the game. Nobody can write to your child.</p></div>
-      <div class="vow rise" style="--i:2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.500" width="12" height="19" rx="2.500"/><path d="M10.500 18.500h3"/></svg><h3>No account</h3><p>No sign-up, no e-mail, no name. Progress is saved in the browser on your own device.</p></div>
-      <div class="vow rise" style="--i:3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.300-7-10a4 4 0 017-2.600A4 4 0 0119 11c0 5.700-7 10-7 10z"/></svg><h3>No pressure to return</h3><p>Missing a day costs nothing. There are no streaks to lose and nothing is ever taken away.</p></div>
+      <div class="vow rise" style="--i:0"><h3>Earned, never bought</h3><p>Card packs come from playing. There is nothing to buy in the game.</p></div>
+      <div class="vow rise" style="--i:1"><h3>No chat with strangers</h3><p>Every opponent is played by the game. Nobody can write to your child.</p></div>
+      <div class="vow rise" style="--i:2"><h3>No account</h3><p>No sign-up, no e-mail, no name. Progress is saved in the browser on your own device.</p></div>
+      <div class="vow rise" style="--i:3"><h3>No pressure to return</h3><p>Missing a day costs nothing. There are no streaks to lose and nothing is ever taken away.</p></div>
     </div>
-    <div class="closing rise"><a class="play big" href="../">Play free</a><a href="parents/">Read more on the page for parents</a></div>
+    <div class="closing rise"><a class="play big needs-play" href="../">Play free</a><a href="parents/">Read more on the page for parents</a></div>
   </div>
 </section>
 </main>
-
-<dialog class="close-up" aria-label="A legend, close up">
-  <button type="button" class="shut" aria-label="Close">×</button>
-  <div class="inner"><img src="" alt="" width="420" height="525"><div class="words"><h3></h3><div class="tags"></div><blockquote hidden></blockquote><p class="hint"></p></div></div>
-</dialog>
 <footer>
   <img src="../assets/brand/emblem.webp" alt="" width="56" height="56" loading="lazy">
-  <nav aria-label="More"><a href="./">The world</a><a href="parents/">For parents</a><a href="privacy/">Privacy</a><a class="needs-play" href="../">Play</a></nav>
-  <p>Animyth · Wake the legends of Kalyra.</p>
+  <nav aria-label="More"><a href="../site/">The world</a><a href="../site/legends/">All legends</a><a href="../site/parents/">For parents</a><a href="../site/privacy/">Privacy</a><a class="needs-play" href="../">Play</a></nav>
+  <p>Animyth · Every legend wakes.</p>
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
-<script src="site.js?v=2"></script>
+<script src="../site/living.js?v=16" data-root="../"></script>
 </body>
 </html>

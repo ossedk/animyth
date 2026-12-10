@@ -1,0 +1,377 @@
+{
+  "plumm": {
+    "title": "The Borrowing Mask",
+    "line": "Ask who the mask has borrowed this time.",
+    "home": "The lantern rooftops",
+    "story": [
+      { "h": "Before the Shattering", "p": "Plumm lived on the rooftops above the Moon Court, where the lanterns swing in the rain. It was small and quick, with ears like sails and two gold ribbons that never got wet. Its gold mask could borrow. When Plumm looked at someone through it, Plumm became exactly as strong as they were. It borrowed a boar's stomp on Monday and an owl's hush on Tuesday. It always gave everything back, usually with a bow." },
+      { "h": "The long sleep", "p": "On the night of the Shattering, Plumm was in the middle of a jump between two roofs. The roofs moved apart. Plumm landed on the far one anyway, which surprised it very much. It looked through the mask to borrow some courage, but every legend below was already folding into a card. There was nobody left to borrow from. So Plumm pulled its ribbons close, sat down on the wet tiles and became a card too." },
+      { "h": "When you wake it", "p": "When you hold the card and believe, Plumm springs out as if the jump never ended. It lands on your shoulder, light as a sock. Then it peers at you through the gold mask, and for a moment it is exactly as brave as you are. It seems pleased with that. The first thing it does is copy your laugh, a little too high. Murkit the smoke kitten taught it that trick, and Plumm has never got it quite right." }
+    ],
+    "loves": "Rainy rooftops and trying on voices",
+    "fears": "Forgetting which sneeze is its own",
+    "secret": "Under the mask, Plumm's face looks exactly the same as the mask.",
+    "friend": "murkit",
+    "sound": "Fwip-fwip, tee-hee!"
+  },
+  "vexara": {
+    "title": "The Shroud Dancer",
+    "line": "If its shadow stands still, Vexara has already left.",
+    "home": "The high bridges",
+    "story": [
+      { "h": "Before the Shattering", "p": "Every evening Vexara danced along the high bridges of the Moon Court. It wore a silver mask and robes like long purple ribbons. Where the ribbons passed, a soft shroud of dusk fell. Anyone standing in it felt the way you feel just before a yawn, slow and a little weaker. Vexara used it to calm squabbles. It had one more trick. It could leave its shadow standing on a wall and slip away without it." },
+      { "h": "The long sleep", "p": "When the Hollow came to the bridges, it stopped to look at a shadow standing by itself on the wall. It looked for a long, quiet time. The shadow did not move. Vexara was already three bridges away, folding its ribbons into a card. The Hollow took the purple from one lantern and drifted on. The shadow stayed on that wall through the whole long sleep, keeping very still and waiting to be called back." },
+      { "h": "When you wake it", "p": "Vexara steps out of the card with one arm raised, like a dancer who has only paused. A second later something dark comes racing across your floor and up the wall. It is the shadow, home at last, and it clicks into place at Vexara's feet. Then Vexara bows to you. It lets one ribbon drift over the thing you are most worried about, and that worry feels smaller. Plumm copies the bow badly behind it." }
+    ],
+    "loves": "Bridges, bows and perfect exits",
+    "fears": "Stepping on its own ribbons",
+    "secret": "Its shadow is ticklish, and Vexara is not.",
+    "friend": "plumm",
+    "sound": "Shhhwisss."
+  },
+  "wispin": {
+    "title": "The Lantern Wisp",
+    "line": "The smallest light on the wisteria path, and by far the brightest.",
+    "home": "The wisteria path",
+    "story": [
+      { "h": "Before the Shattering", "p": "Wispin was a puff of lilac mist who lived inside a paper lantern. The lantern had stars cut in its sides, so Wispin's light fell on the wisteria path in star shapes. For such a tiny thing it shone very hard. Lost travelers followed it home. It had one problem. Mist made it sneeze, and every sneeze blew its own light out. Then it had to hold its breath and glow again from the beginning." },
+      { "h": "The long sleep", "p": "When Kalyra broke, every lantern on the wisteria path went dark at the same moment. Wispin flew from one to the next, puffing light into each. There were more than a hundred. By the ninth it was out of breath, and the path now stopped at an edge that had not been there before. Wispin tucked its wispy tail into its lantern, shut its eyes and glowed very low. The card kept that last small glow safe." },
+      { "h": "When you wake it", "p": "The card turns warm in your hand first. Then Wispin floats out, round and bright, and your whole room goes lilac with little stars on the walls. It does not say hello straight away. It goes directly to the darkest place it can find, most likely under your bed, and lights that up. Then it comes back looking proud. Noxlet the bat likes to hang from its lantern hoop, so expect a passenger sooner or later." }
+    ],
+    "loves": "Dark corners that need a light",
+    "fears": "Sneezing itself out",
+    "secret": "It has never sneezed fewer than three times in a row.",
+    "friend": "noxlet",
+    "sound": "Pip-pip-fwoo!"
+  },
+  "murkit": {
+    "title": "The Smoke Kitten",
+    "line": "It leaves smoky pawprints that fade before you can count them.",
+    "home": "The old cloister arches",
+    "story": [
+      { "h": "Before the Shattering", "p": "Murkit was a kitten made half of fur and half of smoke. It lived under the mossy arches of the old cloister and chased glowing moths all night. It never caught one. Murkit wanted very much to be frightening. It practiced pouncing out from behind pillars with its tail puffed up. The trouble was its purr. The purr was so loud that everyone heard Murkit coming and said hello before it could jump." },
+      { "h": "The long sleep", "p": "The Hollow came through the cloister on quiet nothing feet. It was curious about the rumbling noise, so it took it. Murkit opened its mouth and no purr came out. Now it could sneak up on anyone it liked. It tried once, on a pillar, and found it was no fun at all. Murkit curled up tight with its smoky tail over its nose and went into its card without a sound." },
+      { "h": "When you wake it", "p": "Murkit tumbles out of the card and looks at you with enormous purple eyes. It walks a slow circle and leaves smoky pawprints on your floor that fade in a moment. Then it sits down on your foot. Something starts to rattle, like a very small kettle. The purr is back. Murkit looks more surprised than you do. After that it will try to pounce on Wispin's lantern light, and miss, the way it always has." }
+    ],
+    "loves": "Moths it will never catch",
+    "fears": "Its own tail, on some nights",
+    "secret": "It can squeeze under any door by turning into smoke, but it prefers to be let in.",
+    "friend": "wispin",
+    "sound": "Prrrrt-mew!"
+  },
+  "noxlet": {
+    "title": "The Wrapped-Up Bat",
+    "line": "A very small bat inside a very large pair of wings.",
+    "home": "The Moon Court ceiling",
+    "story": [
+      { "h": "Before the Shattering", "p": "Noxlet hung from the highest arch in the Moon Court with its wings wrapped round itself like a scarf. Only its ears and two shiny eyes stuck out. It was shy, and the wings were a good place to be shy in. Each evening the bats of Veil sang one long note to start the night. Noxlet wanted to sing it too. What came out was a squeak, so it sang into its wings where nobody could hear." },
+      { "h": "The long sleep", "p": "During the Shattering the great arch cracked and tipped sideways. Noxlet held on with both feet. When everything went still again, it could not tell which way was up. For a bat that hangs upside down, this is a serious matter. It looked left and right, got dizzy and pulled its wings all the way over its ears. The wings folded smaller and smaller until they were the size and shape of a card." },
+      { "h": "When you wake it", "p": "The card unfolds one wing at a time. First an ear appears, then an eye, then a small pink nose. Noxlet stands on your hand the right way up and wobbles, because that feels wrong to it. Hold out one finger. It will climb on, swing upside down and sigh with relief. Then it tries its evening note for you. Hushwing the owl has been teaching it, and the squeak is nearly a song now." }
+    ],
+    "loves": "Hanging upside down from kind fingers",
+    "fears": "Being asked to sing first",
+    "secret": "It practices its evening note inside its wings, where it sounds enormous.",
+    "friend": "hushwing",
+    "sound": "Eep... eeeep!"
+  },
+  "lullamoth": {
+    "title": "The Lullaby Crown",
+    "line": "Its crystal crown hums a lullaby that nobody has heard the end of.",
+    "home": "Under the rune arch",
+    "story": [
+      { "h": "Before the Shattering", "p": "Lullamoth had butterfly wings in every shade of dusk and a crown of lilac crystals on its head. When the crown hummed, a lullaby came out. Glittering dust fell from Lullamoth's tail as it sang, and whoever the dust landed on began to yawn. It sang the little ones of Veil to sleep each night under the rune arch. The song had five lines. Lullamoth was usually asleep itself by line four." },
+      { "h": "The long sleep", "p": "The Hollow listened to the lullaby all the way through. It liked the last line best, so it took it. The next night Lullamoth sang four lines and stopped with its mouth open. Without an ending, nobody could quite drop off. All over Veil, little ones lay blinking. Lullamoth hummed the four lines over and over until the humming carried it into its card. It was still humming them softly as it went to sleep." },
+      { "h": "When you wake it", "p": "You will hear the card before you see anything, a thin hum like a wet finger on a glass. Lullamoth steps out, shakes glitter all over your pillow and begins to sing. One line, two, three, four. Then its crown flashes and the fifth line comes back. You are the first to hear it in a very long time. Lullamoth is so happy it sings it twice. Somnol the bear will be snoring before the second time." }
+    ],
+    "loves": "The hush right after a song",
+    "fears": "Yawning in the middle of a note",
+    "secret": "The fifth line of the lullaby is only three words long.",
+    "friend": "somnol",
+    "sound": "Hmmm-la-loo."
+  },
+  "duskit": {
+    "title": "The Dusk Runner",
+    "line": "Every evening it raced the dark across the stones, and nearly always won.",
+    "home": "The mossy stepping stones",
+    "story": [
+      { "h": "Before the Shattering", "p": "Duskit was a fox with blue and orange fur and a tail like purple smoke. Glowing diamond marks shone on its forehead and legs. Each evening, when the light began to go, Duskit raced the dusk. It had to touch every mossy stone in the ruins before the dark touched it first. Duskit was bold and fast and hated coming second. Only Gloamer the hare could beat it, by exactly one ear, and Duskit asked for a rematch every time." },
+      { "h": "The long sleep", "p": "After the Shattering, evening came to Veil and did not leave. The dusk stopped halfway across the stones and stayed there. Duskit crouched at the starting stone with its tail twitching and waited for the dark to move. It waited a whole week. There was nothing to race. One by one the diamond marks on its fur went dim. Duskit lay down on the starting stone with its nose pointing at the finish, and became a card." },
+      { "h": "When you wake it", "p": "The diamond on Duskit's forehead lights up first, then the ones on its legs, one after another. It jumps out of the card already running and skids on your floor. It looks at you. It looks at the door. It looks at you again, with its ears straight up. This means a race. Duskit will give you a head start, because it is fair, and then it will win anyway, because it is Duskit." }
+    ],
+    "loves": "Head starts, for other people",
+    "fears": "Coming second to a snail",
+    "secret": "It lets the smallest legends win, then pretends it tripped.",
+    "friend": "gloamer",
+    "sound": "Yip-yip-zoom!"
+  },
+  "shadeling": {
+    "title": "The Spare Shadow",
+    "line": "A shadow that belongs to nobody, and is looking for somebody.",
+    "home": "Behind the Moon Court pillars",
+    "story": [
+      { "h": "Before the Shattering", "p": "Shadeling was a shadow that had come loose. Nobody knew whose it had been. It wore a raggedy gray hood and had a wide, friendly smile, and what it wanted most was someone to belong to. It tried being the shadow of a pillar, but pillars never go anywhere. It tried being the shadow of Umbrette the umbrella, who walked into every puddle in Veil. Shadeling was wet for a month and enjoyed every day of it." },
+      { "h": "The long sleep", "p": "When the realm broke, the moonlight flickered like a candle in a draft. Every shadow in Veil jumped to the wrong owner. A bridge had the shadow of a boar. An owl had the shadow of a teapot. In the muddle Shadeling was bumped loose again and left standing alone in the court. It pulled its hood down, lay flat on the stones the way shadows do, and slid into its card to wait for someone." },
+      { "h": "When you wake it", "p": "Shadeling does not jump out of the card. It slides out along the floor, stands up behind you and stays very quiet. Lift your arm, and it lifts its arm. Hop, and it hops, about half a second late. It is trying out for the job. If you turn round quickly you will catch it grinning under its hood. Tell it that it can stay. It has waited a long time to hear that." }
+    ],
+    "loves": "Copying you, half a second late",
+    "fears": "Noon, when shadows get tiny",
+    "secret": "It keeps a list of everyone it has ever been the shadow of, and the list has four names.",
+    "friend": "umbrette",
+    "sound": "Hee-shh."
+  },
+  "veilet": {
+    "title": "The Mist Curtain",
+    "line": "It floats in mist the way other jellies float in the sea.",
+    "home": "Above the still lake",
+    "story": [
+      { "h": "Before the Shattering", "p": "Veilet was a jelly who never went near the sea. It floated in the mist above the still lake, with a round purple bell and long arms edged in lace. At bedtime it drifted across doorways and hung there like a curtain, so the dreams inside could not wander off. It was gentle and patient and good at keeping still. It was less good at wisteria. It got tangled in the vines at least once every night." },
+      { "h": "The long sleep", "p": "When Kalyra shattered, the mist over the lake grew thin. Veilet sank lower and lower with it, like a balloon the day after a party. Soon its lace was trailing on the wet stones. It could still float, but only ankle high, and a curtain at ankle height keeps no dreams in. Veilet folded its arms up neatly, one over another like a handkerchief, tucked them under its bell and settled into a card." },
+      { "h": "When you wake it", "p": "A cool, damp breath comes off the card, like air after rain. Veilet rises out of it, slowly, all the way up to your ceiling, and you can tell it is delighted to be high again. Then it comes down and pats your cheek with one cold arm to check that you are real. After that it will tangle itself in your curtains. Inkmaw the octopus usually unties it. Until then, the job is yours." }
+    ],
+    "loves": "Doorways, mist and fresh lace",
+    "fears": "Wisteria vines and coat hooks",
+    "secret": "It ties one knot in its own arm each night so it will remember something, then forgets what.",
+    "friend": "inkmaw",
+    "sound": "Bloop... fwoosh."
+  },
+  "hushwing": {
+    "title": "The Quiet Keeper",
+    "line": "When its moon wing opens, even the loudest room starts to whisper.",
+    "home": "The tall court window",
+    "story": [
+      { "h": "Before the Shattering", "p": "Hushwing perched in the tall window of the Moon Court and looked after the quiet. Its face glowed white, and on one wing shone a silver crescent moon. Hushwing flew without any sound at all. When it opened the moon wing, everyone nearby began to whisper without knowing why. It helped Lunessa most. She counted every sleeping thing, and counting needs quiet. The only noise Hushwing could never hush was its own tummy, which rumbled like a cart." },
+      { "h": "The long sleep", "p": "The Shattering was the loudest thing that had ever happened. Hushwing opened its moon wing as wide as it would go. The noise went on. It opened the other wing too. The noise still went on, rolling round the arches. It was the first sound Hushwing had ever failed to quiet, and that upset it more than the crack in the sky. When silence came at last, Hushwing tucked its head under the moon wing and slept in its card." },
+      { "h": "When you wake it", "p": "You will not hear Hushwing arrive. One moment the card is in your hand, and the next an owl is standing on your bedpost, blinking. The moon on its wing glows softly. It turns its head nearly all the way round and listens to your room. It listens to the clock and the pipes. Then it leans in and listens to your heartbeat for a while. It nods. That noise is allowed to stay." }
+    ],
+    "loves": "Snowfall and other silent things",
+    "fears": "Its own rumbling tummy",
+    "secret": "It once hushed a waterfall for a whole afternoon so that Lunessa could finish counting.",
+    "friend": "lunessa",
+    "sound": "Hoo... shhh."
+  },
+  "mirrow": {
+    "title": "The Kind Mirror",
+    "line": "Its face is a mirror that shows you on your very best day.",
+    "home": "The candle alcove",
+    "story": [
+      { "h": "Before the Shattering", "p": "Mirrow wore a heavy hood and a robe stitched with silver. Where a face should be there was a round mirror, with one calm eye floating in it. The mirror did not show what you looked like. It showed you on your best day, doing the thing you are best at. Legends lined up in the candle alcove to have a look. Mirrow had one small sadness. A mirror cannot look into itself, so it had never seen its own face." },
+      { "h": "The long sleep", "p": "The Hollow came to the alcove and stood before Mirrow, the way everyone did. The mirror tried to show the Hollow on its best day. It could find nothing to show, only a round empty place. The Hollow looked at that for a while and then took the shine, quite gently. The mirror went gray like a window in fog. Mirrow could not reflect anything after that. It pulled its hood low and went into its card." },
+      { "h": "When you wake it", "p": "The card feels cold and smooth, like a spoon. Mirrow steps out with its hood down and its mirror still foggy. Shadeling used to polish it with a sleeve, but you can use your own. Rub gently. The fog clears from the middle, and the first thing the mirror shows in all this time is you, on your best day, grinning. Mirrow's one eye crinkles at the corner. That is how you can tell it is smiling." }
+    ],
+    "loves": "Showing people their best day",
+    "fears": "Sticky fingerprints, a little",
+    "secret": "It once caught its own face in the still lake and thought it looked rather kind.",
+    "friend": "shadeling",
+    "sound": "Tink... hmm."
+  },
+  "gloamer": {
+    "title": "The Listening Hare",
+    "line": "Its ears are so long they hear the rain before it falls.",
+    "home": "The hall of statues",
+    "story": [
+      { "h": "Before the Shattering", "p": "Gloamer was a twilight hare, dark blue all over, with pale swirls on its fur like frost on a window. It stood among the statues in the old hall and was often taken for one. Its ears were the longest in Veil. They heard things a minute early. Gloamer heard rain before it fell and footsteps before they came round the corner. The ears also caught on every low arch, and Gloamer said sorry to each arch." },
+      { "h": "The long sleep", "p": "Gloamer heard the Shattering one whole minute before it happened. A minute is not long, and Gloamer used every second of it. It thumped its back foot on the stones, which is how a hare shouts. It ran through the hall and thumped at each door. The small ones woke and hurried to their cards. When the break came, everyone nearby was ready. Gloamer went last, with its ears folded flat along its back for once." },
+      { "h": "When you wake it", "p": "Gloamer steps out of the card and stands very still, the way it always has. Then both ears go straight up, nearly to your shoulder. One of them turns toward you. Before you have opened your mouth, Gloamer nods, because it has already heard what you are about to say. It finds this perfectly normal. Later it will race Duskit the fox across your room and win by an ear. It has plenty of ear to win by." }
+    ],
+    "loves": "The minute before the rain",
+    "fears": "Low doorways and ceiling lamps",
+    "secret": "It hears birthday surprises coming and always acts surprised anyway.",
+    "friend": "duskit",
+    "sound": "Thump-thump. Snff."
+  },
+  "inkmaw": {
+    "title": "The Dream Painter",
+    "line": "Eight arms, one brush, and a map of every dream in Veil.",
+    "home": "The mushroom rock",
+    "story": [
+      { "h": "Before the Shattering", "p": "Inkmaw sat on a mossy rock among the glowing mushrooms, close to the lake. It was an octopus with warm amber eyes and blue rings that pulsed when it had an idea. It made its own purple ink and painted with a bone-handled brush on scraps of old parchment. Inkmaw painted maps of dreams, so sleepers could find a good one again. Its eight arms seldom agreed. One wanted stars, one wanted spirals, and two just wanted to splash." },
+      { "h": "The long sleep", "p": "The morning after the Shattering, Inkmaw held up its best map of Veil and looked from the paper to the land. They no longer matched. The land was in pieces and the map was not. Inkmaw began a new one straight away, painting with four arms at once. Halfway across the parchment the purple ink ran out. It had never run out before. Inkmaw rolled itself up in the unfinished map like a pancake and became a card." },
+      { "h": "When you wake it", "p": "First there is a smell of wet paint. Then eight arms come over the edge of the card, and the last one is holding the brush. Inkmaw looks you up and down with its amber eyes. Its rings pulse. It has an idea, and the idea is you. It paints your picture before it does anything else, with a few too many arms on you. Veilet the mist jelly is in the corner of the painting, tangled as usual." }
+    ],
+    "loves": "Fresh parchment and big ideas",
+    "fears": "Running out of purple",
+    "secret": "It signs every painting eight times, once with each arm.",
+    "friend": "veilet",
+    "sound": "Splish-dab-dab."
+  },
+  "umbrette": {
+    "title": "The Brave Umbrella",
+    "line": "It runs into every storm and holds itself over the smallest one there.",
+    "home": "By the candle stands",
+    "story": [
+      { "h": "Before the Shattering", "p": "Umbrette was an old purple umbrella with two round eyes on its canopy and a crooked wooden handle for a leg. It hopped about the Moon Court on that one leg, tap, tap, tap. Whenever a storm came, Umbrette ran straight out into it and stood over the smallest creature it could find. It was the bravest thing in Veil in bad weather. It leaked through eleven holes. Umbrette was proud of every patch and could tell you each story." },
+      { "h": "The long sleep", "p": "The Shattering looked to Umbrette like the biggest storm there had ever been. Pieces of sky were coming down. Umbrette hopped to the middle of the Moon Court and opened as wide as it could, wider than it was made to, trying to cover everyone at once. Its ribs creaked. The court was simply too big for one umbrella. When all the others were safe in their cards, Umbrette shut itself with a snap and followed them." },
+      { "h": "When you wake it", "p": "Mind your head. The card gives a click, and then Umbrette pops open right above you, indoors, with no rain anywhere. It looks down at you with its big purple eyes to make sure you are dry. You are. It is very pleased. Then it hops around your room, tap, tap, tap, checking the ceiling for leaks. Phantusk the boar likes to shelter under it too, though only his nose fits. Umbrette never mentions that." }
+    ],
+    "loves": "Heavy rain and small friends",
+    "fears": "A sudden gust of wind",
+    "secret": "Its newest patch is sewn from a corner of Somnol's starry blanket.",
+    "friend": "phantusk",
+    "sound": "Tap-tap-FWUMP!"
+  },
+  "nyxie": {
+    "title": "The Moon Swinger",
+    "line": "Each push of her crescent swing sends one dream out into the night.",
+    "home": "The crescent moon swing",
+    "story": [
+      { "h": "Before the Shattering", "p": "Nyxie was round and fluffy, part owl and part moth, with amber eyes and two feathery antennae. She sat on a swing shaped like a crescent moon that hung from the rune arch. Each time she swung forward, a dream floated off the tip of the moon and went looking for a sleeper. Low swings sent small dreams. High swings sent grand ones. Nyxie was a little scared of swinging high, so the grand dreams were rare and precious." },
+      { "h": "The long sleep", "p": "Nyxie had one dream she was saving. It was her best, and she kept it tucked under her wing for a special night. The Hollow drifted under the arch, curious and quiet, and took it. Nyxie felt the space under her wing go cool. She could not remember what the dream had been about. She tried a few swings, and only small dreams came. She held the ropes tight, folded her antennae and went into her card." },
+      { "h": "When you wake it", "p": "The swing comes out of the card first, glowing blue, and hangs from nothing at all. Nyxie is sitting on it, blinking her amber eyes at you. She stares. Then her antennae shoot straight up, because she remembers her best dream. It was about a child holding a card. She is so excited that she swings higher than she ever has. Tonight's dream will be a grand one. Lullamoth will sing you off to meet it." }
+    ],
+    "loves": "The top of a low swing",
+    "fears": "Swinging right over the top",
+    "secret": "She tests every dream herself first, which is why she naps so much.",
+    "friend": "lullamoth",
+    "sound": "Whee-oo, whee-oo."
+  },
+  "phantusk": {
+    "title": "The Path Plougher",
+    "line": "He looks cross, he glows, and he has never let anyone get lost.",
+    "home": "The mushroom pillars",
+    "story": [
+      { "h": "Before the Shattering", "p": "Phantusk was a ghost boar, gray and misty at the edges, with two huge tusks curved like new moons. The tusks glowed. Every night he put his head down and ploughed straight through the thick mist of Veil, and he left clear paths behind him so small legends could find their way home. He frowned all the time. It was only how his face was made. Phantusk could walk through walls, though a sneeze got him stuck halfway." },
+      { "h": "The long sleep", "p": "After the Shattering, Phantusk's paths did not lead home any more. Some of them ran straight off the new edge of the realm. So he went and stood at the broken end of each path in turn, solid as a gatepost, until everyone had turned round and gone back safely. He grumbled the whole time. When the last small one was in its card, Phantusk snorted once, lay down across the widest path and slept there." },
+      { "h": "When you wake it", "p": "The card snorts. Then Phantusk shoulders his way out of it, frowning, with his tusks lit up like two lamps. He looks at your room and does not like how muddled it is. He puts his head down and ploughs a neat path from your bed to the door, pushing socks and toys aside. Now you cannot get lost. Creptile the gecko often rides between his ears. Phantusk pretends not to notice, and walks more carefully." }
+    ],
+    "loves": "A straight path with tidy edges",
+    "fears": "Sneezing halfway through a wall",
+    "secret": "He hums while he ploughs, and stops the second anyone looks.",
+    "friend": "creptile",
+    "sound": "Hrrmph. Snort-snort."
+  },
+  "somnol": {
+    "title": "The Blanket Bear",
+    "line": "An old bear with a blanket of stars and room under it for everyone.",
+    "home": "Among the carved stones",
+    "story": [
+      { "h": "Before the Shattering", "p": "Somnol was an old bear with moss growing in its fur and eyes that were always half shut. It wore a blanket made of night sky, with little moons and stars that really shone. Somnol was the guardian of naps. Its job was to tuck in every sleepy creature in Veil, and there was always room under the blanket for one more. Somnol itself was always about to fall asleep, but somebody needed tucking in first." },
+      { "h": "The long sleep", "p": "When the legends became cards, Somnol did not hurry. It walked all round the Moon Court on its big slow feet. It found every card, the ones on the bridges and the ones under the arches, and pulled a corner of starry blanket over each for a moment. That took most of the night. When no one was left to tuck in, Somnol sat down, yawned an enormous yawn, and had its first proper sleep in a thousand years." },
+      { "h": "When you wake it", "p": "Waking Somnol takes patience. The card yawns. A large furry paw comes out and feels around, then goes back in. You may hear a deep voice ask for five more minutes. Believe a little harder. Out it comes at last, blinking, dragging the blanket of stars behind it. It looks at you kindly. Then it tucks you in, right where you are standing. Nyxie will send a dream over, and Somnol will wait up for it." }
+    ],
+    "loves": "Tucking in the very last one",
+    "fears": "Alarm bells and cold feet",
+    "secret": "The stars on its blanket are real, and it knows each one by name.",
+    "friend": "nyxie",
+    "sound": "Mmmrrf... yaaawm."
+  },
+  "creptile": {
+    "title": "The Ceiling Sitter",
+    "line": "It sat still for so long that moss grew on its back.",
+    "home": "The old arch ceiling",
+    "story": [
+      { "h": "Before the Shattering", "p": "Creptile was a stout gecko with wide purple eyes and feet that stuck to anything. It lived on the ceiling of the old arches and could stay in one spot for days. It stayed so still that green moss grew on its back, and it liked the moss. When Creptile held a gate, it held it by simply not moving, and nothing could shift it. It wished it were a dragon. It practiced a roar that came out as a click." },
+      { "h": "The long sleep", "p": "On the day Kalyra shattered, Creptile was stuck to the wall beside the great arch. The floor shook. Stones jumped. Creptile shut its eyes and did what it did best, which was hold on. When it peeped out again, the wall had gone and Creptile was still stuck to one flat piece of it, about the size of a card. It thought about letting go. It decided against it and fell asleep right there, still holding." },
+      { "h": "When you wake it", "p": "Creptile climbs out of the card and straight onto your hand, heavier than you expect. Its toes feel like tiny cool pillows. It looks up at you. Then it walks up your arm, across to the wall and all the way to the ceiling, where it stops and looks down at you upside down. It clicks. That was the roar. Tell it the roar was good. Revenor the serpent always does, and Revenor almost is a dragon." }
+    ],
+    "loves": "A good wall and nowhere to be",
+    "fears": "Freshly polished floors",
+    "secret": "The purple swirls on its tail glow brighter when it thinks nobody is looking.",
+    "friend": "revenor",
+    "sound": "Tk-tk. Click!"
+  },
+  "eclipsa": {
+    "title": "The Little Eclipse",
+    "line": "It wears the moon on its head and the sun on its chest.",
+    "home": "The tallest standing stone",
+    "story": [
+      { "h": "Before the Shattering", "p": "Eclipsa stood on the tallest stone in Veil with a glowing crescent moon on its head and a black sun painted across its chest. It was a proud, sturdy bird. When Eclipsa spread its wings and puffed out its chest, the dark sun slid over the moon, and for one minute the whole realm went properly dark. That was when the stars showed best. Everyone loved it. Eclipsa loved it too, and announced an eclipse rather more often than needed." },
+      { "h": "The long sleep", "p": "An eclipse needs a sun and a moon. When Kalyra broke into six realms, the sun went one way, to Lumen, and the moon stayed here in Veil. Eclipsa puffed its chest out again and again. The moon dimmed a little and nothing more. So it made up its mind to guard the picture of the sun on its feathers, in case Veil forgot there had ever been one. It folded its wings over it and slept." },
+      { "h": "When you wake it", "p": "Eclipsa steps out of the card chest first. It clears its throat, although it is a bird and has nothing to say. It spreads both wings. For the space of one breath your room goes dark, darker than with the lights off. Then the moon on its head glows out again, silver and purple, and Eclipsa looks at you to see if you were impressed. Old Nihilune always says yes. You should say yes as well." }
+    ],
+    "loves": "An audience, even of one",
+    "fears": "Clouds that steal the show",
+    "secret": "The sun on its chest feels warm if you put your hand near it.",
+    "friend": "nihilune",
+    "sound": "Kraa... ta-daa!"
+  },
+  "moonmask": {
+    "title": "The Star Reader",
+    "line": "It guards the Moon Court door and never remembers the password.",
+    "home": "The Moon Court door",
+    "story": [
+      { "h": "Before the Shattering", "p": "Moonmask was a small guard with bright blue eyes, a cloak covered in constellations and a helmet shaped like a crescent moon. The helmet was too big. It slipped down over one eye when Moonmask ran. Runes were carved all around it, and they were the names of the stars, but Moonmask could not read them because they were on its own head. It guarded the Moon Court door and asked everyone for the password. It kept forgetting the password itself." },
+      { "h": "The long sleep", "p": "The Shattering threw the stars of Kalyra across six different skies. Moonmask looked up and did not know a single pattern any more. Then it looked down at its cloak. The old sky was still there, every star in its proper place, stitched in silver thread. That made the cloak the last true map of the night. Moonmask wrapped it round itself twice, pulled the helmet down over both eyes and stood guard in its sleep, inside its card." },
+      { "h": "When you wake it", "p": "Moonmask marches out of the card, pushes its helmet up with one finger and holds up a hand to stop you. It wants the password. Say any word you like. Moonmask thinks hard, cannot remember the real one, and decides yours must be right. You may pass. After that it will show you the stars on its cloak, one by one. Eclipsa the bird reads the runes on the helmet aloud for it, and gets them wrong." }
+    ],
+    "loves": "Passwords, cloaks and clear nights",
+    "fears": "Its helmet slipping over both eyes",
+    "secret": "The password was \"moon\" all along.",
+    "friend": "eclipsa",
+    "sound": "Halt! Clonk."
+  },
+  "revenor": {
+    "title": "Keeper of Lost Things",
+    "line": "Whatever goes missing in Veil ends up safe in Revenor's coils.",
+    "home": "The wisteria vault",
+    "story": [
+      { "h": "Before the Shattering", "p": "Revenor was a long purple serpent with gold patterns along every scale and small gems that winked in the dark. It lived in a vault hung with wisteria and looked after lost things. If you dropped a button in Veil, or one glove, or the tune you were humming, Revenor found it and kept it warm in its coils until you came back for it. It always gave things back. It sighed a little each time, because it grew fond of them." },
+      { "h": "The long sleep", "p": "The Shattering lost more things in one night than Revenor had found in a hundred years. It gathered up all it could reach and wound itself round the pile, coil upon coil. The Hollow came and looked. Revenor did not move a single scale, and after a long while the Hollow drifted away with nothing. Then Revenor laid its chin on top of the pile. It fell asleep exactly like that, and its card is heavy." },
+      { "h": "When you wake it", "p": "Revenor pours out of the card like a ribbon off a spool, and the gold on its scales lights your room. It studies you with one bright eye. Then it reaches into its coils with the tip of its tail and brings out something small. It is something you lost so long ago that you forgot it. Revenor sets it in your hand and sighs. The oldest lost things it has passed to Umbralisk, who has more room." }
+    ],
+    "loves": "Odd gloves and forgotten tunes",
+    "fears": "Holes in pockets",
+    "secret": "It still has one silver button that nobody ever came back for, and it hopes nobody does.",
+    "friend": "umbralisk",
+    "sound": "Ssss-chink."
+  },
+  "noctilus": {
+    "title": "The Sky Swimmer",
+    "line": "It swims through the lake and the night sky at the same time.",
+    "home": "Deep in the still lake",
+    "story": [
+      { "h": "Before the Shattering", "p": "Noctilus was a great ray with small curled horns and wings as wide as a courtyard. Its wings were full of stars and soft purple clouds, with whole constellations drawn in shining lines. It swam in the still lake at night. Because the lake held the sky like a mirror, Noctilus swam through both at once. It was the gentlest giant in Veil. It moved slowly so as not to make ripples while Lunessa counted on the shore." },
+      { "h": "The long sleep", "p": "When the sky cracked, its reflection in the lake began to crack too. Noctilus rose to the surface and spread its wings from one bank to the other, so that the old sky lay whole across the water a little longer. The stars on its wings had always shown the sky as it once was. Now they were the only place that sky was whole. Noctilus sank down slowly, folded them shut like a book, and slept." },
+      { "h": "When you wake it", "p": "Your room is too small for Noctilus, and that does not seem to matter. It glides out of the card and swims through the air above your bed, slow and silent, and wherever its wings pass your ceiling turns to stars. It circles once and dips a wing to you, the way a ray says hello. Moonmask can read those wings like a storybook. Ask it to. Noctilus will hold still, and it is very good at holding still." }
+    ],
+    "loves": "Still water and slow turns",
+    "fears": "Making a splash by accident",
+    "secret": "If you count the stars on its left wing, you get your own age every time.",
+    "friend": "moonmask",
+    "sound": "Whoooom."
+  },
+  "umbralisk": {
+    "title": "The Three-Headed Watch",
+    "line": "Three heads, three opinions, and one of them was always awake.",
+    "home": "Beneath the Moon Court",
+    "story": [
+      { "h": "Before the Shattering", "p": "Umbralisk was as old as Veil. It lay coiled around the roots of the Moon Court, a great serpent in dark scales with three crowned heads. The dark head in the middle watched the night. The two silver heads watched the evening and the dawn. They took turns sleeping, so one head was always awake. They disagreed about everything, such as whose turn it was and which way was left. Their bickering rumbled up through the floor like distant thunder." },
+      { "h": "The long sleep", "p": "On the night of the Shattering the three heads looked at the breaking sky and then at each other. For the first time since Veil began, they agreed. They would all sleep, and they would sleep together, so that none of them had to watch alone. The dark head closed its eyes first. The silver heads leaned in on either side. Nobody had ever seen all six eyes shut at once. The floor of the Moon Court went quiet." },
+      { "h": "When you wake it", "p": "The heads wake one at a time. The dark head rises from the card first and looks at you with glowing eyes. Then a silver head pops up and says it saw you first. The other silver head says no, it did. They are off again, and the floor rumbles. Let them finish. When they do, all three bow to you together, which is the second thing they have ever agreed on. Noctilus, deep in the lake, will feel the rumble and know." }
+    ],
+    "loves": "Winning an argument against itself",
+    "fears": "Two heads sneezing at once",
+    "secret": "The three heads share one tail, and they argue about who gets to wag it.",
+    "friend": "noctilus",
+    "sound": "Hss. Hsss. Hssss!"
+  },
+  "lunessa": {
+    "title": "Warden of the Lake",
+    "line": "Every night she counted every sleeping thing in Veil, and never missed one.",
+    "home": "By the still lake",
+    "story": [
+      { "h": "Before the Shattering", "p": "Lunessa was the Warden of Veil. She was small, with golden eyes, a crown of dark crystal that burned with purple light, and a gown that showed the moon in all its shapes. Every night she walked the shore of the still lake and counted every sleeping thing in the realm, from the oldest serpent to the newest moth. If the number came out right, all was well. It always did. Hushwing the owl kept things quiet so she never lost her place." },
+      { "h": "The long sleep", "p": "The Hollow met Lunessa at the end of the path, beside the lake. She was in the middle of counting. It was curious about the number she was holding in her head, so it took it. Lunessa stopped. She did not know how many she had counted or how many were left. She started again and lost her place, again and again. At last she sat down by the still water and went into her card, still moving her lips." },
+      { "h": "When you wake it", "p": "Lunessa sleeps more deeply than anyone in Veil, so hold her card with both hands. The crown lights first, a purple flicker, then her golden eyes open. She steps out, smooths her gown and looks around like someone who has dropped a thing. Then she looks at you. She points one small finger and says, \"One.\" The count has begun again, and it begins with you. Now she will not rest until she has found all the others." }
+    ],
+    "loves": "A number that comes out right",
+    "fears": "Being interrupted at ninety-nine",
+    "secret": "She always counted herself last, and she always forgot to at first.",
+    "friend": "hushwing",
+    "sound": "Hm. One... two..."
+  },
+  "nihilune": {
+    "title": "The Walking Moon",
+    "line": "An old moon grew tired of hanging in the sky and walked down to see.",
+    "home": "The middle of the court",
+    "story": [
+      { "h": "Before the Shattering", "p": "Long before there was a Moon Court, there was Nihilune. It was the first moon of Veil, round and gray and covered in craters. After ages of hanging in the sky, it grew curious about what it had been shining on. So it grew two short legs and a crown of crystal, opened one great purple eye and came down. It was the heaviest, slowest thing in the realm. Once it stood in a place, that place was taken." },
+      { "h": "The long sleep", "p": "The Shattering could not knock Nihilune over. It only cracked it, in long lines from crown to feet. Nihilune looked at the cracks and feared it was broken for good. Then purple light began to shine out through every one of them, brighter than it had ever shone as a whole moon. Eclipsa told it that it looked splendid. Nihilune thought this over for several days. It was the last in Veil to step into its card." },
+      { "h": "When you wake it", "p": "The card is as heavy as a stone, and it gets heavier while you believe. Then Nihilune is standing in the middle of your room. The floor creaks under it. Purple light shines from its cracks onto your walls. Its one eye opens, slow as a door, and it looks at you for a good long while. After that it walks to your window and sees the moon in your sky. It had no idea there was another one." }
+    ],
+    "loves": "Standing in one good spot",
+    "fears": "Stairs, in either direction",
+    "secret": "Lunessa counts it twice, once as a legend and once as a moon.",
+    "friend": "eclipsa",
+    "sound": "Mmmmoooom."
+  }
+}

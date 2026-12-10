@@ -1,0 +1,377 @@
+{
+  "skifer": {
+    "title": "The Slate Doorstop",
+    "line": "He is quicker to get in the way than he looks.",
+    "home": "Under the flag gate",
+    "story": [
+      { "h": "Before the Shattering", "p": "Shaleback lived under the flag gate, where the wind comes down cold from the mountains. He looks like a pile of roof slates that somebody forgot to put away. Visitors walked around him. Then they found him in front of them again. Nobody ever saw him move. He simply liked to be where the going-through was. His friend Bulwink called him the only doorstop in Bastion with eyes, and Shaleback took that as a great compliment." },
+      { "h": "The long sleep", "p": "When Kalyra broke, the gate shook and the flags pulled at their poles. Shaleback did the one thing he was good at. He got in the way. He stood low in the gateway while the dust blew past, and nothing went by him that he did not like the look of. Then the realm grew quiet, and there was nobody left to stop. He tucked his feet under his slates, closed his amber eyes, and slid into his card like a tile onto a roof." },
+      { "h": "When you wake it", "p": "When you hold his card, it feels heavier than the others. Then two amber eyes open under the slates. Shaleback steps out and shakes, and a little gray dust falls off him. The first thing he does is stand between you and the door. He is not being rude. He is checking that the door is safe. Then he looks up at you, very pleased with himself, and stays exactly there until you step over him." }
+    ],
+    "loves": "Doorways, cold wind, being stepped over",
+    "fears": "Wide open fields with no doors",
+    "secret": "He does move when nobody looks, sideways, like a crab.",
+    "friend": "bulwink",
+    "sound": "Shhk-clack!"
+  },
+  "tuffel": {
+    "title": "The Mossy Lock",
+    "line": "One stone is loose. Nobody knows which door it opens.",
+    "home": "Before the Great Door",
+    "story": [
+      { "h": "Before the Shattering", "p": "The builders of Bastion made Lockstone from the stones they had left over. There was one from every door in the realm. They stacked them round and tight, put a keyhole in his chest, and sat him before the Great Door. One stone never set. It wiggles. It is said that pressing it opens a door somewhere, far away. Anyone who came to push past Lockstone soon felt their arms go tired. Pushing him was like pushing a hill." },
+      { "h": "The long sleep", "p": "On the day Kalyra broke, the ground jumped, and every stone in Lockstone rattled. The loose one rattled most. Somewhere, very far off, a door opened and shut again with a small polite thud. Lockstone heard it. He never found out which door it was. He thought about it for a long time, while moss grew on his head and Latchkin jingled past. Then he folded his big hands, went into his card, and took the puzzle to sleep with him." },
+      { "h": "When you wake it", "p": "Lockstone wakes slowly, one stone at a time, with a sound like a cellar door. He sits down in front of you, because sitting is what he does best. Then he holds very still and lets you try his stones. This one is firm. That one is firm. He chuckles deep inside, and the moss on his head shakes. He will let you try for as long as you like. He would love to know the answer too." }
+    ],
+    "loves": "Sitting still, moss, a good puzzle",
+    "fears": "Sneezing and losing a stone",
+    "secret": "Latchkin has tried every key in his keyhole, and none of them fit.",
+    "friend": "latchkin",
+    "sound": "Grrum-clunk."
+  },
+  "pebblo": {
+    "title": "The Smallest Wall",
+    "line": "Pebblo is as tall as a bucket and is quite sure he is a wall.",
+    "home": "Foot of the High Wall",
+    "story": [
+      { "h": "Before the Shattering", "p": "Pebblo was the smallest stone at the foot of the High Wall, and he did not agree. He stood with his feet apart and his fists ready. He practiced his frown in puddles every morning. It was a very good frown. The trouble was the gear on his belly. Whenever he was happy, it spun round with a merry little whirr, and everybody knew. Gravlet liked to pounce on him just to hear it go." },
+      { "h": "The long sleep", "p": "When Kalyra broke, a crack ran up the High Wall right above Pebblo's head. He did not run. He put both hands flat on the stone and pushed, with all of his bucket-sized might. He pushed so hard that warm orange lines glowed across his own tummy. The wall held. It was mostly the wall's doing, but nobody told Pebblo that. He went into his card still frowning, and he was terribly proud." },
+      { "h": "When you wake it", "p": "Pebblo comes out of his card fists first. He plants his feet. He gives you his very best frown, the one from the puddles. Then he sees that you believed in him, a small stone, enough to wake him. The gear on his belly starts to turn. He puts a hand over it. It whirrs anyway. So he stands beside your foot instead, facing outward, and guards it as hard as he can." }
+    ],
+    "loves": "Being asked to guard something",
+    "fears": "Being picked up and carried",
+    "secret": "He sleeps standing up so that nobody can call him a pebble.",
+    "friend": "gravlet",
+    "sound": "Hmph-whirr!"
+  },
+  "cobbit": {
+    "title": "The Rolling Cobble",
+    "line": "One cobblestone in the lane has ears, and it is listening for footsteps.",
+    "home": "The Cobbled Lane",
+    "story": [
+      { "h": "Before the Shattering", "p": "In the lane that climbs to the High Wall, every cobble was round and gray and a little bit mossy. One of them was Cobbit. Cobbit curled up tight in a gap between the stones and waited. Along came a cart, bump, bump, bump. Then Cobbit unrolled with both ears up, and the carter jumped, and everybody laughed. Pebblo never laughed. Pebblo said a stone should stay a stone. Cobbit rolled around him in circles until he smiled." },
+      { "h": "The long sleep", "p": "When the Shattering came, Cobbit did what every Cobbit does. It rolled up. It rolled up tighter than ever before, nose to tail, with its ears tucked in. That was when the Hollow passed down the lane, quiet as a held breath. It took one small thing. It took the knowing of how to unroll. Cobbit stayed a ball. It went into its card as a ball, round and snug and puzzled, and waited to be found." },
+      { "h": "When you wake it", "p": "A gray ball drops out of the card and bumps against your shoe. Nothing happens for a moment. Then the knowing comes back, all at once. One ear pops out. Then the other. Then a pink nose, two orange eyes, and a tail. Cobbit stretches so far that it falls over. The first thing it does is roll once around you, very fast. The second thing it does is find a gap to hide in." }
+    ],
+    "loves": "Bumpy lanes and surprised faces",
+    "fears": "Steep hills with ponds below",
+    "secret": "Moss grows on its back because it naps in the rain.",
+    "friend": "pebblo",
+    "sound": "Rrrrol-pop!"
+  },
+  "rivvet": {
+    "title": "The Tightener",
+    "line": "Rivvet has one wrench and a whole realm of things that might be loose.",
+    "home": "The hinge workshop",
+    "story": [
+      { "h": "Before the Shattering", "p": "Rivvet wore a hat like the head of a bolt and carried one wrench everywhere. Bastion has ten thousand hinges, and Rivvet meant to check them all. It tightened gates. It tightened buckets. Once it tightened a weathercock so well that the wind had to go around. The gatekeepers asked it, kindly, to leave a little wiggle in things. Every evening it turned the key on Tinkit's back, twelve careful turns, and that was its favorite job of all." },
+      { "h": "The long sleep", "p": "Then Kalyra broke, and everything in Bastion came loose at the very same moment. Rivvet ran from bolt to bolt. It tightened the wall lamps and the well handle and the hinges of the lower gate. It worked all day and all night, clink, clink, clink. At last it stopped to tighten one small screw on a small blue door. It fell asleep halfway through the turn. Its card closed around it, wrench and all." },
+      { "h": "When you wake it", "p": "Rivvet steps out blinking its round lamp eyes and finishes the turn it started. There is no screw there now. It does not mind. Then it looks you over, slowly, from the top down. It taps your buttons with the wrench. It checks your shoelaces and makes a worried little sound. If you have a loose tooth, do not tell Rivvet. It will only want to help, and that tooth should stay wobbly." }
+    ],
+    "loves": "A bolt that goes snug",
+    "fears": "Jelly, because nothing holds it together",
+    "secret": "Its hat unscrews, and it keeps a spare nut inside.",
+    "friend": "tinkit",
+    "sound": "Clink-clink-tik!"
+  },
+  "tinkit": {
+    "title": "The Wind-Up Messenger",
+    "line": "Wind the key twelve times and Tinkit will carry any message along the wall.",
+    "home": "Top of the wall",
+    "story": [
+      { "h": "Before the Shattering", "p": "Everyone in Bastion knew Tinkit by the sound of its springs. It was the wall's messenger. Somebody wound the brass key on its back, whispered a message, and off it went. Tinkit bounced so high between the towers that it seemed to float. There was one problem. Twelve turns took it exactly as far as the ninth tower. After that it sat down, ticking softly, until Gearling noticed the time and sent somebody with a strong thumb." },
+      { "h": "The long sleep", "p": "On the last morning, the cook at the east tower gave Tinkit a message for the guards. Tinkit sprang away. It was high in the air above the sixth tower when Kalyra broke. The wall wobbled. The towers leaned. Tinkit came down gently, like a leaf, and its key gave one last slow turn. There was nobody about to wind it. So it drifted into its card with the message still safe inside its belly." },
+      { "h": "When you wake it", "p": "Tinkit lies quite still in your hand at first, shiny and round. Then your believing turns the key, once, twice, twelve times. The spiral on its belly lights up gold. Its feelers twitch. It leaps up, hangs in the air, and lands on your shoulder. Then, very importantly, it delivers the message it has carried for all these years. Supper is ready, and it is soup. Tinkit looks so relieved." }
+    ],
+    "loves": "Being wound all the way up",
+    "fears": "Running down halfway through a sentence",
+    "secret": "It can hear a whisper from three towers away.",
+    "friend": "gearling",
+    "sound": "Tik-tik-boing!"
+  },
+  "gravlet": {
+    "title": "The Gravel Cub",
+    "line": "Gravlet pounces on everything, and small stones fly wherever it lands.",
+    "home": "The gravel yard",
+    "story": [
+      { "h": "Before the Shattering", "p": "Gravlet was a cub made of a hundred fitted stones, and it could not sit still for one of them. It pounced on shadows. It pounced on its own tail. It pounced down the tower stairs, all ninety steps, bumpety-bump, and got up at the bottom wagging. Nothing ever seemed to dent it. When it was happy, it purred. The purr sounded like gravel being poured from a bucket, and old Cragmaw pretended not to like it." },
+      { "h": "The long sleep", "p": "After the Shattering, the Hollow came by the gravel yard. It was not looking for anything big. It found Gravlet's purr, lying in the cub's chest like a warm pebble, and it took that. Gravlet opened its mouth and nothing poured out. It tried again behind the water barrel, where nobody could see. Then it turned around three times, as cubs do, and curled up inside its card with its tail over its nose." },
+      { "h": "When you wake it", "p": "The card wriggles before it opens. Out tumbles Gravlet, paws first, and little stones skitter across the floor. It looks at you with huge amber eyes. It sniffs your hand. Then something rattles deep in its chest, soft at first, then louder, like a whole bucket of gravel tipping over. The purr is back. Gravlet is so surprised that it pounces on your foot. You will be finding small pebbles for days." }
+    ],
+    "loves": "Stairs, tails, anything that rolls",
+    "fears": "Bath time and scrubbing brushes",
+    "secret": "It keeps its best pebble tucked under its left front paw.",
+    "friend": "cragmaw",
+    "sound": "Prrrr-rattle!"
+  },
+  "latchkin": {
+    "title": "Keeper of Keys",
+    "line": "Latchkin has a key for every door and no idea which is which.",
+    "home": "The gatehouse steps",
+    "story": [
+      { "h": "Before the Shattering", "p": "Latchkin wore a big iron ring on its belt, and on the ring hung the keys of Bastion. They jingled when it walked, so nobody was ever surprised by Latchkin. It was a cheerful keeper and a muddled one. To open one door, it tried every key in turn, humming. Visitors learned to bring a snack. On quiet days it sat with Lockstone and tried the whole ring in his keyhole, one key after another." },
+      { "h": "The long sleep", "p": "When Kalyra broke, Latchkin went from door to door through the whole realm and locked each one. It wanted to keep safe whatever was left inside. For once it did not muddle a single key. The pantry, the bell tower, the hundred little doors of the High Wall, click, click, click. The last thing left to close was its own card. Latchkin stepped in, pulled it shut behind its tail, and hung up the ring." },
+      { "h": "When you wake it", "p": "A jingle comes out of the card before Latchkin does. Then there it is, smiling its wide smile, holding up the ring to show you. It gets to work at once. It tries a key on your pocket. It tries a key on your ear, which tickles. At the end it shows you one small key that has never fitted anything. It is keeping that one for a door nobody has found yet." }
+    ],
+    "loves": "The click of the right key",
+    "fears": "Doors with no keyhole at all",
+    "secret": "It counts its keys every night and always gets a different number.",
+    "friend": "tuffel",
+    "sound": "Jingle-jink-click!"
+  },
+  "bulwink": {
+    "title": "The Castle for Rent",
+    "line": "Bulwink carries a whole castle on his back and hopes someone will move in.",
+    "home": "The outer courtyard",
+    "story": [
+      { "h": "Before the Shattering", "p": "Bulwink the tortoise had a castle on his shell. It had four small towers, a keep on top, and a front door the size of a thumbnail. All of Bastion knew him as the castle that came to visit. What Bulwink wanted was for somebody to live in it. A family of beetles tried, but he walked so slowly that they got bored. Turrum the snail came by on Sundays and admired the battlements, which helped a little." },
+      { "h": "The long sleep", "p": "The Shattering rattled every roof in Bastion, and Bulwink felt his little towers tremble. He did what a tortoise does. He pulled in his head and his four legs and his tail, and he held his castle very steady until the shaking stopped. Not one tiny stone fell off. When he looked out again, the courtyard was empty and still. So he carried his castle carefully into his card, with the front door left unlocked, just in case." },
+      { "h": "When you wake it", "p": "Bulwink comes out of his card head first, slowly, blinking his orange eyes. He looks at you for a long kind moment. Then he bends his neck right around to check every tower on his back. All there. He walks up to you, which takes a while, and turns sideways so the tiny front door faces you. He is offering you a room. Your finger fits through the door, and Bulwink is delighted." }
+    ],
+    "loves": "Visitors, battlements, slow sunny afternoons",
+    "fears": "Low branches that knock his towers",
+    "secret": "There is one dried pea in the top room, and he calls it the treasure.",
+    "friend": "turrum",
+    "sound": "Hrrmm-thup."
+  },
+  "slabbo": {
+    "title": "The Grinning Slab",
+    "line": "The paving stone with the biggest grin in Bastion is waiting to tell a joke.",
+    "home": "The gateway paving",
+    "story": [
+      { "h": "Before the Shattering", "p": "Slabbo's favorite trick was to lie flat in the gateway and look like paving. Along came a guard with a basket of bread. Slabbo opened two glowing eyes and grinned from one edge of his face to the other. The bread went up in the air. Slabbo always caught it. Everyone across the realm knew his name, and everyone checked the floor before walking on it. His friend Mortarr laughed at every joke, even the ones about mortar." },
+      { "h": "The long sleep", "p": "The Hollow came through the gateway one gray evening, and it stopped where Slabbo stood. It was curious about jokes. It took the best one Slabbo had. It did not take the whole joke. It only took the ending. Slabbo kept the beginning, about a gate that walks into a bakery, and then there was a hole. He tried forty new endings. None of them were funny. He went into his card still grinning, and still wondering." },
+      { "h": "When you wake it", "p": "Slabbo steps out of his card and his eyes flare up bright. His grin goes wider and wider. He has remembered. He tells you the joke right away, the gate and the bakery and all, and then the ending he lost. It is honestly not a very good ending. Slabbo laughs until the bright lines on his face flicker. Then he lies down flat on your floor and pretends to be a rug." }
+    ],
+    "loves": "Jokes, fresh bread, surprised guards",
+    "fears": "People who do not laugh",
+    "secret": "He practices his grin at night, which is why it glows.",
+    "friend": "mortarr",
+    "sound": "Heh-heh-thunk!"
+  },
+  "keystone": {
+    "title": "Top of the Arch",
+    "line": "Keystone sat at the top of the oldest arch and never once let go.",
+    "home": "The oldest arch",
+    "story": [
+      { "h": "Before the Shattering", "p": "At the top of every arch there is one stone shaped like a wedge. It holds all the others in place. In the oldest arch of Bastion, that stone was alive, and its name was Keystone. It sat up there with its gears ticking gently and watched the realm walk underneath. It was proud and a little stiff. It had one worry. If it ever climbed down, even to scratch, the arch might come down after it." },
+      { "h": "The long sleep", "p": "The Shattering pulled at every stone in Kalyra. Keystone squeezed its eyes shut and held. The arch groaned, and it held. Afterward the other legends went into their cards one by one, but Keystone would not leave its place. Then Buttress came along, yawned, and leaned against the arch with a comfortable thump. The arch did not move at all. Keystone climbed down for the first time in its life, wobbling, and went into its card." },
+      { "h": "When you wake it", "p": "Keystone lands on the floor with a solid little thud and looks straight up. That is the first thing it does. It is looking for an arch. Your doorway will do nicely. It studies the top of the frame with narrow amber eyes, and its gears turn while it thinks. If you lift it onto a high shelf, it will settle down, tuck in its feet, and keep watch over your whole room." }
+    ],
+    "loves": "High places and a good view",
+    "fears": "Being asked to come down",
+    "secret": "It is ticklish under the chin, and the gears spin when it giggles.",
+    "friend": "buttress",
+    "sound": "Tok. Tik-tik."
+  },
+  "ironhide": {
+    "title": "The Gate Opener",
+    "line": "Every morning Ironhide leaned on the heavy gates until the sun came in.",
+    "home": "The east gate",
+    "story": [
+      { "h": "Before the Shattering", "p": "The east gates of Bastion were too heavy for anyone to push, except Ironhide. He was a rhino in riveted iron plates, and he was never in a hurry. Each morning he put his horn against the gates and leaned. He did not shove. He just leaned and waited, and after a while the gates gave up and opened. Then the sun came in across the yard. Rampor always stood behind him and cheered, which was not needed, but nice." },
+      { "h": "The long sleep", "p": "The morning after the Shattering, Ironhide walked to the east gates as usual. He leaned. Nothing happened. The wall had shifted in the night and the gates were stuck fast. He leaned through breakfast. He leaned through a shower of rain, which he did not enjoy, because of his knees. By evening the gates had opened one finger wide, and a thin line of sun came through. That was enough. Ironhide lay down in it and went into his card." },
+      { "h": "When you wake it", "p": "Ironhide steps out with a clank and stands quietly, the way a kettle stands. He looks at you with one small amber eye, then the other. Then he sees a door. He walks over, sets his horn against it, and leans, very gently. It swings open. He looks back at you to be sure you saw. Open every door in the house for him, and he will be your friend for good." }
+    ],
+    "loves": "Morning sun on warm iron",
+    "fears": "Puddles, drizzle and squeaky knees",
+    "secret": "He polishes his horn on the gatepost when he thinks nobody is watching.",
+    "friend": "rampor",
+    "sound": "Hrrnk-clank."
+  },
+  "mortarr": {
+    "title": "The Golden Mender",
+    "line": "Mortarr drips golden mortar and cannot pass a crack without fixing it.",
+    "home": "The mason's yard",
+    "story": [
+      { "h": "Before the Shattering", "p": "Mortarr was built of square blocks, and between the blocks ran golden mortar, slow and shiny as honey. It dripped from his chin and his elbows. Wherever he found a crack in Bastion, he pressed a thumb to it, and the crack was mended. The dripping had a funny side. Things stuck to Mortarr. Leaves stuck. Feathers stuck. Once Slabbo stuck to him for a whole afternoon, and the two of them walked about like one very wide golem." },
+      { "h": "The long sleep", "p": "When Kalyra broke, there were suddenly more cracks than Mortarr had ever seen. He went along the High Wall with both thumbs out. He mended a tower. He mended a stair. He mended a teacup that a guard had dropped in surprise. By nightfall he had no gold left in him at all, and his blocks rattled when he walked. He sat down in the mason's yard, dry and tired and content, and his card closed over him." },
+      { "h": "When you wake it", "p": "Mortarr's card is a little bit sticky, so you will know which one it is. He peels himself out of it with a soft pop. He is full of gold again, and a drop is already hanging from his chin. He looks around with his big round eyes for something to mend. He will find the smallest crack in your room, the one you never noticed. He presses his thumb on it, and smiles." }
+    ],
+    "loves": "Cracks, chips and wobbly teacups",
+    "fears": "Feather pillows, for sticky reasons",
+    "secret": "His mortar smells faintly of warm toast.",
+    "friend": "slabbo",
+    "sound": "Glup. Glup. Pat!"
+  },
+  "gatelin": {
+    "title": "The Lost-and-Found",
+    "line": "Behind the little gate in Gatelin's belly, every lost thing is kept safe.",
+    "home": "The middle tower",
+    "story": [
+      { "h": "Before the Shattering", "p": "Gatelin was a tower with legs, and in its middle there was a small round gate with clockwork behind it. That gate was the lost-and-found of Bastion. If somebody dropped a button on the wall, Gatelin picked it up and popped it inside. A glove, a spoon, a single boot, they all went in. Nothing kept there was ever lost twice. Old Wardstone remembered whose things they were, and Gatelin kept them warm until the owner came by." },
+      { "h": "The long sleep", "p": "When the Hollow began to take things, the legends of Bastion came to Gatelin one at a time. They brought what they cared about most. There was a lucky nail, a blue ribbon, a song written on a leaf. Gatelin opened its gate for each of them and tucked the treasure in among the turning wheels. Then it closed the gate, and the letters around it glowed. It went into its card very full, standing very straight." },
+      { "h": "When you wake it", "p": "Gatelin steps out with heavy feet and lantern eyes shining. It bows to you, and the top of its head is like a castle wall. Then the gate in its belly swings open with a tick and a whirr, and gold light spills onto the floor. Everything is still there. It will give it all back, legend by legend. It also holds something out to you. It is a button you lost when you were small." }
+    ],
+    "loves": "Finding the owner of a glove",
+    "fears": "Hiccups, because everything inside rattles",
+    "secret": "It has kept one single boot for ages and still hopes to find the other.",
+    "friend": "wardstone",
+    "sound": "Tick-whirr-clonk."
+  },
+  "anvilon": {
+    "title": "The Ringing Smith",
+    "line": "Anvilon thinks by tapping his own head, and all of Bastion hears him.",
+    "home": "The wall forge",
+    "story": [
+      { "h": "Before the Shattering", "p": "Anvilon had an anvil for a head and a hammer covered in glowing marks. He made the hinges, bolts and latches for every gate in Bastion. When he needed to think, he tapped his own head with the hammer. Bong. The sound rang over the rooftops, and people said, Anvilon is having an idea. Little Rivvet followed him about with its wrench and tightened whatever he made, sometimes before he had quite finished making it." },
+      { "h": "The long sleep", "p": "The Hollow came to the wall forge on a still afternoon. It had heard the ringing from far away and wanted to know what it was. So it took the ring. Anvilon lifted his hammer and struck, and there was only a soft pat, like a hand on a cushion. He tapped his head. Pat. With no bong, he could not think what to do next. He sat down beside the cold forge and went quietly into his card." },
+      { "h": "When you wake it", "p": "Anvilon climbs out of his card with the hammer already glowing orange. He looks at it. He looks at you. Then he taps the side of his head, just to see. BONG. It is very loud, so you may want to cover your ears. Anvilon beams. He has an idea at once. He taps out a tiny hinge on the floor, still warm, and puts it in your hand to keep." }
+    ],
+    "loves": "A good loud bong",
+    "fears": "Cushions, wool and other quiet things",
+    "secret": "Each mark on his hammer is the name of a gate he helped to hang.",
+    "friend": "rivvet",
+    "sound": "Bong! Tap-tap."
+  },
+  "gearling": {
+    "title": "The Clock of Bastion",
+    "line": "Gearling is a floating egg of wheels that keeps the time for the whole realm.",
+    "home": "The clock tower",
+    "story": [
+      { "h": "Before the Shattering", "p": "In the clock tower of Bastion there was no clock. There was Gearling. It was an egg made of a hundred small brass wheels, and it hovered above a stone stand with its one big eye half shut. It was old, and it was never late. Every wheel in it turned with the others, tick, tock, tick, tock. When the guards changed, when the gates opened, when Tinkit needed winding, Gearling knew. The whole realm set itself by that sound, and Gatelin most of all." },
+      { "h": "The long sleep", "p": "The Hollow visited the clock tower after the Shattering. It floated there a while, facing Gearling, and it seemed to listen. Then it took one thing, the smallest thing in the room. It took the tock. After that Gearling went tick, and then nothing, and then tick. All its wheels still turned, but time in Bastion went with a limp. Gearling closed its eye, sank slowly down onto the stone stand, and let its card fold round it." },
+      { "h": "When you wake it", "p": "Gearling rises out of its card without a sound and hangs in the air before your nose. The big amber eye opens and looks you up and down. The wheels begin to turn. Tick, it says. You wait. Tock. It has come back. Gearling spins all the way round with joy, which it has never done before. Then it tells you the time, exactly, and it is right on the dot." }
+    ],
+    "loves": "Being exactly on time",
+    "fears": "Sand, crumbs and sticky fingers",
+    "secret": "One tiny wheel inside turns backwards, just for fun.",
+    "friend": "gatelin",
+    "sound": "Tick. Tock."
+  },
+  "turrum": {
+    "title": "The Lamp Tower",
+    "line": "Turrum carries a lit tower along the wall, and it takes all night.",
+    "home": "The night walk",
+    "story": [
+      { "h": "Before the Shattering", "p": "When evening came to Bastion, a small tower with glowing windows set out along the top of the High Wall. Under the tower was a shell, and under the shell was Turrum the snail. Turrum was the night lamp. It went so slowly that the guards could read by it for an hour before it passed. Its eyes sat on two tall stalks and looked in different directions. Sometimes Shaleback got in the way. Turrum simply went over him." },
+      { "h": "The long sleep", "p": "On the night Kalyra broke, Turrum was halfway along the wall. The stones shook under its foot. It did not stop, because a night lamp does not stop. It kept every window lit and went on, steady and slow, so that anyone on the wall could see their way down. When the last guard had gone, Turrum drew its eyes in. The windows dimmed one after another. It slept in its card at the exact middle of the wall." },
+      { "h": "When you wake it", "p": "Turrum comes out of the card eyes first, one stalk and then the other. They both find you and bend closer. Then the windows in its tower begin to glow, the bottom ones first, warm and yellow. Turrum sets off at once across your table. It is finishing the walk it began long ago. It will leave a thin silver trail behind it, and your room will have a night lamp until morning." }
+    ],
+    "loves": "Long walks and lit windows",
+    "fears": "Anyone who says hurry up",
+    "secret": "It has never once reached the end of the wall before sunrise.",
+    "friend": "skifer",
+    "sound": "Ssshlup. Ssshlup."
+  },
+  "cragmaw": {
+    "title": "The Bridge Holder",
+    "line": "Cragmaw once held up a drawbridge with his teeth, and his jaw still glows.",
+    "home": "The drawbridge kennel",
+    "story": [
+      { "h": "Before the Shattering", "p": "Cragmaw was the watchdog of the drawbridge, a broad stone bulldog with a bronze collar. His bark was so deep that pebbles hopped on the ground. He looked very stern. He was not. He let Gravlet climb on his back, chew his ear and slide down his nose, and he only sighed. Everyone in Bastion knew that when Cragmaw took hold of something, he kept hold. Guards had to swap him a biscuit to get their boots back. Only Ironhide could ever out-wait him." },
+      { "h": "The long sleep", "p": "The Shattering snapped the big chain of the drawbridge. The bridge began to drop, with a line of small legends still crossing it. Cragmaw jumped. He caught the end of the chain in his mouth and set his four feet. He held the whole bridge. His jaw cracked a little with the strain, and warm light came out of the cracks. He held until the last one was across. Then he let go, panting, and went into his card." },
+      { "h": "When you wake it", "p": "First there is a growl like a cart on a stone road. Then Cragmaw stands in front of you, wide as a doorstep, with orange light glowing in his jaw. He sniffs you carefully. His short tail begins to thump the floor. Then he picks up your shoe, very gently, and sits down holding it. He is not going to chew it. He is just keeping it safe. You will need a biscuit." }
+    ],
+    "loves": "Biscuits and something to hold",
+    "fears": "The squeak of a small mouse",
+    "secret": "He snores so deeply that the drawbridge used to rattle.",
+    "friend": "ironhide",
+    "sound": "Grrrowf-thump!"
+  },
+  "buttress": {
+    "title": "The Great Leaner",
+    "line": "Whatever Buttress leans on stays standing, even when Buttress falls asleep.",
+    "home": "Beside the oldest arch",
+    "story": [
+      { "h": "Before the Shattering", "p": "Buttress had half a stone arch growing from his back, and he was made for leaning. If a tower felt tired, Buttress leaned on it, and the tower stood up straight. If a wall had a wobble, the same. All of Bastion sent for him. He liked the work, because leaning is very close to resting. He often nodded off in the middle of a job. He once held up a watchtower for a week by snoring against it. Colossum carried him home afterward, still asleep." },
+      { "h": "The long sleep", "p": "After the Shattering, the oldest arch in Bastion was shaking, and little Keystone at the top would not come down. Buttress strolled over. He turned around, backed up, and leaned. The shaking stopped. Keystone could rest at last. Buttress stayed there for a long time, propping up the arch with his eyes half closed. When his card came for him, he was still leaning, and he did not really notice the difference." },
+      { "h": "When you wake it", "p": "Buttress steps out of his card, yawns, and shows a great many small stone teeth. He looks around for something that needs holding up. He chooses your wall. He turns, backs into it with a soft bump, and sighs happily. Your house has never been so well held. If you sit down next to him, he will lean on you too, just a little, and it feels like a warm stone in the sun." }
+    ],
+    "loves": "A wall with a wobble",
+    "fears": "Slippery floors and roller skates",
+    "secret": "He can sleep standing, sitting, or halfway up a staircase.",
+    "friend": "colossum",
+    "sound": "Hrmmf. Lean."
+  },
+  "wardstone": {
+    "title": "The Stone of Names",
+    "line": "Wardstone wears the name of everyone who ever came through the gate.",
+    "home": "Beside the old road",
+    "story": [
+      { "h": "Before the Shattering", "p": "Wardstone stood beside the old road and almost never moved. It was a tall standing stone with sleepy eyes and moss in its creases. Whenever someone new came through the gate, Wardstone asked their name. Then a small glowing mark appeared somewhere on its body. Every mark was a name. It had them on its helmet, its chin and its belt. It never forgot one. Even great Aegisaur came to ask it who was who." },
+      { "h": "The long sleep", "p": "The Hollow walked the old road once, and Wardstone asked for its name, as it asked everyone. There was no answer. Instead the Hollow took a name. It took just one, from the very middle of Wardstone's belt, and that one was Wardstone's own. The other marks went on glowing. The stone stood for a long while, knowing every name in Bastion but one. Then it shut its heavy eyes and sank into its card." },
+      { "h": "When you wake it", "p": "Wardstone's name is printed on its card. When you read it out loud, the mark on its belt flickers and then shines gold. Two slow eyes open. Wardstone says its own name once, carefully, to hear how it sounds. It likes it. Then it bends toward you, creaking, and asks for yours. Tell it. A new small mark will light up on its shoulder, and it will stay there for always." }
+    ],
+    "loves": "Names, especially long ones",
+    "fears": "Twins who swap hats",
+    "secret": "It knows the names of all the sparrows on the High Wall too.",
+    "friend": "aegisaur",
+    "sound": "Hmmmm. Who."
+  },
+  "colossum": {
+    "title": "The Careful Giant",
+    "line": "Colossum has the biggest fists in Bastion and walks on tiptoe.",
+    "home": "The quarry road",
+    "story": [
+      { "h": "Before the Shattering", "p": "Colossum carried the stones that built the High Wall. He could lift a tower step in each hand. He was an old guardian, broad as a gate, with bright blue eyes. Yet he walked on tiptoe. Bastion is full of small legends underfoot, and Colossum lived in fear of treading on a tail. Before every step he looked down. He said sorry to pebbles, just in case. Bastior told him no one in the realm had gentler hands." },
+      { "h": "The long sleep", "p": "When Kalyra broke, the quarry road tipped like a plate. The little ones were sliding. Colossum knelt and made his two great fists into a bowl. In they rolled, a cub, a beetle, a very grumpy small stone. He stood up slowly and carried them across the realm without spilling a single one. He set them down by the wall as softly as eggs. Then he sat, and his card had to stretch to take him in." },
+      { "h": "When you wake it", "p": "The card bulges, and then Colossum unfolds from it, knees and shoulders and fists. He is much bigger than you expected. He stands very still. Then he lifts one foot and looks under it. Nothing. He looks under the other. Nothing. He lets out a long breath. He kneels and holds out one giant open hand, flat on the floor. You may sit in it. He will lift you slowly, right up to the ceiling." }
+    ],
+    "loves": "Carrying friends, very slowly",
+    "fears": "Stepping on somebody's tail",
+    "secret": "He can pick up a ladybird without waking it.",
+    "friend": "bastior",
+    "sound": "Thoom. Sorry. Thoom."
+  },
+  "rampor": {
+    "title": "The Walking Rampart",
+    "line": "Rampor is the youngest big thing in Bastion and still thinks he is small.",
+    "home": "The banner field",
+    "story": [
+      { "h": "Before the Shattering", "p": "Rampor grew very fast. One spring he was a calf with two little tusks. By autumn he was the size of a gatehouse, with a wall around the top of his head. Nobody told him. He still tried to squeeze under tables. He still wanted to sit on laps. He hung bright orange banners from his glowing tusks and trotted about the field to make them fly. Cobbit rode on his battlements and shouted which way to go." },
+      { "h": "The long sleep", "p": "The Hollow met Rampor in the banner field. It was quiet, and Rampor was friendly to everybody, so he stood still to let it look. It looked at his banners. Then it took their color. The orange drained away like water from a tub, and the banners hung gray. Rampor shook his tusks to make them fly, but gray banners do not feel like flying. He lay down heavily in the grass and went into his card." },
+      { "h": "When you wake it", "p": "Wake Rampor somewhere with plenty of room. He comes out of his card all at once, like a shed arriving. He looks at his tusks. The banners are orange again, bright as marigolds. He stamps all four feet and the floor shakes. Then he runs one happy lap around you with the banners streaming. After that he will try to sit on your lap. Be kind about it. Let him rest his chin there instead." }
+    ],
+    "loves": "Running with banners flying",
+    "fears": "Narrow doors he thinks he fits",
+    "secret": "He is very hard to knock over, and he has never knocked over anyone else.",
+    "friend": "cobbit",
+    "sound": "Brrrum-pah!"
+  },
+  "bastior": {
+    "title": "The First Shield",
+    "line": "Bastior's shield is the first stone of the first wall, and he stands before everyone.",
+    "home": "The first wall",
+    "story": [
+      { "h": "Before the Shattering", "p": "Before Bastion had a wall, it had one stone. Bastior lifted that stone, carved a castle on it, and held it up as a shield. Then he stood in front of everyone, and he has stood there ever since. He is as old as the realm. He is calm, with blue eyes and two small tusks, and he does not talk much. He wished, sometimes, that somebody would stand beside him instead of behind. Citadrel did, on quiet evenings." },
+      { "h": "The long sleep", "p": "When Kalyra broke, the legends of Bastion bound themselves into cards and lay down to sleep. Bastior stayed up. He walked among them with his great shield and held it over each card in turn, to keep off the dust and the cold wind. He did this for the small sparks and for the old guardians alike. He was the last one awake on the first wall. Then he set his shield upright, leaned his shoulder on it, and slept." },
+      { "h": "When you wake it", "p": "A shield comes out of the card first, tall as a door, with a castle carved on it. Bastior comes after, steady and slow. He looks down at you with blue eyes. He feels a draft from the window, and he moves the shield to block it. Then he does a thing he has never done in all his long years. He turns the shield aside and makes a space. It is for you to stand beside him." }
+    ],
+    "loves": "Someone standing next to him",
+    "fears": "Being thanked in front of others",
+    "secret": "The carved castle on his shield has one tiny window that he added for luck.",
+    "friend": "citadrel",
+    "sound": "Dhoom. Hold."
+  },
+  "aegisaur": {
+    "title": "Warden of the Gate",
+    "line": "For a thousand years Aegisaur let nothing through, until something knocked politely.",
+    "home": "Across the Great Gate",
+    "story": [
+      { "h": "Before the Shattering", "p": "Aegisaur lay across the Great Gate of Bastion with its stone frill raised like a shield. In the middle of the frill was a keyhole that glowed like a candle. For a thousand years it let nothing through. Storms pushed. Giants shouted. Clever people tried sweets. Aegisaur blinked at them kindly and stayed where it was. It is as old as the realm, and patient as a hill. Lockstone sat nearby and kept it company, since neither of them liked moving." },
+      { "h": "The long sleep", "p": "Then one evening there came a knock. It was a soft, polite knock, three taps and a pause. In a thousand years nobody had knocked. Aegisaur was so surprised that it opened the gate a crack to see who had such nice manners. Nothing was there, only a quiet hole in the air. The Hollow took one thing from the Warden. It took the knowing of how to close. Aegisaur lay down in the open gateway and slept." },
+      { "h": "When you wake it", "p": "You find Aegisaur at the very end of the path, and its card is cool like stone in shade. Believe in it, and the keyhole in its frill begins to shine. The Warden stands. It remembers. It swings the Great Gate shut with a click that all of Bastion hears. Then it looks at you, and it opens the gate again, on purpose this time. You are the first one it has ever chosen to let through." }
+    ],
+    "loves": "Good manners and a shut gate",
+    "fears": "Three polite taps in the night",
+    "secret": "The keyhole in its frill has no key, because it opens only when Aegisaur wants it to.",
+    "friend": "tuffel",
+    "sound": "Hroooom. Click."
+  },
+  "citadrel": {
+    "title": "The Walking Citadel",
+    "line": "Citadrel keeps a lit window for every legend in Bastion, and one for somebody new.",
+    "home": "Heart of Bastion",
+    "story": [
+      { "h": "Before the Shattering", "p": "Citadrel is a whole citadel that got up and walked. It has a crown of pointed towers, more towers for arms, and rows of windows across its face. It is as old as Bastion and nearly as heavy. Nothing has ever pushed it over. Each window belonged to one legend of the realm, and each was lit when that legend was well. At dusk Citadrel walked the realm, glowing, so everyone could see that all was well with everyone." },
+      { "h": "The long sleep", "p": "After the Shattering, the legends went to sleep in their cards, and Citadrel's windows began to go dark. First went the little ones low down. Then the middle rows. It stood in the heart of Bastion and watched its own lights go out, and it was not frightened, because sleeping is not gone. Aegisaur's window was almost the last. When only its own crown still glowed, Citadrel folded its tower arms, dimmed the crown, and slept." },
+      { "h": "When you wake it", "p": "Citadrel's card is the heaviest of all. When it wakes, the floor hums, and then it is there, crown and towers and golden eyes. Its windows are dark. It looks at them, and then at you. One window lights, high up near the crown. That window is new, and it is yours. Now wake the others. Every legend of Bastion you bring back lights one more, until Citadrel shines like a whole town at night." }
+    ],
+    "loves": "Every window lit at dusk",
+    "fears": "Moths, who love its windows too much",
+    "secret": "There is a small room behind its left eye where it keeps the realm's first lantern.",
+    "friend": "aegisaur",
+    "sound": "Dooom. Dooom. Glow."
+  }
+}

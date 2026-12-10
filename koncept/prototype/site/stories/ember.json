@@ -1,0 +1,377 @@
+{
+  "ombi": {
+    "title": "The First Flame",
+    "line": "The first flame after the Shattering was small enough to hold in one hand.",
+    "home": "Kazrith's coal scuttle",
+    "story": [
+      { "h": "Before the Shattering", "p": "Ombi was the smallest one in the great forge. It slept in the coal scuttle, where the coals stayed warm all night, and it woke with soot on its nose every morning. The little flames on its head were no bigger than candle flames. Ombi did not mind being small. When a friend felt cold or shy, Ombi trotted over and bumped noses, and a bit of its warmth hopped across. Kazrith called it the best bump in Ember." },
+      { "h": "The long sleep", "p": "When Kalyra broke, every fire in Ember went out at once. The forge was black and silent, and nobody could see their own paws. Then Ombi sneezed. A flame popped up on its head, small enough to hold in one hand. It was the first flame after the Shattering, and everyone crept close to look. To keep it safe from the Hollow, Ombi curled around its flame, bound itself into a card and slept lightly." },
+      { "h": "When you wake it", "p": "Ombi wakes fast, because it never slept deeply. It tumbles out of the card, shakes the soot from its claws and looks up at you with big amber eyes. Then it looks around for whoever seems smallest or most tired. It trots over and bumps noses. A spark hops across, and that friend stands a little taller for the rest of the day. After that Ombi comes back and bumps your hand too, just to be fair." }
+    ],
+    "loves": "Warm coals and nose bumps",
+    "fears": "Sneezing its flame out by accident",
+    "secret": "Ombi still sleeps in a coal scuttle whenever it can find one.",
+    "friend": "kazrith",
+    "sound": "Pff-tik!"
+  },
+  "askefroe": {
+    "title": "The Ash Hopper",
+    "line": "Even under a heap of ash, it finds the light.",
+    "home": "The big ash heaps",
+    "story": [
+      { "h": "Before the Shattering", "p": "Nobody was better at hide and seek than Ashfrog, and nobody was worse. It could squeeze into the deepest ash heap behind the forge and sit there without a wiggle for a whole afternoon. But the curl on top of its head glowed like a hot wire, and it always poked out. Sootling found it every single time. Ashfrog never understood how. It just tied its ragged scarf tighter, laughed, and hopped off to hide again." },
+      { "h": "The long sleep", "p": "After the Shattering, ash fell on Ember for days, soft and grey like warm snow. It covered the steps and the anvils, and it covered Ashfrog, who had been hiding at the time. Under the heap it was dark and very quiet. Ashfrog was not worried. It looked for the tiniest glimmer above and dug toward it, one big foot after the other. When it reached the top, it shook itself off and hopped into its card for a nap." },
+      { "h": "When you wake it", "p": "The card feels dusty when you hold it, and a pinch of ash trickles out. Then comes the glowing curl, then two enormous orange eyes, then all of Ashfrog in one great hop. It lands on its big feet, sneezes a grey cloud and fixes its scarf. The first thing it does is look for the brightest thing nearby. That turns out to be you. The second thing it does is ask to play hide and seek." }
+    ],
+    "loves": "Hide and seek, even losing",
+    "fears": "Someone washing its lucky scarf",
+    "secret": "Ashfrog has never once noticed that its curl glows.",
+    "friend": "sootling",
+    "sound": "Hup-poff!"
+  },
+  "kazrith": {
+    "title": "Warden of Ember",
+    "line": "What once fit in one hand now holds up the sky.",
+    "home": "Under the great forge",
+    "story": [
+      { "h": "Before the Shattering", "p": "Kazrith is as old as Ember itself. Its fire began as one spark, small enough to sit in a cupped hand. The spark grew, and so did Kazrith, until its wings could shade the whole forge. Every morning it climbed the highest rock and breathed out, slow and warm. The warm air rose and pushed the smoke up high, so Ember had a sky. Small ones like Ombi slept between its claws, where the stone was always cozy." },
+      { "h": "The long sleep", "p": "The Hollow came to Ember quietly. It was curious about the biggest fire in the realm, so it took it. Kazrith opened its mouth to breathe, and only cool air came out. The glow in its wings faded to grey. Without that warmth the sky sagged low over the chimneys. Kazrith was not angry, only very tired and very cold. It walked down beneath the forge, folded its wings, bound itself into a card and slept deepest of all." },
+      { "h": "When you wake it", "p": "Kazrith waits at the very end of Ember's path. When you hold its card and believe, a spark appears in your hand, small and warm, and it does not burn. It floats into the card. Then the forge floor shakes, and Kazrith climbs out, stretching wings that glow orange again. The first thing it does is breathe out. The smoke lifts. The sky rises. Every legend in Ember feels the warmth and stands a little bolder." }
+    ],
+    "loves": "Sunsets seen from the highest rock",
+    "fears": "Cold feet in the morning",
+    "secret": "Kazrith hums while it holds up the sky, very low, like a kettle.",
+    "friend": "ombi",
+    "sound": "Hrrrooom."
+  },
+  "cindrel": {
+    "title": "The Listening Ears",
+    "line": "Cindrel heard the world crack before anyone else, and it has been listening ever since.",
+    "home": "The forge windowsill",
+    "story": [
+      { "h": "Before the Shattering", "p": "Cindrel had the biggest ears in Ember and the smallest paws. From the windowsill of the forge it could hear a coal settle three rooms away. It heard the kettle before it whistled and Flarrow's wings before Flarrow came round the corner. That made Cindrel very good at surprises and very bad at being surprised. Its tail burned like a little torch, and it kept it curled high so it would not scorch the curtains again." },
+      { "h": "The long sleep", "p": "Cindrel heard the Shattering first. It was a tiny sound, like ice cracking in a cup, far away under the ground. Cindrel ran from hearth to hearth, yipping, and that is why so many in Ember were ready when the realm broke loose. Afterward the world was much too quiet for such large ears. So Cindrel bound itself into a card and slept lightly, with one ear folded down and the other one standing straight up." },
+      { "h": "When you wake it", "p": "Cindrel hears you before you even touch the card. It hears your breath and your heartbeat, and it decides it likes them. Out it steps, quick and light, with its tail flickering behind. It turns its ears left and right like two little sails. Then it sits down very close and listens to the room, so it can tell you everything that is going on. Somebody is walking upstairs. A tap is dripping. Supper is nearly ready." }
+    ],
+    "loves": "Hearing the kettle before anyone else",
+    "fears": "Balloons, because they might pop",
+    "secret": "Cindrel can hear a smile from across the room.",
+    "friend": "flarrow",
+    "sound": "Yip-yip-fsss!"
+  },
+  "pyrrit": {
+    "title": "The Spark Collector",
+    "line": "A fuzzy moth with six sparks in its fluff and no fear of anything hot.",
+    "home": "Above the old anvil",
+    "story": [
+      { "h": "Before the Shattering", "p": "Pyrrit was a fuzzy little moth with wings like stained glass, and it was not afraid of anything hot. When the hammers rang on the old anvil, sparks flew up, and Pyrrit flew in to catch them. It tucked them into its fluff the way a bee gathers pollen. By evening it glowed all over. It was far too bold for its size, and it bumped into Kindra's lantern at least twice a day, mostly on purpose." },
+      { "h": "The long sleep", "p": "When Kalyra shattered, the hammers stopped. No hammers meant no sparks, and Pyrrit hovered over the cold anvil for a long time, waiting. It had six sparks left in its fluff. It did not want the Hollow to wonder about them and carry them off. So Pyrrit hugged them tight with all its legs, folded its bright wings and bound itself into a card. It fell asleep hungry, which made it sleep rather grumpily." },
+      { "h": "When you wake it", "p": "Pyrrit wakes up with a buzz. It shoots out of the card in a wobbly line and heads straight for the nearest light. That may be a lamp, a candle or a window. It bumps into it, bounces off and looks very pleased. Then it flies three fast circles around your head and settles on your shoulder. If you look closely, you can count six tiny sparks still glowing in its fluff. It kept every one." }
+    ],
+    "loves": "Sparks fresh off the anvil",
+    "fears": "Rain, even one drop",
+    "secret": "Pyrrit gives its sparks names and remembers them all.",
+    "friend": "kindra",
+    "sound": "Bzzt-bzzt-pip!"
+  },
+  "sootling": {
+    "title": "The Stone Keeper",
+    "line": "It found a glowing stone in the ashes and has never once put it down.",
+    "home": "Beside the round oven",
+    "story": [
+      { "h": "Before the Shattering", "p": "One morning Sootling found a stone in the ashes beside the round oven. It was smooth and shaped like an egg, and it glowed from inside like a lamp behind a curtain. Sootling picked it up and it felt warm, like a mug of cocoa. Nobody knew what it was. Sootling decided it was probably an egg and promised to look after it. From that day it carried the stone everywhere, even to supper, even in the bath." },
+      { "h": "The long sleep", "p": "The Shattering shook the forge so hard that pots fell off their hooks. Sootling did not drop the stone. It sat down on the floor, wrapped both arms around it and held on. Later the Hollow drifted through, taking a color here and a word there. Sootling turned its back and bent over the stone like a little roof. Then it bound itself into a card, stone and all, and slept with its chin resting on top." },
+      { "h": "When you wake it", "p": "Sootling steps out of the card backwards, because it is busy checking the stone. Still warm. Still glowing. It gives a huge sigh of relief and only then turns around and sees you. It smiles so wide its eyes nearly shut. Then, very carefully, it holds the stone out and lets you put one finger on it. Something inside goes tap. Sootling has waited a long time for that tap. It will tell Ashfrog at once." }
+    ],
+    "loves": "Warm things it can hug",
+    "fears": "Slippery floors and butterfingers",
+    "secret": "Sootling sings to the stone when it thinks nobody is listening.",
+    "friend": "askefroe",
+    "sound": "Mmm-hmm-tok."
+  },
+  "flarrow": {
+    "title": "The Spark-Tail Messenger",
+    "line": "The fastest bird in Ember is still carrying one very late message.",
+    "home": "The forge rafters",
+    "story": [
+      { "h": "Before the Shattering", "p": "Flarrow was the fastest thing in Ember. Anyone with news told Flarrow, and it was there before they had finished the sentence. Its long tail left a trail of sparks behind it, so everyone could see where it had been, like a line drawn in the air. Sometimes it drew loops just to show off. Flarrow carried news of every kind. Bread is ready. Mind the hot step. Ashwing, wake up, it is night." },
+      { "h": "The long sleep", "p": "Flarrow was halfway across the forge with a message when Kalyra broke. The floor split, the air shook, and Flarrow tumbled beak over tail into a pile of soft ash. When it climbed out, it could not find anyone to deliver the message to. Everyone was binding themselves into cards. Flarrow did not want to lose the message, so it said it three times to remember it. Then it tucked its head under its wing and slept." },
+      { "h": "When you wake it", "p": "Flarrow bursts from the card like a firework and zips twice around the room before it notices you. It lands on your finger, light as a matchstick, and tilts its head. Then it remembers. It still has a message. Off it shoots, tail fizzing, to find Ashwing and deliver it at last. The message is that supper is ready. It is a little late. Flarrow comes back to you looking extremely proud all the same." }
+    ],
+    "loves": "Drawing loops in the air",
+    "fears": "Being told to walk",
+    "secret": "Flarrow can write its own name in sparks, but it spells it wrong.",
+    "friend": "ashwing",
+    "sound": "Tsip-tsip-fwee!"
+  },
+  "brazik": {
+    "title": "The Coal Carrier",
+    "line": "The smell of roasting ash-nuts always arrives a little before Brazik does.",
+    "home": "The long forge road",
+    "story": [
+      { "h": "Before the Shattering", "p": "Brazik walked the long forge road every day with a bucket of hot coals strapped to its back. On top of the coals it roasted ash-nuts, and the smell went ahead of it like a friendly shout. Everyone came out when they smelled Brazik coming. It walked slowly and stopped often, because nobody should eat a roasted nut in a hurry. Magmole always got two, since Magmole dug up the coal in the first place." },
+      { "h": "The long sleep", "p": "On the day of the Shattering, Brazik was out on the road with a full bucket. The ground cracked ahead of it, and the far end of the road drifted away to become part of some other realm. Brazik stood at the edge with its nuts going cold. It had customers over there. It waited until the coals burned down to a red glow. Then it shut the lid, bound itself into a card and kept the last warmth in." },
+      { "h": "When you wake it", "p": "The first thing you notice is the smell, warm and toasty, before Brazik has even stepped out. Then it stands there blinking its big round eyes, and it lifts the lid of its bucket. The coals puff awake. Brazik sets one ash-nut on top, turns it with a careful claw and waits until it is just right. Then it blows on it for you, because it is hot. You get the first one. Magmole can wait." }
+    ],
+    "loves": "The smell of roasting ash-nuts",
+    "fears": "Running out before the last house",
+    "secret": "Brazik eats the slightly burnt ones itself and likes them best.",
+    "friend": "magmole",
+    "sound": "Klonk-sss."
+  },
+  "kindra": {
+    "title": "The Lantern Walker",
+    "line": "Kindra lights the way home for everyone, and a little bit for itself.",
+    "home": "The smoky back lanes",
+    "story": [
+      { "h": "Before the Shattering", "p": "The back lanes of Ember were thick with smoke, and it was easy to get lost there. So Kindra walked them every evening with a lantern in its hand. Anyone who had lost the way only had to look for the small light and follow it home. Kindra's tail puffed out little grey clouds as it walked, and Pyrrit liked to fly through them. It never told anyone, but it carried the lantern for itself too. Kindra did not like the dark one bit." },
+      { "h": "The long sleep", "p": "After the Shattering the smoke was thicker than it had ever been. For the first time Kindra got lost. It turned left, then right, then stood very still with its lantern held high and its knees shaking. Then it saw them. A row of small grey puffs hung in the air behind it, the ones its own tail had made. Kindra followed them back, one by one. Safe at home, it bound itself into a card with the lantern still lit." },
+      { "h": "When you wake it", "p": "A soft light shines through the card before Kindra comes out. It steps down, lifts the lantern and holds it up near your face. It looks at you for a long moment with its warm orange eyes. Kindra is learning what you look like, so it can always find you again. Then it nods, takes your hand in its small smooth fingers and walks beside you. Its tail goes puff, puff, puff behind, just in case." }
+    ],
+    "loves": "A lit lantern and a friend",
+    "fears": "The dark, though it won't say so",
+    "secret": "Kindra's lantern has never once gone out, not even in its sleep.",
+    "friend": "pyrrit",
+    "sound": "Puff-puff-tink."
+  },
+  "emberhorn": {
+    "title": "The Bell Ringer",
+    "line": "The Hollow took the sound of its bell, and Emberhorn means to knock it back.",
+    "home": "Under the forge bell",
+    "story": [
+      { "h": "Before the Shattering", "p": "Emberhorn was the most stubborn ram in Ember, and proud of it. Its great curled horns glowed like iron fresh from the fire. Every morning it climbed the steps to the forge bell, lowered its head and gave the bell one good knock. Bong. That was how Ember knew the day had started. If a door was stuck, Emberhorn knocked that too. It had butting contests with Tindertusk on most afternoons, and neither one ever agreed who had won." },
+      { "h": "The long sleep", "p": "The Hollow came by the bell one grey morning. It did not take the bell. It took the sound. Emberhorn knocked as hard as ever, and nothing came out, not even a clunk. It knocked again. It knocked all day. By evening it could not even remember what the bell had sounded like. With a sore head and no bong, Emberhorn lay down beneath the silent bell. It bound itself into a card and promised to try again." },
+      { "h": "When you wake it", "p": "Emberhorn comes out of its card already walking. It gives you one polite nod, because it has manners, and then it trots straight up the steps to the bell. It lowers its glowing horns. It takes three steps back. It knocks. Bong. The sound rolls out over all of Ember, deep and golden, and Emberhorn stands there with its eyes shut, remembering. Then it comes back down and leans its warm woolly side against you." }
+    ],
+    "loves": "One good loud bong",
+    "fears": "Doors that open before it knocks",
+    "secret": "Its wool is made of tiny coal scales, and it rattles when it runs.",
+    "friend": "tindertusk",
+    "sound": "Baa-ONG!"
+  },
+  "scoriax": {
+    "title": "The Old Storyteller",
+    "line": "The oldest storyteller in Ember lost the ending of its favorite story.",
+    "home": "The warm lava pool",
+    "story": [
+      { "h": "Before the Shattering", "p": "Scoriax was old, and Scoriax was long. In the evenings it lay coiled beside the lava pool, and the young ones of Ember sat along its back as if it were a warm bench. Then Scoriax told a story in its slow, steamy hiss. It knew hundreds. The favorite was the one about the spark that crossed the whole world. Pyrelisk asked for it every single night and always fell asleep just before the ending." },
+      { "h": "The long sleep", "p": "When the Hollow drifted through Ember, it stayed for the story too. It was so curious about the ending that it took it. The next evening Scoriax reached the last part and stopped. There was a hole where the ending had been. The young ones waited. Scoriax tried to make up a new ending, but nothing fit. So it coiled itself tight around the rest of the story, bound itself into a card and slept, keeping the beginning and the middle safe." },
+      { "h": "When you wake it", "p": "Scoriax rises out of its card slowly, coil after coil, glowing orange down its front. It lowers its head until its eyes are level with yours. Then it gives a long, happy hiss, because the ending has come back. It was there the moment you believed. Scoriax curls into a bench shape and waits for you to sit down. Then it begins the story of the spark that crossed the world, and this time it tells it all." }
+    ],
+    "loves": "A good story told slowly",
+    "fears": "Listeners who shout out the ending",
+    "secret": "Scoriax is ticklish at the very tip of its tail.",
+    "friend": "pyrelisk",
+    "sound": "Ssss-haaah."
+  },
+  "tindertusk": {
+    "title": "The Charging Boar",
+    "line": "Tindertusk charges first and wonders what it was charging at afterward.",
+    "home": "The cinder yard",
+    "story": [
+      { "h": "Before the Shattering", "p": "Tindertusk did everything at a gallop. It galloped to breakfast. It galloped to bed. When it saw something interesting, it lowered its hot tusks and charged first and wondered what the thing was afterward. That is how it knocked over the coal cart, the water barrel and, once, Emberhorn. Tindertusk always said sorry and always helped to tidy up. It had a kind heart. It simply had no brakes." },
+      { "h": "The long sleep", "p": "When the ground of Kalyra cracked, everyone else stepped back. Tindertusk stepped forward. It pawed the stones, snorted two puffs of smoke and charged at the crack to scare it away. The crack took no notice. Tindertusk skidded to a stop at the very edge, with its curly tail sticking straight out. That was the first time it had ever stopped in time. It was so surprised that it sat down, bound itself into a card and slept on it." },
+      { "h": "When you wake it", "p": "The card shakes in your hand. Then Tindertusk comes thundering out, hooves clattering, sparks flying from its bristles. It is heading straight for you. At the last moment it digs in all four feet and slides to a stop with its warm snout one inch from your knee. It looks up, amazed. It has stopped in time again. It gives a snort that smells of campfire and wags its tail so hard its whole back end wobbles." }
+    ],
+    "loves": "A long straight run",
+    "fears": "Corners that come up too quickly",
+    "secret": "Tindertusk practises stopping when nobody is watching.",
+    "friend": "emberhorn",
+    "sound": "Grunt-a-RUMPH!"
+  },
+  "ashwing": {
+    "title": "The Night Watch",
+    "line": "The night watch of the forge slept straight through the Shattering.",
+    "home": "A beam above the anvils",
+    "story": [
+      { "h": "Before the Shattering", "p": "Ashwing kept watch over the forge at night. It sat on a beam above the anvils, grey as cold ash, with tiny embers glowing between its feathers. Its wings made no sound at all. Every hour it hooted once, softly, so the sleepers knew all was well. Daytime was another matter. By day Ashwing fell asleep in the middle of sentences, in the middle of supper, and once in the middle of a flight, which Kindra still talks about." },
+      { "h": "The long sleep", "p": "The Shattering came in the daytime, so Ashwing slept through the whole thing. It woke at dusk as usual, stretched one wing and looked down. The forge was cracked. The fires were out. Every bed held a card instead of a friend. Ashwing turned its head all the way round, twice, and could not work it out. So it did its job. It hooted once to say all was well, bound itself into a card and went back to sleep." },
+      { "h": "When you wake it", "p": "Ashwing steps out of the card blinking its huge orange eyes, because you have probably woken it in the daytime. It fluffs up until it is nearly round, and a few sparks drift from its feathers. Then it hops onto your arm and looks at you very seriously. It wants to hear everything it missed, from the beginning. Start with the Shattering. Go slowly. Halfway through, its eyes will close. Do not worry. It is still listening." }
+    ],
+    "loves": "Quiet nights and hourly hoots",
+    "fears": "Anything that happens before noon",
+    "secret": "Ashwing can sleep with one eye open, but it always picks the wrong eye.",
+    "friend": "kindra",
+    "sound": "Hoo-oo-ffft."
+  },
+  "forgepup": {
+    "title": "The Good Dog",
+    "line": "Told to stay, Forgepup stayed, and nobody has ever stayed better.",
+    "home": "By the forge door",
+    "story": [
+      { "h": "Before the Shattering", "p": "Forgepup was built for fetching. Its coat was made of small iron plates held on with rivets, and it clanked happily wherever it went. When Furnax called for the tongs, Forgepup fetched the tongs. When Furnax called for the hammer, Forgepup fetched the hammer, though it had to drag it. Sometimes it fetched things nobody had asked for, like a boot or a very surprised Ombi. Its chest glowed brighter every time someone said good dog." },
+      { "h": "The long sleep", "p": "On the day Kalyra broke, Furnax ran to help and told Forgepup one word. Stay. So Forgepup sat down by the forge door and stayed. The ground shook, and it stayed. The fires went out, and it stayed. The Hollow drifted past, and Forgepup stayed so well that the Hollow found nothing to take. When the time came for cards, Forgepup bound itself in without moving one paw from its spot. Nobody has ever stayed better." },
+      { "h": "When you wake it", "p": "The moment you believe in it, Forgepup knows it is finally allowed to move. It leaps out of the card with a great clank and runs around you four times. Its tail wags so fast it rings like a spoon on a pot. Then it dashes off and comes back with a present. It might be a hammer, a boot or a lump of coal. Whatever it is, it drops it at your feet and waits to hear two words." }
+    ],
+    "loves": "Hearing the words good dog",
+    "fears": "The bath, because of rust",
+    "secret": "Forgepup buries its favorite bolts under the third flagstone.",
+    "friend": "furnax",
+    "sound": "Arf-clank! Arf-clank!"
+  },
+  "magmole": {
+    "title": "The Tunnel Maker",
+    "line": "Magmole dug every tunnel under Ember and keeps the whole map in its head.",
+    "home": "The warm deep tunnels",
+    "story": [
+      { "h": "Before the Shattering", "p": "Under the floors of Ember ran a hundred warm tunnels, and Magmole had dug every one. Its claws were as long as spoons and as hard as iron. A mane of flame ran down its back and lit the way as it worked. Magmole kept the whole map in its head. Left at the hot spring, down past the red crystal, up under Brazik's road. It dug out the coal for every fire in the realm and never once got lost." },
+      { "h": "The long sleep", "p": "The Shattering cut Magmole's tunnels like a knife through a cake. A tunnel that used to lead to the hot spring now ended in open air, with sky where the floor should be. Magmole stood at the broken end and sniffed. The map in its head was wrong, and that had never happened before. It was not sad for long. It scratched a mark on the wall to show where it had stopped digging. Then it bound itself into a card." },
+      { "h": "When you wake it", "p": "Magmole climbs out of the card and puts its nose to the ground at once. It sniffs left. It sniffs right. Then it looks at you, and its fiery mane flares up bright, because it has had an idea. It is going to dig a new tunnel, a long one, from Ember all the way to the other realms. It flexes its claws. It asks you to hold up a light and tell it when to turn." }
+    ],
+    "loves": "Fresh earth and a good map",
+    "fears": "Daylight, which makes it sneeze",
+    "secret": "Magmole hides a snack at every tunnel corner.",
+    "friend": "brazik",
+    "sound": "Skritch-skritch-whuff."
+  },
+  "cairnflare": {
+    "title": "The Stone Heart",
+    "line": "It frowns like a boulder, but the heart in its chest gives it away.",
+    "home": "The crossroads cairn",
+    "story": [
+      { "h": "Before the Shattering", "p": "Cairnflare was a pile of warm stones that had learned to walk. It stood at the crossroads below the forge with a crown of flame on its head and the fiercest frown in Ember. It wanted everyone to think it was terribly stern. But in the middle of its chest sat a glowing heart, and the heart told on it. When a friend came by, the heart shone like a lamp. Coalossus came by often, just to see it." },
+      { "h": "The long sleep", "p": "When the Hollow drifted up to the crossroads, Cairnflare put on its very best frown. The Hollow was not frightened and not angry. It only waited a while, in its quiet way, and moved on. It took nothing. But Cairnflare had worried so hard about its friends that its heart had gone dim as an old coal. It did not like that feeling. It stacked itself neatly, bound itself into a card and slept with both stone arms folded over its chest." },
+      { "h": "When you wake it", "p": "Cairnflare steps out of the card with its frown already on. It folds its arms. It looks you up and down. It is trying extremely hard to seem stern. Then the heart in its chest begins to glow, first red, then orange, then bright gold, until the light shines out between all its stones. The flames on its head leap up too. Cairnflare sighs, gives up and smiles. Then it stomps over to stand guard beside you." }
+    ],
+    "loves": "Friends who visit the crossroads",
+    "fears": "Sneezing and coming apart",
+    "secret": "Cairnflare can swap its stones around, but it always keeps the heart in the middle.",
+    "friend": "coalossus",
+    "sound": "Krrk-krrk-hmmph."
+  },
+  "vulkit": {
+    "title": "The Mountain Carrier",
+    "line": "When the fire mountain broke, an old fox caught the last piece on its back.",
+    "home": "The fire mountain's foot",
+    "story": [
+      { "h": "Before the Shattering", "p": "Long ago a great fire mountain stood at the edge of Ember, and Vulkit was its keeper. Vulkit was a fox with a careful nose and armor of carved black stone. It slept at the mountain's foot with one ear pressed to the ground. When the mountain was about to rumble, Vulkit knew a whole day early and told everyone to bring in the washing. Young Cindrel followed it around, trying to learn the trick." },
+      { "h": "The long sleep", "p": "In the Shattering the fire mountain broke apart, and its pieces drifted off into the dark. Vulkit could not bear to lose all of it. It leaped and caught the very last piece on its back, a little cone no bigger than a loaf of bread. The cone was still warm, and it settled between Vulkit's shoulders and stayed. With its mountain safe, the old fox curled its tail around its paws and bound itself into a card." },
+      { "h": "When you wake it", "p": "Smoke comes first, a thin curl rising from the card. Then Vulkit steps out, calm and tidy, with the small mountain riding on its back. It glows at the top like a candle. Vulkit bows its head to you. Just then the mountain gives a tiny rumble and blows one perfect smoke ring. Vulkit looks embarrassed. The mountain does that when it is happy, and there is nothing Vulkit can do about it." }
+    ],
+    "loves": "Keeping its little mountain warm",
+    "fears": "Low doorways and ceilings",
+    "secret": "The mountain on its back grows one pebble taller every year.",
+    "friend": "cindrel",
+    "sound": "Yip-pfoom."
+  },
+  "slagmaw": {
+    "title": "The Rubble Eater",
+    "line": "Slagmaw eats what the forge throws away, and it has never left a crumb.",
+    "home": "The slag heap",
+    "story": [
+      { "h": "Before the Shattering", "p": "Every forge makes rubbish. There are burnt crusts of rock, cold lumps of slag and cinders nobody wants. In Ember all of it went to Slagmaw, who ate it. Slagmaw was wide and warty and had the biggest mouth in the realm. It sat by the slag heap with its hands on its belly and chewed all day, crunch, crunch, crunch. Whatever Magmole dug out and did not need, Slagmaw finished. The forge floor was always spotless." },
+      { "h": "The long sleep", "p": "The Shattering made more rubble than Ember had ever seen. Broken stone lay everywhere. Slagmaw looked at the mess, cracked its knuckles and got to work. It ate the fallen arch. It ate the cracked steps. It ate for three days, and the glow in its belly grew brighter and brighter. At last it could not manage one more pebble. Full to the top and very content, Slagmaw sat down, bound itself into a card and began to snore." },
+      { "h": "When you wake it", "p": "The card feels oddly heavy. Slagmaw climbs out slowly, blinks one eye, then the other, and pats its round belly. It opens its enormous mouth. Out comes the longest burp you have ever heard, with a shower of orange sparks at the end. Slagmaw looks delighted and not at all sorry. Then it peers around the floor near your feet, hoping for crumbs. A pebble will do. A bit of gravel would be lovely." }
+    ],
+    "loves": "Crunchy rocks with burnt edges",
+    "fears": "Being offered a salad",
+    "secret": "Slagmaw can tell where any stone came from by its taste.",
+    "friend": "magmole",
+    "sound": "Crunch-crunch-BWORP!"
+  },
+  "pyrelisk": {
+    "title": "The Candle Dancer",
+    "line": "One spin, one flick of the tail, and a hundred candles are lit.",
+    "home": "The Ash Chamber",
+    "story": [
+      { "h": "Before the Shattering", "p": "A hundred candles stood in the Ash Chamber, and every evening Pyrelisk lit them all. It did not use a match. It danced. It spun on its toes and flicked its long tail, and the flame at the tip snapped out like a whip and touched one wick after another. When it got it right, all hundred lit in one spin. When it got it wrong, it lit a curtain. Old Scoriax watched every evening and hissed its applause." },
+      { "h": "The long sleep", "p": "After the Shattering the Hollow drifted into the Ash Chamber and took one candle flame, out of curiosity. Pyrelisk lit it again. The Hollow took two. Pyrelisk lit those as well. This went on all night, the Hollow taking and Pyrelisk spinning, faster and faster, until it was dizzy and its tail drooped on the floor. With the last candle still burning, it bound itself into a card. It fell asleep in the middle of a twirl." },
+      { "h": "When you wake it", "p": "Pyrelisk comes out of the card still spinning, because that is how it went in. It wobbles, catches its balance and grins at you. Then it stretches its long tail and cracks it once in the air, snap, to see if the flame still works. It does. Pyrelisk bounces on its toes. It wants to show you the dance. Stand back a little, and perhaps move the curtains. Then count the candles as they light." }
+    ],
+    "loves": "Dancing until the candles are lit",
+    "fears": "Curtains, after last time",
+    "secret": "Pyrelisk once lit all hundred candles with its eyes shut.",
+    "friend": "scoriax",
+    "sound": "Whip-snap-fwsh!"
+  },
+  "furnax": {
+    "title": "The Forge Mender",
+    "line": "Furnax can mend anything, and one night it tried to mend the world.",
+    "home": "The great bellows",
+    "story": [
+      { "h": "Before the Shattering", "p": "If a thing was broken in Ember, it went to Furnax. Furnax was the smith. It wore a leather bellows strapped across its chest, and when it squeezed, the fire in its belly roared white. It could mend a cracked pot, a bent gate or a squeaky hinge before anyone had finished explaining. Forgepup fetched its tools. Furnax grumbled the whole time it worked, in a friendly way, and never sent anyone home with a thing still broken." },
+      { "h": "The long sleep", "p": "Then the whole world broke, and that was a big job even for Furnax. It marched to the edge of Ember with its heaviest hammer and looked at the crack. It measured it with its thumb. It heated a rivet as large as a cartwheel. It tried all night to mend Kalyra, and Kalyra stayed in six pieces. Furnax put the hammer down. It kept one small chip of the broken edge, bound itself into a card and slept on the problem." },
+      { "h": "When you wake it", "p": "Furnax stomps out of the card, squeezes its bellows and lights up from the inside. It looks at you carefully, the way a smith looks at a new tool. Then it nods. It has slept on the problem, and now it has the answer. The world needs more hands. Furnax takes the little chip of Kalyra from behind its bellows and gives it to you to hold. Then it asks if anything of yours needs fixing first." }
+    ],
+    "loves": "A job done properly",
+    "fears": "A hinge that squeaks again",
+    "secret": "Furnax made Forgepup's iron coat, one rivet at a time.",
+    "friend": "forgepup",
+    "sound": "Whoomf-clang!"
+  },
+  "coalossus": {
+    "title": "The Carved Giant",
+    "line": "A gentle giant who carves a glowing swirl for every friend it makes.",
+    "home": "The Ash Chamber door",
+    "story": [
+      { "h": "Before the Shattering", "p": "Coalossus was a giant made of coal, and it was the gentlest creature in Ember. It walked on tiptoe so it would not step on anyone small. On its stone armor it carved a glowing swirl for every friend it made, with one careful finger. There was a swirl for Ombi and a swirl for old Scoriax. The newest sat on its left arm, in the shape of a heart, for Cairnflare. Coalossus looked at them every night before bed." },
+      { "h": "The long sleep", "p": "The Hollow was curious about the swirls. It came close in its quiet way and took one. Coalossus looked down and found a smooth, dark patch on its left arm. It knew a friend belonged there. It could not think who. It asked all over Ember, tiptoeing from door to door, and nobody could tell it, because the shape was gone. Very troubled, Coalossus covered the bare patch with its hand and bound itself into a card." },
+      { "h": "When you wake it", "p": "Coalossus rises out of the card until it has to bend so as not to bump the ceiling. First it lifts each foot and checks underneath, in case of small friends. Then it looks at its left arm. Light is creeping back across the bare patch, drawing a heart. Coalossus remembers. It rumbles with joy and the fire on its head flares. Then it kneels, holds out one finger and asks where it may carve a swirl for you." }
+    ],
+    "loves": "Carving swirls for new friends",
+    "fears": "Stepping on somebody's toes",
+    "secret": "Coalossus hums lullabies so low that the floor tickles.",
+    "friend": "cairnflare",
+    "sound": "Thoom. Thoom. Hmmm."
+  },
+  "ignarok": {
+    "title": "The Brave Captain",
+    "line": "The smallest captain in Ember has a mane that burns as high as its courage.",
+    "home": "The first forge bridge",
+    "story": [
+      { "h": "Before the Shattering", "p": "Ignarok was the captain of the bridge guard, and it was not very tall. It never minded. Its armor was polished black, and its mane was pure fire. That mane burned higher the braver Ignarok felt, so everyone could see its courage from far away. It taught the young ones of Ember how to stand at a gate with their chins up. Its best pupil was Embermane, who grew three times bigger than the teacher and still said sir." },
+      { "h": "The long sleep", "p": "When Kalyra shattered, the bridge shook under Ignarok's paws, and for the first time in its long life it was afraid. Its mane sank down to a flicker, like a stove turned low. Nobody laughed. Nobody even noticed, because they were all busy being afraid too. But Ignarok noticed. It thought a captain ought to do better. It stood at its post until the shaking stopped. Then it bound itself into a card with its mane still low." },
+      { "h": "When you wake it", "p": "A small lion steps out of the card with its head down. Its mane is only a glow. It looks up at you, a bit shy, and sees that you are not disappointed at all. You believed in it. That is the whole reason it is standing here. The mane catches. It climbs, crackling, until it blazes gold and orange around its face. Ignarok lifts its chin, plants its paws and gives you a proper captain's salute." }
+    ],
+    "loves": "Polished armor and raised chins",
+    "fears": "Its mane going flat in public",
+    "secret": "Ignarok stands on a brick when it gives speeches.",
+    "friend": "embermane",
+    "sound": "Rrr-rowf!"
+  },
+  "embermane": {
+    "title": "The Warm Mane",
+    "line": "The grandest mane in Ember is also the warmest bed.",
+    "home": "The high hearth rock",
+    "story": [
+      { "h": "Before the Shattering", "p": "Embermane was the biggest lion in Ember and had the grandest mane, all curls of slow golden fire. It was a little vain about it. It combed it every morning with its claws. The mane was also the warmest spot in the realm, and the small ones knew it. On cold nights they climbed in, three or four at a time, and slept there. Embermane pretended to complain, as its old teacher Ignarok knew well. Then it lay very still till morning so as not to wake them." },
+      { "h": "The long sleep", "p": "When the Shattering came, Embermane roared once, so loudly that every small one in Ember heard it and came running. They dived into its mane, and it carried them across the cracking floor to the safe side, with its stone paws thudding. It set them down one by one beside their cards. Then it shook its mane out, checked it twice for anyone left behind and bound itself into its own card. It went to sleep purring." },
+      { "h": "When you wake it", "p": "Embermane walks out of the card slowly, the way big cats do, and the room grows warmer at once. It yawns, and you can see right down its glowing throat. Then it shakes its mane, and a few sleepy sparks tumble out and float away. It looks at you with one eyebrow raised. Then it lies down, heavy and warm, and tips its head toward you. You may lean on the mane. Everybody does in the end." }
+    ],
+    "loves": "Being combed and admired",
+    "fears": "Bad mane days in damp weather",
+    "secret": "Embermane once found Ombi asleep in its mane three days after bedtime.",
+    "friend": "ignarok",
+    "sound": "Mrrr-RAAOW."
+  },
+  "solfurn": {
+    "title": "The Morning Bird",
+    "line": "Ember never sees the sun, so a small golden bird does the job.",
+    "home": "The tallest chimney top",
+    "story": [
+      { "h": "Before the Shattering", "p": "The sky over Ember was always full of smoke, so nobody could see the sun. That did not matter, because Ember had Solfurn. Solfurn was a small round bird with feathers like flames and a breastplate of gold set with red jewels. Each day it flew to the top of the tallest chimney and shone. That was morning. When it tucked its head under its wing, that was night. Solfurn took the job very seriously and was never late." },
+      { "h": "The long sleep", "p": "After the Shattering nobody knew what time it was, or even what day. So Solfurn flew up to its chimney and shone. It shone so everyone could find their cards. It shone while they said good night. It did not tuck its head under its wing once, and that morning lasted three whole days. By the end Solfurn was so tired its feathers hardly flickered. It floated down like a leaf and bound itself into a card." },
+      { "h": "When you wake it", "p": "It does not matter what time it is when you wake Solfurn. The card grows warm and bright in your hands, and then a small golden bird rises out of it, glowing like a tiny sun. The whole room turns the color of honey. Solfurn fluffs its feathers, looks around and gives one clear chirp. That means good morning. Then it flies off to find old Calderon, because the warm top of its head is Solfurn's favorite perch." }
+    ],
+    "loves": "Being exactly on time",
+    "fears": "Oversleeping, even by a minute",
+    "secret": "Solfurn has to be reminded to make it night.",
+    "friend": "calderon",
+    "sound": "Chirr-eee!"
+  },
+  "calderon": {
+    "title": "The Walking Mountain",
+    "line": "Everyone thought Calderon was a hill, until the day the hill stood up.",
+    "home": "The heart of Ember",
+    "story": [
+      { "h": "Before the Shattering", "p": "Before there were forges in Ember, there was Calderon. It sat down in the middle of the realm so long ago that everyone took it for a hill. They built steps up its side. Ashwing dozed on its shoulder. Solfurn perched on the warm crater at the top of its head. Calderon liked the company and kept still so as not to disturb anyone. It spoke about one word a year, and it was usually a kind one." },
+      { "h": "The long sleep", "p": "On the day of the Shattering, the hill stood up. Stones rolled off its shoulders and the steps fell away. Calderon reached out and took hold of the two halves of the Ash Chamber as they drifted apart. It held them together with its great hands for a day and a night, so nobody inside would be parted from a friend. When they were all out, Calderon let go, gently. Then it bound itself into a card and sank into a sleep as deep as a mine." },
+      { "h": "When you wake it", "p": "Calderon's card is heavy, and it takes a lot of believing. Then the ground hums. A hand of cracked stone comes out, and then a shoulder like a cliff, and then the crater glowing on top. Calderon looks down at you from very far up. It kneels, which takes a while, and lays its open hand flat on the ground for you to step onto. Then it says its word for this year. The word is hello." }
+    ],
+    "loves": "Sitting still with friends nearby",
+    "fears": "Birds building nests in its ears",
+    "secret": "Calderon has been saving up words and has nearly forty left over.",
+    "friend": "solfurn",
+    "sound": "Grrraaaummm."
+  }
+}

@@ -1,0 +1,377 @@
+{
+  "olumo": {
+    "title": "Keeper of Lost Stars",
+    "line": "Every speck of dust on its wings is a star without a home.",
+    "home": "The broken star dial",
+    "story": [
+      { "h": "Before the Shattering", "p": "Olumo lived on the great gold star dial above the Sun Stair. Every night it flew along the sky and checked that each star sat in its proper place. If one had wandered, Olumo nudged it back with a wingtip, very politely. Its friend Halowl kept the list of names. Olumo kept the places. Between the two of them, not one star in Kalyra ever got lost on the way home." },
+      { "h": "The long sleep", "p": "When Kalyra broke, the star dial cracked into pieces and the sky lost its map. Hundreds of small stars fell loose with nowhere to go. Olumo caught as many as its wings could carry. They stuck to its feathers like glowing dust. It could not put them back, so it folded its wings around them, tucked itself into a card, and slept sitting up, the way careful night birds do." },
+      { "h": "When you wake it", "p": "Hold the card and Olumo opens one gold eye, then the other. It shakes out its wings and counts its stars, twice. Then it looks at your other cards. Olumo always knows who is sleeping nearby, because finding lost things is its whole job. It taps the next card with a claw until somebody stirs. That is why Olumo never arrives alone. It hoots once, softly, to say thank you." }
+    ],
+    "loves": "Putting things back where they belong",
+    "fears": "Sneezing and losing a star",
+    "secret": "It has named every star on its wings, and three of them are called Pip.",
+    "friend": "halowl",
+    "sound": "Hoo-loo-mo!"
+  },
+  "brontik": {
+    "title": "The Smallest Thunder",
+    "line": "Even the smallest thunder starts with a spark.",
+    "home": "The low storm ledge",
+    "story": [
+      { "h": "Before the Shattering", "p": "Brontik was born in a thundercloud that had drifted too low over the Sun Stair. Its wool is made of that cloud, and so are its curly horns. Small sparks run through it all day and tickle. Brontik wanted to be loud like its big friend Thundrum, whose drum shook the marble. But Brontik's thunder came out as a tiny pop, like a seed cracking. Thundrum said every storm starts that way." },
+      { "h": "The long sleep", "p": "The Shattering pulled the clouds apart like wool caught on a fence. Brontik's home cloud drifted off in six directions. Brontik ran after the pieces until its legs were tired and its sparks were nearly out. Only one was left, deep in the wool by its heart. Brontik curled around that spark so it would not go out, and the card closed over them both, warm and faintly crackling." },
+      { "h": "When you wake it", "p": "Brontik steps out, stamps its hooves and looks around for somebody to face. On its own it is a quiet, fluffy thing. But when you set it on a bridge with someone standing on the other side, its wool begins to crackle. Its horns glow purple. The small spark jumps and grows, because thunder needs someone to answer it. Then Brontik lets out its pop, and this time there is a rumble behind it." }
+    ],
+    "loves": "Someone to rumble back at",
+    "fears": "Its wool going flat in drizzle",
+    "secret": "When it is happy, its horns curl one turn tighter.",
+    "friend": "thundrum",
+    "sound": "Pop-a-rrrumble!"
+  },
+  "glimmo": {
+    "title": "The Bedtime Lantern",
+    "line": "Glimmo's paper belly glows brightest for whoever is last to bed.",
+    "home": "The mossy dome steps",
+    "story": [
+      { "h": "Before the Shattering", "p": "Glimmo is a round bug with a belly like a paper lantern. Moss grows on its shoulders and tiny mushrooms grow on its head, and it does not mind at all. Every evening it bobbed along the steps below the star domes, lighting the way for anyone walking home late. It went slowly, so short legs could keep up. Lanternaut, who walks even slower, said Glimmo was the best light in Lumen." },
+      { "h": "The long sleep", "p": "On the night of the Shattering the paths cracked and the lamps went out. Glimmo's belly did not. It floated back and forth through the dark, leading one sleepy legend after another to a safe place to rest. It was nearly morning before it had finished. Glimmo looked around, saw nobody else who needed walking home, and climbed into its own card, yawning so wide that its light flickered." },
+      { "h": "When you wake it", "p": "Glimmo wakes up glowing. The light comes first, soft and yellow through your fingers, and then the rest of the bug climbs out after it. It rubs its big eyes. It checks that its mushrooms are all still there. Then it floats in a slow circle around you, once, to see that you are safe and nobody is lost. When it is sure, it hums and settles on your shoulder." }
+    ],
+    "loves": "Walking slow friends home",
+    "fears": "Strong wind and pointy twigs",
+    "secret": "It dims its belly on purpose when someone nearby is trying to sleep.",
+    "friend": "lanternaut",
+    "sound": "Bzz-mmm-glow."
+  },
+  "twinkit": {
+    "title": "The Star-Nosed Kitten",
+    "line": "Twinkit sneezed once, and that is how the smallest stars got up there.",
+    "home": "Under the big telescope",
+    "story": [
+      { "h": "Before the Shattering", "p": "Twinkit is a kitten the color of the sky just after bedtime. It lived under the big telescope, where the floor was always warm. One night it climbed inside the telescope to see what was at the other end. It came out with star dust on its nose and could not get it off. It sneezed. A puff of tiny stars flew up and stayed. Prismew saw the whole thing and laughed for a week." },
+      { "h": "The long sleep", "p": "The Hollow came through the telescope dome one quiet night and took Twinkit's purr. It meant no harm. It only wanted to know what a purr was. Twinkit opened its mouth to complain and found its chest gone silent, like a music box with the lid shut. A kitten without a purr cannot settle anywhere. So Twinkit turned around three times on its card and slept there instead." },
+      { "h": "When you wake it", "p": "Wake Twinkit and it steps out on soft paws, tail straight up. It sniffs your hand. Then something rumbles. Twinkit looks behind itself to see who is making that noise, and it takes a moment to understand that the purr has come back. After that it will not stop. It purrs, it bumps its dusty nose against your chin, and you will find one small star stuck there afterwards." }
+    ],
+    "loves": "Warm floors and high shelves",
+    "fears": "Sneezing the stars back down",
+    "secret": "It can see perfectly in the dark, but it likes being carried.",
+    "friend": "prismew",
+    "sound": "Prrr-tchoo!"
+  },
+  "lumlet": {
+    "title": "The Brave Little Candle",
+    "line": "Lumlet is made of candle wax and has never once gone out.",
+    "home": "The highest dome window",
+    "story": [
+      { "h": "Before the Shattering", "p": "Lumlet is a small wax person with a flame for hair. It stood in the window of the highest dome, so that anyone climbing the Sun Stair at night could see where the top was. It took this job very seriously. It did not run, because running makes a breeze. It did not laugh too hard, because laughing makes it drip. Solette teased it about that, and Lumlet dripped anyway." },
+      { "h": "The long sleep", "p": "The Shattering brought a wind that Lumen had never felt before. It blew through every window at once. Lumlet's flame bent flat and went as thin as a thread. Lumlet cupped both waxy hands around it and held on. The wind did not stop, so Lumlet looked for somewhere with no draft at all. A card has no windows. Lumlet stepped inside, flame first, and the wind could not follow." },
+      { "h": "When you wake it", "p": "The card grows warm in your hand, like a mug of cocoa. Lumlet climbs out and at once pats its hair with both hands. Still burning. It grins so wide that a drop of wax runs down its cheek. Then it holds very still and looks at you, a little worried, until you promise not to blow. After that it stands up tall and lights the whole room." }
+    ],
+    "loves": "Still air and being useful",
+    "fears": "Birthday cakes, and what happens next",
+    "secret": "It keeps a spare wick tied around its neck, just in case.",
+    "friend": "solette",
+    "sound": "Fwip-fwip-fwoo."
+  },
+  "zipzap": {
+    "title": "Faster Than Its Shadow",
+    "line": "Zipzap flies so fast that its own shadow arrives a moment later.",
+    "home": "The old lightning tower",
+    "story": [
+      { "h": "Before the Shattering", "p": "Zipzap is a small bird with feathers of green and blue and a crest of crackling lightning. It carried messages up and down the Sun Stair. It was so quick that legends often got the answer before they had finished asking. Zipzap could never sit through a whole story. Its best friend is Voltik, who is just as fidgety. They once raced to the top dome and both forgot to stop." },
+      { "h": "The long sleep", "p": "When Kalyra began to break, Zipzap did the fastest flying of its life. It shot from dome to dome, calling to everyone to find a card and get inside. It warned the top of the stair and the bottom and everything between. Then it landed, out of breath for the first time ever, and saw that it had forgotten to keep a card for itself. Voltik had saved one." },
+      { "h": "When you wake it", "p": "You will hear Zipzap before you see it. The card buzzes. There is a crack like a snapped twig, and suddenly a bird is sitting on your head. Then on the lamp. Then on your head again. Zipzap has been still for a very long time and has a lot of flying saved up. Give it a minute. When it finally lands on your finger, it will tell you everything at once." }
+    ],
+    "loves": "Racing anything that moves",
+    "fears": "Queues, naps and long goodbyes",
+    "secret": "It hiccups small sparks whenever it tries to whisper.",
+    "friend": "voltik",
+    "sound": "Zzzip-KRAK!"
+  },
+  "dawnlet": {
+    "title": "Singer of First Light",
+    "line": "Dawnlet sings the sun up every morning and has almost never slept in.",
+    "home": "The east-facing ledge",
+    "story": [
+      { "h": "Before the Shattering", "p": "Dawnlet is round and soft and exactly the pink of early morning. Its job was to sit on the east ledge and sing when the sky went pale. Then the sun knew it was time. The song is only four notes long, but Dawnlet sang it so sweetly that the sun crystals hummed along. Afterwards it flew to Heliora for breakfast, and Heliora warmed its feet under one big gold wing." },
+      { "h": "The long sleep", "p": "After the Shattering there were six realms, and morning came to each one at a different time. Dawnlet tried to sing for all of them. It sang for Ember, then hurried to sing for Tide, then Grove, and by then Ember needed singing again. It did not sleep for nine days. On the tenth it nodded off in the middle of the third note, and tipped gently forward into its card." },
+      { "h": "When you wake it", "p": "Dawnlet wakes with its beak already open, because it still owes the world one note. Out it comes, clear and small. Then Dawnlet blinks at you, fluffs up to twice its size, and looks out of the nearest window to check on the sun. If the sun is up, it is very pleased with itself. If it is night, it tucks itself under your chin to wait, and tries again at dawn." }
+    ],
+    "loves": "The hush just before sunrise",
+    "fears": "Sleeping late and missing morning",
+    "secret": "It practices its four notes in its sleep, as quietly as a kettle.",
+    "friend": "heliora",
+    "sound": "Tee-loo-lee-LEE!"
+  },
+  "beamish": {
+    "title": "The Sunbeam Fetcher",
+    "line": "Beamish chases sunbeams, and now and then it catches one.",
+    "home": "The warm rooftops",
+    "story": [
+      { "h": "Before the Shattering", "p": "Beamish is a puppy made of warm gold light, with swirls in its coat like honey stirred into milk. It lived on the rooftops, where the sunbeams land first. Every beam that came down, Beamish chased. It caught them in its mouth and carried them to anyone who looked cold or sad. Twinkit said that was silly, since sunbeams are free. Twinkit also slept on every single one Beamish brought." },
+      { "h": "The long sleep", "p": "On the day of the Shattering the best beam Beamish had ever seen came slanting over the roofs. Beamish ran. The roof cracked, the realm drifted, and the beam slid away between two pieces of the world. Beamish sat down at the edge and waited for it to come back. It waited all evening, with its tail going slower and slower. At last it lay down on its card, still watching." },
+      { "h": "When you wake it", "p": "Beamish wakes tail first. The wagging starts inside the card and the whole thing thumps in your hand. Then out tumbles a glowing puppy who is sure you are the one who threw the beam. It licks your nose, and the lick feels like standing in a sunny doorway. Then it dashes off, comes back with the nearest patch of light in its mouth, and drops it proudly at your feet." }
+    ],
+    "loves": "Fetching, especially light",
+    "fears": "Cloudy days with nothing to chase",
+    "secret": "Its paw prints stay warm on the floor for an hour.",
+    "friend": "twinkit",
+    "sound": "Wuff-wuff-glimm!"
+  },
+  "prismew": {
+    "title": "The Rainbow Borrower",
+    "line": "Prismew kept one stripe of every color safe in its tail.",
+    "home": "Beside Prismane's hooves",
+    "story": [
+      { "h": "Before the Shattering", "p": "Prismew began as a plain white kitten. Then it found Prismane, the great horse whose mane holds every color, and started sleeping curled against that mane each night. By spring Prismew had a rainbow down its back and another in its tail. Prismane pretended not to notice. Prismew pretended it had always looked that way. It strolled around the star domes with its tail up, leaving faint stripes of color on the stones." },
+      { "h": "The long sleep", "p": "The Hollow came for the colors. It took them out of Prismane's mane one at a time, gently, the way berries are picked. Prismew was hiding underneath with its tail wrapped tight around its paws, and the Hollow did not look there. When it was over, the only rainbow left in Lumen belonged to a kitten. Prismew went into its card at once, to keep the colors safe until they were wanted." },
+      { "h": "When you wake it", "p": "Prismew comes out of the card slowly and checks its tail before anything else. Red, orange, yellow, green, blue and violet are all there. It lets out a breath. Then it rubs against your arm, and a little color comes off on your sleeve and fades after a minute. Prismew has one thing to ask of you. It sits down, looks up, and waits for you to wake Prismane too." }
+    ],
+    "loves": "Napping in a warm mane",
+    "fears": "Baths, in case the stripes wash out",
+    "secret": "Its whiskers turn pink when it fibs.",
+    "friend": "prismane",
+    "sound": "Mrrow-shimmer."
+  },
+  "halowl": {
+    "title": "The One Who Knows",
+    "line": "Halowl knows the name of every star, and nearly every answer.",
+    "home": "The reading dome",
+    "story": [
+      { "h": "Before the Shattering", "p": "Halowl is an owl with a ring of gold light floating over its head and a round glass over one eye. It kept the books in the reading dome and had read each of them twice. Legends climbed the stair to ask it things. How far away the moon was. Why marble feels cold. Halowl always knew. Its friend Olumo knew where the stars were, but Halowl knew what they were called." },
+      { "h": "The long sleep", "p": "The Hollow visited the reading dome and took one small fact. It took the number of steps in the Sun Stair. Halowl had known that number since it was an owlet, and now there was only a blank where it had been. Halowl went to count the steps again, but the stair had broken. It could not bear not knowing. It shut its book, polished its eyeglass, and went into its card to think." },
+      { "h": "When you wake it", "p": "Halowl wakes with the number already on its beak. It says it aloud to you at once, so that somebody else knows it too, just in case. The ring over its head brightens. It straightens its eyeglass and looks you over as if you were a very interesting page. Then it asks you three questions about yourself, listens properly to the answers, and remembers every one of them forever." }
+    ],
+    "loves": "Questions with tricky answers",
+    "fears": "Having to say it does not know",
+    "secret": "There is no glass in its eyeglass, it just likes how it looks.",
+    "friend": "olumo",
+    "sound": "Hoo-hmm. Hoo-yes."
+  },
+  "voltik": {
+    "title": "The Whisker Finder",
+    "line": "Voltik's lightning whiskers twitch whenever something lost is near.",
+    "home": "Under the telescope deck",
+    "story": [
+      { "h": "Before the Shattering", "p": "Voltik is a long brown ferret who is nearly always standing up on its back legs, looking for something. Its whiskers are little forks of lightning. They tingle when anything is lost nearby, a button or a lens cap or a whole telescope. Voltik found it, returned it, and then usually borrowed something else by accident. Zipzap helped by flying ahead. Together they kept a burrow full of things waiting for their owners." },
+      { "h": "The long sleep", "p": "The Shattering lost more things in one afternoon than Voltik had found in its whole life. Its whiskers tingled so hard they threw sparks. It ran in circles on the telescope deck with its paws full of other people's treasures and no idea where anyone had gone. So it packed everything into the burrow, labeled what it could, and saved two cards. One was for Zipzap. Voltik curled up small in the other." },
+      { "h": "When you wake it", "p": "The first thing Voltik does is stand up tall and sniff. Its whiskers crackle. It has found something already. It scurries up your sleeve, into your pocket and out again, and hands you a thing you lost so long ago that you had forgotten it. Voltik looks delighted. Then it looks at your other pocket. You should probably check that pocket later, when Voltik has gone back to sleep." }
+    ],
+    "loves": "Pockets, drawers and odd socks",
+    "fears": "Tidy rooms with nothing missing",
+    "secret": "It has found everything in Lumen except its own left mitten.",
+    "friend": "zipzap",
+    "sound": "Chk-chk-zzt!"
+  },
+  "solette": {
+    "title": "Keeper of Noon",
+    "line": "Solette carries the last noon of old Kalyra in a jar.",
+    "home": "The top stair landing",
+    "story": [
+      { "h": "Before the Shattering", "p": "Solette is a small gold lizard in sun armor, with flames where its hair should be. It is much older than it looks. At noon each day it climbed to the top landing of the Sun Stair, where the light is brightest, and measured it. Too little and the crystals sulked. Too much and the marble got hot underfoot. Solette got it right every day, and told Lumlet so, often." },
+      { "h": "The long sleep", "p": "On the last whole day, Solette felt the noon wobble. It had a glass jar with it, a nice one with gold around the rim. It scooped. In went the light, a few small clouds and the warm smell of marble in the sun. Solette pressed the lid on just as Kalyra broke. It has held that jar ever since. It went into its card with both arms wrapped around it." },
+      { "h": "When you wake it", "p": "Solette steps out of the card backwards, so the jar comes last and nothing bumps it. It holds the jar up to show you. Inside, a tiny sun shines over tiny clouds. Solette will let you hold it, if you sit down first and use two hands. The glass is warm. Then Solette takes it back, checks the lid, and asks you very seriously what time it is." }
+    ],
+    "loves": "Midday, exactly on time",
+    "fears": "Slippery floors and butterfingers",
+    "secret": "On cold nights it opens the lid a crack and warms its toes.",
+    "friend": "lumlet",
+    "sound": "Tsss-ting!"
+  },
+  "raylynx": {
+    "title": "The Shadow Stalker",
+    "line": "Raylynx has pounced on its own shadow a thousand times, and missed.",
+    "home": "The sundial court",
+    "story": [
+      { "h": "Before the Shattering", "p": "Raylynx is a spotted lynx cub with flames on the tips of its ears and gold suns and stars in its fur. It lived in the sundial court, where shadows creep slowly around the floor all day. Raylynx hunted them. It crouched, wiggled, and sprang, and the shadow was always somewhere else. Beamish thought this was the best game ever invented and joined in, barking, which did not help at all." },
+      { "h": "The long sleep", "p": "When the world broke, the sun hung crooked and every shadow in the court pointed a different way. Raylynx could not tell which one was its own. It tried them all. It pounced on a pillar's shadow and a cloud's shadow and bumped its nose. Tired and cross, it flopped down on a card somebody had dropped. There were no shadows inside the card at all, and Raylynx slept deeply." },
+      { "h": "When you wake it", "p": "Raylynx comes out of the card in one long stretch, front paws first, ear flames flickering. It sees you. Then it sees your shadow on the wall, and its eyes go wide and round. Its back end wiggles. You have about one second. After the pounce it sits on your shadow's head, extremely proud, and washes a paw. It has finally caught one, and it will not let you forget it." }
+    ],
+    "loves": "Long shadows in the late afternoon",
+    "fears": "Noon, when all the shadows hide",
+    "secret": "The gold marks in its fur drift around slowly, like a tiny sky.",
+    "friend": "beamish",
+    "sound": "Rrr-mrrp-POUNCE!"
+  },
+  "glintor": {
+    "title": "The Shining Sentry",
+    "line": "Glintor built its armor from a broken gate, and guards with all its heart.",
+    "home": "The crystal gate",
+    "story": [
+      { "h": "Before the Shattering", "p": "Glintor is a small knight with very big eyes. It stood guard at the crystal gate, halfway up the Sun Stair, and it never once left its post. It bowed to everyone who passed. It asked each of them for the password, and then whispered them the password if they had forgotten it. Its friend Corusk, the crystal snake, lay coiled on the gatepost above. Corusk said Glintor was the politest guard in Kalyra." },
+      { "h": "The long sleep", "p": "The Shattering broke the crystal gate into a thousand bright pieces. Glintor could not guard a gate that was not there. So it picked up the pieces, one by one, and fitted them into its armor with gold. Chest, arms, helmet, knees. When it had finished, it was wearing the gate. It stood up straight inside its card, because a sentry on duty does not lie down, and closed its eyes." },
+      { "h": "When you wake it", "p": "Glintor steps out and salutes you. Its armor throws small rainbows across the ceiling. It is not big, but it plants its feet wide on whatever bridge you give it and simply does not budge. It will ask you for the password. You will not know it. Glintor will look left, look right, and whisper it to you behind one golden glove. Then it lets you through, very pleased." }
+    ],
+    "loves": "Polishing until it can see itself",
+    "fears": "Fingerprints on its helmet",
+    "secret": "The password has always been please.",
+    "friend": "corusk",
+    "sound": "Clink-clink, ting!"
+  },
+  "stellit": {
+    "title": "The Giggling Comet",
+    "line": "Stellit lost the end of its best joke, and wants it back.",
+    "home": "The oldest dome's roof",
+    "story": [
+      { "h": "Before the Shattering", "p": "Stellit is a little star spirit with a glowing blue body and long tails of light instead of legs. It lived on the roof of the oldest dome and spent its nights playing tricks. It tied telescope straps in bows. It whooshed past windows pretending to be a comet. Most of all it told jokes, mainly to Astralon, who is enormous and serious. Making Astralon laugh was Stellit's great project." },
+      { "h": "The long sleep", "p": "Stellit had the best joke in the world ready. It was about a moon and a bucket. Before Stellit could tell it, the Hollow drifted by and took the ending. Only the ending. Stellit got as far as the bucket and stopped, with its mouth open. A joke with no ending is a terrible thing to carry about. Stellit sulked into its card and decided not to come out until it remembered." },
+      { "h": "When you wake it", "p": "Stellit shoots out of the card, loops the room twice and stops nose to nose with you, grinning. It has remembered. It tells you the joke about the moon and the bucket at top speed, and laughs so hard at its own ending that its tails tie themselves in a knot. You will have to help untangle them. It will tell you the joke again while you do." }
+    ],
+    "loves": "A good trick, kindly meant",
+    "fears": "Nobody laughing, not even a little",
+    "secret": "It glows brighter when it is trying not to giggle.",
+    "friend": "astralon",
+    "sound": "Whee-hee-fzzz!"
+  },
+  "auroram": {
+    "title": "Painter of Night Skies",
+    "line": "When Auroram shakes its horns, the whole night sky turns green.",
+    "home": "The cold north peak",
+    "story": [
+      { "h": "Before the Shattering", "p": "Auroram is a tall gray ram who lives where Lumen is coldest, on the peak above the last dome. Its great curled horns are full of the northern lights. On clear nights it climbed to the very top, lowered its head, and shook. Green and blue and violet poured out across the sky like spilled paint. Down on the dome roof, tiny Novaryn watched every night and flapped its bright wings." },
+      { "h": "The long sleep", "p": "The Shattering shook the sky so hard that the lights came loose. They fell on the peak as glowing snow. Auroram walked through the drifts all night, scooping the colors back up with its horns until they were heavy and bright. There was nowhere left to hang them. So it kept them, curled up tight, and stepped into its card with frost on its coat and the whole aurora folded on its head." },
+      { "h": "When you wake it", "p": "The card turns cool in your hand, like a window in winter. Auroram steps out carefully, one hoof at a time, and breathes a small cloud. It looks at your ceiling for a long moment. Then it lowers its head and gives its horns one slow shake. Ribbons of green light unroll across your room and ripple there. Auroram watches them with you, quietly, until they fade." }
+    ],
+    "loves": "Cold clear nights and silence",
+    "fears": "Getting its horns stuck in doorways",
+    "secret": "Snowflakes that land on its back melt into six different colors.",
+    "friend": "novaryn",
+    "sound": "Baa-hmmmm."
+  },
+  "lanternaut": {
+    "title": "Diver of the Dark",
+    "line": "Lanternaut walks into the darkest places, carrying one small star.",
+    "home": "The deep crystal caves",
+    "story": [
+      { "h": "Before the Shattering", "p": "Lanternaut wears a big brass diving helmet with a round window, and behind the window floats one small star. It walked into places where no light had ever been. The backs of caves. The bottoms of wells. The insides of very old boots. It carried a staff shaped like a gear and two bags for whatever it found. Glimmo often came along, since two lights are friendlier than one." },
+      { "h": "The long sleep", "p": "When Prismane's crystals went dark, Lanternaut set off to find out where the light had gone. It walked into the crystal caves with its star turned up bright. It walked for a long time. Lanternaut is strong and it does not hurry, but even Lanternaut gets tired. Deep among the dark crystals it sat down to rest, took a card out of its bag to look at, and fell asleep in it." },
+      { "h": "When you wake it", "p": "Lanternaut wakes slowly. First the star in the helmet flickers on. Then a gloved hand reaches out of the card and taps the floor with the staff, to make sure it is solid. Out it climbs, clanking softly. It looks under your bed straight away, since that is the darkest place in the room. It comes back out with dust on its helmet and gives you a thumbs up." }
+    ],
+    "loves": "Dark corners with something in them",
+    "fears": "Fog on the inside of its window",
+    "secret": "Nobody has ever seen it without the helmet, not even Glimmo.",
+    "friend": "glimmo",
+    "sound": "Clonk. Clonk. Bloop."
+  },
+  "thundrum": {
+    "title": "The Storm Drummer",
+    "line": "Thundrum's drum once called every storm in Lumen home for supper.",
+    "home": "The thunder terrace",
+    "story": [
+      { "h": "Before the Shattering", "p": "Thundrum is a big dark bear with a drum strapped to its belly. A whole storm lives on the drumskin, with clouds that drift and little forks of lightning. When Thundrum beat it, boom-BOOM, rain came to the gardens and everyone knew it was suppertime. Small Brontik followed it everywhere, trying to copy the sound. Thundrum never once laughed. It just slowed the beat down so Brontik could learn." },
+      { "h": "The long sleep", "p": "The Hollow liked the drum. It listened for a long while, and then it took the second beat. After that the drum went boom, and nothing. Boom, and nothing. The rain got muddled and stopped halfway down. Thundrum tried a hundred times, until its big paws grew heavy. A drummer with half a beat is only making noise. It lay down around its drum, and its card closed like a lid." },
+      { "h": "When you wake it", "p": "You will feel Thundrum wake before you see it. The card thumps once in your hand. Then it thumps twice. Boom-BOOM. The bear steps out, as wide as a doorway and as gentle as a quilt, and plays the full beat again just to hear it. Lightning skitters over its fur. It gives you a slow, pleased nod. Then it asks, in a rumbling voice, whether it is suppertime yet." }
+    ],
+    "loves": "A steady beat and second helpings",
+    "fears": "Being asked to play quietly",
+    "secret": "It hums lullabies to the little clouds on its drum.",
+    "friend": "brontik",
+    "sound": "Boom-BOOM!"
+  },
+  "corusk": {
+    "title": "The Crystal Coil",
+    "line": "Corusk kept one crystal alight when all the others went dark.",
+    "home": "Among the sun crystals",
+    "story": [
+      { "h": "Before the Shattering", "p": "Corusk is a snake made of clear crystal, with a ball of light resting on its head like an egg in a nest. It lived among the sun crystals and looked after them. Crystals get cold at night, and cold crystals crack. So Corusk coiled around them one after another and warmed each with its glow. Its friend Glintor polished them in the mornings. They never agreed on which crystal was the prettiest." },
+      { "h": "The long sleep", "p": "The night the Hollow took the colors, the sun crystals went dark too, one by one, like windows in a street at bedtime. Corusk hurried from crystal to crystal but could not warm them fast enough. In the end, only the small light on its own head was still shining. Corusk coiled into the tightest knot it could, with the light in the middle, and a card closed over the glow." },
+      { "h": "When you wake it", "p": "The light comes out first, bobbing, and the snake unwinds after it in slow glassy loops. It tastes the air. It finds the coldest thing in the room, which is usually your feet, and coils around them. In a minute your toes are warm. Corusk looks up at you with gold eyes and tilts its head toward the door. It would like to go and see about those dark crystals now, please." }
+    ],
+    "loves": "Warm stones and long hugs",
+    "fears": "Being mistaken for a necklace",
+    "secret": "It rings like a tiny bell when it laughs.",
+    "friend": "glintor",
+    "sound": "Sss-ting-ting."
+  },
+  "prismane": {
+    "title": "Warden of All Colors",
+    "line": "Prismane's mane held every color in Kalyra, until the Hollow came to look.",
+    "home": "Among the dark crystals",
+    "story": [
+      { "h": "Before the Shattering", "p": "Prismane is the Warden of Lumen, a silver-gray horse with crystals set in gold on its chest and legs. Its mane held every color there is. When Prismane galloped along the Sun Stair at noon, color streamed off behind it and soaked into the world. That is how the marble got its gold veins and the sky its blue. A white kitten called Prismew slept in the mane each night and came out striped." },
+      { "h": "The long sleep", "p": "The Hollow had never seen color. It came quietly to the place where Prismane stood, and it began to take them. Red went first, then orange, then all the rest. Prismane held as still as it could, so that the Hollow would look only at the mane and not at the kitten hiding beneath. When the last color had gone, the crystals went dark. Prismane lay down among them, gray, and slept." },
+      { "h": "When you wake it", "p": "It takes strong believing to wake a Warden. Hold the card in both hands. First a single hair in the mane turns red. Then the colors come racing back, all of them, pouring down its neck like a waterfall. Prismane rises and shakes, and the dark crystals around it light up one after another. It bows its head to you. Then it looks around for a small striped cat." }
+    ],
+    "loves": "Galloping at noon, mane flying",
+    "fears": "Gray socks, gray soup, gray days",
+    "secret": "It is ticklish behind the left ear and has told nobody.",
+    "friend": "prismew",
+    "sound": "Whinn-nnee-shimmer!"
+  },
+  "heliora": {
+    "title": "The Morning Warmer",
+    "line": "Heliora warms every cold step before small feet arrive.",
+    "home": "The sunrise terrace",
+    "story": [
+      { "h": "Before the Shattering", "p": "Heliora is a big golden bird with a sun on its chest and feathers that give off heat like fresh bread. It rose before anyone else and walked the whole Sun Stair, sweeping its tail over the marble. By the time the small ones woke, every step was warm. Then it sat on the sunrise terrace and let chilly creatures tuck in under its wings. Dawnlet always got the best spot." },
+      { "h": "The long sleep", "p": "When Kalyra broke, a cold crept in through the cracks. The young ones shivered. Heliora called them all to the terrace, spread both wings as far as they would go, and gathered everyone underneath. It stayed like that all night, a feathered tent, while one small legend after another grew drowsy and slipped into a card. Then Heliora folded its stiff wings, sat down on a card of its own, and was asleep before it knew." },
+      { "h": "When you wake it", "p": "The card grows warm, then warmer, like a stone that has sat in the sun. Heliora steps out and shakes, and gold sparks drift down and wink out on the floor. It looks you over the way a grandmother would. It checks whether your hands are cold. If they are, it lifts one wing. There is room under there for you, and it smells like toast." }
+    ],
+    "loves": "Everyone warm and accounted for",
+    "fears": "Cold drafts sneaking under doors",
+    "secret": "Bread left beside it overnight is toast by morning.",
+    "friend": "dawnlet",
+    "sound": "Kroo-kroo-fwoom."
+  },
+  "zenithar": {
+    "title": "The Unblinking Watcher",
+    "line": "Zenithar perched higher than anyone and went a thousand years without blinking.",
+    "home": "The highest perch",
+    "story": [
+      { "h": "Before the Shattering", "p": "Zenithar is a great eagle in sashes of blue and gold, and it perched higher than anyone in Lumen. From up there it watched everything. It saw the tide go out far in the west and bread burning in a kitchen far below. It was proud of never blinking, not even in the wind. Solarch the sun lion was its oldest friend, and the only one who could make it look away, by yawning." },
+      { "h": "The long sleep", "p": "Zenithar was the first to see the Hollow. A round hole opened in front of the sun, dark and perfectly quiet. It did not move. Zenithar stared at it and did not blink, for a day and a night and another day, so that the hole would know somebody was watching. Then its eyes grew sore. It blinked, just once, and when it opened them again it was inside a card, already half asleep." },
+      { "h": "When you wake it", "p": "Zenithar comes out of the card with its eyes already wide. It looks at the window, the door and the ceiling, in that order. Nothing gets past it. Then it looks at you for so long that you may start to giggle. That is fine. Zenithar is deciding where to perch, and it will choose the highest place you have. From there it keeps watch, so that you can close your eyes." }
+    ],
+    "loves": "High perches and a clear view",
+    "fears": "Losing a staring contest to a cat",
+    "secret": "It naps with one eye open and says it is thinking.",
+    "friend": "solarch",
+    "sound": "Kree-aaah!"
+  },
+  "astralon": {
+    "title": "Bearer of the Night",
+    "line": "Astralon carries a whole galaxy in its chest, and walks carefully.",
+    "home": "The roof of the sky",
+    "story": [
+      { "h": "Before the Shattering", "p": "Astralon is as old as Lumen. It is a star dragon in armor of deep blue, and in the middle of its chest a galaxy turns slowly, like cream in a stirred cup. A ring of small stars floats over its horns. Each evening it walked up the Sun Stair and unrolled the night over the domes. It walked slowly, since galaxies spill. Only little Stellit ever made it hurry, by telling jokes." },
+      { "h": "The long sleep", "p": "When the world cracked, the night sky began to tear along its seams. Astralon did the only thing it could think of. It opened its armor and called the stars in. They came in streams, whole constellations at a time, and settled around the galaxy in its chest. Then it shut the plates with a click. Heavy with sky, it lowered itself into a card that had to stretch a little to fit." },
+      { "h": "When you wake it", "p": "Astralon rises out of the card like a tide coming in. It is big, and it knows it, and it steps around your things with great care. It kneels so you can look into its chest. The galaxy is turning in there, with every star safe. Astralon lets one tiny star float out, to hang over your bed. Then it stands at your side, steady as a wall, and waits." }
+    ],
+    "loves": "Slow walks under a full sky",
+    "fears": "Tripping with a galaxy on board",
+    "secret": "It laughed at one of Stellit's jokes once, and a new star popped out.",
+    "friend": "stellit",
+    "sound": "Vmmmm-shhh."
+  },
+  "solarch": {
+    "title": "The Lion of Noon",
+    "line": "When Solarch roars, it is noon everywhere at once.",
+    "home": "Top of the Sun Stair",
+    "story": [
+      { "h": "Before the Shattering", "p": "Solarch is the sun lion, and it has been in Lumen since the first day there was one. Its mane is a ring of gold flames and a small sun floats above its crown. It lay at the very top of the Sun Stair like a cat on a windowsill. At midday it stood, stretched, and roared. The roar was warm. Shadows shrank, crystals rang, and tiny Novaryn sat between its paws." },
+      { "h": "The long sleep", "p": "After the Shattering the small legends could not sleep. Solarch was simply too bright. Its mane lit the whole stair, and nobody can settle with noon shining in their eyes. So Solarch did something it had never done. It let the sun above its head sink, slowly, down to an orange glow and then to an ember. In the first dusk Lumen had ever known, everyone slept. Solarch yawned, enormously, and its card closed over the yawn." },
+      { "h": "When you wake it", "p": "Waking Solarch is like holding a sunrise in your hands. The card glows red, then gold, then too bright to look at. Out steps the lion, mane blazing, the small sun climbing back above its crown. It is bold and it fills the room. It stretches the way it always did. Then it roars for you, and for a moment it is noon in every corner, even under the bed." }
+    ],
+    "loves": "Lying in the highest warm spot",
+    "fears": "Having its mane brushed flat",
+    "secret": "It purrs, but only when it thinks nobody can hear.",
+    "friend": "novaryn",
+    "sound": "Rrr-ROAAAH!"
+  },
+  "novaryn": {
+    "title": "The First Light",
+    "line": "Novaryn is the very first light, and it has never run out.",
+    "home": "The first sunrise nest",
+    "story": [
+      { "h": "Before the Shattering", "p": "Novaryn looks like a chick, round and white, with a silver crown and two wings of soft fire. It is the oldest thing in Lumen. It hatched from the first sunrise, before there were stairs or domes, and every other light in the realm was lit from its feathers. It never grew any bigger. It did not need to. Astralon, who carries the whole night sky, bows when Novaryn hops past." },
+      { "h": "The long sleep", "p": "The Hollow came to Novaryn last and took a handful of its light. Novaryn had more. The Hollow took another handful, and another, and still the little bird shone. In the end Novaryn held out a wing and let it take as much as it liked, the way a sandwich is shared. The Hollow went away quietly. Novaryn was not hurt, only sleepy, and it nestled down into its card like an egg." },
+      { "h": "When you wake it", "p": "Novaryn's card is never quite dark, even asleep. When you wake it, the glow spreads up your arms and the bird hops out onto your palm. It weighs almost nothing. It opens both wings and the room fills with light, steady and soft, the kind that does not sting. Nothing knocks it over and nothing puts it out. It peeps once, and every lamp nearby burns a little brighter." }
+    ],
+    "loves": "Sharing light with anyone who asks",
+    "fears": "Being called cute by dragons",
+    "secret": "It is older than the sun crystals and still cannot whistle.",
+    "friend": "astralon",
+    "sound": "Peep-hmmmmm."
+  }
+}

@@ -1,0 +1,327 @@
+// The living website: sound, drifting light, portraits with depth, the film that plays as you scroll,
+// the card you wake by holding it, the codex filters and the 3D stage on a legend's page.
+(() => {
+  const html = document.documentElement, body = document.body;
+  html.classList.remove('no-js');
+  const root = document.currentScript.dataset.root, assets = root + 'assets/', version = new URL(document.currentScript.src).searchParams.get('v') ?? '1';
+  if (new URLSearchParams(location.search).get('from') === 'portal') body.classList.add('portal');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const $ = (pick, from = document) => from.querySelector(pick), $$ = (pick, from = document) => [...from.querySelectorAll(pick)];
+  const store = { get(key) { try { return sessionStorage.getItem(key); } catch { return null; } }, set(key, value) { try { sessionStorage.setItem(key, value); } catch {} } };
+  const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
+
+  // ---- The bar, and things that rise into view ----
+  const bar = $('.bar');
+  const shade = () => bar?.classList.toggle('solid', scrollY > 40);
+  addEventListener('scroll', shade, { passive: true }); shade();
+  const seen = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) { entry.target.classList.add('seen'); seen.unobserve(entry.target); }
+  }, { rootMargin: '0px 0px -7% 0px' });
+  $$('.rise').forEach(item => seen.observe(item));
+
+  // ---- Sound: off until asked for. One bed of music or realm air at a time, with short sounds on top. ----
+  const sound = {
+    on: store.get('animyth.site.sound') === '1', bed: null, want: null, unlocked: false,
+    one(name, volume = .7) {
+      if (!this.on) return null;
+      const clip = new Audio(`${assets}audio/${name}.mp3`); clip.volume = volume; clip.play().catch(() => {}); return clip;
+    },
+    fade(clip, to, ms = 900, then) {
+      const from = clip.volume, start = performance.now();
+      const step = now => { const k = clamp((now - start) / ms); clip.volume = clamp(from + (to - from) * k); if (k < 1) requestAnimationFrame(step); else then?.(); };
+      requestAnimationFrame(step);
+    },
+    air(name, volume = .32) {
+      this.want = name ? [name, volume] : null;
+      if (!this.on) return;
+      if (this.bed?.name === name) return;
+      const old = this.bed; this.bed = null;
+      if (old) this.fade(old.clip, 0, 900, () => old.clip.pause());
+      if (!name) return;
+      const clip = new Audio(`${assets}audio/${name}.mp3`); clip.loop = true; clip.volume = 0;
+      this.bed = { name, clip, volume };
+      clip.play().then(() => { this.unlocked = true; this.fade(clip, volume, 1400); }).catch(() => { this.bed = null; });
+    },
+    duck(ms) { if (!this.bed) return; const bed = this.bed; this.fade(bed.clip, bed.volume * .3, 300); setTimeout(() => this.bed === bed && this.fade(bed.clip, bed.volume, 900), ms); },
+    set(on) {
+      this.on = on; store.set('animyth.site.sound', on ? '1' : '0');
+      $$('.sound').forEach(button => button.setAttribute('aria-pressed', String(on)));
+      if (on) { const want = this.want; this.bed = null; if (want) this.air(...want); }
+      else if (this.bed) { const old = this.bed; this.bed = null; this.fade(old.clip, 0, 400, () => old.clip.pause()); }
+      document.dispatchEvent(new CustomEvent('sound', { detail: on }));
+    },
+  };
+  $$('.sound').forEach(button => { button.setAttribute('aria-pressed', String(sound.on)); button.addEventListener('click', () => { sound.set(!sound.on); sound.one('card-lift', .5); }); });
+  // A page opened with sound already on may not start it until the first touch.
+  addEventListener('pointerdown', () => { if (sound.on && !sound.bed && sound.want) sound.air(...sound.want); }, { passive: true });
+
+  // ---- Motes of light, in the colour of whatever realm is on screen ----
+  const tint = { now: [231, 185, 111], aim: [231, 185, 111] };
+  const rgb = hex => { const text = hex.trim().replace('#', ''); return [0, 2, 4].map(at => parseInt(text.slice(at, at + 2), 16)); };
+  const setHue = hex => { if (/^#?[0-9a-f]{6}$/i.test(hex.trim())) { tint.aim = rgb(hex); body.style.setProperty('--hue', hex.trim()); } };
+  const motes = $('.motes');
+  if (motes && !calm) {
+    const pen = motes.getContext('2d'), count = innerWidth < 820 ? 26 : 54;
+    let wide = 0, tall = 0, ratio = 1;
+    const size = () => { ratio = Math.min(devicePixelRatio || 1, 1.5); wide = motes.width = innerWidth * ratio; tall = motes.height = innerHeight * ratio; };
+    size(); addEventListener('resize', size);
+    const specks = Array.from({ length: count }, () => ({ x: Math.random(), y: Math.random(), r: .6 + Math.random() * 2.2, v: .012 + Math.random() * .03, sway: Math.random() * 6.28, a: .25 + Math.random() * .6 }));
+    let last = performance.now(), pull = 0, lastScroll = scrollY;
+    const draw = now => {
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      pull += ((scrollY - lastScroll) * .0004 - pull) * .08; lastScroll = scrollY;
+      for (let at = 0; at < 3; at++) tint.now[at] += (tint.aim[at] - tint.now[at]) * .04;
+      pen.clearRect(0, 0, wide, tall);
+      const [r, g, b] = tint.now.map(Math.round);
+      for (const speck of specks) {
+        speck.y -= speck.v * dt + pull * speck.r * .4; speck.sway += dt * .6; speck.x += Math.sin(speck.sway) * .0004;
+        if (speck.y < -.03) { speck.y = 1.03; speck.x = Math.random(); } if (speck.y > 1.04) speck.y = -.02;
+        const x = speck.x * wide, y = speck.y * tall, radius = speck.r * ratio * 3.2, flicker = speck.a * (.6 + .4 * Math.sin(speck.sway * 3));
+        const light = pen.createRadialGradient(x, y, 0, x, y, radius);
+        light.addColorStop(0, `rgba(${r},${g},${b},${flicker})`); light.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        pen.fillStyle = light; pen.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      }
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+  }
+
+  // ---- The Awakener's light follows the pointer; cards and portraits lean toward it ----
+  const pointer = { x: innerWidth / 2, y: innerHeight / 2, moved: false };
+  const glow = $('.glow');
+  addEventListener('pointermove', event => {
+    pointer.x = event.clientX; pointer.y = event.clientY; pointer.moved = true;
+    if (glow && fine) { glow.classList.add('on'); glow.style.transform = `translate(${pointer.x}px, ${pointer.y}px)`; }
+  }, { passive: true });
+  if (fine && !calm) {
+    document.addEventListener('pointermove', event => {
+      const card = event.target.closest?.('.tile, .alive'); if (!card) return;
+      const box = card.getBoundingClientRect();
+      card.style.setProperty('--tx', ((event.clientX - box.left) / box.width * 2 - 1).toFixed(3));
+      card.style.setProperty('--ty', ((event.clientY - box.top) / box.height * 2 - 1).toFixed(3));
+    }, { passive: true });
+    document.addEventListener('pointerout', event => { const card = event.target.closest?.('.tile, .alive'); if (card && !card.contains(event.relatedTarget)) { card.style.setProperty('--tx', 0); card.style.setProperty('--ty', 0); } }, { passive: true });
+  }
+  // The picture you click travels with you to the legend's own page.
+  document.addEventListener('click', event => { const tile = event.target.closest?.('.tile, .friend, .realm-warden'); if (tile) { const img = $('img', tile); if (img) img.style.viewTransitionName = 'legend-art'; sound.one('card-lift', .5); } });
+
+  // ---- Living portraits: the painting is drawn through a depth map, sways, breathes and blinks ----
+  const vertex = 'attribute vec2 p; varying vec2 uv; void main(){ uv = p * .5 + .5; uv.y = 1. - uv.y; gl_Position = vec4(p, 0., 1.); }';
+  const fragment = `precision mediump float; varying vec2 uv;
+uniform sampler2D art, depthMap, blinkMap; uniform vec2 lean; uniform float time, blink, hasDepth, hasBlink;
+float depthAt(vec2 at) { vec2 c = at - vec2(.5, .46); float guess = smoothstep(.62, .05, length(c * vec2(1., .8))); return mix(guess * .8, texture2D(depthMap, at).r, hasDepth); }
+void main() {
+  vec2 at = uv; float d = depthAt(at);
+  at.y += sin(time * 1.3) * .0035 * d;                       // breathing lifts what is near
+  vec2 slide = lean * vec2(.042, .03);
+  for (int i = 0; i < 3; i++) d = depthAt(at - slide * (d - .42));
+  at -= slide * (d - .42);
+  vec3 colour = texture2D(art, at).rgb;
+  vec4 closed = texture2D(blinkMap, at);
+  colour = mix(colour, closed.rgb, closed.a * blink * hasBlink);
+  colour += d * d * .05 * (.5 + .5 * sin(time * .8));          // a slow light passes over what is near
+  gl_FragColor = vec4(colour, 1.);
+}`;
+  const picture = src => new Promise(done => { if (!src) return done(null); const img = new Image(); img.decoding = 'async'; img.onload = () => done(img); img.onerror = () => done(null); img.src = src; });
+  const portraits = new Set();
+  async function enliven(holder) {
+    if (calm || holder.live) return; holder.live = true;
+    const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl', { antialias: false, premultipliedAlpha: false });
+    if (!gl) return;
+    const compile = (kind, text) => { const shader = gl.createShader(kind); gl.shaderSource(shader, text); gl.compileShader(shader); return shader; };
+    const program = gl.createProgram(); gl.attachShader(program, compile(gl.VERTEX_SHADER, vertex)); gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragment)); gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const spot = gl.getAttribLocation(program, 'p'); gl.enableVertexAttribArray(spot); gl.vertexAttribPointer(spot, 2, gl.FLOAT, false, 0, 0);
+    const at = name => gl.getUniformLocation(program, name);
+    const texture = (unit, img) => {
+      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      for (const [key, value] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, key, value);
+      if (img) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    };
+    gl.uniform1i(at('art'), 0); gl.uniform1i(at('depthMap'), 1); gl.uniform1i(at('blinkMap'), 2);
+    const entry = { holder, canvas, gl, lean: [0, 0], nextBlink: 1.5 + Math.random() * 3, seed: Math.random() * 9, shown: false, ready: false,
+      uniforms: { lean: at('lean'), time: at('time'), blink: at('blink'), hasDepth: at('hasDepth'), hasBlink: at('hasBlink') },
+      async load(set) {
+        const [art, depth, closed] = await Promise.all([picture(set.art), picture(set.depth), picture(set.blink)]);
+        if (!art) return;
+        canvas.width = Math.min(art.naturalWidth, 900); canvas.height = Math.round(canvas.width * art.naturalHeight / art.naturalWidth);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        texture(0, art); texture(1, depth); texture(2, closed);
+        gl.uniform1f(this.uniforms.hasDepth, depth ? 1 : 0); gl.uniform1f(this.uniforms.hasBlink, closed ? 1 : 0);
+        this.ready = true; holder.classList.add('live');
+      } };
+    holder.append(canvas); holder.portrait = entry; portraits.add(entry);
+    canvas.addEventListener('webglcontextlost', () => { entry.ready = false; holder.classList.remove('live'); portraits.delete(entry); });
+    const sets = holder.dataset.set ? JSON.parse(holder.dataset.set) : [{ art: holder.dataset.art, depth: holder.dataset.depth, blink: holder.dataset.blink }];
+    entry.sets = sets; await entry.load(sets[0]);
+  }
+  const near = new IntersectionObserver(entries => { for (const entry of entries) { if (entry.isIntersecting) enliven(entry.target); if (entry.target.portrait) entry.target.portrait.shown = entry.isIntersecting; } }, { rootMargin: '200px' });
+  $$('.alive[data-art], .alive[data-set]').forEach(holder => near.observe(holder));
+  if (!calm) requestAnimationFrame(function frame(now) {
+    const t = now / 1000;
+    for (const entry of portraits) {
+      if (!entry.ready || !entry.shown) continue;
+      const box = entry.holder.getBoundingClientRect(), gl = entry.gl;
+      const towardX = pointer.moved ? clamp((pointer.x - (box.left + box.width / 2)) / (innerWidth * .5), -1, 1) : 0, towardY = pointer.moved ? clamp((pointer.y - (box.top + box.height / 2)) / (innerHeight * .5), -1, 1) : 0;
+      const scrollLean = clamp((box.top + box.height / 2 - innerHeight / 2) / innerHeight, -1, 1);
+      const aimX = towardX * .9 + Math.sin(t * .55 + entry.seed) * .5, aimY = towardY * .7 + scrollLean * .9 + Math.sin(t * .9 + entry.seed) * .25;
+      entry.lean[0] += (aimX - entry.lean[0]) * .07; entry.lean[1] += (aimY - entry.lean[1]) * .07;
+      if (t > entry.nextBlink) { entry.blinkAt = t; entry.nextBlink = t + (Math.random() < .2 ? .42 : 2.8 + Math.random() * 3.6); }
+      const since = t - (entry.blinkAt ?? -9), blink = since < .07 ? since / .07 : since < .14 ? 1 : since < .27 ? 1 - (since - .14) / .13 : 0;
+      gl.uniform2f(entry.uniforms.lean, entry.lean[0], entry.lean[1]); gl.uniform1f(entry.uniforms.time, t + entry.seed); gl.uniform1f(entry.uniforms.blink, blink);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    requestAnimationFrame(frame);
+  });
+
+  // ---- Home: the hero film and the film that plays as you scroll ----
+  const tallScreen = () => innerHeight > innerWidth * 1.15;
+  const feed = video => { const want = tallScreen() ? video.dataset.tall : video.dataset.wide; if (video.dataset.fed !== want) { video.dataset.fed = want; if (tallScreen() && video.dataset.posterTall) video.poster = video.dataset.posterTall; video.src = want; } };
+  const heroFilm = $('.hero-film');
+  if (heroFilm && !calm) { feed(heroFilm); heroFilm.play().catch(() => {}); new IntersectionObserver(([entry]) => entry.isIntersecting ? heroFilm.play().catch(() => {}) : heroFilm.pause()).observe(heroFilm); }
+  $('.enter')?.addEventListener('click', () => { sound.set(true); sound.one('world-dive', .6); $('#film').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); });
+
+  const film = $('.film');
+  if (film) {
+    const shots = $$('.shot', film), lines = $$('.film-words p', film), dots = $$('.film-dots li', film);
+    let showing = -1, inside = false, voice = null;
+    const show = index => {
+      if (index === showing) return; showing = index;
+      shots.forEach((shot, at) => { shot.toggleAttribute('data-on', at === index); if (at === index && !calm) { feed(shot); shot.currentTime = 0; shot.play().catch(() => {}); } else shot.pause(); });
+      lines.forEach((line, at) => line.toggleAttribute('data-on', at === index)); dots.forEach((dot, at) => dot.toggleAttribute('data-on', at === index));
+      if (inside && sound.on) { voice?.pause(); voice = new Audio(shots[index].dataset.line); voice.volume = 1; voice.play().catch(() => {}); sound.duck(4200); if (index === 1) sound.one('film/wake-crack', .5); }
+    };
+    const place = () => {
+      const box = film.getBoundingClientRect(), span = box.height - innerHeight, progress = clamp(-box.top / span);
+      inside = box.top < innerHeight * .5 && box.bottom > innerHeight * .5;
+      if (inside) show(Math.min(shots.length - 1, Math.floor(progress * shots.length * .999)));
+      else if (showing >= 0) { shots[showing]?.pause(); voice?.pause(); }
+    };
+    addEventListener('scroll', place, { passive: true }); addEventListener('resize', place); showing = 0; place();
+  }
+
+  // ---- Home: press and hold a card to wake a legend ----
+  const sleeper = $('.sleeper');
+  if (sleeper) {
+    const ids = sleeper.dataset.ids.split(','), face = $('.sleeper-face img', sleeper), ring = $('.ring', sleeper), told = $('.woken'), hint = $('.wake-hint');
+    let legends = null, queue = [], held = null, charge = null;
+    fetch(root + 'site/legends.json').then(reply => reply.json()).then(list => { legends = Object.fromEntries(list.map(item => [item.id, item])); }).catch(() => {});
+    const next = () => { if (!queue.length) queue = [...ids].sort(() => Math.random() - .5); return queue.pop(); };
+    let waiting = next(); face.src = `${assets}thumbs/${waiting}.webp`;
+    const wake = () => {
+      const item = legends?.[waiting] ?? { id: waiting, name: waiting, realm: 'ember', rarity: 'rare', title: '', line: '' };
+      sleeper.classList.remove('held'); sleeper.classList.add('awake'); hint.hidden = true;
+      charge?.pause(); sound.one('pack-wake', .8); setTimeout(() => sound.one(`cry-${item.realm}-${['epic', 'legendary'].includes(item.rarity) ? 'large' : 'small'}`, .8), 420);
+      $('.eyebrow', told).textContent = `${item.realm[0].toUpperCase()}${item.realm.slice(1)} · ${item.rarity}`;
+      $('h3', told).textContent = item.name; $('.woken-line', told).textContent = item.line; $('a', told).href = `legends/${item.id}/`;
+      told.hidden = false; navigator.vibrate?.(30);
+    };
+    const let_go = () => { if (held) cancelAnimationFrame(held); held = null; charge?.pause(); if (!sleeper.classList.contains('awake')) { sleeper.classList.remove('held'); ring.style.setProperty('--held', 0); } };
+    const press = () => {
+      if (sleeper.classList.contains('awake') || held) return;
+      sleeper.classList.add('held'); charge = sound.one('pack-charge', .6);
+      const start = performance.now();
+      const fill = now => { const k = clamp((now - start) / 950); ring.style.setProperty('--held', k); if (k >= 1) { held = null; wake(); } else held = requestAnimationFrame(fill); };
+      held = requestAnimationFrame(fill);
+    };
+    sleeper.addEventListener('pointerdown', event => { event.preventDefault(); press(); });
+    for (const kind of ['pointerup', 'pointerleave', 'pointercancel']) sleeper.addEventListener(kind, let_go);
+    sleeper.addEventListener('keydown', event => { if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) { event.preventDefault(); press(); } });
+    sleeper.addEventListener('keyup', let_go);
+    sleeper.addEventListener('contextmenu', event => event.preventDefault());
+    $('.again', told).addEventListener('click', () => {
+      sleeper.classList.remove('awake'); ring.style.setProperty('--held', 0); told.hidden = true; hint.hidden = false; sound.one('pack-turn', .6);
+      waiting = next(); setTimeout(() => { face.src = `${assets}thumbs/${waiting}.webp`; }, 500);
+    });
+  }
+
+  // ---- Realms: the painting drifts as you scroll, and the air of the realm you are in is what you hear ----
+  const realmParts = $$('.realm');
+  const pageRealm = body.dataset.realm;
+  if (realmParts.length) {
+    const backs = realmParts.map(part => [part, $('.realm-back', part)]);
+    const drift = () => { for (const [part, back] of backs) { const box = part.getBoundingClientRect(); if (box.bottom > 0 && box.top < innerHeight) back.style.setProperty('--shift', ((box.top + box.height / 2 - innerHeight / 2) * -.08).toFixed(1)); } };
+    if (!calm) { addEventListener('scroll', drift, { passive: true }); drift(); }
+    const zones = [...realmParts, ...$$('.hero, .film, .wake, .you, .battle, .promise')];
+    const where = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const realm = entry.target.dataset.realm;
+        if (realm) { setHue(getComputedStyle(entry.target).getPropertyValue('--hue')); sound.air(`realm-${realm}`, .5); }
+        else { setHue('#e7b96f'); sound.air('film/theme', .3); }
+      }
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    zones.forEach(zone => where.observe(zone));
+  } else if (pageRealm) { setHue(getComputedStyle(body).getPropertyValue('--hue')); sound.air(`realm-${pageRealm}`, .4); }
+  else sound.air('music-menu', .25);
+
+  // ---- The Awakener: six of the many you could be ----
+  const you = $('.you-portrait');
+  if (you) {
+    const dots = $$('.you-dots button'), sets = JSON.parse(you.dataset.set), still = $('img', you);
+    let at = 0, timer = null;
+    const pick = index => { at = index; dots.forEach((dot, n) => dot.setAttribute('aria-pressed', String(n === index))); still.src = sets[index].art; you.portrait?.load(sets[index]); };
+    const turn = () => { clearInterval(timer); if (!calm) timer = setInterval(() => { if (you.portrait?.shown) pick((at + 1) % sets.length); }, 5200); };
+    dots.forEach((dot, index) => dot.addEventListener('click', () => { pick(index); sound.one('card-land', .5); turn(); }));
+    turn();
+  }
+
+  // ---- The codex: realm, rarity and name ----
+  const shelves = $$('.shelf');
+  if (shelves.length) {
+    const tiles = $$('.codex-grid .tile'), count = $('.count'), none = $('.none'), find = $('.find input');
+    const chosen = { realm: new URLSearchParams(location.search).get('realm') ?? '', rarity: '', name: '' };
+    const apply = () => {
+      let shown = 0;
+      for (const tile of tiles) { const ok = (!chosen.realm || tile.dataset.realm === chosen.realm) && (!chosen.rarity || tile.dataset.rarity === chosen.rarity) && (!chosen.name || tile.dataset.name.includes(chosen.name)); tile.hidden = !ok; shown += ok; }
+      for (const shelf of shelves) shelf.hidden = !$$('.tile', shelf).some(tile => !tile.hidden);
+      none.hidden = shown > 0; count.textContent = shown === tiles.length ? `${shown} legends in all` : `${shown} of ${tiles.length} legends`;
+      $$('[data-realm]', $('.tabs')).forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.realm === chosen.realm)));
+      $$('.tabs.rar button').forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.rarity === chosen.rarity)));
+      const realmTab = $(`.tabs button[data-realm="${chosen.realm}"]`);
+      setHue(chosen.realm ? getComputedStyle(realmTab).getPropertyValue('--hue') : '#e7b96f');
+      sound.air(chosen.realm ? `realm-${chosen.realm}` : 'music-menu', chosen.realm ? .45 : .25);
+    };
+    $$('.tabs button').forEach(tab => tab.addEventListener('click', () => {
+      if ('realm' in tab.dataset) { chosen.realm = tab.dataset.realm; history.replaceState(null, '', chosen.realm ? `?realm=${chosen.realm}` : location.pathname); } else chosen.rarity = tab.dataset.rarity;
+      sound.one('card-land', .4); apply();
+    }));
+    find.addEventListener('input', () => { chosen.name = find.value.trim().toLowerCase(); apply(); });
+    apply();
+  }
+
+  // ---- A legend's page: its cry, and the 3D stage ----
+  const cry = $('.cry');
+  if (cry) cry.addEventListener('click', () => {
+    const was = sound.on; sound.on = true;
+    sound.one(`cry-${pageRealm}-${body.dataset.big === 'true' ? 'large' : 'small'}`, .9); sound.on = was;
+    const shout = $('.lg-sound'); if (shout) { shout.classList.remove('shout'); void shout.offsetWidth; shout.classList.add('shout'); }
+    const art = $('.lg-portrait'); art?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05) rotate(-1.5deg)' }, { transform: 'scale(1)' }], { duration: 520, easing: 'ease-out' });
+  });
+  const stage = $('.stage');
+  if (stage) {
+    const wakeButton = $('.stage-wake', stage), wait = $('.stage-wait', stage), moves = $('.stage-moves', stage);
+    let asked = false;
+    const begin = () => {
+      if (asked) return; asked = true; wakeButton.hidden = true; wait.hidden = false; sound.one('pack-charge', .5);
+      const script = document.createElement('script'); script.src = `${root}site/stage.bundle.js?v=${version}`;
+      script.onload = () => window.KalyraStage.mount({ canvas: $('canvas', stage), id: stage.dataset.id, root, hue: getComputedStyle(body).getPropertyValue('--hue').trim(), calm })
+        .then(show => { wait.hidden = true; moves.hidden = false; stage.classList.add('ready'); sound.one('awaken', .7);
+          moves.addEventListener('click', event => { const move = event.target.closest('button')?.dataset.move; if (!move) return; show.act(move); sound.one(move === 'attack' ? 'clash-light' : move === 'cheer' ? `cry-${pageRealm}-small` : 'card-land', .6); }); })
+        .catch(() => { wait.textContent = 'This legend would not wake here. It will in the game.'; });
+      script.onerror = () => { wait.textContent = 'This legend would not wake here. It will in the game.'; };
+      document.head.append(script);
+    };
+    wakeButton.addEventListener('click', begin);
+    // It wakes by itself when you reach it; the button is for those who asked for less motion.
+    if (!calm) new IntersectionObserver((entries, watch) => { if (entries[0].isIntersecting) { watch.disconnect(); begin(); } }, { threshold: .35 }).observe(stage);
+  }
+  const keepsake = $('.keepsake');
+  if (keepsake) {
+    const parts = $$('.chapter');
+    const mark = () => { let on = 0; parts.forEach((part, index) => { if (part.getBoundingClientRect().top < innerHeight * .55) on = index; }); if (keepsake.dataset.part !== String(on)) { keepsake.dataset.part = on; if (on === 2) sound.one('awaken', .5); } };
+    addEventListener('scroll', mark, { passive: true }); mark();
+  }
+})();
