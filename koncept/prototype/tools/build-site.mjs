@@ -11,7 +11,7 @@ globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
 const { cards, factions, placeRules, outfits, calls, forge, leagues } = globalThis.Animyth;
 const growHeroes = ['tan-braids-brown-ember-rillik', 'olive-scarf-black-veil-ombi', 'beige-curly-chestnut-lumen-mossum', 'ebony-braids-black-grove-mossum'];
-const V = 17;   // bump when living.css, living.js or the stage change
+const V = 19;   // bump when living.css, living.js or the stage change
 
 const esc = text => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const words = readFileSync(join(here, 'locale-en.js'), 'utf8');
