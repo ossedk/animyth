@@ -238,7 +238,7 @@
    that breaks the left edge, the name in the title face and the two numbers below. No stone, no thick frame:
    the creature is the picture, the plate is its caption. */
 .battle-live .board-unit .mini-card {
-  min-width: clamp(84px,8.6vw,150px); min-height: 0; height: auto; padding: 5px 13px 5px 31px; overflow: visible;
+  min-width: clamp(92px,9vw,156px); min-height: 0; height: auto; padding: 5px 13px 5px 40px;
   border: 0; border-image: none; border-radius: 3px; clip-path: none;
   background:
     linear-gradient(90deg,#0000,#e9c583 16%,#fff3cf 50%,#e9c583 84%,#0000) top / 100% 1px no-repeat,
@@ -250,10 +250,10 @@
 .battle-live .board-unit .mini-card:not([data-rarity=common]) { box-shadow: 0 0 0 1px #000b, inset 0 1px 0 #fff1, 0 7px 18px -4px #000c, 0 9px 14px -9px var(--rarity); }
 .battle-live .board-unit .mini-card[data-rarity=legendary] { animation: none; }
 .battle-live .board-unit .mini-card .unit-crest {
-  inset: 0 auto 0 -9px; margin-block: auto; width: 30px; height: 30px; clip-path: none; border-radius: 50%;
+  inset: 0 auto 0 6px; margin-block: auto; width: 27px; height: 27px; clip-path: none; border-radius: 50%;
   border: 1.5px solid color-mix(in srgb,var(--faction) 55%,#f4d79a);
   background: radial-gradient(at 50% 28%,#3a2e22,#0d0a08 78%);
-  box-shadow: 0 0 0 2px #0b0908, 0 0 10px color-mix(in srgb,var(--faction) 55%,#0000), inset 0 0 6px #000c;
+  box-shadow: 0 0 7px color-mix(in srgb,var(--faction) 55%,#0000), inset 0 0 6px #000c;
 }
 .battle-live .board-unit .unit-crest .icon { width: 16px; height: 16px; filter: drop-shadow(0 0 3px color-mix(in srgb,var(--faction) 70%,#0000)); }
 .battle-live .board-unit .mini-name {
@@ -263,7 +263,7 @@
 }
 .battle-live .board-unit .mini-stats { margin: 3px 0 0; gap: 11px; font: 700 clamp(12px,1.05vw,18px)/1 var(--title); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
 .battle-live .board-unit .mini-stats .icon { width: .82em; height: .82em; }
-.battle-live .board-unit .mini-card:not([data-rarity=common]) .mini-gem { right: -4px; width: 8px; box-shadow: 0 0 0 1.5px #0b0908, 0 0 7px var(--rarity); }
+.battle-live .board-unit .mini-card:not([data-rarity=common]) .mini-gem { right: 6px; width: 7px; box-shadow: 0 0 6px var(--rarity); }
 
 /* Awakened: the top hairline burns gold and a slow light runs along it. */
 .battle-live .board-unit .mini-card.awoken {
@@ -274,7 +274,7 @@
     linear-gradient(180deg,#221a10f2,#0c0907f5 58%,#140f0af2);
   box-shadow: 0 0 0 1px #000b, inset 0 1px 0 #fff3, 0 7px 18px -4px #000c, 0 -6px 16px -8px #ffc869, 0 0 18px -6px #ffc869aa;
 }
-.battle-live .board-unit .mini-card.awoken .unit-crest { border-color: #ffe2a0; box-shadow: 0 0 0 2px #0b0908, 0 0 12px #ffcf7a, inset 0 0 6px #000c; }
+.battle-live .board-unit .mini-card.awoken .unit-crest { border-color: #ffe2a0; box-shadow: 0 0 8px #ffcf7a, inset 0 0 6px #000c; }
 .battle-live .board-unit .mini-card.awoken .mini-name { color: #fff3cf; text-shadow: 0 1px 2px #000, 0 0 10px #ffc86988; }
 
 /* Planned: the same plate, not yet solid, with its label engraved on a small tab instead of a yellow pill. */
@@ -289,7 +289,7 @@
 }
 .board-unit.is-planned .mini-name, .board-unit.is-planned .mini-stats { opacity: .82; }
 .battle-live .planned-tag {
-  left: 24px; top: -10px; translate: 0 0; padding: 2px 7px 1px; border-radius: 2px;
+  left: 38px; top: -10px; translate: 0 0; padding: 2px 7px 1px; border-radius: 2px;
   font: 700 8.5px/1.2 var(--title) !important; letter-spacing: .2em; text-transform: uppercase;
   color: #f3d596; background: linear-gradient(180deg,#2a1f12,#0e0b08); border: 0;
   box-shadow: 0 0 0 1px #e9c58366, 0 2px 6px #000a;
@@ -312,11 +312,43 @@
 }
 .battle-live .board-unit .wake-control .icon { width: 13px; height: 13px; }
 @media (max-width: 700px) {
-  .battle-live .board-unit .mini-card { min-width: 62px; padding: 3px 8px 3px 20px; }
-  .battle-live .board-unit .mini-card .unit-crest { width: 20px; height: 20px; inset: 0 auto 0 -6px; }
+  .battle-live .board-unit .mini-card { min-width: 66px; padding: 3px 8px 3px 26px; }
+  .battle-live .board-unit .mini-card .unit-crest { width: 19px; height: 19px; inset: 0 auto 0 4px; }
   .battle-live .board-unit .unit-crest .icon { width: 11px; height: 11px; }
   .battle-live .board-unit .mini-stats { gap: 7px; }
   .battle-live .board-unit .wake-control { inset: 0 auto auto calc(100% + 4px); translate: 0 0; width: 24px; height: 100%; padding: 0; justify-content: center; }
-  .battle-live .planned-tag { left: 14px; font-size: 7px !important; letter-spacing: .14em; }
+  .battle-live .planned-tag { left: 24px; font-size: 7px !important; letter-spacing: .14em; }
 }
 @media (prefers-reduced-motion: reduce) { .board-unit.is-planned .mini-card { animation: none; } }
+
+/* ── Lane labels under each bridge: trait and tally ───────────────────────────────────────────────────────────
+   One line each, never wrapped: the same dark glass and hairline as the name plates, and the lead written
+   as a small engraved tag instead of a coloured blob. */
+.battle-live .lane-meta { flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px 7px; }
+.battle-live details.lane-trait summary, .battle-live .lane-power {
+  white-space: nowrap; border: 0; border-radius: 3px; padding: .34em .8em .3em;
+  background:
+    linear-gradient(90deg,#0000,#e9c58399 20%,#e9c58399 80%,#0000) top / 100% 1px no-repeat,
+    linear-gradient(180deg,#1d1712ee,#0b0908f2);
+  box-shadow: 0 0 0 1px #000a, 0 5px 12px -4px #000c;
+}
+.battle-live details.lane-trait summary { font: 700 clamp(9px,.74vw,12px)/1 var(--title); letter-spacing: .16em; color: #f3d596; }
+.battle-live details.lane-trait[data-hidden] summary { font-style: normal; letter-spacing: .12em; text-transform: uppercase; color: #a89c86; }
+.battle-live details.lane-trait:is([open],:hover) summary { color: #fff1c4; box-shadow: 0 0 0 1px #e9c58388, 0 5px 12px -4px #000c; }
+.battle-live .lane-power { align-items: baseline; gap: .38em; font: 700 clamp(11px,.95vw,15px)/1 var(--title); font-variant-numeric: tabular-nums; }
+.battle-live .lane-power[data-lead] b { font-size: 1em; }
+.battle-live .lane-power[data-lead="you"] b:first-child, .battle-live .lane-power[data-lead="bot"] b:last-child { font-size: 1.12em; text-shadow: 0 0 8px currentColor; }
+.battle-live .lane-power > span { opacity: .55; }
+.battle-live .lane-power em {
+  margin-left: .7em; padding: 0 0 0 .7em; border-radius: 0; background: none; border-left: 1px solid #e9c58355;
+  font: 700 .72em/1 var(--title); letter-spacing: .12em; text-transform: uppercase; color: #b9ad94; white-space: nowrap;
+  max-width: 13em; overflow: hidden; text-overflow: ellipsis;
+}
+.battle-live .lane-power[data-lead="you"] em { background: none; color: #ffc98a; }
+.battle-live .lane-power[data-lead="bot"] em { background: none; color: #a7cfed; }
+@media (max-width: 700px) { .battle-live .lane-power em { max-width: 8em; } }
+
+/* The arena's own rule, at the top: its name never breaks in two, and the rule text sits in a plate, not a pill. */
+.place-rule summary { white-space: nowrap; }
+.battle-live .place-rule p { border-radius: 4px; padding: 6px 13px; line-height: 1.25; text-wrap: balance; }
+.battle-live .place-rule summary { border-radius: 4px; }
