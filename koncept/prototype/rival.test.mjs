@@ -2,12 +2,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 process.env.RIVAL_DB = ':memory:';
-const { handle, score, rate, standing, leagueOf, strength } = await import('./tools/rival-server.mjs');
+const { handle, score, rate, standing, leagueOf, strength, clock, limits, rollPack, chapterOutfits, PIECES } = await import('./tools/rival-server.mjs');
 const { battle, cards, starterDeck, keepers, playable } = globalThis.Animyth;
 
 const ask = (method, path, body = {}, auth = null, address = '1.1.1.1') => handle(method, path, body, { headers: { authorization: auth ? `Bearer ${auth.id}.${auth.secret}` : '', 'x-forwarded-for': address }, socket: {} });
 const join = (deck = starterDeck, extra = {}, address) => {
   const [, account] = ask('POST', '/account', {}, null, address ?? String(Math.random()));
+  // The game sends what it owns before it stores a deck.
+  ask('POST', '/collection', { cards: Object.fromEntries(deck.map(id => [id, { copies: 1, finish: 'standard' }])) }, account);
   const [status] = ask('POST', '/deck', { deck, build: ['bold', 'mender'], call: 'guard', realm: 'ember', name: [3, 7], portrait: 'tan-braids-brown-ember-rillik', ...extra }, account);
   assert.equal(status, 200);
   return account;
@@ -117,4 +119,74 @@ test('without an account nothing answers, and forgetting an account removes it',
 test('new accounts from one address are limited', () => {
   const codes = Array.from({ length: 8 }, () => ask('POST', '/account', {}, null, '9.9.9.9')[0]);
   assert.deepEqual(codes.slice(0, 6), Array(6).fill(200)); assert.equal(codes[7], 429);
+});
+
+// ---- The collection and the prizes ----
+const deckBody = deck => ({ deck, build: [], call: 'guard', realm: 'ember', name: [1, 2], portrait: 'tan-braids-brown-ember-rillik' });
+const notStarter = playable.filter(id => !globalThis.Animyth.starters.includes(id));
+test('a deck with a legend the server has not seen the player own is refused, and named', () => {
+  const [, account] = ask('POST', '/account', {}, null, 'own-1');
+  assert.equal(ask('POST', '/deck', deckBody(starterDeck), account)[0], 200, 'the starter legends belong to everyone');
+  const deck = [...starterDeck.slice(0, 11), notStarter[0]];
+  const [status, answer] = ask('POST', '/deck', deckBody(deck), account);
+  assert.equal(status, 409); assert.deepEqual(answer.missing, [notStarter[0]]);
+  ask('POST', '/collection', { cards: { [notStarter[0]]: { copies: 1, finish: 'gold' } } }, account);
+  assert.equal(ask('POST', '/deck', deckBody(deck), account)[0], 200);
+});
+test('after the first import a device can only top up a little each day, and never with finer finishes', () => {
+  const [, account] = ask('POST', '/account', {}, null, 'own-2');
+  ask('POST', '/collection', { cards: {} }, account);
+  const all = Object.fromEntries(notStarter.map(id => [id, { copies: 9, finish: 'premium' }]));
+  const [, answer] = ask('POST', '/collection', { cards: all }, account);
+  assert.ok(answer.held > 0, 'the rest is held back');
+  const [, again] = ask('POST', '/collection', { cards: all }, account);
+  assert.equal(again.owned, answer.owned, 'asking again the same day adds nothing');
+  assert.ok(answer.owned <= limits.cardsADay);
+  assert.equal(ask('POST', '/collection', { cards: 'x' }, account)[0], 400);
+});
+test('the server decides what is in a pack: five legends, the same when asked twice, owned once opened', () => {
+  const [, account] = ask('POST', '/account', {}, null, 'pack-1');
+  ask('POST', '/collection', { cards: {} }, account);
+  const [, first] = ask('POST', '/packs/seal', { count: 2 }, account), [, second] = ask('POST', '/packs/seal', { count: 2 }, account);
+  assert.equal(first.packs.length, 2); assert.deepEqual(second, first, 'asking again cannot reroll a pack');
+  for (const pack of first.packs) { assert.equal(pack.pulls.length, 5); for (const pull of pack.pulls) assert.ok(playable.includes(pull.id)); }
+  const rare = first.packs[0].pulls.find(pull => !globalThis.Animyth.starters.includes(pull.id));
+  assert.equal(ask('POST', '/packs/open', { id: first.packs[0].id }, account)[0], 200);
+  assert.equal(ask('POST', '/packs/open', { id: first.packs[0].id }, account)[0], 404, 'a pack opens once');
+  const [, thief] = ask('POST', '/account', {}, null, 'pack-2');
+  assert.equal(ask('POST', '/packs/open', { id: first.packs[1].id }, thief)[0], 404, "nobody opens another player's pack");
+  if (rare) assert.equal(ask('POST', '/deck', deckBody([...starterDeck.filter(id => id !== rare.id).slice(0, 11), rare.id]), account)[0], 200);
+  const [, many] = ask('POST', '/packs/seal', { count: 99 }, account);
+  assert.ok(many.packs.length <= 6);
+});
+test('packs follow the published pity: a legendary at the latest every thirtieth pack', () => {
+  const mine = { cards: {}, since_epic: 0, since_legendary: 29 };
+  assert.equal(cards[rollPack(mine, () => 0.5).at(-1).id].rarity, 'legendary');
+  assert.equal(mine.since_legendary, 0);
+});
+test('three matches in a week earn one piece of the chapter outfit, three pieces the outfit, and a finished chapter a card to choose', () => {
+  clock.shift = 0;
+  const me = join(starterDeck, {}, 'prize-1');
+  let last;
+  for (let week = 0; week < 3; week += 1) {
+    for (let match = 0; match < 3; match += 1) last = play(me).last;
+    assert.equal(last.result.prize.piece, week + 1); assert.equal(last.result.prize.outfit, chapterOutfits[1]);
+    const mine = ask('POST', '/me', {}, me)[1].me;
+    assert.equal(mine.pieces.length, week + 1);
+    assert.equal(play(me).last.result.prize, null, 'a fourth match the same week earns no second piece');
+    clock.shift += 7 * 864e5;
+  }
+  assert.equal(last.result.prize.complete, true);
+  let mine = ask('POST', '/me', {}, me)[1].me;
+  assert.deepEqual(mine.outfits, [chapterOutfits[1]]); assert.equal(mine.pick, null, 'nothing to choose while the chapter runs');
+  clock.shift += 8 * 7 * 864e5;
+  mine = ask('POST', '/me', {}, me)[1].me;
+  assert.equal(mine.pick.options.length, 3); assert.equal(new Set(mine.pick.options).size, 3);
+  assert.deepEqual(ask('POST', '/me', {}, me)[1].me.pick, mine.pick, 'the three stay the same');
+  assert.equal(ask('POST', '/pick', { chapter: mine.pick.chapter, id: 'not-a-card' }, me)[0], 400);
+  const [status, picked] = ask('POST', '/pick', { chapter: mine.pick.chapter, id: mine.pick.options[1] }, me);
+  assert.equal(status, 200); assert.equal(picked.card.id, mine.pick.options[1]); assert.equal(picked.me.pick, null);
+  assert.equal(ask('POST', '/pick', { chapter: mine.pick.chapter, id: mine.pick.options[0] }, me)[0], 400, 'only one');
+  assert.deepEqual(picked.me.outfits, [chapterOutfits[1]], 'the outfit stays after the chapter');
+  clock.shift = 0;
 });

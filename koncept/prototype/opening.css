@@ -450,3 +450,20 @@ body.intro-open .topbar { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .rival-medal, .rival-versus figure, .rival-versus b { animation: none; } }
 .rival-small { margin: 6px 0 0; text-align: center; font: 500 12.5px/1.5 var(--display); color: #8f8674; } .rival-small a { color: #cdbf9f; }
 .rival-forget { all: unset; cursor: pointer; color: #cdbf9f; text-decoration: underline; min-height: 28px; } .rival-forget:focus-visible { outline: 2px solid #ffd98a; outline-offset: 3px; } .rival-forget[data-sure] { color: #ff9d8a; }
+/* The chapter's outfit in the rival panel, and the card chosen when a chapter ends. */
+.rival-chapter { display: grid; grid-template-columns: 74px 1fr; gap: 14px; align-items: center; margin: 14px 0 4px; padding: 12px; border-radius: 16px; background: linear-gradient(135deg, rgba(92, 170, 214, .16), rgba(255, 217, 138, .08)); border: 1px solid rgba(160, 214, 240, .32); }
+.rival-chapter img { width: 74px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .18); }
+.rival-chapter[data-done="true"] { border-color: rgba(255, 217, 138, .7); box-shadow: 0 0 26px rgba(255, 217, 138, .18) inset; }
+.rival-chapter p { margin: 0; font: 500 13.5px/1.45 var(--display); color: #cfc6b2; } .rival-chapter .rival-chapter-name { font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: #a9cfe2; } .rival-chapter-name strong { color: #fff3d6; }
+.rival-pieces { display: flex; gap: 8px; margin: 8px 0; }
+.rival-pieces i { width: 26px; height: 26px; clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%); background: rgba(255, 255, 255, .12); }
+.rival-pieces i.on { background: linear-gradient(160deg, #fff, #ffb86b 45%, #b5651d); filter: drop-shadow(0 0 6px rgba(255, 190, 110, .8)); animation: rival-piece 2.6s ease-in-out infinite; }
+.rival-pieces i.on[data-league="1"] { background: linear-gradient(160deg, #fff, #ff8a5c 45%, #b3391b); } .rival-pieces i.on[data-league="2"] { background: linear-gradient(160deg, #fff, #ffd24d 45%, #c77a00); }
+.rival-pieces i.on[data-league="3"] { background: linear-gradient(160deg, #fff, #9fe8ff 45%, #2f7fc4); } .rival-pieces i.on[data-league="4"] { background: linear-gradient(160deg, #fff, #e3b8ff 45%, #7a3fd1); }
+@keyframes rival-piece { 50% { filter: drop-shadow(0 0 12px rgba(255, 220, 160, 1)) brightness(1.15); } }
+@media (prefers-reduced-motion: reduce) { .rival-pieces i.on { animation: none; } }
+.rival-pick-title { margin: 4px 0 14px; padding: 0 44px; text-wrap: balance; text-align: center; font: 700 clamp(20px, 5vw, 28px)/1.2 var(--display); color: #fff3d6; }
+.rival-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 2.4vw, 18px); }
+.rival-pick button { all: unset; cursor: pointer; border-radius: 14px; transition: transform .2s ease, filter .2s ease; } .rival-pick button > * { width: 100%; }
+.rival-pick button:hover, .rival-pick button:focus-visible { transform: translateY(-6px) scale(1.03); filter: drop-shadow(0 0 18px rgba(255, 217, 138, .7)); } .rival-pick button:focus-visible { outline: 2px solid #ffd98a; outline-offset: 4px; }
+.rival-pick button:disabled { opacity: .55; cursor: default; transform: none; }

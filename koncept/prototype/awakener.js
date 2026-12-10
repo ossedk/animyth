@@ -75,7 +75,7 @@
   const found = () => A.collection?.read?.().outfits ?? [];
   const leagueAt = id => A.leagues.find(league => league.id === id);
   const league = () => [...A.leagues].reverse().find(step => wins() >= step.wins) ?? A.leagues[0];
-  const ownsOutfit = (awakener, id) => id === awakener.realm || found().includes(id) || Boolean(A.outfits[id]?.realm && A.campaign?.healed?.(id)) || Boolean(A.outfits[id]?.league && wins() >= leagueAt(A.outfits[id].league).wins);
+  const ownsOutfit = (awakener, id) => id === awakener.realm || found().includes(id) || Boolean(A.outfits[id]?.realm && A.campaign?.healed?.(id)) || Boolean(A.outfits[id]?.league && wins() >= leagueAt(A.outfits[id].league).wins) || (A.outfits[id]?.rival != null && (A.rival?.league?.() ?? -1) >= A.outfits[id].rival);
   const outfitArt = (awakener, id) => id === awakener.realm || !awakener.portrait?.startsWith('assets/awakener/ready/') ? null : awakener.portrait.replace('.webp', `-o-${id}.webp`);
   // The hero as they are dressed now. A ready-made hero has every outfit painted; a painted hero keeps the one they wear.
   function worn(awakener) {
@@ -105,7 +105,7 @@
   function outfitRows(awakener, fresh = null) {
     const wearing = awakener.outfit && ownsOutfit(awakener, awakener.outfit) ? awakener.outfit : awakener.realm;
     const order = [awakener.realm, ...Object.keys(A.outfits).filter(id => id !== awakener.realm)];
-    const how = id => A.outfits[id].league ? `Reach the ${leagueAt(A.outfits[id].league).name} (${leagueAt(A.outfits[id].league).wins} wins), or find it very rarely in a pack` : `Heal ${A.factions[id].name}, or find it in a pack`;
+    const how = id => A.outfits[id].chapter ? `Win it in rival matches: three matches a week earn one piece, and three pieces make the outfit` : A.outfits[id].league ? `Reach the ${leagueAt(A.outfits[id].league).name} (${leagueAt(A.outfits[id].league).wins} wins) or the ${A.rival?.leagues?.[A.outfits[id].rival] ?? 'higher'} league in rival matches, or find it very rarely in a pack` : `Heal ${A.factions[id].name}, or find it in a pack`;
     const told = A.outfits[wearing], ready = awakener.portrait?.startsWith('assets/awakener/ready/');
     return `<div class="awk-outfits">${order.map(id => {
       const item = A.outfits[id], own = ownsOutfit(awakener, id), art = ready ? (id === awakener.realm ? awakener.portrait : outfitArt(awakener, id)) : id === awakener.realm ? awakener.portrait : awakener.worn?.id === id ? awakener.worn.portrait : null;
@@ -466,7 +466,7 @@
     grid.insertAdjacentHTML('afterbegin', `<button type="button" class="atlas-tile awk-tile" aria-label="${nameOf(awakener)}, your Awakener card">${card(awakener, { small: true })}</button>`);
   }
 
-  A.awakener = { get: () => worn(store.get()), nameOf, gotOutfit, outfits: () => { const awakener = store.get(); return awakener ? Object.keys(A.outfits).filter(id => ownsOutfit(awakener, id)) : []; }, build: () => chosen(), awakened: () => awakeOf(store.get()), artifact: () => { const made = store.get()?.artifact; return validArtifact(made) ? { ...made, title: artifactName(made), art: artifactArt(made) } : null; }, forge: openForge, call: () => { const awakener = store.get(); return awakener && wins() >= CALL_OPENS ? calling(awakener) : null; }, create, card, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
+  A.awakener = { get: () => worn(store.get()), nameOf, gotOutfit, outfitArt: id => { const awakener = store.get(); return awakener ? outfitArt(awakener, id) : null; }, outfits: () => { const awakener = store.get(); return awakener ? Object.keys(A.outfits).filter(id => ownsOutfit(awakener, id)) : []; }, build: () => chosen(), awakened: () => awakeOf(store.get()), artifact: () => { const made = store.get()?.artifact; return validArtifact(made) ? { ...made, title: artifactName(made), art: artifactArt(made) } : null; }, forge: openForge, call: () => { const awakener = store.get(); return awakener && wins() >= CALL_OPENS ? calling(awakener) : null; }, create, card, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
   if (globalThis.document) window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('openAwakener')?.addEventListener('click', showCard);
     document.addEventListener('click', event => { if (event.target.closest('.awk-tile')) { event.stopPropagation(); showCard(); } }, true);

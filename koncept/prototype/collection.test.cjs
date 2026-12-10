@@ -142,9 +142,12 @@ test('a pack can carry an outfit: at the published odds, never twice, and at the
     if (pulls.outfit) { got.push(pulls.outfit); dry = 0; } else if (got.length < 8) longest = Math.max(longest, dry += 1);
   }
   assert.equal(new Set(got).size, got.length);
-  assert.equal(got.length, Object.keys(Animyth.outfits).length);
+  // A rival chapter's outfit is won in rival matches and is never in a pack.
+  const inPacks = Object.keys(Animyth.outfits).filter(id => !Animyth.outfits[id].chapter);
+  assert.ok(inPacks.length < Object.keys(Animyth.outfits).length);
+  assert.equal(got.length, inPacks.length);
   assert.ok(longest < odds.outfitPity, `longest wait was ${longest}`);
-  assert.deepEqual([...collection.read().outfits].sort(), Object.keys(Animyth.outfits).sort());
+  assert.deepEqual([...collection.read().outfits].sort(), inPacks.sort());
   // An outfit the hero already has another way (their own realm's, a healed realm's) never comes from a pack.
   Animyth.awakener = { outfits: () => ['ember', 'tide', 'grove', 'veil', 'bastion', 'lumen', 'dragonscale'] };
   saved.set(key, JSON.stringify({ ...JSON.parse(saved.get(key)), packs: 40, outfits: [], sinceOutfit: 0 }));
@@ -155,5 +158,27 @@ test('a pack can carry an outfit: at the published odds, never twice, and at the
   delete Animyth.awakener;
   saved.set(key, JSON.stringify({ ...JSON.parse(saved.get(key)), outfits: Object.keys(Animyth.outfits) }));
   // What was found is kept across a reload.
-  assert.equal(reload().read().outfits.length, 8);
+  assert.equal(reload().read().outfits.length, Object.keys(Animyth.outfits).length);
+});
+
+test('a pack the server decided is opened as it is, and a prize legend or outfit is added once', () => {
+  const { saved, reload } = profile();
+  let collection = reload();
+  collection.read();
+  const key = [...saved.keys()].find(name => name.includes('collection')) ?? 'animyth.collection.v3';
+  saved.set(key, JSON.stringify({ ...JSON.parse(saved.get(key) ?? '{}'), packs: 2 }));
+  collection = reload();
+  const decided = playable.slice(0, 5).map((id, index) => ({ id, finish: index === 4 ? 'gold' : 'standard' }));
+  const pulls = collection.openPack(seeded(3), decided);
+  assert.deepEqual(pulls.map(pull => pull.id).sort(), decided.map(pull => pull.id).sort());
+  assert.equal(collection.read().cards[decided[4].id].finish, 'gold');
+  assert.equal(collection.read().packs, 1);
+  // Anything that is not five real legends is ignored, and the pack is rolled here instead.
+  assert.equal(collection.openPack(seeded(3), [{ id: 'nobody', finish: 'premium' }]).length, 5);
+  const before = collection.read().cards[playable[9]]?.copies ?? 0;
+  collection.gift([{ id: playable[9], finish: 'foil' }, { id: 'nobody', finish: 'foil' }]);
+  assert.equal(collection.read().cards[playable[9]].copies, before + 1);
+  const chapter = Object.keys(Animyth.outfits).find(id => Animyth.outfits[id].chapter);
+  collection.addOutfit(chapter); collection.addOutfit(chapter); collection.addOutfit('nothing');
+  assert.equal(collection.read().outfits.filter(id => id === chapter).length, 1);
 });

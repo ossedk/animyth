@@ -3,7 +3,7 @@
 // Nothing personal leaves the device: a random account id, the two name words as numbers, a ready-made look, the deck.
 // Open to every player who has an Awakener and three battles behind them.
 (() => {
-  const A = window.Animyth, KEY = 'animyth.rival.v1';
+  const A = window.Animyth, KEY = 'animyth.rival.v1', ME = 'animyth.rival.me', OPENED = 'animyth.rival.opened';
   const BASE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8766/rival' : '/painter/rival';
   const store = { get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }, set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} } };
   const ready = () => Boolean(A.awakener?.get?.()) && (A.collection?.read().matches ?? 0) >= 3;
@@ -14,7 +14,7 @@
   async function ask(path, body = {}, account = store.get(KEY)) {
     const response = await fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(account ? { authorization: `Bearer ${account.id}.${account.secret}` } : {}) }, body: JSON.stringify(body) });
     const answer = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(answer.error ?? 'server'), { status: response.status });
+    if (!response.ok) throw Object.assign(new Error(answer.error ?? 'server'), { status: response.status, answer });
     return answer;
   }
   // The account is made the first time it is needed, and remade if the server no longer knows it.
@@ -32,6 +32,37 @@
     const hero = A.awakener.get(), look = /^assets\/awakener\/ready\/([a-z-]+)\.webp$/.exec(hero.portrait ?? '')?.[1] ?? null;
     return { deck: A.collection.deck() ?? A.starterDeck, build: A.awakener.build(), call: A.awakener.call(), realm: hero.realm, name: hero.name, portrait: look, hidden };
   }
+  // The server keeps its own copy of the collection, so a deck can only hold legends the player really has.
+  const sync = () => ask('/collection', { cards: Object.fromEntries(Object.entries(A.collection.read().cards).map(([id, entry]) => [id, { copies: entry.copies, finish: entry.finish }])) });
+  // What the server says about me is remembered here: the league opens outfits, and a chapter's outfit comes home.
+  function remember(me) {
+    store.set(ME, { league: Math.max(me.league, store.get(ME)?.league ?? 0), outfits: me.outfits ?? [] });
+    for (const id of me.outfits ?? []) A.collection.addOutfit(id);
+    return me;
+  }
+  // Packs: once a player has a rival record, the server decides what is in every pack before it is opened.
+  let waiting = [], busy = false;
+  async function packs() {
+    if (busy || !store.get(KEY)) return;
+    busy = true;
+    try {
+      for (const id of store.get(OPENED) ?? []) {
+        try { await ask('/packs/open', { id }); } catch (error) { if (error.status !== 404) throw error; }
+        store.set(OPENED, (store.get(OPENED) ?? []).filter(other => other !== id));
+      }
+      const count = Math.min(6, A.collection.read().packs);
+      if (count) { const answer = await ask('/packs/seal', { count }), opened = store.get(OPENED) ?? []; waiting = answer.packs.filter(pack => !opened.includes(pack.id)); }
+    } catch {} finally { busy = false; }
+  }
+  // The next decided pack, if one is here. Without one the game rolls the pack itself and tells the server later.
+  function sealed() {
+    const pack = waiting.shift();
+    if (!pack) return null;
+    store.set(OPENED, [...(store.get(OPENED) ?? []), pack.id]);
+    return pack.pulls;
+  }
+  const outfitName = id => A.outfits?.[id]?.name ?? 'chapter';
+  let wonOutfit = null;
   const face = rival => rival.training ? 'assets/voices/ani.webp' : rival.look ? `assets/awakener/ready/${rival.look}.webp` : 'assets/brand/emblem.webp';
   const title = rival => rival.training ? 'Training rival' : rival.name ? A.awakener.nameOf({ name: rival.name }) : 'A hidden rival';
 
@@ -42,7 +73,12 @@
     else if (outcome === 0) parts.push('A draw. No points change.');
     else parts.push(result.change < 0 ? `${result.change} points` : '<strong>No points lost.</strong> Nothing is taken from you here.');
     parts.push(place(me));
-    if (result.weekDone) parts.push('<strong>This week\'s three matches are done.</strong>');
+    if (result.prize?.outfit && A.outfits?.[result.prize.outfit]) {
+      if (result.prize.complete) { wonOutfit = result.prize.outfit; A.collection.addOutfit(wonOutfit); parts.push(`<strong>This week's prize completes the ${outfitName(result.prize.outfit)} outfit!</strong>`); }
+      else if (result.prize.piece < result.prize.needed) parts.push(`<strong>This week's prize: piece ${result.prize.piece} of ${result.prize.needed} of the ${outfitName(result.prize.outfit)} outfit.</strong>`);
+      else parts.push('<strong>This week\'s three matches are done.</strong>');
+    } else if (result.weekDone) parts.push('<strong>This week\'s three matches are done.</strong>');
+    remember(me); packs();
     return parts.join(' · ');
   }
 
@@ -57,6 +93,7 @@
       if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
       else if (event.target.closest('[data-find]')) find();
       else if (event.target.closest('[data-battle]')) battle();
+      else if (event.target.closest('[data-pick]')) pick(event.target.closest('[data-pick]'));
       else if (event.target.closest('[data-hide]')) hide(event.target.closest('[data-hide]'));
       else if (event.target.closest('[data-forget]')) forget(event.target.closest('[data-forget]'));
     });
@@ -73,6 +110,7 @@
         <p>${me.tier ? `${me.into} of 100 points to ${me.tier === 3 ? A.rival.leagues[league + 1] : `${me.leagueName} ${roman[me.tier]}`}` : `${me.into} points on the Legend ladder`}</p></div></div>
       <ol class="rival-ladder" aria-label="The five leagues">${A.rival.leagues.map((name, index) => `<li data-league="${index}"${index === league ? ' aria-current="true"' : ''}><i aria-hidden="true"></i>${name}</li>`).join('')}</ol>
       <div class="rival-week"><span>This week</span><span class="rival-dots" role="img" aria-label="${Math.min(3, me.week)} of 3 matches played this week">${[0, 1, 2].map(index => `<i${index < me.week ? ' class="on"' : ''}></i>`).join('')}</span><span>${me.week >= 3 ? 'Three matches played. Well done.' : `${3 - me.week} to go. No hurry: the week ends on Sunday.`}</span></div>
+      ${chapter(me)}
       ${me.defended ? `<p class="rival-note">Your deck defended itself ${me.defended === 1 ? 'once' : `${me.defended} times`} while you were away.</p>` : ''}
       ${note ? `<p class="rival-note">${note}</p>` : ''}
       <p class="rival-how">You meet another Awakener's deck, played by the computer. You never talk to anyone, and you can never fall out of a league you reached${league < 2 ? '. In this league a loss costs nothing' : ''}.</p>
@@ -80,15 +118,48 @@
       <label class="rival-hide"><input type="checkbox" data-hide ${me.hidden ? 'checked' : ''}> Hide my name and look from other players</label>
       <p class="rival-small">The arena remembers this device's deck and league, never who you are. <a href="site/privacy/" target="_blank" rel="noopener">What is stored</a> · <button type="button" class="rival-forget" data-forget>Delete my rival record</button></p>`);
   }
+  // The chapter's outfit: three pieces, one for each week with three matches. Each piece keeps the colour of the league it was won in.
+  function chapter(me) {
+    const item = A.outfits?.[me.chapterOutfit];
+    if (!item) return '';
+    const have = me.pieces.length, done = have >= me.piecesNeeded, art = A.awakener.outfitArt?.(me.chapterOutfit) ?? A.awakener.get().portrait;
+    return `<div class="rival-chapter" data-done="${done}"><img alt="" src="${art}"><div><p class="rival-chapter-name">Chapter ${me.chapter} · <strong>${item.name}</strong></p>
+      <span class="rival-pieces" role="img" aria-label="${Math.min(have, me.piecesNeeded)} of ${me.piecesNeeded} pieces">${Array.from({ length: me.piecesNeeded }, (_, index) => `<i${index < have ? ` class="on" data-league="${me.pieces[index]}"` : ''}></i>`).join('')}</span>
+      <p>${done ? `The ${item.name} outfit is yours. Wear it from your Awakener.` : `Play three matches in a week to win a piece. ${me.piecesNeeded - have} to go, ${me.weeksLeft} ${me.weeksLeft === 1 ? 'week' : 'weeks'} left.`}</p></div></div>`;
+  }
+  // When a chapter is over: one legend of three, to keep.
+  function choose(me) {
+    panel().innerHTML = shell(`<p class="rival-kicker">Chapter ${me.pick.chapter} is over</p><h2 id="rivalTitle" class="rival-pick-title">Choose one legend to keep</h2>
+      <div class="rival-pick">${me.pick.options.map(id => `<button type="button" data-pick="${id}" data-chapter="${me.pick.chapter}" aria-label="${A.cards[id].name}">${A.cardFace(id, { finish: 'foil', labels: true, alive: false })}</button>`).join('')}</div>
+      <p class="rival-how">A thank-you for playing the chapter. Take your time: the three wait for you.</p>`);
+  }
+  async function pick(button) {
+    for (const other of dialog.querySelectorAll('[data-pick]')) other.disabled = true;
+    try {
+      const answer = await ask('/pick', { chapter: Number(button.dataset.chapter), id: button.dataset.pick });
+      A.collection.gift([answer.card]);
+      A.soundscape?.cue?.('outfit-found');
+      draw(remember(answer.me), `${A.cards[answer.card.id].name} joined your collection, with a foil finish.`);
+    } catch { for (const other of dialog.querySelectorAll('[data-pick]')) other.disabled = false; }
+  }
+  // Storing the deck. If the server has not yet seen some of its legends, they are named.
+  async function storeDeck() {
+    await sync().catch(() => {});
+    return ask('/deck', mine(store.get(KEY)?.hidden ?? false));
+  }
+  const notYet = error => error.status === 409 ? `Some legends in your deck have not reached the arena yet (${(error.answer?.missing ?? []).slice(0, 3).map(id => A.cards[id]?.name ?? id).join(', ')}). A few arrive each day. Choose a deck without them for now.` : null;
   async function show() {
     if (!ready()) return;
     panel().innerHTML = shell('<p class="rival-kicker">Rival matches</p><p class="rival-wait" role="status">Opening the arena…</p>');
     if (!dialog.open) dialog.showModal();
     try {
-      const { me } = await withAccount(() => ask('/deck', mine(store.get(KEY)?.hidden ?? false)));
-      const seen = await ask('/me');
-      draw({ ...me, defended: seen.me.defended }, streakHere >= 5 ? 'Ani: That was five matches in a row. A good moment for a break. The league will be here when you come back.' : '');
-    } catch { panel().innerHTML = shell('<p class="rival-kicker">Rival matches</p><p class="rival-wait" role="status">The rival arena is resting right now. Your league is safe. Try again a little later.</p>'); }
+      await withAccount(storeDeck);
+      const me = remember((await ask('/me')).me);
+      packs();
+      if (me.pick) { choose(me); return; }
+      draw(me, streakHere >= 5 ? 'Ani: That was five matches in a row. A good moment for a break. The league will be here when you come back.' : '');
+      if (wonOutfit) { const id = wonOutfit; wonOutfit = null; A.awakener.gotOutfit?.(id); }
+    } catch (error) { panel().innerHTML = shell(`<p class="rival-kicker">Rival matches</p><p class="rival-wait" role="status">${notYet(error) ?? 'The rival arena is resting right now. Your league is safe. Try again a little later.'}</p>`); }
   }
   async function hide(box) {
     const account = store.get(KEY); if (!account) return;
@@ -99,14 +170,15 @@
   async function forget(button) {
     if (!button.dataset.sure) { button.dataset.sure = '1'; button.textContent = 'Press again to delete league and deck'; return; }
     try { await ask('/forget'); } catch (error) { if (error.status !== 401) { button.textContent = 'Could not reach the arena. Try again.'; delete button.dataset.sure; return; } }
-    try { localStorage.removeItem(KEY); } catch {}
+    try { for (const key of [KEY, ME, OPENED]) localStorage.removeItem(key); } catch {}
+    waiting = [];
     panel().innerHTML = shell('<p class="rival-kicker">Rival matches</p><p class="rival-wait" role="status">Your rival record is deleted. Opening rival matches again starts a new one in Spark.</p>');
   }
   let found = null;
   async function find() {
     const button = dialog.querySelector('[data-find]'); button.disabled = true; button.textContent = 'Looking for a rival…';
     try {
-      await ask('/deck', mine(store.get(KEY)?.hidden ?? false));
+      await storeDeck();
       found = await ask('/match');
       const rival = found.rival;
       panel().innerHTML = shell(`
@@ -121,7 +193,7 @@
     } catch (error) {
       button.disabled = false; button.textContent = 'Find a rival';
       const note = document.createElement('p'); note.className = 'rival-note'; note.setAttribute('role', 'status');
-      note.textContent = error.status === 429 ? 'That was many matches in a short while. Take a breather and come back soon.' : 'No answer from the arena. Try again in a moment.';
+      note.textContent = notYet(error) ?? (error.status === 429 ? 'That was many matches in a short while. Take a breather and come back soon.' : 'No answer from the arena. Try again in a moment.');
       dialog.querySelector('.rival-actions').after(note);
     }
   }
@@ -143,6 +215,7 @@
     document.getElementById('skipOpening')?.click();
   }
 
-  A.rival = { open: show, ready, resultLine, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
+  A.rival = { open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
   document.addEventListener('click', event => { if (event.target.closest('[data-rival]')) show(); });
+  packs();
 })();

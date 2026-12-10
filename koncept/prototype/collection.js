@@ -216,12 +216,14 @@
           marks: total % marksPerPack,
         });
       },
-      openPack(random = Math.random) {
+      // `decided` is a pack whose five legends the rival server has already chosen; without it the pack is rolled here.
+      openPack(random = Math.random, decided = null) {
         const progress = read();
         if (!progress.packs) return null;
         let { sinceEpic, sinceLegendary } = progress;
         const taken = [];
-        const pulls = Array.from({ length: packSize }, (_, slot) => {
+        const valid = Array.isArray(decided) && decided.length === packSize && decided.every(pull => playable.includes(pull?.id) && finishes[pull.finish]);
+        const pulls = valid ? decided.map(({ id, finish }) => ({ id, finish, edition: null })) : Array.from({ length: packSize }, (_, slot) => {
           let rarity = pick(slot === packSize - 1 ? odds.chance : odds.slot, random());
           if (slot === packSize - 1) {
             if (sinceLegendary + 1 >= odds.legendaryPity) rarity = 'legendary';
@@ -245,7 +247,7 @@
         // The outfit roll comes last, so the cards in a pack are the same with or without it.
         // Never one the hero already has: their own realm's look, a healed realm's outfit or a league's.
         const have = new Set([...progress.outfits, ...(Animyth.awakener?.outfits?.() ?? [])]);
-        const all = Animyth.outfits ?? {}, missing = tier => Object.keys(all).filter(id => all[id].rarity === tier && !have.has(id));
+        const all = Animyth.outfits ?? {}, missing = tier => Object.keys(all).filter(id => all[id].rarity === tier && !all[id].chapter && !have.has(id));
         const roll = random(), choice = random();
         let edge = 0, tier = odds.outfit.find(([, share]) => roll < (edge += share))?.[0] ?? null;
         if (!tier && progress.sinceOutfit + 1 >= odds.outfitPity) tier = 'rare';
@@ -254,6 +256,17 @@
         const outfit = pool.length ? pool[Math.floor(choice * pool.length)] : null;
         save({ ...progress, cards: owned, fresh, packs: progress.packs - 1, sinceEpic, sinceLegendary, outfits: outfit ? [...progress.outfits, outfit] : progress.outfits, sinceOutfit: outfit ? 0 : progress.sinceOutfit + 1 });
         if (outfit) results.outfit = outfit;
+        return results;
+      },
+      // An outfit won outside a pack: a rival chapter's.
+      addOutfit(id) {
+        const progress = read();
+        return !Animyth.outfits?.[id] || progress.outfits.includes(id) ? progress : save({ ...progress, outfits: [...progress.outfits, id] });
+      },
+      // A legend handed over as a prize.
+      gift(pulls) {
+        const progress = read(), { owned, results, fresh } = grant(progress, pulls.filter(pull => playable.includes(pull?.id) && finishes[pull.finish]).map(pull => ({ ...pull, edition: null })));
+        save({ ...progress, cards: owned, fresh });
         return results;
       },
       // A woken Warden's card takes a gold finish, unless it already has a better one.

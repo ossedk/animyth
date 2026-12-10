@@ -790,7 +790,7 @@
     unbox.open({
       title: t('legendPack'), total: 1,
       remaining: () => collection.read().packs,
-      next: () => { const pulls = collection.openPack(); if (pulls?.outfit) foundOutfit = pulls.outfit; return pulls; },
+      next: () => { const pulls = collection.openPack(Math.random, Animyth.rival?.sealed?.() ?? null); Animyth.rival?.packs?.(); if (pulls?.outfit) foundOutfit = pulls.outfit; return pulls; },
       onDone: () => { refreshCollection(); if (foundOutfit) { const id = foundOutfit; foundOutfit = null; Animyth.awakener?.gotOutfit?.(id); } },
     });
   }

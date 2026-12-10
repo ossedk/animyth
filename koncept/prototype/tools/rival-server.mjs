@@ -14,7 +14,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 require('../cards.js');
 require('../battle.js');
-const { cards, battle, gifts, calls, keepers, factions, outfits, playable } = globalThis.Animyth;
+// The pack odds are the game's own published ones: collection.js is loaded once, with nowhere to save, to read them.
+globalThis.localStorage ??= { getItem: () => null, setItem() {} };
+require('../collection.js');
+const { cards, battle, gifts, calls, keepers, factions, outfits, playable, starters, finishes, collection } = globalThis.Animyth;
+const { odds, packSize } = collection;
 
 const PORT = Number(process.env.RIVAL_PORT ?? 8767);
 const db = new DatabaseSync(process.env.RIVAL_DB ?? join(here, '..', 'rival.sqlite'));
@@ -29,6 +33,14 @@ db.exec(`
   create table if not exists decks (player text primary key, deck text not null, build text not null, call text, strength integer not null, updated integer not null);
   create table if not exists matches (id text primary key, player text not null, rival text, training integer not null, state text not null, started integer not null, done integer not null default 0);
   create index if not exists matches_player on matches (player, started);
+  -- The collection, kept by the server: what a player owns, and how long since the last epic and legendary.
+  create table if not exists owned (player text primary key, cards text not null, since_epic integer not null default 0, since_legendary integer not null default 0,
+    imported integer not null default 0, day text, day_added integer not null default 0, day_packs integer not null default 0);
+  -- Packs whose contents the server has decided, waiting to be opened.
+  create table if not exists sealed (id text primary key, player text not null, pulls text not null, opened integer not null default 0, made integer not null);
+  create index if not exists sealed_player on sealed (player, opened);
+  -- Prizes: one piece of the chapter's outfit for a week with three matches, and one chosen card when a chapter ends.
+  create table if not exists prizes (player text not null, kind text not null, chapter integer not null, week text not null, league integer not null, options text, chosen text, made integer not null, primary key (player, kind, chapter, week));
 `);
 
 // ---- The leagues of the plan: five leagues, three tiers each, 100 points a tier; Legend is an open ladder. ----
@@ -101,11 +113,88 @@ function cleanLook(body) {
   return { realm, name, look: portrait };
 }
 
-const now = () => Date.now();
+export const clock = { shift: 0 };
+const now = () => Date.now() + clock.shift;
+// Chapters: eight weeks each, counted from Monday 7 December 2026. Each has one outfit, earned a piece a week.
+const EPOCH = Date.UTC(2026, 11, 7), WEEK = 7 * 864e5;
+export const chapterOutfits = { 1: 'wavecrest' };
+export const PIECES = 3;
+const chapterOf = (time = now()) => Math.floor((time - EPOCH) / (8 * WEEK)) + 1;
+const chapterEnds = chapter => EPOCH + chapter * 8 * WEEK;
+const dayOf = (time = now()) => new Date(time).toISOString().slice(0, 10);
 const weekOf = (time = now()) => { const day = new Date(time); day.setUTCHours(0, 0, 0, 0); day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7)); return day.toISOString().slice(0, 10); };
 const hash = secret => createHash('sha256').update(secret).digest('hex');
 const seeded = seed => { let value = seed >>> 0; return () => ((value = (value * 1664525 + 1013904223) % 4294967296) / 4294967296); };
-const publicPlayer = row => ({ ...standing(row.points), week: row.week === weekOf() ? row.week_matches : 0, weekGoal: 3, wins: row.wins, matches: row.matches, defended: row.defended, hidden: Boolean(row.hidden) });
+// The pieces of the current chapter's outfit, each with the league it was won in, and a finished chapter's card waiting to be chosen.
+function prizesOf(id) {
+  const chapter = chapterOf(), rows = db.prepare("select chapter, week, league from prizes where player = ? and kind = 'piece' order by week").all(id);
+  const pieces = rows.filter(row => row.chapter === chapter).map(row => row.league);
+  // Every chapter whose outfit is complete stays owned.
+  const earned = Object.entries(chapterOutfits).filter(([number]) => rows.filter(row => row.chapter === Number(number)).length >= PIECES).map(([, outfit]) => outfit);
+  return { chapter, chapterOutfit: chapterOutfits[chapter] ?? null, pieces, piecesNeeded: PIECES, weeksLeft: Math.max(0, Math.ceil((chapterEnds(chapter) - now()) / WEEK)), outfits: earned, pick: pickFor(id, rows) };
+}
+// When a chapter is over, everyone who won a piece in it chooses one card of three. The three are drawn once and kept.
+const pickTier = league => league >= 4 ? 'legendary' : league >= 2 ? 'epic' : 'rare';
+function pickFor(id, rows) {
+  const chapter = chapterOf(), past = [...new Set(rows.filter(row => row.chapter < chapter).map(row => row.chapter))];
+  for (const number of past) {
+    let row = db.prepare("select * from prizes where player = ? and kind = 'pick' and chapter = ?").get(id, number);
+    if (row?.chosen) continue;
+    if (!row) {
+      const league = Math.max(...rows.filter(piece => piece.chapter === number).map(piece => piece.league)), tier = pickTier(league), mine = ownedOf(id).cards;
+      const all = playable.filter(card => cards[card].rarity === tier), fresh = all.filter(card => !mine[card]), pool = [...(fresh.length >= 3 ? fresh : all)], options = [];
+      while (options.length < 3) options.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+      db.prepare("insert into prizes (player, kind, chapter, week, league, options, made) values (?, 'pick', ?, '', ?, ?, ?)").run(id, number, league, JSON.stringify(options), now());
+      row = { options: JSON.stringify(options) };
+    }
+    return { chapter: number, options: JSON.parse(row.options) };
+  }
+  return null;
+}
+const publicPlayer = row => ({ ...standing(row.points), week: row.week === weekOf() ? row.week_matches : 0, weekGoal: 3, wins: row.wins, matches: row.matches, defended: row.defended, hidden: Boolean(row.hidden), ...prizesOf(row.id) });
+
+// ---- The collection on the server ----
+const finishRank = finish => finishes[finish]?.order ?? 0;
+function ownedOf(id) {
+  const row = db.prepare('select * from owned where player = ?').get(id);
+  return row ? { ...row, cards: JSON.parse(row.cards) } : { player: id, cards: {}, since_epic: 0, since_legendary: 0, imported: 0, day: null, day_added: 0, day_packs: 0 };
+}
+function saveOwned(mine) {
+  db.prepare(`insert into owned (player, cards, since_epic, since_legendary, imported, day, day_added, day_packs) values (?, ?, ?, ?, ?, ?, ?, ?)
+    on conflict(player) do update set cards = excluded.cards, since_epic = excluded.since_epic, since_legendary = excluded.since_legendary, imported = excluded.imported, day = excluded.day, day_added = excluded.day_added, day_packs = excluded.day_packs`)
+    .run(mine.player, JSON.stringify(mine.cards), mine.since_epic, mine.since_legendary, mine.imported, mine.day, mine.day_added, mine.day_packs);
+}
+const today = mine => { if (mine.day !== dayOf()) { mine.day = dayOf(); mine.day_added = 0; mine.day_packs = 0; } return mine; };
+// The thirty starter legends belong to everyone.
+const owns = (mine, id) => starters.includes(id) || Boolean(mine.cards[id]);
+function give(mine, pulls) {
+  for (const { id, finish } of pulls) {
+    const before = mine.cards[id];
+    mine.cards[id] = { copies: (before?.copies ?? 0) + 1, finish: !before || finishRank(finish) > finishRank(before.finish) ? finish : before.finish };
+  }
+}
+// One pack, by the game's published odds and pity, favouring legends the player has fewest of.
+export function rollPack(mine, random = Math.random) {
+  const pick = (table, roll) => { let edge = 0; for (const [value, share] of table) { edge += share; if (roll < edge) return value; } return table.at(-1)[0]; };
+  const taken = [];
+  return Array.from({ length: packSize }, (_, slot) => {
+    let rarity = pick(slot === packSize - 1 ? odds.chance : odds.slot, random());
+    if (slot === packSize - 1) {
+      if (mine.since_legendary + 1 >= odds.legendaryPity) rarity = 'legendary';
+      else if (mine.since_epic + 1 >= odds.epicPity && rarity === 'rare') rarity = 'epic';
+      mine.since_legendary = rarity === 'legendary' ? 0 : mine.since_legendary + 1;
+      mine.since_epic = rarity === 'rare' ? mine.since_epic + 1 : 0;
+    }
+    const all = playable.filter(id => cards[id].rarity === rarity), have = id => (mine.cards[id]?.copies ?? 0) + taken.filter(other => other === id).length;
+    const least = Math.min(...all.map(have)), pool = all.filter(id => have(id) === least), roll = random();
+    let edge = 0;
+    const finish = odds.finish.find(([, share]) => roll < (edge += share))?.[0] ?? 'standard', id = pool[Math.floor(random() * pool.length)];
+    taken.push(id);
+    return { id, finish };
+  });
+}
+// How much a device may add in a day. Packs are earned by playing, and nobody plays this much.
+export const limits = { packsADay: 24, cardsADay: 25 };
 
 function who(request) {
   const [id, secret] = String(request.headers.authorization ?? '').replace(/^Bearer /, '').split('.');
@@ -148,6 +237,9 @@ const routes = {
   'POST /deck': (body, request, player) => {
     const deck = cleanDeck(body), look = cleanLook(body);
     if (!deck || !look) return [400, { error: 'deck' }];
+    // Only legends the server knows this player owns. The game answers by sending what it has, within the day's limit.
+    const mine = ownedOf(player.id), missing = deck.deck.filter(id => !owns(mine, id));
+    if (missing.length) return [409, { error: 'cards', missing }];
     db.prepare('update players set name0 = ?, name1 = ?, look = ?, realm = ?, hidden = ?, seen = ? where id = ?').run(look.name[0], look.name[1], look.look, look.realm, body.hidden ? 1 : 0, now(), player.id);
     db.prepare('insert into decks (player, deck, build, call, strength, updated) values (?, ?, ?, ?, ?, ?) on conflict(player) do update set deck = excluded.deck, build = excluded.build, call = excluded.call, strength = excluded.strength, updated = excluded.updated')
       .run(player.id, JSON.stringify(deck.deck), JSON.stringify(deck.build), deck.call, strength(deck.deck), now());
@@ -205,14 +297,74 @@ const routes = {
       .run(result?.points ?? player.points, result?.streak ?? player.streak, result?.shield ?? player.shield, rated.rating, rated.rd, rated.vol, week, weekMatches, won ? 1 : 0, now(), player.id);
     // The rival is told their deck defended itself; it never costs them anything.
     if (row.rival && outcome === -1) db.prepare('update players set defended = defended + 1 where id = ?').run(row.rival);
+    // Three matches in a week earn one piece of the chapter's outfit, marked with the league it was won in.
+    let prize = null;
+    if (weekMatches === 3) {
+      const chapter = chapterOf(), league = leagueOf(result?.points ?? player.points);
+      db.prepare("insert or ignore into prizes (player, kind, chapter, week, league, made) values (?, 'piece', ?, ?, ?, ?)").run(player.id, chapter, week, league, now());
+      const have = db.prepare("select count(*) as n from prizes where player = ? and kind = 'piece' and chapter = ?").get(player.id, chapter).n;
+      prize = { chapter, outfit: chapterOutfits[chapter] ?? null, piece: have, needed: PIECES, league, complete: have === PIECES };
+    }
     const after = db.prepare('select * from players where id = ?').get(player.id);
-    return [200, { bot, outcome, result: { change: result?.change ?? 0, promoted: Boolean(result?.promoted), streak: after.streak, shielded: (result?.change ?? 0) === 0 && !won && outcome !== 0 && before.league >= 2, before, me: publicPlayer(after), weekDone: weekMatches === 3 } }];
+    return [200, { bot, outcome, result: { prize, change: result?.change ?? 0, promoted: Boolean(result?.promoted), streak: after.streak, shielded: (result?.change ?? 0) === 0 && !won && outcome !== 0 && before.league >= 2, before, me: publicPlayer(after), weekDone: weekMatches === 3 } }];
+  },
+  // What the game on this device owns, sent the first time whole, and later only as a small top-up for packs opened offline.
+  'POST /collection': (body, request, player) => {
+    const mine = today(ownedOf(player.id)), sent = body?.cards;
+    if (!sent || typeof sent !== 'object' || Array.isArray(sent)) return [400, { error: 'cards' }];
+    let room = mine.imported ? limits.cardsADay - mine.day_added : Infinity, held = 0;
+    for (const id of playable) {
+      const entry = sent[id]; if (!entry) continue;
+      const copies = Math.min(99, Math.max(0, Math.floor(Number(entry.copies) || 0))), finish = finishes[entry.finish] ? entry.finish : 'standard';
+      const before = mine.cards[id], extra = copies - (before?.copies ?? 0);
+      if (extra <= 0) continue;
+      const take = Math.min(extra, room);
+      if (take <= 0) { held += extra; continue; }
+      if (take < extra) held += extra - take;
+      // A top-up never brings a finer finish than the server gave: those come from packs the server rolled.
+      mine.cards[id] = { copies: (before?.copies ?? 0) + take, finish: mine.imported ? before?.finish ?? 'standard' : finish };
+      if (mine.imported) { room -= take; mine.day_added += take; }
+    }
+    mine.imported = 1;
+    saveOwned(mine);
+    return [200, { owned: Object.keys(mine.cards).length, held }];
+  },
+  // Decide the contents of the packs the player has earned. Packs already decided and not yet opened come back unchanged.
+  'POST /packs/seal': (body, request, player) => {
+    const want = Math.min(6, Math.max(0, Math.floor(Number(body?.count) || 0))), mine = today(ownedOf(player.id));
+    const waiting = db.prepare('select id, pulls from sealed where player = ? and opened = 0 order by made').all(player.id).map(row => ({ id: row.id, pulls: JSON.parse(row.pulls) }));
+    // Later packs are rolled as if the earlier ones were already opened, so duplicate protection holds across them.
+    const ahead = structuredClone(mine); for (const pack of waiting) give(ahead, pack.pulls);
+    while (waiting.length < want && mine.day_packs < limits.packsADay) {
+      const pulls = rollPack(ahead), id = randomBytes(9).toString('base64url');
+      give(ahead, pulls); mine.since_epic = ahead.since_epic; mine.since_legendary = ahead.since_legendary; mine.day_packs += 1;
+      db.prepare('insert into sealed (id, player, pulls, made) values (?, ?, ?, ?)').run(id, player.id, JSON.stringify(pulls), now());
+      waiting.push({ id, pulls });
+    }
+    saveOwned(mine);
+    return [200, { packs: waiting.slice(0, want) }];
+  },
+  'POST /packs/open': (body, request, player) => {
+    const row = db.prepare('select * from sealed where id = ? and player = ? and opened = 0').get(String(body?.id ?? ''), player.id);
+    if (!row) return [404, { error: 'pack' }];
+    const mine = ownedOf(player.id); give(mine, JSON.parse(row.pulls)); saveOwned(mine);
+    db.prepare('update sealed set opened = 1 where id = ?').run(row.id);
+    return [200, { opened: true }];
+  },
+  // The card chosen when a chapter ends: one of the three that were drawn for this player.
+  'POST /pick': (body, request, player) => {
+    const row = db.prepare("select * from prizes where player = ? and kind = 'pick' and chapter = ? and chosen is null").get(player.id, Number(body?.chapter));
+    const id = String(body?.id ?? '');
+    if (!row || !JSON.parse(row.options).includes(id)) return [400, { error: 'pick' }];
+    const mine = ownedOf(player.id); give(mine, [{ id, finish: 'foil' }]); saveOwned(mine);
+    db.prepare("update prizes set chosen = ? where player = ? and kind = 'pick' and chapter = ?").run(id, player.id, row.chapter);
+    return [200, { card: { id, finish: 'foil' }, me: publicPlayer(db.prepare('select * from players where id = ?').get(player.id)) }];
   },
   // Hide my name and look from others, or show them again.
   'POST /hide': (body, request, player) => { db.prepare('update players set hidden = ? where id = ?').run(body?.hidden ? 1 : 0, player.id); return [200, { hidden: Boolean(body?.hidden) }]; },
   // Delete everything about this account, at once.
   'POST /forget': (body, request, player) => {
-    for (const sql of ['delete from matches where player = ?', 'delete from decks where player = ?', 'delete from players where id = ?']) db.prepare(sql).run(player.id);
+    for (const sql of ['delete from matches where player = ?', 'delete from decks where player = ?', 'delete from owned where player = ?', 'delete from sealed where player = ?', 'delete from prizes where player = ?', 'delete from players where id = ?']) db.prepare(sql).run(player.id);
     db.prepare('update matches set rival = null where rival = ?').run(player.id);
     return [200, { forgotten: true }];
   },
@@ -221,7 +373,8 @@ const routes = {
 // Accounts nobody has used for a year are deleted, with their decks and matches. Finished matches are kept 30 days.
 function sweep() {
   const old = now() - 365 * 864e5;
-  db.prepare('delete from decks where player in (select id from players where seen < ?)').run(old);
+  for (const table of ['decks', 'owned', 'sealed', 'prizes']) db.prepare(`delete from ${table} where player in (select id from players where seen < ?)`).run(old);
+  db.prepare('delete from sealed where opened = 1 and made < ?').run(now() - 30 * 864e5);
   db.prepare('delete from matches where player in (select id from players where seen < ?) or started < ?').run(old, now() - 30 * 864e5);
   db.prepare('delete from players where seen < ?').run(old);
 }

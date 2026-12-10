@@ -301,8 +301,10 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     ember: { name: 'Ember Coat', rarity: 'rare', realm: 'ember' }, tide: { name: 'Tide Coat', rarity: 'rare', realm: 'tide' },
     grove: { name: 'Leaf Cloak', rarity: 'rare', realm: 'grove' }, veil: { name: 'Star Cloak', rarity: 'rare', realm: 'veil' },
     bastion: { name: 'Shield Mantle', rarity: 'rare', realm: 'bastion' }, lumen: { name: 'Sun Robe', rarity: 'rare', realm: 'lumen' },
-    dragonscale: { name: 'Dragonscale', rarity: 'epic', league: 'gold' },
-    starborn: { name: 'Starborn', rarity: 'legendary', league: 'legend' },
+    dragonscale: { name: 'Dragonscale', rarity: 'epic', league: 'gold', rival: 2 },
+    // A chapter's outfit is won in rival matches, a piece a week. It is never in a pack.
+    wavecrest: { name: 'Wavecrest', rarity: 'epic', chapter: 1 },
+    starborn: { name: 'Starborn', rarity: 'legendary', league: 'legend', rival: 4 },
   };
   // The leagues. Until matches against other players exist, a league is reached by battles won.
   const leagues = [{ id: 'bronze', name: 'Bronze League', wins: 0 }, { id: 'silver', name: 'Silver League', wins: 5 }, { id: 'gold', name: 'Gold League', wins: 12 },
