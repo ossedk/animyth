@@ -953,7 +953,8 @@ export function buildMatchTerrain(scene, glow, source) {
   overhead.position.set(-7.3,7.7,4.27);
   overhead.castShadow = true;
   Object.assign(overhead.shadow.camera,{left:-12,right:12,top:11,bottom:-11,near:.4,far:34});
-  overhead.shadow.mapSize.set(handheld ? 1024 : 1536,handheld ? 1024 : 1536);
+  overhead.shadow.mapSize.set(handheld ? 1024 : 2048,handheld ? 1024 : 2048);
+  overhead.shadow.radius = 2.2;
   overhead.shadow.bias = -.00025;
   overhead.shadow.normalBias = .044;
   scene.add(overhead);

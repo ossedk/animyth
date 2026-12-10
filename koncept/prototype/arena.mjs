@@ -55,7 +55,39 @@ function slowMo(seconds, factor = .3) {
 }
 // On slower machines the effects thin out so the frame rate holds.
 let lite = handheld || (navigator.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4;
-let slowFrames = 0, lastFrame = 0;
+let lastFrame = 0;
+// Sharpness follows the machine. The picture starts as sharp as the screen can show and steps down only while frames
+// really run long; when they run easily again it steps back up, but never to a level that already proved too much.
+const sharpest = Math.min(window.devicePixelRatio || 1,2), softest = Math.min(sharpest,1);
+let sharpness = lite ? Math.min(sharpest,1.5) : sharpest, ceiling = sharpest, frameCost = 16, settledAt = 0, retries = 2, trial = null, steady = false;
+function sharpen(next) {
+  sharpness = next; settledAt = lastFrame;
+  renderer.setPixelRatio(sharpness); composer.setPixelRatio(sharpness);
+  resize();
+  stage.dataset.sharpness = sharpness.toFixed(2);
+}
+function pace(timestamp) {
+  if (!lastFrame) { settledAt = timestamp; return; }
+  const gap = timestamp-lastFrame;
+  // A single long gap is a loading hitch or a hidden tab, not the machine's pace.
+  if (gap > 250) return;
+  frameCost += (gap-frameCost)*.04;
+  const waited = timestamp-settledAt;
+  // A softer picture has to buy smoother frames. Where it does not (a screen or power mode that holds every page to
+  // thirty frames, say) the cause is not the picture, so the sharpness goes back up and stays.
+  if (trial && waited > 2500) {
+    const { from, cost } = trial; trial = null;
+    if (frameCost > cost*.88) { steady = true; ceiling = sharpest; sharpen(from); return; }
+  }
+  if (steady || trial) return;
+  if (frameCost > 24 && waited > 1500) {
+    if (sharpness > softest+.01) { trial = { from: sharpness, cost: frameCost }; ceiling = Math.max(softest,sharpness-.15); sharpen(Math.max(softest,sharpness-.25)); }
+    // Already at the softest picture and still slow: thin the effects out too.
+    else if (frameCost > 30) lite = true;
+  } else if (frameCost < 17.6 && waited > 6000 && sharpness < ceiling-.01) sharpen(Math.min(ceiling,sharpness+.15));
+  // A slow spell is often something else on the machine. After a long easy stretch the limit lifts again, twice at most.
+  else if (frameCost < 17.6 && waited > 40000 && ceiling < sharpest-.01 && retries > 0) { retries -= 1; ceiling = Math.min(sharpest,ceiling+.3); }
+}
 const few = count => lite ? Math.ceil(count*.5) : count;
 // Camera trauma: each blow adds some, it drains over time, and the shake grows with its square.
 let trauma = 0, punch = 0, lastShake = realNow();
@@ -3436,12 +3468,7 @@ function animate(timestamp) {
 function draw(timestamp) {
   // The world globe covers the whole screen while it is open; drawing the arena under it would only cost frames.
   if (!renderer || restored || (document.hidden && !driven) || document.body.classList.contains('world-open')) return;
-  // Twenty slow frames in a row switch the lighter effects on for the rest of the session.
-  if (!lite && lastFrame) {
-    const gap = timestamp-lastFrame;
-    slowFrames = gap > 30 && gap < 1500 ? slowFrames+1 : gap >= 1500 ? slowFrames : 0;
-    if (slowFrames >= 20) { lite = true; renderer.setPixelRatio(1); resize(); }
-  }
+  pace(timestamp);
   lastFrame = timestamp;
   time = now();
   if (dimUntil && realNow() > dimUntil) { dimUntil = 0; delete stage.dataset.awakening; }
@@ -3480,14 +3507,20 @@ async function initializeArena() {
     // Only the board is needed for the first picture. Creatures are fetched for the battle that is set up (see warm).
     const source = await loadTripoTerrain();
     renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.35));
+    renderer.setPixelRatio(sharpness);
     renderer.localClippingEnabled = true;
     renderer.info.autoReset = false;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.28;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.PCFShadowMap;
-    composer = new EffectComposer(renderer);
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    // The picture goes through the glow pass, where the canvas's own edge smoothing does not reach. The pass draws
+    // into a multisampled target instead, so every edge of a creature is smoothed before the glow is added.
+    const samples = Math.min(4,renderer.capabilities.maxSamples ?? 0);
+    const size = renderer.getDrawingBufferSize(new T.Vector2());
+    composer = new EffectComposer(renderer,new T.WebGLRenderTarget(size.x,size.y,{ type: T.HalfFloatType, samples }));
+    composer.setPixelRatio(sharpness);
+    stage.dataset.sharpness = sharpness.toFixed(2);
     composer.addPass(new RenderPass(scene,camera));
     composer.addPass(new UnrealBloomPass(new T.Vector2(320,180),.29,.50,.92));
     composer.addPass(new OutputPass());

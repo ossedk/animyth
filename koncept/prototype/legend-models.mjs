@@ -65,7 +65,7 @@ export function loadLegendModels(ids) {
 }
 
 function shadeTripo(material,id,heat,breath) {
-  if (material.map) material.map.anisotropy = 8;
+  if (material.map) material.map.anisotropy = 16;
   if (material.normalMap) material.normalScale.set(.82,.82);
   material.roughness = .86;
   material.metalness = .08;
