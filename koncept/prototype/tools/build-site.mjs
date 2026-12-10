@@ -11,7 +11,7 @@ globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
 const { cards, factions, placeRules, outfits, calls, forge, leagues } = globalThis.Animyth;
 const growHeroes = ['tan-braids-brown-ember-rillik', 'olive-scarf-black-veil-ombi', 'beige-curly-chestnut-lumen-mossum', 'ebony-braids-black-grove-mossum'];
-const V = 20;   // bump when living.css, living.js or the stage change
+const V = 21;   // bump when living.css, living.js or the stage change
 // Link previews need whole addresses, so shared pictures point at the live site.
 const SITE = 'https://animyth.wecode.dev/';
 // The pages in the top bar: the world, the legends, your hero, the arena and the page for grown-ups.
@@ -147,7 +147,11 @@ function home() {
 <section class="battle" id="battle">
   <div class="wrap">
     <div class="head rise"><p class="eyebrow">How a battle goes</p><h2>Three bridges. One brave idea.</h2><p>Easy to learn in one match. Hard to master.</p></div>
-    <figure class="board rise"><img src="${root}assets/landing-board-wide.webp" alt="Three bridges in the Ash Chamber, seen from the player's side" loading="lazy" decoding="async"></figure>
+    <figure class="board rise">
+      <picture><source media="(max-aspect-ratio: 20/23)" srcset="${root}assets/gameplay/battle-tall.webp" width="720" height="1280"><img src="${root}assets/gameplay/battle-wide.webp" alt="A real battle in the Ash Chamber: Calderon holds East Gate while the next fire legend is sent to West Gate" width="1920" height="1080" loading="lazy" decoding="async"></picture>
+      <video class="play-film" muted loop playsinline preload="none" aria-hidden="true" data-wide="${root}assets/gameplay/battle-wide.mp4" data-tall="${root}assets/gameplay/battle-tall.mp4"></video>
+      <figcaption>Real gameplay, recorded in the game</figcaption>
+    </figure>
     <div class="steps">
       <div class="step rise" style="--i:0"><b>1</b><h3>Play a card</h3><p>Each round brings a little more Energy. Spend it to send a legend to one of the three bridges.</p></div>
       <div class="step rise" style="--i:1"><b>2</b><h3>Watch it step out</h3><p>Your legend leaves its card, in full 3D, and meets whoever stands across from it.</p></div>

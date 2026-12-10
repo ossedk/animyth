@@ -10,7 +10,7 @@
 <meta property="og:type" content="website"><meta property="og:site_name" content="Animyth"><meta property="og:title" content="Animyth · Every legend wakes"><meta property="og:description" content="Kalyra broke apart and its legends fell asleep inside cards. Step into the six realms, meet all 150 legends and read their stories. A free card battle adventure for families."><meta property="og:image" content="https://animyth.wecode.dev/assets/world/hero.webp"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../assets/brand/icon-128.png"><link rel="apple-touch-icon" href="../assets/brand/icon-192.png">
 <link rel="preload" href="../assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../site/living.css?v=20">
+<link rel="stylesheet" href="../site/living.css?v=21">
 </head>
 <body class="page-home"><a class="skip" href="#main">Skip to content</a>
 <canvas class="motes" aria-hidden="true"></canvas><div class="glow" aria-hidden="true"></div>
@@ -39,7 +39,11 @@
 <section class="battle" id="battle">
   <div class="wrap">
     <div class="head rise"><p class="eyebrow">How a battle goes</p><h2>Three bridges. One brave idea.</h2><p>Easy to learn in one match. Hard to master.</p></div>
-    <figure class="board rise"><img src="../assets/landing-board-wide.webp" alt="Three bridges in the Ash Chamber, seen from the player's side" loading="lazy" decoding="async"></figure>
+    <figure class="board rise">
+      <picture><source media="(max-aspect-ratio: 20/23)" srcset="../assets/gameplay/battle-tall.webp" width="720" height="1280"><img src="../assets/gameplay/battle-wide.webp" alt="A real battle in the Ash Chamber: Calderon holds East Gate while the next fire legend is sent to West Gate" width="1920" height="1080" loading="lazy" decoding="async"></picture>
+      <video class="play-film" muted loop playsinline preload="none" aria-hidden="true" data-wide="../assets/gameplay/battle-wide.mp4" data-tall="../assets/gameplay/battle-tall.mp4"></video>
+      <figcaption>Real gameplay, recorded in the game</figcaption>
+    </figure>
     <div class="steps">
       <div class="step rise" style="--i:0"><b>1</b><h3>Play a card</h3><p>Each round brings a little more Energy. Spend it to send a legend to one of the three bridges.</p></div>
       <div class="step rise" style="--i:1"><b>2</b><h3>Watch it step out</h3><p>Your legend leaves its card, in full 3D, and meets whoever stands across from it.</p></div>
@@ -230,6 +234,6 @@
   <p>Animyth · Every legend wakes.</p>
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
-<script src="../site/living.js?v=20" data-root="../"></script>
+<script src="../site/living.js?v=21" data-root="../"></script>
 </body>
 </html>

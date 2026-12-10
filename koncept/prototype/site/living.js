@@ -198,6 +198,13 @@ void main() {
   const feed = video => { const want = tallScreen() ? video.dataset.tall : video.dataset.wide; if (video.dataset.fed !== want) { video.dataset.fed = want; if (tallScreen() && video.dataset.posterTall) video.poster = video.dataset.posterTall; video.src = want; } };
   const heroFilm = $('.hero-film');
   if (heroFilm && !calm && !light) { feed(heroFilm); heroFilm.play().catch(() => {}); new IntersectionObserver(([entry]) => entry.isIntersecting ? heroFilm.play().catch(() => {}) : heroFilm.pause()).observe(heroFilm); }
+  // Real gameplay in "How a battle goes": loads only when it comes into view, never on Save-Data or slow connections.
+  const playFilm = $('.play-film');
+  if (playFilm && !calm && !light) {
+    playFilm.addEventListener('playing', () => playFilm.toggleAttribute('data-on', true));
+    new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { feed(playFilm); playFilm.play().catch(() => {}); } else playFilm.pause(); }, { rootMargin: '200px 0px' }).observe(playFilm);
+    addEventListener('resize', () => { if (playFilm.dataset.fed && playFilm.dataset.fed !== (tallScreen() ? playFilm.dataset.tall : playFilm.dataset.wide)) { playFilm.removeAttribute('data-on'); feed(playFilm); playFilm.play().catch(() => {}); } }, { passive: true });
+  }
   $('.enter')?.addEventListener('click', () => { sound.set(true); sound.one('world-dive', .6); $('#film').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); });
 
   const film = $('.film');

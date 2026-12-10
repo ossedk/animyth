@@ -195,7 +195,13 @@ html:not(.no-js) .rise:not(.seen) { opacity: 0; transform: translateY(34px) scal
 /* ---- Home: battle and promises ---- */
 .battle, .promise { padding: clamp(70px, 10vw, 150px) 0; }
 .board { margin: 0 0 clamp(26px, 4vw, 50px); border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 1.5px #ffffff26, 0 40px 90px #000c; }
-.board img { width: 100%; height: auto; }
+.board { position: relative; }
+.board img { display: block; width: 100%; height: auto; }
+/* Real gameplay: the still shows first; the loop fades in over it once it plays. */
+.play-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s var(--ease); pointer-events: none; }
+.play-film[data-on] { opacity: 1; }
+.board figcaption { position: absolute; left: 14px; bottom: 12px; padding: 5px 11px; border-radius: 99px; font: 600 12px/1 var(--text); letter-spacing: .04em; color: #f4e6c8; background: #07090dc4; box-shadow: inset 0 0 0 1px #ffffff26; }
+@media (max-aspect-ratio: 20/23) { .board { max-width: 520px; margin-inline: auto; } }
 .steps, .vows { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .step, .vow { position: relative; padding: 26px 24px; border-radius: 18px; background: linear-gradient(#171d28, #0e121a); box-shadow: inset 0 0 0 1px #ffffff17, 0 16px 34px #0007; display: grid; gap: 8px; align-content: start; transition: transform .4s var(--ease), box-shadow .4s; }
 .step:hover, .vow:hover { transform: translateY(-6px); box-shadow: inset 0 0 0 1px var(--gold), 0 24px 44px #000a; }
