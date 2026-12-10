@@ -62,20 +62,33 @@ const by = Object.fromEntries(all.map(item => [item.id, item]));
 const ofRealm = realm => all.filter(item => item.realm === realm).sort((a, b) => rank[a.rarity] - rank[b.rarity] || a.name.localeCompare(b.name));
 
 // ---- Shared pieces ------------------------------------------------------------------------------------------------
-const head = ({ root, title, about, image, extra = '' }) => `<!doctype html>
+// Search engines: the site stays out of search results until INDEX is true; everything else (canonical addresses,
+// link previews, structured data, the sitemap) is ready either way, so opening it is one change here.
+const INDEX = false;
+const head = ({ root, title, about, path, share, ld, extra = '' }) => {
+  const url = `${SITE}site/${path}`, picture = `${SITE}assets/share/${share}.jpg`;
+  return `<!doctype html>
 <html lang="en" class="no-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(about)}">
-<meta name="robots" content="noindex">
+<meta name="robots" content="${INDEX ? 'index, follow, max-image-preview:large' : 'noindex'}">
+<link rel="canonical" href="${url}">
 <meta name="theme-color" content="#07090d">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Animyth"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(about)}">${image ? `<meta property="og:image" content="${SITE}${image.slice(root.length)}"><meta name="twitter:card" content="summary_large_image">` : ''}
+<meta property="og:type" content="website"><meta property="og:site_name" content="Animyth"><meta property="og:locale" content="en_GB">
+<meta property="og:url" content="${url}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(about)}">
+<meta property="og:image" content="${picture}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(title)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(about)}"><meta name="twitter:image" content="${picture}">
 <link rel="icon" href="${root}assets/brand/icon-128.png"><link rel="apple-touch-icon" href="${root}assets/brand/icon-192.png">
-<link rel="preload" href="${root}assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
+${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>\n` : ''}<link rel="preload" href="${root}assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${root}site/living.css?v=${V}">${extra}
 </head>`;
+};
+// Structured data: who makes the game, and where a page sits.
+const maker = { '@type': 'Organization', name: 'Appointed A/S', url: SITE, address: { '@type': 'PostalAddress', addressLocality: 'København', addressCountry: 'DK' } };
+const crumbs = (...steps) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Animyth', ''], ...steps].map(([name, path], index) => ({ '@type': 'ListItem', position: index + 1, name, item: `${SITE}site/${path}` })) });
 const bar = (root, here) => `<a class="skip" href="#main">Skip to content</a>
 <canvas class="motes" aria-hidden="true"></canvas><div class="glow" aria-hidden="true"></div>
 <header class="bar">
@@ -129,7 +142,7 @@ function home() {
   const handIds = ['kazrith', 'calderon', 'lunessa'].filter(id => by[id]);
   const castIds = all.filter(item => item.rarity === 'legendary' || item.rarity === 'epic').sort((x, y) => rank[x.rarity] - rank[y.rarity] || x.no - y.no).slice(0, 12).map(item => item.id);
   const sleepers = ['ombi', 'mossum', 'rillik', 'plumm', 'tuffel', 'olumo', 'kazrith', 'lunessa', 'aegisaur', 'bulo', 'cindrel', 'pipple', 'vexara', 'agerly', 'brontik', 'yggrum'].filter(id => by[id]);
-  return `${head({ root, title: 'Animyth · Every legend wakes', about: 'Kalyra broke apart and its legends fell asleep inside cards. Step into the six realms, meet all 150 legends and read their stories. A free card battle adventure for families.', image: `${root}assets/world/hero.webp` })}
+  return `${head({ root, title: 'Animyth · Collect 150 legends, battle in 3D', about: 'A free card battle game in your browser. Collect 150 legends, play a card and watch your legend leap out of it to battle across three bridges. Nothing to install, nothing to buy.', path: '', share: 'home', ld: [{ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Animyth', url: SITE, image: `${SITE}assets/share/home.jpg`, description: 'A free collectible card battle game in the browser: collect 150 legends and watch them leap out of their cards to battle in 3D.', genre: ['Collectible card game', 'Strategy'], gamePlatform: ['Web browser', 'Phone', 'Tablet', 'Computer'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, publisher: maker, author: maker }, { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Animyth', url: `${SITE}site/` }] })}
 <body class="page-home">${bar(root, 'world')}
 <main id="main">
 <section class="hero">
@@ -229,7 +242,7 @@ ${foot(root)}`;
 // ---- Your Awakener: the hero, the looks, the Call, the Forge and the outfit leagues ------------------------------------
 function awakenerPage() {
   const root = '../../';
-  return `${head({ root, title: 'Your Awakener · Animyth', about: 'Your hero in Animyth: choose your look and realm, win outfits, learn a Call and forge an artifact that is yours alone. Nothing can be bought.', image: `${root}assets/awakener/ready/${awakeners[0]}.webp` })}
+  return `${head({ root, title: 'Your Awakener · Animyth', about: 'Your hero in Animyth: choose your look and realm, win outfits, learn a Call and forge an artifact that is yours alone. Nothing can be bought.', path: 'awakener/', share: 'awakener', ld: crumbs(['Awakener', 'awakener/']) })}
 <body class="page-awakener">${bar(root, 'awakener')}
 <main id="main">
 <section class="page-head"><div class="wrap">
@@ -308,7 +321,7 @@ const arenaLeagues = ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'];
 function arenaPage() {
   const root = '../../';
   const callNames = Object.fromEntries(Object.entries(calls).map(([id, item]) => [id, item.name]));
-  return `${head({ root, title: 'The Arena · Animyth', about: 'Rival matches in Animyth: climb five leagues, win a piece of the chapter outfit every week and play the top decks of the week. No chat, no strangers.', image: `${root}assets/awakener/ready/${growHeroes[0]}-o-wavecrest.webp` })}
+  return `${head({ root, title: 'The Arena · Animyth', about: 'Rival matches in Animyth: climb five leagues, win a piece of the chapter outfit every week and play the top decks of the week. No chat, no strangers.', path: 'arena/', share: 'arena', ld: crumbs(['Arena', 'arena/']) })}
 <body class="page-arena">${bar(root, 'arena')}
 <main id="main" class="arena" data-api="/painter/rival" data-calls='${JSON.stringify(callNames)}'>
 <section class="page-head"><div class="wrap">
@@ -357,7 +370,7 @@ ${foot(root)}`;
 // ---- The codex ----------------------------------------------------------------------------------------------------
 function codex() {
   const root = '../../';
-  return `${head({ root, title: 'The legends of Kalyra · Animyth', about: 'All 150 legends of Animyth, realm by realm. Choose one and read its story.', image: `${root}assets/world/hero.webp` })}
+  return `${head({ root, title: 'All 150 legends · Animyth', about: 'All 150 legends of Animyth, realm by realm: their stories, read aloud, and how they fight. Choose one and meet it in 3D.', path: 'legends/', share: 'legends', ld: crumbs(['Legends', 'legends/']) })}
 <body class="page-codex">${bar(root, 'legends')}
 <main id="main">
 <section class="codex-head"><div class="wrap">
@@ -384,7 +397,7 @@ function legend(item) {
   const friend = by[item.friend], numerals = ['1', '2', '3'];
   const isWarden = realms[realm].warden === item.id;
   const facts = [['Home', item.home], ['Loves', item.loves], ['A little afraid of', item.fears], ['Secret', item.secret]].filter(([, text]) => text);
-  return `${head({ root, title: `${item.name}${item.title ? ', ' + item.title : ''} · Animyth`, about: item.line, image: `${root}assets/${item.art}` })}
+  return `${head({ root, title: `${item.name}${item.title ? ', ' + item.title : ''} · Animyth`, about: `${item.line} A ${rarity.toLowerCase()} legend of ${factions[realm].name} in Animyth: its story, read aloud, and how it fights.`, path: `legends/${item.id}/`, share: existsSync(join(here, 'assets', 'share', 'legends', `${item.id}.jpg`)) ? `legends/${item.id}` : 'legends', ld: crumbs(['Legends', 'legends/'], [item.name, `legends/${item.id}/`]) })}
 <body class="page-legend" data-id="${item.id}" data-realm="${realm}" data-big="${item.rarity === 'epic' || item.rarity === 'legendary'}" style="--hue:${hue};--rarity:${tone}">${bar(root, 'legends')}
 <main id="main">
 <section class="lg-hero">
@@ -454,4 +467,8 @@ rmSync(join(site, 'legends'), { recursive: true, force: true });
 put(join(site, 'legends', 'index.html'), codex());
 for (const item of all) put(join(site, 'legends', item.id, 'index.html'), legend(item));
 put(join(site, 'legends.json'), JSON.stringify(all.map(({ id, name, realm, rarity, title, line, sound }) => ({ id, name, realm, rarity, title, line, sound }))));
+// The sitemap and robots file live at the top of the domain, next to the game.
+const pagesForMap = ['', 'legends/', 'awakener/', 'arena/', 'parents/', 'privacy/', ...all.map(item => `legends/${item.id}/`)];
+put(join(here, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${SITE}</loc></url>\n${pagesForMap.map(path => `<url><loc>${SITE}site/${path}</loc></url>`).join('\n')}\n</urlset>\n`);
+put(join(here, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /painter/\nDisallow: /admin/\n\nSitemap: ${SITE}sitemap.xml\n`);
 console.log(`site built: ${all.length} legends, ${all.filter(item => item.story.length).length} with a story, ${all.filter(item => item.living).length} living portraits`);

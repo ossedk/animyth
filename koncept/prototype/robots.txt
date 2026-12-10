@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /painter/
+Disallow: /admin/
+
+Sitemap: https://animyth.wecode.dev/sitemap.xml
