@@ -95,6 +95,19 @@ export function rate(player, foe, result) {
 const rarityWeight = { common: 1, rare: 2, epic: 3, legendary: 4 };
 export const strength = deck => deck.reduce((sum, id) => sum + rarityWeight[cards[id].rarity], 0);
 const giftSlots = Object.keys(gifts), canPlay = new Set(playable);
+// Equal footing between two players: a gift counts only in a slot both of them have filled, so more wins never
+// carry a built-in edge into a match against someone else. A build stays a way to play, not a way to be stronger.
+export function evenBuilds(a, b) {
+  const slotOf = id => giftSlots.find(slot => gifts[slot][id]);
+  const shared = new Set(a.map(slotOf).filter(slot => b.some(id => slotOf(id) === slot)));
+  return [a.filter(id => shared.has(slotOf(id))), b.filter(id => shared.has(slotOf(id)))];
+}
+// The element a deck plays most, shown before the match so the rival's element never comes as a blind surprise.
+export function leadFaction(deck) {
+  const count = {};
+  for (const id of deck) count[cards[id].faction] = (count[cards[id].faction] ?? 0) + 1;
+  return Object.entries(count).sort((x, y) => y[1] - x[1])[0]?.[0] ?? null;
+}
 function cleanDeck(body) {
   const deck = body?.deck;
   // Twelve different legends, each one a card that can be played.
@@ -280,12 +293,14 @@ function start(player, mine, found, friendly) {
   const league = leagueOf(player.points), seed = randomBytes(4).readUInt32LE(0);
   // No fitting deck: a training rival, and it is always told as one.
   const keeper = keepers[Math.min(keepers.length - 1, league)];
-  const foe = found ? JSON.parse(found.deck) : keeper.deck, foeBuild = found ? JSON.parse(found.build) : [], foeCall = found ? found.call : null;
+  const foe = found ? JSON.parse(found.deck) : keeper.deck, foeCall = found ? found.call : null;
+  // Against another player both builds are evened out; a training rival has none, and the player keeps theirs.
+  const [myBuild, foeBuild] = found ? evenBuilds(JSON.parse(mine.build), JSON.parse(found.build)) : [JSON.parse(mine.build), []];
   const rival = found
-    ? { training: false, friendly, name: found.hidden ? null : [found.name0, found.name1], look: found.hidden ? null : found.look, realm: found.realm, ...standing(found.points) }
-    : { training: true, keeper: keeper.name, ...standing(league * 300) };
+    ? { training: false, friendly, name: found.hidden ? null : [found.name0, found.name1], look: found.hidden ? null : found.look, realm: found.realm, faction: leadFaction(foe), ...standing(found.points) }
+    : { training: true, keeper: keeper.name, faction: leadFaction(foe), ...standing(league * 300) };
   const state = battle.createMatch(player.matches, {
-    deck: JSON.parse(mine.deck), foe, random: seeded(seed), gifts: [JSON.parse(mine.build), foeBuild], calls: [mine.call, foeCall],
+    deck: JSON.parse(mine.deck), foe, random: seeded(seed), gifts: [myBuild, foeBuild], calls: [mine.call, foeCall],
     realms: [player.realm, found?.realm ?? null], foeName: 'Rival',
   });
   const id = randomBytes(12).toString('base64url');
@@ -665,7 +680,7 @@ const routes = {
 };
 
 // Live matches (two players at the same time) have their own file.
-Object.assign(routes, liveRoutes({ db, now, allowed, tidy, standing, settle, publicPlayer, battle, seeded }));
+Object.assign(routes, liveRoutes({ db, now, allowed, tidy, standing, settle, publicPlayer, battle, seeded, evenBuilds, leadFaction }));
 
 // Crash trails: what a game was doing when its page died. No account, no key, nothing that names a player:
 // the last steps of the session, the screen and the browser family. Kept 60 days, at most 5000.

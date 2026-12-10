@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 process.env.RIVAL_DB = ':memory:';
-const { handle, score, rate, standing, leagueOf, strength, clock, limits, rollPack, chapterOutfits, PIECES, nameWords, publicCache } = await import('./tools/rival-server.mjs');
+const { handle, score, rate, standing, leagueOf, strength, clock, limits, rollPack, chapterOutfits, PIECES, nameWords, publicCache, evenBuilds, leadFaction } = await import('./tools/rival-server.mjs');
 const { battle, cards, starterDeck, keepers, playable } = globalThis.Animyth;
 
 const ask = (method, path, body = {}, auth = null, address = '1.1.1.1') => handle(method, path, body, { headers: { authorization: auth ? `Bearer ${auth.id}.${auth.secret}` : '', 'x-forwarded-for': address }, socket: {} });
@@ -414,4 +414,22 @@ test('a parent\'s e-mail: confirmed by a link, a lost code is replaced by mail, 
   assert.equal(ask('POST', '/save/get', { only: 'version' }, me)[1].parent, false);
   clock.shift += 3601e3;
   const quiet = sent.length; site('/parent/lost', { email: 'parent@example.org' }); assert.equal(sent.length, quiet, 'a removed address gets nothing');
+});
+
+test('two players meet on equal footing: a gift counts only in a slot both have filled', () => {
+  assert.deepEqual(evenBuilds(['bold', 'mender', 'crowned'], ['scout']), [['bold'], ['scout']]);
+  assert.deepEqual(evenBuilds(['bold', 'mender'], ['kin', 'stand']), [['mender'], ['kin']]);
+  assert.deepEqual(evenBuilds([], ['kin']), [[], []]);
+  assert.deepEqual(evenBuilds(['bold', 'kin', 'encore'], ['warded', 'vanguard', 'rally']), [['bold', 'kin', 'encore'], ['warded', 'vanguard', 'rally']]);
+});
+
+test('a rival is shown with the element its deck plays most', () => {
+  const deck = playable.filter(id => cards[id].faction === 'tide').slice(0, 8).concat(playable.filter(id => cards[id].faction === 'grove').slice(0, 4));
+  assert.equal(leadFaction(deck), 'tide');
+  const a = join(deck), b = join(starterDeck);
+  const [status, begun] = ask('POST', '/match', {}, b);
+  assert.equal(status, 200);
+  if (!begun.rival.training) assert.ok(begun.rival.faction, 'a found rival carries its element');
+  assert.ok(['ember', 'tide', 'grove', 'veil', 'bastion', 'lumen'].includes(begun.rival.faction));
+  void a;
 });

@@ -31,24 +31,24 @@
     founder: { name: 'Founder Limited', limit: 5000 },
   };
 
-  // The sixteen legends with finished art and 3D models keep their hand-tuned numbers.
+  // The sixteen legends with finished art and 3D models keep hand-tuned numbers, each at or above the budget below (Power first).
   const cards = {
-    ombi: { name: 'Ombi', faction: 'ember', cost: 1, power: 2, life: 2, rarity: 'rare', archetype: 'quad', art: 'duel-ombi-art.webp', signature: true, portrait: { x:.54, y:.45, zoom:1.04 }, ability: { id: 'gnist' } },
-    askefroe: { name: 'Ashfrog', faction: 'ember', cost: 1, power: 1, life: 3, rarity: 'common', archetype: 'quad', art: 'askefroe.webp', portrait: { x:.49, y:.30, zoom:1.04 } },
-    revling: { name: 'Reefling', faction: 'tide', cost: 2, power: 2, life: 3, rarity: 'common', archetype: 'swimmer', art: 'revling.webp', portrait: { x:.72, y:.36, zoom:1.09 } },
-    mossum: { name: 'Mossum', faction: 'grove', cost: 2, power: 3, life: 3, rarity: 'common', archetype: 'biped', art: 'mossum.webp', portrait: { x:.55, y:.32, zoom:1.04 }, ability: { id: 'rod' } },
-    plumm: { name: 'Plumm', faction: 'veil', cost: 2, power: 2, life: 2, rarity: 'rare', archetype: 'floater', art: 'plumm.webp', portrait: { x:.55, y:.31, zoom:1.03 }, ability: { id: 'maske' } },
-    skifer: { name: 'Shaleback', faction: 'bastion', cost: 2, power: 1, life: 5, rarity: 'common', archetype: 'quad', art: 'skifer.webp', portrait: { x:.58, y:.44, zoom:1 } },
-    bulo: { name: 'Bulo', faction: 'tide', cost: 3, power: 2, life: 4, rarity: 'rare', archetype: 'floater', art: 'bulo.webp', portrait: { x:.56, y:.40, zoom:1 }, ability: { id: 'boelge' } },
-    tuffel: { name: 'Lockstone', faction: 'bastion', cost: 3, power: 3, life: 5, rarity: 'epic', archetype: 'biped', art: 'tuffel.webp', signature: true, portrait: { x:.51, y:.38, zoom:1 }, ability: { id: 'mur' } },
-    olumo: { name: 'Olumo', faction: 'lumen', cost: 3, power: 2, life: 4, rarity: 'rare', archetype: 'floater', art: 'olumo.webp', portrait: { x:.56, y:.34, zoom:1.07 }, ability: { id: 'stjernekort' } },
-    agerly: { name: 'Elderleaf', faction: 'grove', cost: 4, power: 3, life: 6, rarity: 'rare', archetype: 'biped', art: 'agerly.webp', portrait: { x:.49, y:.10, zoom:1.25 }, ability: { id: 'heling' } },
-    vexara: { name: 'Vexara', faction: 'veil', cost: 4, power: 4, life: 4, rarity: 'epic', archetype: 'floater', art: 'vexara.webp', portrait: { x:.59, y:.19, zoom:1.12 }, ability: { id: 'sloer' } },
-    kazrith: { name: 'Kazrith', faction: 'ember', cost: 5, power: 5, life: 5, rarity: 'legendary', archetype: 'floater', art: 'kazrith.webp', portrait: { x:.52, y:.04, zoom:1.08 }, ability: { id: 'gloedeboelge' } },
-    rillik: { name: 'Rillik', faction: 'tide', cost: 2, power: 1, life: 3, rarity: 'common', archetype: 'swimmer', art: 'rillik.webp', portrait: { x:.52, y:.20, zoom:1.10 }, ability: { id: 'slipstream' } },
-    brontik: { name: 'Brontik', faction: 'lumen', cost: 3, power: 3, life: 3, rarity: 'common', archetype: 'quad', art: 'brontik.webp', portrait: { x:.50, y:.27, zoom:1.04 }, ability: { id: 'thunderhead' } },
-    glintfin: { name: 'Glintfin', faction: 'tide', cost: 2, power: 2, life: 3, rarity: 'rare', archetype: 'swimmer', art: 'glintfin.webp', portrait: { x:.50, y:.28, zoom:1.04 }, ability: { id: 'frostbite' } },
-    cindervale: { name: 'Cindervale', faction: 'grove', cost: 4, power: 3, life: 5, rarity: 'epic', archetype: 'floater', art: 'cindervale.webp', portrait: { x:.50, y:.25, zoom:1.04 }, ability: { id: 'emberdust' } },
+    ombi: { name: 'Ombi', faction: 'ember', cost: 1, power: 3, life: 2, rarity: 'rare', archetype: 'quad', art: 'duel-ombi-art.webp', signature: true, portrait: { x:.54, y:.45, zoom:1.04 }, ability: { id: 'gnist' } },
+    askefroe: { name: 'Ashfrog', faction: 'ember', cost: 1, power: 3, life: 3, rarity: 'common', archetype: 'quad', art: 'askefroe.webp', portrait: { x:.49, y:.30, zoom:1.04 } },
+    revling: { name: 'Reefling', faction: 'tide', cost: 2, power: 3, life: 5, rarity: 'common', archetype: 'swimmer', art: 'revling.webp', portrait: { x:.72, y:.36, zoom:1.09 } },
+    mossum: { name: 'Mossum', faction: 'grove', cost: 2, power: 3, life: 4, rarity: 'common', archetype: 'biped', art: 'mossum.webp', portrait: { x:.55, y:.32, zoom:1.04 }, ability: { id: 'rod' } },
+    plumm: { name: 'Plumm', faction: 'veil', cost: 2, power: 3, life: 4, rarity: 'rare', archetype: 'floater', art: 'plumm.webp', portrait: { x:.55, y:.31, zoom:1.03 }, ability: { id: 'maske' } },
+    skifer: { name: 'Shaleback', faction: 'bastion', cost: 2, power: 2, life: 6, rarity: 'common', archetype: 'quad', art: 'skifer.webp', portrait: { x:.58, y:.44, zoom:1 } },
+    bulo: { name: 'Bulo', faction: 'tide', cost: 3, power: 4, life: 5, rarity: 'rare', archetype: 'floater', art: 'bulo.webp', portrait: { x:.56, y:.40, zoom:1 }, ability: { id: 'boelge' } },
+    tuffel: { name: 'Lockstone', faction: 'bastion', cost: 3, power: 3, life: 6, rarity: 'epic', archetype: 'biped', art: 'tuffel.webp', signature: true, portrait: { x:.51, y:.38, zoom:1 }, ability: { id: 'mur' } },
+    olumo: { name: 'Olumo', faction: 'lumen', cost: 3, power: 4, life: 4, rarity: 'rare', archetype: 'floater', art: 'olumo.webp', portrait: { x:.56, y:.34, zoom:1.07 }, ability: { id: 'stjernekort' } },
+    agerly: { name: 'Elderleaf', faction: 'grove', cost: 4, power: 5, life: 6, rarity: 'rare', archetype: 'biped', art: 'agerly.webp', portrait: { x:.49, y:.10, zoom:1.25 }, ability: { id: 'heling' } },
+    vexara: { name: 'Vexara', faction: 'veil', cost: 4, power: 4, life: 5, rarity: 'epic', archetype: 'floater', art: 'vexara.webp', portrait: { x:.59, y:.19, zoom:1.12 }, ability: { id: 'chill', n: 2 } },
+    kazrith: { name: 'Kazrith', faction: 'ember', cost: 5, power: 8, life: 7, rarity: 'legendary', archetype: 'floater', art: 'kazrith.webp', portrait: { x:.52, y:.04, zoom:1.08 }, ability: { id: 'gloedeboelge' } },
+    rillik: { name: 'Rillik', faction: 'tide', cost: 2, power: 4, life: 3, rarity: 'common', archetype: 'swimmer', art: 'rillik.webp', portrait: { x:.52, y:.20, zoom:1.10 }, ability: { id: 'rally', n: 1 } },
+    brontik: { name: 'Brontik', faction: 'lumen', cost: 3, power: 5, life: 3, rarity: 'common', archetype: 'quad', art: 'brontik.webp', portrait: { x:.50, y:.27, zoom:1.04 }, ability: { id: 'charge', n: 1 } },
+    glintfin: { name: 'Glintfin', faction: 'tide', cost: 2, power: 3, life: 4, rarity: 'rare', archetype: 'swimmer', art: 'glintfin.webp', portrait: { x:.50, y:.28, zoom:1.04 }, ability: { id: 'frostbite' } },
+    cindervale: { name: 'Cindervale', faction: 'grove', cost: 4, power: 4, life: 6, rarity: 'epic', archetype: 'floater', art: 'cindervale.webp', portrait: { x:.50, y:.25, zoom:1.04 }, ability: { id: 'emberdust' } },
   };
   // The first thirty are the starter set: every new player gets exactly these from the six starter packs.
   for (const card of Object.values(cards)) { card.wave = 1; card.starter = true; }
@@ -100,7 +100,7 @@ glacielle|Glacielle|4|E|serpent|chill:3|Black Ice|an ice serpent with a clear gl
 marrowave|Marrowave|5|E|biped|rally:2|High Tide|a towering living wave shaped like a great sea-horse, with foam for a mane and a calm fish-like face
 abyssoth|Abyssoth|5|E|swimmer|drain:2|Deep Pull|an anglerfish with a moon for a lure
 thalmora|Thalmora|5|L|serpent|bloom:2|Healing Rain|a sea dragon whose mane falls as rain
-leviarch|Leviarch|6|L|swimmer|strike:3|Tidal Crash|an ancient whale carrying a drowned bell tower`,
+leviarch|Leviarch|6|L|swimmer|strike:5|Tidal Crash|an ancient whale carrying a drowned bell tower`,
     grove: `
 spriggle|Spriggle|1|C|rooted|||a two-leaf sprout with stubby root feet
 *nubbin|Nubbin|1|C|quad|bolster:1|Acorn Cap|a mouse wearing an acorn cap far too big for it
@@ -123,7 +123,7 @@ thicketusk|Thicketusk|4|R|quad|||an elephant calf woven from living hedge
 oldbough|Oldbough|5|E|rooted|inspire:1|Canopy|a wide old tree that shelters smaller creatures
 sylvara|Sylvara|5|E|biped|bloom:2|Spring Tide|a single elegant forest doe spirit, alone, with antlers of budding branches and a flowing mantle of new leaves
 heartwood|Heartwood|5|L|rooted|bloom:3|World Seed|a colossal ancient tree-tortoise carrying a whole living tree on its shell, with a glowing golden seed set in its chest; four legs, reptilian head
-yggrum|Yggrum|6|L|biped|echo:3|Ancient Wake|a forest giant who wears a whole grove on his shoulders`,
+yggrum|Yggrum|6|L|biped|echo:4|Ancient Wake|a forest giant who wears a whole grove on his shoulders`,
     veil: `
 wispin|Wispin|1|C|floater|||a small lilac wisp with a paper-lantern body
 *murkit|Murkit|1|C|quad|chill:1|Dim|a shadow kitten with two crescent-moon eyes
@@ -199,20 +199,38 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
   };
 
   const rarityCode = { C: 'common', R: 'rare', E: 'epic', L: 'legendary' };
-  // Share of the stat budget that goes to Power.
-  const temper = { ember: .56, tide: .44, grove: .42, veil: .5, bastion: .3, lumen: .46 };
+  // The stat budget of a legend, tuned on about 400,000 simulated matches. It is counted in Health: one Power is worth 1.4 Health, because Power both lands the blow and wins the lane.
+  const powerWorth = 1.4;
+  // A cheap legend takes a lane slot like an expensive one, so the budget starts high and rises less than 2 a cost.
+  // A Legendary has 1 more, so pulling one always feels good.
+  const statBudget = (cost, rarity) => cost * 1.87 + 4.9 + (rarity === 'legendary' ? 1 : 0);
+  // Share of the budget a faction puts into Power: Ember hits hardest, Bastion is the toughest.
+  const temper = { ember: .61, tide: .52, grove: .5, veil: .58, bastion: .41, lumen: .54 };
+  // What an ability takes out of the budget, in Health, as [fixed, per point of n]. Abilities that break the enemy front
+  // before the clash cost the most. Abilities that wait for an ally or an Awakening cost little or nothing, and the last
+  // few give a bigger body than a legend with no ability at all.
+  const abilityCost = {
+    strike: [1.3, .65], drain: [.4, 1.2], chill: [0, .92], storm: [0, 1.25], hush: [0, 1.5],
+    charge: [.6, .3], ambush: [.2, 0], kindle: [1.3, 0], bulwark: [-1, 1.6], stjernekort: [1.15, 0], tempo: [.6, 0],
+    mur: [1.1, 0], maske: [.75, 0], rod: [1, 0], gnist: [.6, 0], frostbite: [.5, 0], heling: [.35, 0], emberdust: [1, 0],
+    boelge: [0, 0], rally: [.1, 0], inspire: [.1, 0], lastlight: [.2, 0], bolster: [1.4, -.9], echo: [1.6, -1],
+    bloom: [-.2, 0], gloedeboelge: [-1.2, 0], fortify: [-2.6, 0],
+  };
+  const budgetOf = (cost, rarity, ability) => statBudget(cost, rarity) - (ability ? abilityCost[ability.id][0] + abilityCost[ability.id][1] * (ability.n ?? 0) : 0);
   for (const [faction, block] of Object.entries(designs)) {
     for (const line of block.trim().split('\n')) {
       const [rawId, name, cost, rarity, archetype, abilityCode, abilityName, look] = line.split('|');
       const id = rawId.replace('*', '');
       const [abilityId, amount] = abilityCode.split(':');
-      const budget = Number(cost) * 2 + (abilityId ? 2 : 3);
-      const power = Math.max(1, Math.round(budget * temper[faction]));
+      const ability = abilityId ? { id: abilityId, name: abilityName, ...(amount ? { n: Number(amount) } : {}) } : null;
+      const budget = budgetOf(Number(cost), rarityCode[rarity], ability);
+      const power = Math.max(1, Math.round(budget * temper[faction] / powerWorth));
+      const life = Math.max(1, Math.round(budget - power * powerWorth));
       const wave = 1, starter = rawId.startsWith('*');
       cards[id] = {
-        name, faction, cost: Number(cost), power, life: Math.max(1, budget - power), rarity: rarityCode[rarity], archetype, look, wave, starter,
+        name, faction, cost: Number(cost), power, life, rarity: rarityCode[rarity], archetype, look, wave, starter,
         art: ready[id] ?? 'placeholder/' + id + '.svg', portrait: { x:.5, y:ready[id] ? .38 : .42, zoom:1 },
-        ...(abilityId ? { ability: { id: abilityId, name: abilityName, ...(amount ? { n: Number(amount) } : {}) } } : {}),
+        ...(ability ? { ability } : {}),
       };
     }
   }
@@ -221,12 +239,13 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
   const starters = playable.filter(id => cards[id].starter);
   const starterDeck = ['ombi', 'askefroe', 'cindrel', 'pipple', 'skifer', 'mossum', 'rillik', 'halowl', 'tuffel', 'bulo', 'agerly', 'kazrith'];
 
-  // Five Keepers, fought in order. Each deck has one plan.
+  // Five Keepers, fought in order. Each deck has one plan. The starter deck wins about 58, 51, 50, 46 and 41 percent
+  // against them in turn (simulated, the computer on both sides), so each Keeper is a little harder than the one before.
   const keepers = [
-    { id: 'ash', name: 'Keeper of Ash', deck: ['askefroe', 'cindrel', 'ombi', 'brazik', 'mossum', 'nubbin', 'revling', 'brontik', 'verdantler', 'agerly', 'cindervale', 'kazrith'] },
-    { id: 'tide', name: 'Warden of the Tide', deck: ['pipple', 'murkit', 'rillik', 'revling', 'glintfin', 'plumm', 'bulo', 'nyxie', 'olumo', 'vexara', 'agerly', 'lunessa'] },
+    { id: 'ash', name: 'Keeper of Ash', deck: ['askefroe', 'cindrel', 'ombi', 'brazik', 'mossum', 'nubbin', 'revling', 'brontik', 'verdantler', 'slagmaw', 'ignarok', 'kazrith'] },
+    { id: 'tide', name: 'Warden of the Tide', deck: ['pipple', 'murkit', 'rillik', 'veilet', 'glintfin', 'plumm', 'bulo', 'nyxie', 'olumo', 'keluma', 'agerly', 'thalmora'] },
     { id: 'stone', name: 'Warden of Stone', deck: ['pebblo', 'nubbin', 'skifer', 'mossum', 'rillik', 'ironhide', 'tuffel', 'verdantler', 'agerly', 'cindervale', 'prismane', 'aegisaur'] },
-    { id: 'star', name: 'Keeper of Stars', deck: ['glimmo', 'murkit', 'ombi', 'halowl', 'plumm', 'brontik', 'olumo', 'nyxie', 'prismane', 'vexara', 'lunessa', 'kazrith'] },
+    { id: 'star', name: 'Keeper of Stars', deck: ['glimmo', 'murkit', 'ombi', 'halowl', 'plumm', 'brontik', 'raylynx', 'nyxie', 'prismane', 'vexara', 'lunessa', 'kazrith'] },
     { id: 'crown', name: 'The Shattered Crown', deck: ['cindrel', 'pipple', 'ombi', 'halowl', 'glintfin', 'mossum', 'tuffel', 'verdantler', 'vexara', 'prismane', 'aegisaur', 'kazrith'] },
   ];
 
@@ -258,7 +277,7 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
   // tools/gift-sim.cjs measures each one over simulated matches; keep them within a few points of each other.
   const gifts = {
     dawn: {
-      kindle: { name: 'Kindled', icon: 'bolt', text: 'You have 1 more Energy in rounds 1 and 2.' },
+      kindle: { name: 'Kindled', icon: 'bolt', text: 'You have 1 more Energy in round 1.' },
       scout: { name: 'Scout', icon: 'stack', text: 'You start with 1 more card in your hand.' },
       caller: { name: 'Caller', icon: 'awaken', text: 'You start with 1 more Awakening, and the first legend you awaken has 1 more Power.' },
       warded: { name: 'Warded', icon: 'heart', text: 'The first legend you play in a match has 2 more Health.' },
@@ -313,5 +332,5 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     { id: 'crystal', name: 'Crystal League', wins: 24 }, { id: 'legend', name: 'Legend League', wins: 40 }];
   const giftSlots = [['dawn', 0, 'Dawn gift', 'At the start of a match'], ['heart', 3, 'Heart gift', 'All match long'], ['dusk', 8, 'Dusk gift', 'In the last round']];
 
-  globalThis.Animyth = { ...globalThis.Animyth, gifts, giftSlots, calls, forge, outfits, leagues, placeRules, cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
+  globalThis.Animyth = { ...globalThis.Animyth, cardBudget: budgetOf, gifts, giftSlots, calls, forge, outfits, leagues, placeRules, cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
 })();

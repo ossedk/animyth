@@ -211,16 +211,19 @@
     bus.gain.setTargetAtTime(0.035, context.currentTime, 2.5);
   }
 
+  // Raised once the last round is called (see finalRound), so a round's own swell never pulls it back down.
+  let lifted = false;
   function intensity(round) {
     if (!music || !context) return;
+    if (round <= 1) lifted = false;
     const level = Math.max(0, Math.min(1, (round - 1) / 5));
     if (playing) {
       // The composed theme swells a little as the match nears its end.
-      musicBus.gain.setTargetAtTime(musicLevel * (1 + level * 0.3), context.currentTime, 1.5);
+      musicBus.gain.setTargetAtTime(musicLevel * (1 + level * 0.3) * (lifted ? 1.25 : 1), context.currentTime, 1.5);
       return;
     }
-    music.filter.frequency.setTargetAtTime(520 + level * 1500, context.currentTime, 1.5);
-    music.bus.gain.setTargetAtTime(0.035 + level * 0.03, context.currentTime, 1.5);
+    music.filter.frequency.setTargetAtTime((520 + level * 1500) * (lifted ? 1.35 : 1), context.currentTime, 1.5);
+    music.bus.gain.setTargetAtTime((0.035 + level * 0.03) * (lifted ? 1.35 : 1), context.currentTime, 1.5);
   }
 
   function duck(seconds = 1.2) {
@@ -632,5 +635,78 @@
     }
   }
 
-  Animyth.soundscape = { on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue: (name, options) => sample([name], options), supported: Boolean(Audio) };
+  // pacing & drama: the count of a round, the call of each new round and the last round's swell.
+  // Each can be replaced by a recorded file named after it in assets/audio/manifest.json.
+  function laneScore(kind, pan = 0) {
+    if (!context || !sound) return;
+    if (sample(['score-' + kind, kind === 'taken' ? 'score-win' : null].filter(Boolean), { pan, volume: 0.85 })) return;
+    if (kind === 'win') {
+      // A bright catch: a coin ring, a quick rising arpeggio and a little air on top.
+      tone({ wave: 'triangle', pitch: 783.99, end: 1567.98, duration: 0.16, volume: 0.07, pan, attack: 0.004 });
+      [523.25, 659.25, 783.99, 1046.5].forEach((pitch, index) =>
+        tone({ pitch, end: pitch * 1.004, after: 0.04 + index * 0.055, duration: 0.42 - index * 0.04, volume: 0.075 - index * 0.008, pan }));
+      grit({ pitch: 5200, end: 9400, after: 0.05, duration: 0.24, volume: 0.05, pan });
+      tone({ pitch: 130.81, end: 65.41, duration: 0.22, volume: 0.14, pan, attack: 0.006 });
+    } else if (kind === 'lose') {
+      // Soft, not sad: two low notes stepping down and a muffled knock. It tells, it does not scold.
+      tone({ wave: 'triangle', pitch: 392, end: 388, duration: 0.3, volume: 0.06, pan });
+      tone({ wave: 'triangle', pitch: 311.13, end: 308, after: 0.13, duration: 0.42, volume: 0.055, pan });
+      tone({ pitch: 98, end: 55, duration: 0.24, volume: 0.1, pan, attack: 0.008 });
+      grit({ pitch: 700, end: 220, duration: 0.18, volume: 0.06, pan });
+    } else if (kind === 'tie') {
+      // Even: two equal wooden knocks.
+      [0, 0.12].forEach(after => {
+        tone({ wave: 'triangle', pitch: 440, end: 415, after, duration: 0.12, volume: 0.05, pan, attack: 0.003 });
+        grit({ pitch: 1500, end: 700, after, duration: 0.07, volume: 0.07, pan });
+      });
+    } else if (kind === 'taken') {
+      // A lane changes hands: a whoosh that rises into a bright fifth over a low boom.
+      grit({ pitch: 600, end: 4200, duration: 0.34, volume: 0.12, pan });
+      tone({ wave: 'triangle', pitch: 293.66, end: 587.33, duration: 0.3, volume: 0.08, pan });
+      [587.33, 880, 1174.66].forEach((pitch, index) =>
+        tone({ pitch, end: pitch * 1.006, after: 0.22 + index * 0.03, duration: 0.6, volume: 0.06 - index * 0.012, pan: pan + (index - 1) * 0.2 }));
+      tone({ pitch: 82.41, end: 41.2, after: 0.2, duration: 0.5, volume: 0.22, pan, attack: 0.006 });
+    }
+  }
+
+  // A point lands in the score: a tiny bright tick, higher for your own.
+  function tally(side = 0) {
+    if (!context || !sound) return;
+    if (sample(['score-tally'], { volume: 0.7, rate: side ? 0.9 : 1.1 })) return;
+    const root = side ? 1046.5 : 1318.51;
+    tone({ pitch: root, end: root * 1.01, duration: 0.12, volume: 0.035, attack: 0.003, pan: side ? 0.35 : -0.35 });
+    tone({ pitch: root * 1.335, after: 0.035, duration: 0.16, volume: 0.025, attack: 0.003, pan: side ? 0.35 : -0.35 });
+  }
+
+  // A new round is called: one soft drum and a bell.
+  function roundCue() {
+    if (!context || !sound) return;
+    if (sample(['round-call'], { volume: 0.7 })) return;
+    tone({ pitch: 98, end: 58, duration: 0.3, volume: 0.13, attack: 0.006 });
+    grit({ pitch: 420, end: 140, duration: 0.2, volume: 0.07 });
+    tone({ pitch: 659.25, end: 657, after: 0.06, duration: 0.7, volume: 0.035 });
+    tone({ pitch: 987.77, end: 985, after: 0.1, duration: 0.55, volume: 0.018 });
+  }
+
+  // The last round: a drum roll that gathers into a wide chord, and the music rises and stays up to the end.
+  function finalRound() {
+    if (!context || !sound) return;
+    lifted = true;
+    if (playing) musicBus.gain.setTargetAtTime(musicLevel * 1.3 * 1.25, context.currentTime + 0.4, 0.9);
+    else if (music) {
+      music.filter.frequency.setTargetAtTime(2020 * 1.35, context.currentTime + 0.4, 1.2);
+      music.bus.gain.setTargetAtTime(0.065 * 1.35, context.currentTime + 0.4, 1.2);
+    }
+    if (sample(['final-round'], { volume: 0.9 })) return;
+    for (let index = 0; index < 12; index += 1) {
+      tone({ pitch: 73.42 * (1 + (index % 2) * 0.02), end: 52, after: index * 0.075, duration: 0.18, volume: 0.05 + index * 0.012, attack: 0.004 });
+    }
+    grit({ pitch: 260, end: 2600, duration: 0.95, volume: 0.07 });
+    [146.83, 220, 293.66, 369.99, 440].forEach((pitch, index) =>
+      tone({ wave: index < 2 ? 'triangle' : 'sine', pitch, end: pitch * 1.003, after: 0.9 + index * 0.025, duration: 1.7, attack: 0.05, volume: 0.075 - index * 0.009, pan: (index - 2) * 0.18 }));
+    tone({ pitch: 73.42, end: 36.71, after: 0.9, duration: 0.9, volume: 0.3, attack: 0.006 });
+    grit({ pitch: 3200, end: 9000, after: 0.92, duration: 0.6, volume: 0.05 });
+  }
+
+  Animyth.soundscape = { on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue: (name, options) => sample([name], options), supported: Boolean(Audio), laneScore, tally, roundCue, finalRound };
 })();

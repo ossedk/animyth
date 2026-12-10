@@ -17,7 +17,16 @@
 
   // options: finish, edition, serial · labels (finish and edition written out around the card) · tilt (follows the
   // pointer) · alive (false switches the living art off, e.g. for small tiles) · lazy · power, life (battle values)
-  function cardFace(id, { finish = 'standard', edition = null, serial, labels = false, tilt = false, alive, lazy = false, power, life } = {}) {
+  // The ability on the card itself, so nobody has to open a card to know what it does: an icon for when it
+  // happens and a few words for what it does.
+  function abilityBand(id) {
+    const short = globalThis.AnimythLocale?.short?.(id);
+    if (!short) return '';
+    return `<span class="card-ability" data-timing="${short.icon}" title="${short.name} · ${short.timing}"><span class="card-ability-mark" aria-hidden="true">${icon(short.icon)}</span><span class="card-ability-text"><b>${short.name}</b>${short.text.replace(/([+−-]\d+(?: (?:Power|Health|energy))?|\d+ (?:damage|Power|Health))/g, '<em>$1</em>')}</span></span>`;
+  }
+  Animyth.abilityBand = abilityBand;
+
+  function cardFace(id, { finish = 'standard', edition = null, serial, labels = false, tilt = false, alive, lazy = false, power, life, ability = true } = {}) {
     const { cards, factions, rarities, finishes, editions } = Animyth;
     const card = cards[id], faction = factions[card.faction], rarity = rarities[card.rarity];
     const living = (alive ?? true) && Boolean(Animyth.depthCard?.alive(id, finish));
@@ -33,6 +42,7 @@
         <span class="card-finish" aria-hidden="true"></span>
         <span class="mini-gem" aria-hidden="true"></span>
         <span class="mini-top" aria-hidden="true"><span class="mini-cost">${card.cost}</span><span class="mini-top-name" style="--len:${card.name.length}">${card.name}</span>${icon(faction.mark)}</span>
+        ${ability ? abilityBand(id) : ''}
         <span class="mini-bottom" aria-hidden="true"><span class="mini-stats"><span class="stat-piece">${icon('sword')}${power ?? card.power}</span><span class="stat-piece health">${icon('heart')}<span>${life ?? card.life}</span></span></span></span>
         ${seal}
         <span class="grand-glare" aria-hidden="true"></span>

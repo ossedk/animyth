@@ -37,6 +37,29 @@
     gloedeboelge: ['On Awakening', 'Your other units of the same faction gain +1 Power for the rest of the match.'],
   };
 
+  // The ability as it fits on the card itself: when it happens (an icon) and what it does, in a few words.
+  // The full wording stays in abilityTexts and the card's own text.
+  const shortTexts = {
+    strike: '{n} damage to the enemy in front', drain: '{n} damage in front, heals itself', storm: '{n} damage to every enemy in front',
+    rally: 'Ally here +{n} Power', bolster: 'Ally here +{n} Health', ambush: '+{n} Power if no enemy is here', charge: '+{n} Power if an enemy is here',
+    kindle: '+{n} energy next round', chill: 'Enemy in front −{n} Power', hush: 'Every enemy in front −{n} Power',
+    bulwark: 'Takes {n} less damage', inspire: 'Ally here +{n} Power', lastlight: 'When it falls: ally here +{n} Power',
+    echo: 'Awakens with +{n} more Power', tempo: 'Awakens: draw a card', bloom: 'Awakens: heal all allies {n}', fortify: 'Awakens: all allies +{n} Health',
+    stjernekort: 'Draw a card', heling: 'Heal the ally here 2', rod: '+1 Power each round, up to +2', maske: 'Copies the Power it faces',
+    mur: 'Enemies here −1 Power', gloedeboelge: 'Awakens: allies of its element +1 Power', gnist: 'Awakens: weakest ally nearby +1 Power',
+    frostbite: 'Awakens: enemy in front −2 Power', emberdust: 'Heal the weakest nearby ally 3', boelge: 'Pushes the enemy in front aside',
+    slipstream: 'Ally here +1 Power', thunderhead: '+1 Power if an enemy is here', sloer: 'Enemy in front −2 Power',
+  };
+  const timingIcons = { 'On Play': 'bolt', 'On Awakening': 'awaken', Passive: 'shield', 'When defeated': 'moon', 'Round Start': 'replay' };
+  function short(id) {
+    const card = globalThis.Animyth?.cards[id], ability = card?.ability;
+    if (!ability) return null;
+    const own = packs[active]?.cards[id]?.ability ?? packs[fallback]?.cards[id]?.ability;
+    const timing = own?.timing ?? abilityTexts[ability.id]?.[0];
+    const text = (shortTexts[ability.id] ?? own?.text ?? abilityTexts[ability.id]?.[1] ?? '').replace('{n}', ability.n ?? 1);
+    return { name: own?.name ?? ability.name, timing, icon: timingIcons[timing] ?? 'spark', text };
+  }
+
   function generated(id) {
     const card = globalThis.Animyth?.cards[id];
     if (!card) return { lore: '' };
@@ -63,6 +86,7 @@
       apply();
     },
     get lanes() { return packs[active].lanes; },
+    short,
     card(id) {
       return packs[active].cards[id] ?? packs[fallback].cards[id] ?? generated(id);
     },

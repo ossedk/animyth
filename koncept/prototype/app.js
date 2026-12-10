@@ -25,6 +25,10 @@
   };
   // The campaign step this match belongs to, if any.
   let step = null;
+  // The coming round as foreseen while planning (see foresee).
+  let outlook = null;
+  // Whether Ani has told the player this match how to beat a Warden (see wardenHint).
+  let wardenHinted = false;
   // A rival match: the server holds the match and sends the rival's plan for each round (see rival.js).
   let rivalRun = null;
   const freshMatch = () => { rivalRun = Animyth.rivalRun ?? null; if (!rivalRun) return battle.createMatch(matchIndex, matchOptions()); step = null; return structuredClone(rivalRun.state); };
@@ -81,12 +85,23 @@
     const line = barkQueue.shift();
     if (!line) { box.hidden = true; barkTimer = 0; return; }
     const pal = campaign.companion();
-    const who = { pal: [cards[pal].name, cards[pal].art], ani: ['Ani', 'voices/ani.webp'], rival: [campaign.rival.name, campaign.rival.art], hollow: ['The Hollow', ''] }[line.voice];
+    const who = { pal: [cards[pal].name, cards[pal].art], ani: ['Ani', 'voices/ani.webp'], rival: [campaign.rival.name, campaign.rival.art], hollow: ['The Hollow', ''], foe: [$('botName').textContent, ''] }[line.voice];
     box.dataset.voice = line.voice;
-    box.innerHTML = `${who[1] ? `<img alt="" src="assets/${who[1]}">` : '<span class="bark-hole" aria-hidden="true"></span>'}<div><strong>${who[0]}</strong><p>${line.text}</p></div>`;
+    const face = line.voice === 'foe' ? `<span class="bark-hole bark-foe" aria-hidden="true">${icon('shield')}</span>` : '<span class="bark-hole" aria-hidden="true"></span>';
+    box.innerHTML = `${who[1] ? `<img alt="" src="assets/${who[1]}">` : face}<div><strong>${who[0]}</strong><p>${line.text}</p></div>`;
     box.hidden = false;
     box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
     barkTimer = setTimeout(nextBark, line.hold);
+  }
+  // pacing & drama: the opponent answers what just happened to it, in words only, at most once a round and never
+  // two rounds running. A live rival is a real child, so nobody speaks for them; the lesson keeps its own guide.
+  let foeSpoke = -9;
+  function foeReact(kind, round) {
+    if (round <= foeSpoke) foeSpoke = -9;
+    if (!kind || Animyth.rivalRun || state.lesson || round - foeSpoke < 2 || barkQueue.length) return;
+    const voice = step?.kind === 'rival' && step.realm !== 'veil' ? 'rival' : step ? 'hollow' : 'foe';
+    foeSpoke = round;
+    say(voice, t(`${voice === 'hollow' ? 'hollow' : 'foe'}${kind}${1 + Math.floor(Math.random() * 3)}`), 3400);
   }
   function hush() {
     barkQueue.length = 0;
@@ -262,12 +277,14 @@
 
   function miniCard(id, options = {}) {
     const card = cards[id];
-    const { strength = card.power, life = card.life, shownLife = life, selected: picked, action, side, row, active, insufficient, hit, flag, arrived, lazy, slot } = options;
+    const { strength = card.power, life = card.life, shownLife = life, selected: picked, action, side, row, active, insufficient, hit, flag, arrived, lazy, slot, outlook, edge } = options;
     const style = factionStyle(card);
     const pressed = picked === undefined ? '' : ` aria-pressed="${picked}"`;
     const attributes = ` type="button" data-action="${action}" data-card="${id}" data-focus="${action}-${side ?? ''}-${id}"${side === undefined ? '' : ` data-side="${side}"`}${slot ? ` data-slot="${slot}"` : ''}${pressed}`;
     const hint = insufficient ? ` · ${t('insufficient')}` : '';
-    const description = `${card.name}${row === undefined ? '' : row === 0 ? `, ${t('front')}` : `, ${t('rear')}`} · ${t('cost')} ${card.cost} · ${t('power')} ${strength} · ${t('health')} ${life}${active ? ` · ${t('awakened')}` : ''}${hint}`;
+    const told = action === 'hand' ? AnimythLocale.short?.(id) : null;
+    const foretold = outlook ? ` · ${outlook.fallen ? t('forecastFalls') : t('forecastHurt', { damage: outlook.damage })}` : '';
+    const description = `${card.name}${row === undefined ? '' : row === 0 ? `, ${t('front')}` : `, ${t('rear')}`} · ${t('cost')} ${card.cost} · ${t('power')} ${strength} · ${t('health')} ${life}${active ? ` · ${t('awakened')}` : ''}${edge ? ` · ${t('edgeUp')}` : ''}${told ? ` · ${told.name}: ${told.text}` : ''}${foretold}${hint}`;
     const classes = ['mini-card', 'framed', action === 'hand' && 'kc', card.signature && 'signature', active && 'awoken', insufficient && 'insufficient',
       arrived && 'arrive', hit?.fallen && 'fallen'].filter(Boolean).join(' ');
     // The player's own cards carry their finish everywhere; the opponent's are plain.
@@ -282,10 +299,13 @@
       <span class="mini-top" aria-hidden="true"><span class="mini-cost">${card.cost}</span><span class="mini-top-name" style="--len:${card.name.length}">${card.name}</span>${icon(factions[card.faction].mark)}</span>
       <span class="unit-crest" aria-hidden="true">${icon(factions[card.faction].mark)}</span>
       ${active ? `<span class="unit-mark" aria-hidden="true">${icon('spark')}</span>` : ''}
+      ${action === 'hand' ? Animyth.abilityBand?.(id) ?? '' : ''}
       <span class="mini-bottom" aria-hidden="true"><span class="mini-name">${card.name}</span>
         <span class="mini-stats"><span class="stat-piece${statsValue(strength, card)}">${icon('sword')}${strength}</span><span class="stat-piece health">${icon('heart')}<span data-hp="${life}">${shownLife}</span></span></span></span>
       ${hit?.damage > 0 ? `<span class="damage-flag" aria-hidden="true"${isLiveBoard() ? ' hidden' : ''}>−${hit.damage}</span>` : ''}
       ${flag ? `<span class="damage-flag ability-flag" aria-hidden="true">${flag}</span>` : ''}
+      ${edge ? `<span class="edge-chip" aria-hidden="true">${icon(factions[card.faction].mark)}<b>+1</b></span>` : ''}
+      ${outlook ? `<span class="forecast-flag${outlook.fallen ? ' is-ko' : ''}" aria-hidden="true">${outlook.fallen ? t('forecastKo') : `${icon('heart')}−${outlook.damage}`}</span>` : ''}
     </button>`;
   }
 
@@ -350,7 +370,7 @@
     return `<div class="slot placement-slot" data-anchor="drop-${lane}-${row}">
       <button type="button" class="placement-target" data-action="lane" data-lane="${lane}" data-focus="lane-${lane}" aria-label="${description}" aria-pressed="false">
         <span class="placement-mark" aria-hidden="true">${icon('drop')}</span>
-        <span class="placement-label" aria-hidden="true"><strong>${position}</strong><span>${hint}</span>${edge ? `<span class="${edge === 'edgeUp' ? 'edge-up' : 'edge-down'}">${t(edge)}</span>` : ''}</span>
+        <span class="placement-label" aria-hidden="true"><strong>${position}</strong><span>${hint}</span>${edge ? `<span class="edge-chip ${edge === 'edgeUp' ? 'is-up' : 'is-down'}">${icon(factions[cards[edge === 'edgeUp' ? selected : opposing.id].faction].mark)}<b>${edge === 'edgeUp' ? '▲' : '▼'} ${t(edge)}</b></span>` : ''}</span>
       </button>
     </div>`;
   }
@@ -361,6 +381,15 @@
     const canPlace = side === 0 && !resolving && selected && battle.canPlay(view, 0, selected, lane);
     const visualEvents = phase?.events ?? [];
     const conflict = visualEvents.find(event => event.type === 'hit' && event.lane === lane);
+    // While planning: what the coming fight does to each legend, if the other side adds nothing.
+    const omen = id => {
+      if (!outlook || phase) return null;
+      const struck = outlook.events.filter(event => event.type === 'ability' && event.side !== side && event.target === id && event.amount && ['strike', 'drain'].includes(event.kind));
+      const fight = outlook.events.find(event => event.type === 'hit' && event.lane === lane && event.ids[side] === id);
+      const damage = struck.reduce((total, event) => total + event.amount, 0) + (fight?.damage[side] ?? 0);
+      const fallen = struck.some(event => event.fallen) || Boolean(fight?.fallen[side]);
+      return damage || fallen ? { damage, fallen } : null;
+    };
     return `<div class="battle-side${side === 1 ? ' bot-side' : ''}" aria-label="${side === 1 ? t('keeperSide') : t('yourSide')}">${[0, 1].map(row => {
       const unit = units[row];
       if (!unit) {
@@ -371,7 +400,7 @@
       const id = unit.id;
       const strength = battle.power(unit, view.sides[1 - side].board[lane]);
       if (unit.planned) {
-        return `<div class="slot board-unit is-planned" data-planned="${lane}" data-anchor="seat-${side}-${lane}-${row}">${miniCard(id, { action: 'unplan', side, row, strength, life: unit.life })}<span class="planned-tag">${t('planned')}</span></div>`;
+        return `<div class="slot board-unit is-planned" data-planned="${lane}" data-anchor="seat-${side}-${lane}-${row}">${miniCard(id, { action: 'unplan', side, row, strength, life: unit.life, outlook: omen(id), edge: unit.edge > 0 })}<span class="planned-tag">${t('planned')}</span></div>`;
       }
       const arrived = visualEvents.some(event => event.side === side && event.id === id && (event.type === 'play' || event.type === 'wake'));
       const hit = row === 0 && conflict ? { damage: conflict.damage[side], fallen: conflict.fallen[side] } : null;
@@ -383,7 +412,7 @@
       const wakeButton = side === 0 && !resolving && battle.canWake(state, 0, id)
         ? `<button type="button" class="wake-control" data-action="wake" data-card="${id}" data-focus="wake-${id}" aria-label="${t('awakeLabel', { card: nameOf(id) })}" aria-pressed="${wake === id}">${icon('awaken')}<span>${t('awake', { card: nameOf(id) })}</span></button>`
         : '';
-      return `<div class="slot board-unit" data-pawn="${side}-${id}" data-anchor="seat-${side}-${lane}-${row}">${miniCard(id, { action: 'inspect', side, row, strength, life: unit.life, shownLife, active: unit.awake, hit, flag, arrived })}${wakeButton}</div>`;
+      return `<div class="slot board-unit" data-pawn="${side}-${id}" data-anchor="seat-${side}-${lane}-${row}">${miniCard(id, { action: 'inspect', side, row, strength, life: unit.life, shownLife, active: unit.awake, hit, flag, arrived, outlook: omen(id), edge: !phase && unit.edge > 0 })}${wakeButton}</div>`;
     }).join('')}</div>`;
   }
 
@@ -402,7 +431,8 @@
   function renderBoard(view, phase, score) {
     $('lanes').innerHTML = lanes.map((name, lane) => {
       const result = score?.lanes[lane];
-      const totals = result?.totals ?? [battle.lanePower(view, 0, lane), battle.lanePower(view, 1, lane)];
+      // While planning, the lane is counted as it will stand after the fight, not before it.
+      const totals = result?.totals ?? (phase ? null : outlook?.lanes[lane].totals) ?? [battle.lanePower(view, 0, lane), battle.lanePower(view, 1, lane)];
       const laneResult = result?.winner === 1 ? 'you' : result?.winner === -1 ? 'bot' : 'neutral';
       const worth = result?.value ?? battle.laneValue(view, lane);
       const closed = view.openLanes?.includes(lane) === false;
@@ -624,6 +654,13 @@
     $('logBody').innerHTML = rounds.length ? rounds.toReversed().join('') : `<p class="log-none">${t('logEmpty')}</p>`;
   }
 
+  // The coming round played out on the board as it stands with the player's plan, the other side passing.
+  // The look-ahead stops before the next round starts, so it never shows a lane trait early.
+  function foresee() {
+    try { return battle.resolveRound(state, [{ plays: plans, wake, call }, { plays: [], wake: null }], false, false).state.history.at(-1); }
+    catch { return null; }
+  }
+
   function render({ view, phase, score } = {}) {
     warmHands();
     const live = view ?? state;
@@ -638,13 +675,10 @@
       `<i class="${index + 1 < view.round ? 'past' : index + 1 === view.round ? 'current' : ''}"></i>`).join('')}</div>`;
     $('playerScore').textContent = player.points;
     $('botScore').textContent = bot.points;
-    // What the round would give as the board stands, so nobody has to add up three lanes in their head.
-    const gain = [0, 0];
-    if (!resolving && state.outcome === null) lanes.forEach((_, lane) => {
-      if (view.openLanes?.includes(lane) === false) return;
-      const lead = Math.sign(battle.lanePower(view, 0, lane) - battle.lanePower(view, 1, lane));
-      if (lead) gain[lead === 1 ? 0 : 1] += battle.laneValue(view, lane);
-    });
+    // What the round would give with the fight played out, if the other side adds nothing new,
+    // so nobody has to add up three lanes in their head and no promised point vanishes at the reveal for a reason they could see.
+    outlook = !resolving && state.outcome === null && !phase ? foresee() : null;
+    const gain = outlook?.scored ?? [0, 0];
     const showGain = !resolving && state.outcome === null && gain.some(Boolean);
     $('playerScore').dataset.gain = showGain ? '+' + gain[0] : '';
     $('botScore').dataset.gain = showGain ? '+' + gain[1] : '';
@@ -854,8 +888,20 @@
     render();
     Animyth.placement?.land(flight, { id, lane, row });
     announce(t('planAnnounce', { card:nameOf(id), lane:lanes[lane] }));
+    wardenHint(board, lane);
     if (keyboard) $('commit').focus();
     return true;
+  }
+
+  // Against a Warden the natural move, piling legends into its lane, feeds it. Ani says so once a match.
+  function wardenHint(board, lane) {
+    if (wardenHinted || step?.kind !== 'warden' || state.lesson) return;
+    const warden = board.sides[1].board.findIndex(units => units.some(unit => unit.boss));
+    if (warden !== lane) return;
+    const others = board.sides[0].board.filter((units, index) => index !== warden && units.length).length + plans.filter(play => play.lane !== warden).length;
+    if (others) return;
+    wardenHinted = true;
+    say('ani', t('wardenSpread'), 6200);
   }
 
   function unplan(id) {
@@ -904,7 +950,7 @@
     state = freshMatch();
     standInPlace();
     roster = [...state.sides[0].hand, ...state.sides[0].deck];
-    wakesAtStart = state.sides[0].wakes; today = null; bonded = [];
+    wakesAtStart = state.sides[0].wakes; today = null; bonded = []; wardenHinted = false;
     track('battle_start');
     showEntry();
     openingLines();
@@ -924,15 +970,65 @@
     $('hand').querySelector('button')?.focus({ preventScroll: true });
   }
 
+  // After the match: the little victories, the legend that did most, the round that turned it, and one thing to try next.
+  // Every loss carries something the child did well and one reason they can act on next time.
+  function matchRecap() {
+    const history = state.history, mine = state.sides[0];
+    const lanesWon = history.reduce((total, round) => total + round.lanes.filter(lane => lane.winner === 1).length, 0);
+    const woke = Math.max(0, wakesAtStart - mine.wakes);
+    const dealt = {};
+    let knocked = 0;
+    for (const round of history) for (const event of round.events) {
+      if (event.type === 'hit') {
+        dealt[event.ids[0]] = (dealt[event.ids[0]] ?? 0) + event.damage[1];
+        if (event.fallen[1]) knocked += 1;
+      } else if (event.type === 'ability' && event.side === 0 && event.amount && ['strike', 'drain', 'storm'].includes(event.kind)) {
+        dealt[event.id] = (dealt[event.id] ?? 0) + event.amount * (event.count ?? 1);
+        if (event.fallen) knocked += 1;
+      }
+    }
+    const star = Object.entries(dealt).sort((a, b) => b[1] - a[1])[0];
+    const swing = history.map(round => ({ round: round.round, swing: round.scored[0] - round.scored[1] }));
+    const turn = state.outcome === 1 ? swing.toSorted((a, b) => b.swing - a.swing)[0] : swing.toSorted((a, b) => a.swing - b.swing)[0];
+    // One tip, the one that would have mattered most in this match.
+    const edgeLost = history.flatMap(round => round.events).filter(event => event.type === 'hit' && battle.advantage(event.ids[1], event.ids[0])).length;
+    const emptyGiven = history.reduce((total, round) => total + round.lanes.filter((lane, index) => lane.winner === -1 && lane.totals[0] === 0 && state.openLanes?.includes(index) !== false).length, 0);
+    const tip = state.outcome === 1 ? null
+      : mine.wakes > 0 && !state.lesson ? t('tipWake', { count: mine.wakes })
+      : emptyGiven >= 3 ? t('tipSpread')
+      : edgeLost >= 2 ? t('tipEdge')
+      : t('tipLate');
+    const wins = [
+      lanesWon ? t(lanesWon === 1 ? 'recapLaneOne' : 'recapLanes', { count: lanesWon }) : '',
+      knocked ? t(knocked === 1 ? 'recapKoOne' : 'recapKo', { count: knocked }) : '',
+      woke ? t(woke === 1 ? 'recapWakeOne' : 'recapWake', { count: woke }) : '',
+    ].filter(Boolean);
+    return { wins, star: star && star[1] > 0 ? { id: star[0], damage: star[1] } : null, turn: turn && turn.swing !== 0 ? turn : null, tip };
+  }
+
+  function renderRecap() {
+    const recap = matchRecap(), box = $('resultRecap');
+    const parts = [];
+    if (recap.wins.length) parts.push(`<p class="recap-wins">${recap.wins.map(text => `<span>${icon('spark')}${text}</span>`).join('')}</p>`);
+    if (recap.star) parts.push(`<p class="recap-star" style="${factionStyle(cards[recap.star.id])}"><img alt="" src="assets/${cards[recap.star.id].art}"><span><small>${t('recapStar')}</small><b>${nameOf(recap.star.id)}</b><em>${t('recapDealt', { damage: recap.star.damage })}</em></span></p>`);
+    if (recap.turn) parts.push(`<p class="recap-turn">${icon('crown')}${t(recap.turn.swing > 0 ? 'recapBest' : 'recapTurn', { round: recap.turn.round })}</p>`);
+    if (recap.tip) parts.push(`<p class="recap-tip">${icon('awaken')}<span><small>${t('recapTry')}</small>${recap.tip}</span></p>`);
+    box.innerHTML = parts.join('');
+    box.hidden = !parts.length;
+  }
+
   function showResult() {
+    Animyth.arena?.finale?.(state.outcome);
     if (state.outcome === 1) Animyth.portal?.cheer();
-    const result = t(resultNames[state.outcome]);
     const [you, opponent] = state.sides;
+    // A loss is named by how it went: a close one is "So close!", never a bare "Defeat".
+    const result = state.outcome === -1 ? t(opponent.points - you.points <= 3 ? 'resultClose' : 'resultLoss') : t(resultNames[state.outcome]);
     $('resultHeading').textContent = result;
     $('resultDialog').dataset.outcome = state.outcome === 1 ? 'win' : state.outcome === 0 ? 'draw' : 'loss';
     $('resultScore').textContent = t('finalScore', { you: you.points, bot: opponent.points, keeper: opponent.deckName });
     renderCollectionBadge();
     renderResultReward();
+    renderRecap();
     closingLines(state.outcome);
     const ahead = campaign.node(), healed = campaign.fresh();
     $('resultPath').hidden = !step && !rivalRun?.result;
@@ -1000,7 +1096,7 @@
     state = freshMatch();
     standInPlace();
     roster = [...state.sides[0].hand, ...state.sides[0].deck];
-    wakesAtStart = state.sides[0].wakes; today = null; bonded = [];
+    wakesAtStart = state.sides[0].wakes; today = null; bonded = []; wardenHinted = false;
     track('battle_start');
     showEntry();
     coachEnabled = Boolean(state.lesson);
@@ -1097,6 +1193,25 @@
       await Animyth.arena?.prepare(arriving);
     }
     const duration = { reveal: 560, awaken: 1160, call: 2300, clash: 820, score: 490 };
+    // pacing & drama: lanes that changed hands since last round, and the one thing the opponent answers this round.
+    const taken = round.lanes.map((lane, index) => {
+      const before = state.history.at(-1)?.lanes[index]?.winner ?? 0;
+      return Boolean(before && lane.winner && before !== lane.winner);
+    });
+    const ofPhase = name => next.phases.find(phase => phase.name === name)?.events ?? [];
+    const palSpeaks = step && !state.lesson && round.round % 2 === 1 && round.scored[0] !== round.scored[1];
+    const reaction = palSpeaks || next.state.outcome !== null ? null
+      : ofPhase('clash').some(hit => hit.fallen?.[1]) ? ['Fell', 'clash']
+      : round.lanes.some((lane, index) => taken[index] && lane.winner === 1) || (round.lanes.filter(lane => lane.winner === 1).length >= 2 && round.scored[0] > round.scored[1]) ? ['Lane', 'score']
+      : ofPhase('awaken').some(event => event.type === 'wake' && event.side === 0 && ['epic', 'legendary'].includes(cards[event.id]?.rarity)) ? ['Awake', 'awaken'] : null;
+    // Enter skips a showpiece too, like Space and a tap.
+    const enterSkips = event => {
+      if (event.key !== 'Enter' || !skipShow) return;
+      event.preventDefault();
+      Animyth.arena?.skip?.();
+      skipShow();
+    };
+    document.addEventListener('keydown', enterSkips);
     for (const phase of next.phases) {
       if (phase.name !== 'score' && !phase.events.length) continue;
       if (phase.name === 'awaken') {
@@ -1130,9 +1245,22 @@
         skipShow = null; delete document.body.dataset.skippable;
       } else if (phase.name === 'clash' && Animyth.arena?.settled && !reduceMotion.matches) {
         // The duels end when the arena says so. The clock is only a guard, for a tab that was put away mid-fight.
+        // A tap hurries the duel on screen to its end; a second tap hurries through the rest of the clash.
+        document.body.dataset.skippable = '';
+        skipShow = () => Animyth.arena?.hurry?.();
         await Promise.race([Animyth.arena.settled().then(() => wait(120)), wait(pause * 1.5 + 1500)]);
+        skipShow = null; delete document.body.dataset.skippable;
+      } else if (phase.name === 'score' && Animyth.arena?.scoreMoment) {
+        // The count: each lane's point flies to its score, which counts up as it lands. A tap lands them all.
+        document.body.dataset.skippable = '';
+        const moment = Animyth.arena.scoreMoment({ lanes: round.lanes, before: state.sides.map(side => side.points), after: phase.state.sides.map(side => side.points), taken });
+        await Promise.race([moment.done, new Promise(resolve => { skipShow = resolve; })]);
+        moment.finish();
+        skipShow = null; delete document.body.dataset.skippable;
       } else await wait(pause);
+      if (reaction?.[1] === phase.name) foeReact(reaction[0], round.round);
     }
+    document.removeEventListener('keydown', enterSkips);
     state = next.state;
     resolving = false;
     clearPlan();
@@ -1141,6 +1269,9 @@
       showResult();
     } else {
       announce(t('roundComplete', { round: round.round, score: roundSummary(round), next: state.round }));
+      // The next round is called: what a lane is worth now, and in the last round what it will take.
+      const rounds = state.rounds ?? battle.energyByRound.length;
+      if (!state.lesson || state.round >= rounds) Animyth.arena?.roundCall?.({ round: state.round, rounds, worth: battle.laneValues[state.round - 1], lead: state.sides[0].points - state.sides[1].points });
       if (step && !state.lesson && round.round % 2 === 1 && round.scored[0] !== round.scored[1]) {
         say('pal', campaign.pick(round.scored[0] > round.scored[1] ? campaign.lines.roundWon : campaign.lines.roundLost), 3200);
       }

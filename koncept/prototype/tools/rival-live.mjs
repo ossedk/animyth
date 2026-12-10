@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 export const ROUND_MS = 40e3, GRACE_MS = 2500, READY_MS = 45e3, AWAY_MS = 8e3, GONE_MS = 45e3, QUEUE_MS = 6e3, EMOTES = 6, EMOTE_GAP_MS = 2500;
 const pass = () => ({ plays: [], wake: null });
 
-export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatch, publicPlayer, battle, seeded }) {
+export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatch, publicPlayer, battle, seeded, evenBuilds = (a, b) => [a, b], leadFaction = () => null }) {
   db.exec('create table if not exists live (id text primary key, a text not null, b text not null, data text not null, done integer not null default 0, started integer not null)');
   db.exec('create index if not exists live_open on live (done, a, b)');
 
@@ -35,7 +35,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     theirs.hand = hiddenCards(theirs.hand.length); theirs.deck = hiddenCards(theirs.deck.length);
     return { ...state, sides: [mine, theirs], firstPriority: side === 0 ? state.firstPriority : 1 - state.firstPriority, outcome: state.outcome === null ? null : side === 0 ? state.outcome : 0 - state.outcome, history: [] };
   }
-  const face = (row, friendly) => ({ live: true, training: false, friendly, name: row.hidden && !friendly ? null : row.name0 == null ? null : [row.name0, row.name1], look: row.hidden && !friendly ? null : row.look, realm: row.realm, ...standing(row.points) });
+  const face = (row, friendly, deck = []) => ({ live: true, training: false, friendly, name: row.hidden && !friendly ? null : row.name0 == null ? null : [row.name0, row.name1], look: row.hidden && !friendly ? null : row.look, realm: row.realm, faction: leadFaction(deck), ...standing(row.points) });
   const cleanPlan = plan => {
     if (!plan || !Array.isArray(plan.plays) || plan.plays.length > 12) return null;
     const mine = { plays: plan.plays.map(play => ({ id: String(play?.id), lane: Number(play?.lane) })), wake: typeof plan.wake === 'string' ? plan.wake : null };
@@ -104,10 +104,10 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     const rows = [a, b].map(rowOf), decks = [a, b].map(deckOf), id = randomBytes(12).toString('base64url');
     const state = battle.createMatch(randomBytes(1)[0] % 2, {
       deck: JSON.parse(decks[0].deck), foe: JSON.parse(decks[1].deck), random: seeded(randomBytes(4).readUInt32LE(0)), keeper: 1,
-      gifts: [JSON.parse(decks[0].build), JSON.parse(decks[1].build)], calls: [decks[0].call, decks[1].call], realms: [rows[0].realm, rows[1].realm], foeName: 'Rival',
+      gifts: evenBuilds(JSON.parse(decks[0].build), JSON.parse(decks[1].build)), calls: [decks[0].call, decks[1].call], realms: [rows[0].realm, rows[1].realm], foeName: 'Rival',
     });
     const match = { id, players: [a, b], friendly, state, created: now(), last: [now(), now()], ready: [0, 0], bot: [false, false], plans: [null, null], startAt: null, readyBy: now() + READY_MS,
-      shown: null, emotes: [null, null], faces: [face(rows[1], friendly), face(rows[0], friendly)], results: null, done: false };
+      shown: null, emotes: [null, null], faces: [face(rows[1], friendly, JSON.parse(decks[1].deck)), face(rows[0], friendly, JSON.parse(decks[0].deck))], results: null, done: false };
     matches.set(id, match); for (const player of [a, b]) { seat.set(player, id); queue.delete(player); }
     keep(match);
     return match;

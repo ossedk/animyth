@@ -67,7 +67,7 @@
       <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>Live${answer.friendly ? ' · friendly' : ''}</p>
       <div class="rival-versus live-versus"><figure><img alt="" src="${A.awakener.get().portrait}"><figcaption><strong>${A.awakener.name()}</strong><span>You</span></figcaption></figure>
         <b aria-hidden="true"><i></i>VS</b>
-        <figure><img alt="" src="${ui.face(rival)}"><figcaption><strong>${ui.title(rival)}</strong><span><em class="live-here">Here now</em> · ${ui.place(rival)}</span></figcaption></figure></div>
+        <figure><img alt="" src="${ui.face(rival)}"><figcaption><strong>${ui.title(rival)}</strong><span><em class="live-here">Here now</em> · ${ui.place(rival)}</span>${ui.element?.(rival) ?? ''}</figcaption></figure></div>
       <p class="rival-how">${back ? 'Your live match is still going.' : `${rival.name ? ui.title(rival) : 'Another Awakener'} is here right now and plays their own cards.`} You each have 40 seconds a round. ${settings().emotes ? 'You can send six emotes, and nobody can write to anybody.' : 'Emotes are switched off on this device.'}${answer.friendly ? ' Nothing changes in your league.' : ''}</p>
       <p class="live-count" role="status">${ring(4, 4)}<span>The match begins…</span></p>`);
     if (!dialog.open) dialog.showModal();

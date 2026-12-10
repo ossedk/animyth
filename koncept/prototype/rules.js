@@ -20,7 +20,7 @@
       text: 'Tap Awaken beside a legend that is already on the board. It wakes up stronger.',
       chips: [['sword', '+2 Power'], ['heart', '+2 Health'], ['check', 'Once each round']],
       ribbon: () => `<strong>Awakenings in a battle</strong><div class="rules-row"><span class="rules-coin wake">${icon('awaken')}</span><span class="rules-coin wake">${icon('awaken')}</span>
-        <span class="rules-coin wake extra">${icon('awaken')}<small>if you show second</small></span></div>`,
+        <small class="rules-same">The same for both sides</small></div>`,
       fine: 'rule2' },
     { key: 'fight', icon: 'sword', tab: 'Fight', title: 'Play the round',
       text: 'Both sides show their cards. The legends in front hit each other at the same time.',

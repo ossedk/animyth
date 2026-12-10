@@ -33,18 +33,23 @@ const smooth = x => T.MathUtils.smootherstep(clamp(x), 0, 1);
 const realNow = () => performance.now() / 1000;
 let speed = 1.25, clock = realNow(), lastReal = clock, frozenUntil = 0, slowUntil = 0, slowFactor = 1;
 let manual = false;
+// A tap during the clash hurries the duels along: the clock runs many times faster up to a mark (the end of this duel,
+// or of the whole clash) and stops exactly there, so every blow, number and fall still happens, only quicker.
+let rush = 1, rushUntil = 0;
 function now() {
   if (manual) return clock;
   const real = realNow();
-  if (real >= frozenUntil) clock += (real - lastReal) * speed * (real < slowUntil ? slowFactor : 1);
+  if (rush > 1) { frozenUntil = 0; slowUntil = 0; }
+  if (real >= frozenUntil) clock += (real - lastReal) * speed * rush * (real < slowUntil ? slowFactor : 1);
+  if (rush > 1 && clock >= rushUntil) { clock = Math.max(rushUntil,clock-(real-lastReal)*speed*(rush-1)); rush = 1; }
   lastReal = real;
   return clock;
 }
 function hitStop(seconds) {
-  if (!reduce.matches) frozenUntil = Math.max(frozenUntil,realNow() + seconds);
+  if (!reduce.matches && rush === 1) frozenUntil = Math.max(frozenUntil,realNow() + seconds);
 }
 function slowMo(seconds, factor = .3) {
-  if (reduce.matches) return;
+  if (reduce.matches || rush > 1) return;
   slowUntil = realNow() + seconds;
   slowFactor = factor;
 }
@@ -65,6 +70,10 @@ const phaseFallback = { reveal: 580, awaken: 820, call: 2300, clash: 820, score:
 const callHues = { guard: '#ffd76a', twin: '#ff9a4d', restore: '#7dffa8', gale: '#9fd8ff', crest: '#5fe6e0' };
 const phaseHero = { reveal: 1850, awaken: 1480, call: 2300, clash: 1340, score: 510 };
 let lastRound = false;
+// Pacing & drama: taps on the clash, pairs already seen this match, the final round's sweep and the match's ending.
+let hurried = 0, sweepAt = 0, ending = null, meetingRound = 0, seenRound = 0, lastNoise = 0;
+const meetings = new Map();
+const endingTint = new T.Color();
 const signaturePairs = [['ombi','tuffel'],['skifer','mossum']];
 const signaturePair = hit => hit && signaturePairs.find(pair => pair.every(id => hit.ids.includes(id)));
 
@@ -781,6 +790,8 @@ function raiseStone(point, side, time = .82) {
 }
 
 function noise(kind,id) {
+  // A hurried clash keeps its falls and a few blows, not a pile of sounds on top of each other.
+  if (rush > 1 && kind !== 'fall') { if (realNow()-lastNoise < .14) return; lastNoise = realNow(); }
   window.Animyth.soundscape?.duelCue?.(kind,id);
 }
 
@@ -1645,6 +1656,21 @@ function duelPlan(hit) {
     const first = hit.fallen[0] !== hit.fallen[1] ? (hit.fallen[0] ? 0 : 1) : pace(1) > pace(0) ? 1 : 0;
     if (first === 1) order.reverse();
   }
+  // A meeting the child has already watched this match, where nobody falls, is told short: a quick step out,
+  // one blow traded in the same breath, the numbers, and back. First meetings and every fall keep the full show.
+  if (hit.brief) {
+    const walk = .3*authored, starts = [], beats = [];
+    let end = walk;
+    for (const side of order) {
+      const ranged = fightStyle(hit.ids[side]).ranged;
+      const beat = { windUp:.26, travel:ranged ? .24 : .12, after:.34 };
+      beat.seconds = (beat.windUp+beat.travel+beat.after)*authored;
+      beats[side] = beat;
+      starts[side] = walk;
+      end = Math.max(end,walk+beat.seconds);
+    }
+    return { order, starts, beats, together:order.length === 2, close:end, length:end+.22*authored, walk, back:.36*authored, brief:true };
+  }
   // Both fall: they strike in the same breath, one clash instead of two turns.
   const together = hit.fallen[0] && hit.fallen[1] && order.length === 2;
   const starts = [], beats = [];
@@ -1730,7 +1756,8 @@ function updateDuelHud() {
   if (duel !== (duelHud?.duel ?? null)) showDuelHud(duel);
   if (!duelHud) return;
   const age = time-duelHud.duel.start, leaving = duelHud.duel.start+duelHud.duel.length-time;
-  const seen = smooth((age-stepIn*.5)/(stepIn*.5))*smooth(leaving/(.3*authored));
+  const walk = duelHud.duel.plan.walk ?? stepIn;
+  const seen = smooth((age-walk*.5)/(walk*.5))*smooth(leaving/((duelHud.duel.plan.brief ? .18 : .3)*authored));
   for (const board of duelHud.boards) {
     const piece = board.piece, tall = .92+.7*(piece.rig?.bulk ?? 1);
     const beat = clamp((realNow()-board.pulse)/.45), pop = 1+.32*Math.sin(beat*Math.PI)*(1-beat);
@@ -2584,7 +2611,7 @@ function attack(piece,motion,p) {
   const launch = clamp((p-from)/(hitAt-.59+.59-from));
   let drive = launch*launch*(3-2*launch)*launch;
   // Quick fighters land a light first touch, draw back half a step and then strike for real.
-  if (style.combo && motion.close) {
+  if (style.combo && motion.close && !motion.brief) {
     const first = smooth((p-.33)/.09), back = smooth((p-.43)/.06), second = smooth((p-.50)/.09);
     drive = first*.95-back*.15+second*.20;
   }
@@ -2658,7 +2685,7 @@ function attack(piece,motion,p) {
     burst(worldPoint(piece),style.hue,1.1,.25);
     motes(worldPoint(piece),style.echo,14,.6,{ spread:.5, rise:.6, gravity:-.4, size:.08 });
   });
-  trigger(motion,'touch',style.combo&&motion.close&&p>=.41,()=>{
+  trigger(motion,'touch',style.combo&&motion.close&&!motion.brief&&p>=.41,()=>{
     // The first touch of a two-beat attack: a flick, a flinch, no harm done yet.
     enemy.hit = { start: time, fallen: false, from: piece.home.clone(), soft: true };
     slash(worldPoint(enemy).lerp(worldPoint(piece),.25),style.echo,.9*style.grade,style.roll-1.2,.18,.5);
@@ -2682,10 +2709,10 @@ function attack(piece,motion,p) {
     const impact = point.clone().lerp(enemy.current,.45).add(v(0,.64,0));
     leafBurst(impact,1.04);
   });
-  trigger(motion,'signature',p>=.49&&style.staged,()=>strikeEffect(piece,enemy));
+  trigger(motion,'signature',p>=.49&&style.staged&&!motion.brief,()=>strikeEffect(piece,enemy));
   // Under reduced motion the signature moves stay away and the blow lands as it always did.
-  const finisher = reduce.matches ? null : finishers[id], legend = cards[id].rarity === 'legendary';
-  trigger(motion,'grand',p>=.30&&Boolean(finisher || grand[id]&&piece.rig),()=>{
+  const finisher = reduce.matches || motion.brief ? null : finishers[id], legend = cards[id].rarity === 'legendary';
+  trigger(motion,'grand',p>=.30&&!motion.brief&&Boolean(finisher || grand[id]&&piece.rig),()=>{
     // A Warden gathers itself: the board dims and time slows before the blow.
     slowMo(finisher && legend ? .52 : .34,finisher && legend ? .3 : .4);
     if (!finisher || grand[id]) pillar(piece.home,hue,.9);
@@ -2705,7 +2732,7 @@ function attack(piece,motion,p) {
     const falls = motion.hit.fallen[enemy.side] && !owes;
     enemy.hit = { start: time, fallen: falls, from: piece.home.clone(), power: clamp(dealt/4) };
     if (motion.hit.fallen[enemy.side] && owes) enemy.doomed = { from: piece.home.clone(), hit: motion.hit };
-    if (grand[id] && piece.rig) { grand[id](piece,enemy,hue); jolt(.45,.5); }
+    if (grand[id] && piece.rig && !motion.brief) { grand[id](piece,enemy,hue); jolt(.45,.5); }
     if (finisher) {
       finisher.hit(finisherScene(piece,enemy,hue,0));
       jolt(legend ? .5 : .3,legend ? .6 : .35);
@@ -2820,7 +2847,9 @@ function updatePiece(piece) {
       motes(heart,0xffffff,12,.9,{ spread:.3, rise:2.1, gravity:-.8, size:.07 });
       if (piece.stance) homeward(piece,heart,hue);
     }
-    applyRig(piece,piece.home,action,action === 'fall' ? down : cheering ? glad : seen,1-fade,undefined,fade*.5+piece.stride*.11+(cheering ? Math.abs(Math.sin(glad*Math.PI*2))*.34*(1-glad*.45) : 0));
+    // When the match is over the legends answer it: the winners cheer to the camera, the others bow and rest.
+    const pose = action === 'idle' ? endingPose(piece) : null;
+    applyRig(piece,piece.home,pose?.action ?? action,pose ? pose.at : action === 'fall' ? down : cheering ? glad : seen,1-fade,pose?.direction,fade*.5+piece.stride*.11+(cheering ? Math.abs(Math.sin(glad*Math.PI*2))*.34*(1-glad*.45) : 0)+(pose?.leap ?? 0),pose?.lean ?? 0);
     if (cheering && !piece.cheered) {
       piece.cheered = true;
       const hue = fightStyle(piece.id).hue;
@@ -2929,6 +2958,8 @@ function processPhase(phase,score) {
   } else if (phase.name === 'clash') {
     // The rules resolve all lanes together. The camera visits each active duel in turn.
     let opens = time;
+    hurried = 0;
+    markMeetings(phase);
     duels = (reduce.matches ? [] : pairedClashes(phase)).map(hit => {
       const plan = duelPlan(hit), duel = { hit, plan, start:opens, length:plan.length,
         pieces:hit.ids.map((id,side)=>pieces.get(side+'-'+id)).filter(Boolean) };
@@ -2944,7 +2975,7 @@ function processPhase(phase,score) {
             piece.rig.bulk = T.MathUtils.clamp(Math.max(size.x,size.y,size.z)/1.25,1,2.2) || 1;
           }
           const mark = middle.clone().addScaledVector(along,(side ? 1 : -1)*apart);
-          piece.stance = { mark, start:duel.start, walk:stepIn, out:duel.start+plan.length-.15*authored, back:stepBack };
+          piece.stance = { mark, start:duel.start, walk:plan.walk ?? stepIn, out:duel.start+plan.length-.15*authored, back:plan.back ?? stepBack };
         });
         duel.middle.y = terrain.heightAt(middle.x,middle.z);
       }
@@ -2969,6 +3000,7 @@ function processPhase(phase,score) {
         piece.motion.warp = duel && piece.rig ? duelWarp(piece.id,duel.plan.beats[side]) : null;
         piece.motion.beats = duel ? duel.plan.beats[side] : null;
         piece.motion.together = Boolean(duel?.plan.together);
+        piece.motion.brief = Boolean(duel?.plan.brief);
         piece.doomed = null; piece.cheer = null; piece.cheered = false;
         // The last blow of the last duel of the last round gets the finishing-blow camera.
         piece.motion.finale = lastRound && Boolean(duel) && duel === duels.at(-1) && side === duel.plan.order.at(-1);
@@ -3085,7 +3117,7 @@ function drawPlan(view, planned) {
     map, transparent:true, depthWrite:false, toneMapped:false,
   }), new T.PlaneGeometry(.79,.71),local.x,local.y+.057,local.z,false);
   glyph.rotation.x = -Math.PI/2;
-  const destination = Animyth.battle.waveDestination(view.sides[1].board,lane);
+  const destination = Animyth.battle.waveDestination(view.sides[1].board,lane,view.sides[0].board);
   if (destination === undefined) return;
   const start = terrainSeat(1,lane,0).add(v(0,.62,0));
   const end = terrainSeat(1,destination,0).add(v(0,.15,0));
@@ -3099,6 +3131,10 @@ function drawPlan(view, planned) {
 function sync(view, phase, score, planned = null) {
   latest = { view, phase, score, planned };
   lastRound = view.round >= (view.rounds ?? 6);
+  // A new match: the pairs seen so far are forgotten and the ending's light goes out.
+  if (view.round < seenRound) meetings.clear();
+  seenRound = view.round;
+  if (view.outcome === null && !phase) ending = null;
   if (!renderer) return;
   time = now();
   const keys = new Set();
@@ -3282,7 +3318,11 @@ function viewCamera() {
   lastCamera = cameraNow;
   const perFrame = reduce.matches ? 1 : arrival ? .15 : narrow ? .13 : .092;
   const response = 1-Math.pow(1-perFrame,frames);
-  shot += ((observed ? 1 : target)-shot)*response;
+  // The match is over: the camera leans in on the board and drifts slowly round it. The last round opens with a sweep.
+  const endAge = ending ? realNow()-ending.real : 0;
+  const endK = ending && !reduce.matches && !observed && !duel && !arrival ? smooth(endAge/1.8) : 0;
+  const sweepK = sweepAt && !reduce.matches && !observed && !duel && !arrival ? Math.sin(Math.PI*clamp((realNow()-sweepAt)/2.4)) : 0;
+  shot += ((observed ? 1 : Math.max(target,.5*endK))-shot)*response;
   if (arrival) {
     const key = 'entry-'+arrival.piece.id;
     if (stage.dataset.shot !== key) {
@@ -3301,7 +3341,7 @@ function viewCamera() {
   // The duel is watched from one place: behind and beside your own legend, looking down the bridge at its opponent.
   const duelTarget = duelists.length === 2 && duel.middle ? duel.middle.clone() : null;
   if (duelTarget && gladOne) duelTarget.lerp(gladOne.current,.45*gladness).setY(duel.middle.y);
-  const walkedIn = duelTarget ? smooth((time-duel.start)/(stepIn*1.15)) : 1;
+  const walkedIn = duelTarget ? smooth((time-duel.start)/((duel.plan.walk ?? stepIn)*1.15)) : 1;
   const focusX = entranceTarget?.x ?? duelTarget?.x ?? (observed || focusNow ? laneCenters[lane]*(narrow ? .99 : .94) : 0);
   focus += (focusX-focus)*response;
   const upright = narrow && aspect < .85;
@@ -3316,14 +3356,14 @@ function viewCamera() {
     : duelTarget ? duelYaw*duelSide(duel,duelYaw,duelReach,duelRise)
     : close ? (bridgeDuel ? -1.39-.16*sweep : lane===2 ? -1.01-.32*sweep : .80+.69*sweep)
     : focusNow && cinematic.phase==='clash' ? (lane === 2 ? -.53 : .58)
-    : focusNow ? .56 : overviewYaw;
+    : focusNow ? .56 : overviewYaw+endK*(.24+.028*Math.min(14,endAge))+sweepK*.42;
   yaw += Math.atan2(Math.sin(shotYaw-yaw),Math.cos(shotYaw-yaw))*response;
   const realT = realNow(), shakeStep = Math.min(.1,realT-lastShake);
   lastShake = realT;
   trauma = Math.max(0,trauma-shakeStep*1.7);
   punch = Math.max(0,punch-shakeStep*3.4);
   const tremor = reduce.matches ? 0 : trauma*trauma;
-  aim += ((observed ? .02 : entranceTarget?.z ?? duelTarget?.z ?? (focusNow ? cinematic.depth : narrow ? (aspect < .85 ? tune('z',.6) : .60) : arenaOverview.lookDepth))-aim)*response;
+  aim += ((observed ? .02 : entranceTarget?.z ?? duelTarget?.z ?? (focusNow ? cinematic.depth : (narrow ? (aspect < .85 ? tune('z',.6) : .60) : arenaOverview.lookDepth)*(1-.4*endK)+seat(0,1,0).z*.4*endK))-aim)*response;
   // On tablet-shaped screens the hand covers more of the lower board, so the overview steps back until the whole field sits between the scoreboard and the hand.
   const squarish = narrow ? 0 : clamp((1.72-aspect)/.36);
   const overview = (narrow ? (aspect < .85 ? tune('w',15.1) : 13.45) : aspect > 2.05 ? 16.3 : arenaOverview.fieldWidth)*(1+.30*squarish);
@@ -3342,7 +3382,7 @@ function viewCamera() {
   // Wide enough for both of them on a wide screen, tall enough for both on an upright one.
   const duelWidth = duelTarget ? Math.max(tune('dw',upright ? 3.1 : 4.0),tune('dh',upright ? 2.6 : 3.9-.6*wideScreen)*aspect)*(.62+.38*bulk)*(1+.42*(1-walkedIn))*(1-.16*gladness) : 0;
   const cut = arrival ? (narrow ? 4.65 : 5.5) : duelTarget ? duelWidth : close ? combatWidth : (narrow ? 6.70 : 8.00);
-  const viewWidth = (overview - shot*(overview-cut))*(1-.055*punch*punch);
+  const viewWidth = (overview - shot*(overview-cut))*(1-.055*punch*punch)*(1-.1*sweepK);
   const viewHeight = viewWidth/aspect;
   const sway = reduce.matches ? 0 : Math.sin((time-clockStart)*.29)*.09;
   const atX = focus;
@@ -3377,6 +3417,16 @@ function viewCamera() {
   shotFill.position.set(center.x+Math.sin(yaw)*8,6.5,center.z+Math.cos(yaw)*8);
   shotFill.target.position.copy(center);
   shotFill.intensity = shot*tune('fill',2.1)*awayFromSun;
+  // The ending's light: warm and golden on a win, soft dusk on a loss, a gentle glow on a draw.
+  const warmth = ending && !reduce.matches ? smooth(endAge/.9) : 0;
+  shotFill.color.setHex(0xffe9cf);
+  if (warmth) {
+    const win = ending.outcome === 1, loss = ending.outcome === -1;
+    portraitKey.intensity += warmth*(win ? 46 : loss ? 14 : 26);
+    shotFill.color.lerp(endingTint.setHex(win ? 0xffc27a : loss ? 0xe3d3ff : 0xffe0a8),warmth);
+    shotFill.intensity += warmth*(win ? 1.7 : loss ? .8 : 1.1);
+  }
+  renderer.toneMappingExposure = 1.28+warmth*(ending?.outcome === 1 ? .14 : ending?.outcome === -1 ? -.05 : .06);
 }
 
 function animate(timestamp) {
@@ -3485,10 +3535,255 @@ async function initializeArena() {
     console.warn('The 3D arena could not start.',error);
   }
 }
+// ── Pacing & drama ──────────────────────────────────────────────────────────────────────────────────────────────
+// Which pairs have already met in which lane this match. A second meeting where nobody falls is told short.
+function markMeetings(phase) {
+  const round = latest?.view?.round ?? 0;
+  if (round <= meetingRound) meetings.clear();
+  meetingRound = round;
+  for (const hit of phase.events) {
+    const key = hit.lane+':'+hit.ids.join('|'), dealt = hit.damage.some(Boolean);
+    if (hit.brief === undefined) hit.brief = !lastRound && dealt && !hit.fallen.some(Boolean) && meetings.has(key) && meetings.get(key) < round;
+    if (dealt && !meetings.has(key)) meetings.set(key,round);
+  }
+}
+// The first tap plays the rest of this duel quickly; the next one hurries through every duel left in the clash.
+function hurry() {
+  if (reduce.matches || !cinematic?.duels.length) return false;
+  const at = now();
+  if (at >= cinematic.until) return false;
+  hurried += 1;
+  const duel = cinematic.duels.findLast(item => at >= item.start) ?? cinematic.duels[0];
+  const thisOne = hurried === 1 && duel !== cinematic.duels.at(-1);
+  rushUntil = thisOne ? duel.start+duel.length : cinematic.until;
+  rush = thisOne ? 7 : 12;
+  frozenUntil = 0; slowUntil = 0;
+  return true;
+}
+// Where a point of the board is on the page, for the parts of a moment that are drawn over it.
+function pagePoint(point, lane) {
+  const box = stage.getBoundingClientRect();
+  if (point && renderer && !restored && width > 1) {
+    helper.copy(point).project(camera);
+    if (Math.abs(helper.x) <= 1.2 && Math.abs(helper.y) <= 1.2) return { x: box.left+(helper.x+1)*width*.5, y: box.top+(1-helper.y)*height*.5 };
+  }
+  const label = stage.querySelector('[data-anchor^="lane-'+lane+'"]')?.getBoundingClientRect();
+  if (label?.width) return { x: label.left+label.width/2, y: label.top-20 };
+  return { x: box.left+box.width*(.25+.25*lane), y: box.top+box.height*.5 };
+}
+function pagePop(className, text, at, seconds = 1.3) {
+  const element = document.createElement('div');
+  element.className = className;
+  element.setAttribute('aria-hidden','true');
+  element.innerHTML = text;
+  element.style.left = at.x.toFixed(1)+'px';
+  element.style.top = at.y.toFixed(1)+'px';
+  document.body.append(element);
+  setTimeout(() => element.remove(),seconds*1000);
+  return element;
+}
+// The count: lane by lane, a point flies from whoever won it to their score, which counts up as it lands.
+// A lane that changed hands since last round says so. Tapping lands everything at once.
+function scoreMoment({ lanes = [], before = [0,0], after = before, taken = [] } = {}) {
+  const shown = [...before];
+  const boards = [document.getElementById('playerScore'),document.getElementById('botScore')];
+  const paint = () => boards.forEach((board,side) => { if (board) board.textContent = shown[side]; });
+  const sound = window.Animyth.soundscape;
+  const timers = [], flights = [], pops = [];
+  let finished = false, settle;
+  const done = new Promise(resolve => { settle = resolve; });
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    timers.forEach(clearTimeout);
+    flights.forEach(flight => flight.remove());
+    pops.forEach(pop => pop.remove());
+    shown.splice(0,2,...after);
+    paint();
+    settle();
+  };
+  paint();
+  if (reduce.matches || !lanes.length) {
+    shown.splice(0,2,...after); paint();
+    timers.push(setTimeout(finish,reduce.matches ? 420 : 0));
+    return { done, finish };
+  }
+  const gap = 400, flight = 640;
+  const bump = side => {
+    const board = boards[side];
+    if (!board) return;
+    board.classList.remove('score-bump'); void board.offsetWidth; board.classList.add('score-bump');
+    board.dataset.bumpSide = side;
+    const box = board.getBoundingClientRect();
+    pops.push(pagePop('score-burst',`<i></i><i></i>`,{ x: box.left+box.width/2, y: box.top+box.height/2 },.8));
+  };
+  // Only lanes where somebody stood take a turn, one after another from west to east.
+  const counted = lanes.map((outcome,lane) => ({ outcome, lane })).filter(({ outcome }) => outcome.winner || outcome.totals?.some(Boolean));
+  counted.forEach(({ outcome, lane },turn) => timers.push(setTimeout(() => {
+    const side = outcome.winner === 1 ? 0 : outcome.winner === -1 ? 1 : null, pan = (lane-1)*.5;
+    const live = Boolean(renderer && !restored && terrain);
+    const ground = !live ? null : side === null ? terrainSeat(0,lane,0).lerp(terrainSeat(1,lane,0),.5) : terrainSeat(side,lane,0);
+    const from = pagePoint(ground?.clone().add(v(0,.7,0)),lane);
+    if (side === null) {
+      if (live) { ripple(ground,0xf3e6c8,1.1,.6); motes(ground.clone().add(v(0,.3,0)),0xf3e6c8,10,.8,{ spread:.4, rise:.7, gravity:.4, size:.07 }); }
+      pops.push(pagePop('lane-tie',t('laneTiedPop'),from,1.2));
+      sound?.laneScore?.('tie',pan);
+      return;
+    }
+    const hue = bankColor[side];
+    if (live) {
+      pillar(ground,hue,1.0);
+      ripple(ground,0xffffff,1.6,.5);
+      ripple(ground,hue,1.25,.8);
+      motes(ground.clone().add(v(0,.5,0)),hue,22,1.1,{ spread:.5, rise:2.2, gravity:2.6, size:.09 });
+    }
+    if (taken[lane]) {
+      const flourish = pagePop('lane-taken',`<b>${t('laneTaken')}</b>`,{ x: from.x, y: from.y-72 },1.4);
+      flourish.dataset.side = side;
+      pops.push(flourish);
+      sound?.laneScore?.('taken',pan);
+      if (live) { shockRing(ground.clone().add(v(0,.2,0)),hue,2.2,.45); streaks(ground.clone().add(v(0,.6,0)),hue,few(14),1.6,.45); }
+    }
+    sound?.laneScore?.(side === 0 ? 'win' : 'lose',pan);
+    const board = boards[side]?.getBoundingClientRect();
+    const to = board ? { x: board.left+board.width/2, y: board.top+board.height/2 } : { x: from.x, y: 30 };
+    const token = document.createElement('div');
+    token.className = 'score-token';
+    token.dataset.side = side;
+    token.setAttribute('aria-hidden','true');
+    token.innerHTML = `<b>+${outcome.value}</b>`;
+    token.style.left = token.style.top = '0px';
+    document.body.append(token);
+    flights.push(token);
+    // An arc that rises before it falls into the score, quick at the end like something caught.
+    const bend = { x: from.x+(to.x-from.x)*.3, y: Math.min(from.y,to.y)-Math.max(60,Math.abs(to.x-from.x)*.18) };
+    const frames = [];
+    for (let index = 0; index <= 14; index++) {
+      const k = index/14, e = k*k*(3-2*k)*.35+k*k*.65, a = 1-e;
+      const x = a*a*from.x+2*a*e*bend.x+e*e*to.x, y = a*a*from.y+2*a*e*bend.y+e*e*to.y;
+      const size = k < .16 ? .4+k/.16*.95 : 1.35-(k-.16)/.84*.75;
+      frames.push({ transform: `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%) scale(${size.toFixed(3)})`, opacity: k > .94 ? .4 : 1 });
+    }
+    const flightAnimation = token.animate(frames,{ duration: flight, easing: 'linear', fill: 'forwards' });
+    flightAnimation.onfinish = () => {
+      token.remove();
+      if (finished) return;
+      shown[side] += outcome.value;
+      paint();
+      bump(side);
+      sound?.tally?.(side);
+    };
+  },120+turn*gap)));
+  timers.push(setTimeout(finish,counted.length ? 120+(counted.length-1)*gap+flight+380 : 260));
+  return { done, finish };
+}
+// A small banner at the start of each round says what a lane is worth now. The last round gets a big one,
+// a sweep of the camera and the music rising.
+function roundCall({ round = 1, rounds = 6, worth = 1, lead = 0 } = {}) {
+  document.querySelector('.round-call')?.remove();
+  const final = round >= rounds;
+  const call = document.createElement('div');
+  call.className = 'round-call';
+  call.setAttribute('role','status');
+  if (final) call.dataset.final = '';
+  call.innerHTML = final
+    ? `<small>${t('finalRoundKicker')}</small><strong>${t('finalRoundWorth',{ value: worth })}</strong><em>${lead < 0 ? (-lead+1 > worth*3 ? t('finalBrave') : t(-lead+1 === 1 ? 'finalNeedOne' : 'finalNeed',{ points: -lead+1 })) : lead > 0 ? t('finalHold') : t('finalEven')}</em>`
+    : `<small>${t('roundCallKicker',{ round, count: rounds })}</small><strong>${t('roundCallWorth',{ value: worth })}</strong>`;
+  document.body.append(call);
+  setTimeout(() => call.remove(),reduce.matches ? 2200 : final ? 3300 : 2100);
+  if (final) {
+    sweepAt = realNow();
+    window.Animyth.soundscape?.finalRound?.();
+    if (renderer && !restored && !reduce.matches) for (const lane of [0,1,2]) after(.15+lane*.12,() => {
+      const ground = terrainSeat(0,lane,0).lerp(terrainSeat(1,lane,0),.5);
+      ripple(ground,0xffd27a,2.0,.9); ripple(ground,0xffffff,1.3,.5);
+    });
+  } else window.Animyth.soundscape?.roundCue?.(round);
+}
+// How a legend stands once the match is decided.
+function endingPose(piece) {
+  if (!ending || reduce.matches || !piece.rig) return null;
+  const age = time-ending.at-((piece.lane ?? 0)*.14+(piece.row ?? 0)*.22);
+  if (age < 0) return null;
+  const toCamera = Math.atan2(camera.position.x-piece.home.x,camera.position.z-piece.home.z);
+  if (ending.outcome === 1 && piece.side === 0) {
+    // Three cheers, facing the player, then a proud rest.
+    const cycle = age/1.15;
+    if (cycle >= 3) return { action: 'idle', at: 0, direction: toCamera, lean: -.06 };
+    const p = clamp((cycle%1)/.88);
+    return { action: p < 1 ? 'cheer' : 'idle', at: p, direction: toCamera, leap: Math.abs(Math.sin(p*Math.PI*2))*.3*(1-p*.45) };
+  }
+  if (ending.outcome === -1 && piece.side === 0) {
+    // They turn to the player and bow: a good fight, and a rest.
+    const bow = smooth(age/1.4);
+    return { action: 'idle', at: 0, direction: toCamera, lean: .34*bow, leap: -.025*bow };
+  }
+  if (ending.outcome === 0) {
+    // A draw: both sides bow to each other and straighten up again.
+    const bow = smooth(age/1.1)*(1-smooth((age-2.6)/1.2));
+    return { action: 'idle', at: 0, lean: .24*bow };
+  }
+  return null;
+}
+// The match is decided: the arena answers before the summary opens. Resolves when the scene has had its breath.
+function finale(outcome) {
+  ending = { outcome, at: time, real: realNow() };
+  const breath = new Promise(done => setTimeout(done,reduce.matches ? 300 : 1500));
+  if (!renderer || restored || reduce.matches) return breath;
+  phaseLabel('');
+  delete stage.dataset.shot;
+  const mine = [...pieces.values()].filter(piece => piece.side === 0 && piece.home);
+  const grounds = mine.length ? mine.map(piece => piece.home.clone()) : [0,1,2].map(lane => terrainSeat(0,lane,0));
+  if (outcome === 1) {
+    // Gold light under every winner, then confetti and embers falling over the whole of your side.
+    mine.forEach((piece,index) => after(.12+index*.14,() => {
+      const hue = unitColor(piece.id);
+      pillar(piece.home,0xffd27a,1.5);
+      ripple(piece.home,0xffd27a,1.9,.9);
+      ripple(piece.home,hue,1.35,.75);
+      burst(worldPoint(piece),0xffe7b0,1.4,.35);
+      motes(worldPoint(piece),0xffe2a0,30,2.2,{ spread:.8, rise:3.2, gravity:2.6, size:.1 });
+      if (index === 0) window.Animyth.soundscape?.cry?.(piece.id,{ volume:.75 });
+    }));
+    for (let wave = 0; wave < 5; wave++) after(.35+wave*.6,() => {
+      for (const ground of grounds) {
+        const top = ground.clone().add(v((Math.random()-.5)*.9,2.7+Math.random()*.6,(Math.random()-.5)*.9));
+        for (const hue of [0xffd27a,0xff9a4d,0xfff3d6,bankColor[0]]) motes(top,hue,10,2.8,{ spread:1.2, rise:.5, gravity:.9, size:.16 });
+      }
+      for (const ground of grounds) motes(ground.clone().add(v(0,.2,0)),0xffb35c,10,2.2,{ spread:.7, rise:.9, gravity:-.35, size:.1 });
+    });
+    jolt(.15,.35);
+  } else if (outcome === -1) {
+    // No fireworks for the other side: your legends rest in a soft light, and a few warm sparks drift up from them.
+    mine.forEach((piece,index) => after(.5+index*.22,() => {
+      ripple(piece.home,0xe3d3ff,1.15,1.5);
+      motes(worldPoint(piece),0xffd9a8,12,3.4,{ spread:.45, rise:.45, gravity:-.22, size:.07 });
+    }));
+    for (let wave = 0; wave < 3; wave++) after(1.2+wave*.9,() => {
+      for (const ground of grounds) motes(ground.clone().add(v(0,.3,0)),0xf6e2c2,5,3.2,{ spread:.6, rise:.35, gravity:-.2, size:.06 });
+    });
+  } else {
+    // A draw: a ring of gold under every legend on the board, both sides alike.
+    [...pieces.values()].filter(piece => piece.home).forEach((piece,index) => after(.2+index*.08,() => {
+      ripple(piece.home,0xffe0a8,1.4,1.1);
+      motes(worldPoint(piece),0xffe0a8,12,2.4,{ spread:.5, rise:1.2, gravity:-.1, size:.08 });
+    }));
+  }
+  return breath;
+}
+
 window.Animyth.arena = {
   sync,
   // Tap to skip a showpiece: time jumps past it and the board lights up again.
-  skip() { clock += 1.6; slowUntil = 0; frozenUntil = 0; dimUntil = 0; delete stage.dataset.awakening; },
+  skip() {
+    // In the clash a tap hurries the duels instead (see hurry), so no blow is jumped over half-drawn.
+    if (cinematic?.phase === 'clash' && cinematic.duels.length && now() < cinematic.until) return;
+    clock += 1.6; slowUntil = 0; frozenUntil = 0; dimUntil = 0; delete stage.dataset.awakening;
+  },
+  hurry,
+  scoreMoment,
+  roundCall,
+  finale,
   resetOrbit,
   preferLane,
   placeAt(lane) {

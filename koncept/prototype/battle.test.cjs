@@ -47,7 +47,7 @@ test('all 150 cards are playable, 25 per faction, thirty of them starters, and e
   }
 });
 
-test('a new match deals four cards with two cheap ones and gives the second player a third Awakening', () => {
+test('a new match deals four cards with two cheap ones and gives both sides the same Awakenings', () => {
   for (let index = 0; index < 20; index += 1) {
     const match = battle.createMatch(index, { random: seeded(index + 1) });
     for (const side of match.sides) {
@@ -55,7 +55,7 @@ test('a new match deals four cards with two cheap ones and gives the second play
       assert.equal(side.deck.length, 8);
       assert.ok(side.hand.filter(id => cards[id].cost <= 2).length >= 2);
     }
-    assert.deepEqual(match.sides.map(side => side.wakes), index % 2 ? [3, 2] : [2, 3]);
+    assert.deepEqual(match.sides.map(side => side.wakes), [2, 2]);
     assert.equal(new Set(match.traits.map(trait => trait.id)).size, 3);
     assert.deepEqual(match.traits.map(trait => trait.round).sort(), [1, 2, 3]);
   }
@@ -89,11 +89,11 @@ test('lane traits apply only once revealed', () => {
   const match = fixture([['ombi'], ['ombi'], []]);
   match.traits = [{ id: 'highground', round: 1 }, { id: 'lonewolf', round: 2 }, { id: 'crown', round: 1 }];
   battle.refresh(match);
-  assert.equal(battle.lanePower(match, 0, 0), 3);
-  assert.equal(battle.lanePower(match, 0, 1), 2);
+  assert.equal(battle.lanePower(match, 0, 0), cards.ombi.power + 1);
+  assert.equal(battle.lanePower(match, 0, 1), cards.ombi.power);
   match.round = 2;
   battle.refresh(match);
-  assert.equal(battle.lanePower(match, 0, 1), 4);
+  assert.equal(battle.lanePower(match, 0, 1), cards.ombi.power + 2);
   assert.equal(battle.laneValue(match, 2), 2);
 });
 
@@ -134,6 +134,14 @@ test('awakening adds +2/+2, costs one Awakening and triggers Lunessa’s faction
   assert.equal(state.sides[0].board[1][0].buff, 1);
   assert.equal(state.sides[0].wakes, match.sides[0].wakes - 1);
   assert.throws(() => battle.resolveRound(state, [{ wake: 'lunessa' }, {}]));
+});
+
+test('the sixteen hand-tuned legends are at or above the stat budget of the generated set', () => {
+  const hand = Object.keys(cards).slice(0, 16);
+  for (const id of hand) {
+    const card = cards[id];
+    assert.ok(card.power * 1.4 + card.life >= Animyth.cardBudget(card.cost, card.rarity, card.ability) - 1e-9, id);
+  }
 });
 
 test('bulwark reduces clash damage and Aegisaur survives a hit that would otherwise fell it', () => {
@@ -412,7 +420,7 @@ test('Restore: legends on the bridge gain 1 Health and are healed to full', () =
   const match = calling('restore', [['skifer', 'ombi'], [], []], [[], [], []]);
   match.sides[0].board[0][0].life = 1;
   const { state } = callOn(match);
-  assert.deepEqual(state.sides[0].board[0].map(unit => [unit.life, unit.maxLife]), [[6, 6], [3, 3]]);
+  assert.deepEqual(state.sides[0].board[0].map(unit => [unit.life, unit.maxLife]), [cards.skifer.life + 1, cards.ombi.life + 1].map(life => [life, life]));
 });
 
 test('Gale: the enemy front legend has 3 less Power for one round', () => {
@@ -445,4 +453,41 @@ test('the computer uses its Call, on a bridge where it has a legend to gain from
     assert.ok(match.sides.every(side => side.called === true || side.called === false));
   }
   assert.ok(used >= 12, 'used ' + used + ' Calls in 12 matches');
+});
+
+// Rules that must never read as cheating to a child.
+test('Last Light passes on its power however the legend falls, also to an ability', () => {
+  const keeper = Object.keys(cards).find(id => cards[id].ability?.id === 'lastlight');
+  const striker = Object.keys(cards).find(id => cards[id].ability?.id === 'strike');
+  const match = fixture([[], [], []], [[keeper, 'mossum'], [], []], [[striker], []]);
+  match.sides[1].board[0][0].life = 1;
+  const { state, phases } = battle.resolveRound(match, [{ plays: [{ id: striker, lane: 0 }] }, { plays: [] }]);
+  const reveal = phases.find(phase => phase.name === 'reveal');
+  assert.ok(reveal.events.some(event => event.kind === 'lastlight' && event.target === 'mossum'), 'the legacy fires in the reveal');
+  const heir = state.sides[1].board.flat().find(unit => unit.id === 'mossum');
+  if (heir) assert.ok(heir.buff >= cards[keeper].ability.n);
+});
+
+test('Wave never pushes an enemy into a lane where nobody of yours waits for it', () => {
+  const alone = fixture([[], [], []], [[], ['mossum'], []], [['bulo'], []]);
+  const lonely = battle.resolveRound(alone, [{ plays: [{ id: 'bulo', lane: 1 }] }, { plays: [] }]).state;
+  assert.ok(lonely.sides[1].board[1].some(unit => unit.id === 'mossum') || !lonely.sides[1].board.flat().some(unit => unit.id === 'mossum'), 'the enemy stays in its lane');
+  assert.equal(battle.waveDestination([[], ['mossum'], []], 1, [[], ['bulo'], []]), undefined);
+  assert.equal(battle.waveDestination([[], ['mossum'], []], 1, [[], ['bulo'], ['ombi']]), 2);
+  assert.equal(battle.waveDestination([[], ['mossum'], []], 1, [['ombi'], ['bulo'], ['ombi']]), 0);
+});
+
+test('the computer\'s look-ahead stops before the next round, so it never sees a lane trait early', () => {
+  const match = battle.createMatch(0, { random: seeded(3), traits: ['highground', 'crown', 'lonewolf'] });
+  const ahead = battle.resolveRound(match, [{ plays: [] }, { plays: [] }], false, false).state;
+  assert.equal(ahead.round, 1);
+  assert.equal(battle.traitActive(ahead, 1), null, 'the trait shown in round 2 is still hidden');
+  const played = battle.resolveRound(match, [{ plays: [] }, { plays: [] }], false).state;
+  assert.equal(played.round, 2);
+});
+
+test('the computer\'s coin toss is fixed by the match seed', () => {
+  const a = battle.createMatch(4, { random: seeded(11) }), b = battle.createMatch(4, { random: seeded(11) });
+  assert.equal(a.toss, b.toss);
+  assert.ok(Number.isInteger(a.toss));
 });

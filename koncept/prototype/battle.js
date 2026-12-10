@@ -2,9 +2,11 @@
   const { cards, factions, lanes, traits, starterDeck, keepers, calls = {} } = Animyth;
   const energyByRound = [2, 3, 4, 5, 6, 7];
   const callPatience = 0.6;
+  const wakePatience = 0.2;
   // Later rounds are worth more, so an early lead can be overturned.
   const laneValues = [1, 1, 2, 2, 3, 3];
   const awakenBonus = 2;
+  const awakenings = 2;
   const maxLanes = lanes.length;
 
   function shuffled(list, random) {
@@ -42,6 +44,8 @@
     const state = {
       round: 1,
       firstPriority,
+      // Fixed when the match is made, so the computer's coin tosses replay the same from the same seed.
+      toss: Math.floor(random() * 2147483647),
       outcome: null,
       gentle,
       lesson,
@@ -68,8 +72,8 @@
           hand: order.slice(0, opening),
           energy: energyByRound[0] + Number(has('kindle')),
           bonusEnergy: 0,
-          // Going second is a small disadvantage. An extra Awakening evens it out.
-          wakes: lesson || stage.wakes === 0 ? 0 : (side === firstPriority ? 2 : 3) + Number(has('caller')),
+          // Both sides get the same Awakenings. Priority swaps every round, so neither side needs evening out.
+          wakes: lesson || stage.wakes === 0 ? 0 : awakenings + Number(has('caller')),
           points: 0,
           board: Array.from({ length: maxLanes }, () => []),
         };
@@ -261,8 +265,10 @@
     return [lane - 1, lane + 1].filter(index => index >= 0 && index < maxLanes);
   }
 
-  function waveDestination(enemyBoard, lane) {
-    return enemyBoard[lane].length ? neighbours(lane).find(index => enemyBoard[index].length === 0) : undefined;
+  // Wave only pushes the enemy into a lane where one of your legends waits for it, so it never hands over a free lane.
+  function waveDestination(enemyBoard, lane, friendBoard) {
+    return enemyBoard[lane].length
+      ? neighbours(lane).find(index => enemyBoard[index].length === 0 && (!friendBoard || friendBoard[index].length > 0)) : undefined;
   }
 
   function weakestNeighbour(state, sideIndex, lane) {
@@ -309,7 +315,7 @@
         break;
       }
       case 'boelge': {
-        const room = waveDestination(enemy.board, lane);
+        const room = waveDestination(enemy.board, lane, friend.board);
         if (room === undefined) break;
         const target = enemy.board[lane].shift();
         enemy.board[room].push(target);
@@ -325,14 +331,11 @@
         if (amount > 0) events.push({ ...event, target: ally.id, amount });
         break;
       }
-      case 'slipstream':
-      case 'rally': {
+      case 'rally':
         if (!ally) break;
-        const amount = ability === 'rally' ? n : 1;
-        ally.buff += amount;
-        events.push({ ...event, target: ally.id, amount });
+        ally.buff += n;
+        events.push({ ...event, target: ally.id, amount: n });
         break;
-      }
       case 'bolster': {
         if (!ally) break;
         ally.life += n;
@@ -340,28 +343,22 @@
         events.push({ ...event, target: ally.id, amount: n });
         break;
       }
-      case 'sloer':
-      case 'chill': {
+      case 'chill':
         if (!front) break;
-        const amount = ability === 'chill' ? n : 2;
-        front.slow += amount;
-        events.push({ ...event, target: front.id, amount });
+        front.slow += n;
+        events.push({ ...event, target: front.id, amount: n });
         break;
-      }
       case 'hush': {
         const targets = enemy.board.map(units => units[0]).filter(Boolean);
         for (const target of targets) target.slow += n;
         if (targets.length) events.push({ ...event, amount: n, count: targets.length });
         break;
       }
-      case 'thunderhead':
-      case 'charge': {
+      case 'charge':
         if (!front) break;
-        const amount = ability === 'charge' ? n : 1;
-        unit.buff += amount;
-        events.push({ ...event, target: front.id, amount });
+        unit.buff += n;
+        events.push({ ...event, target: front.id, amount: n });
         break;
-      }
       case 'ambush':
         if (front) break;
         unit.buff += n;
@@ -456,6 +453,21 @@
     }
   }
 
+  // Last Light: a legend that falls, however it falls, passes its power to the ally beside it.
+  function legacy(state, events) {
+    for (const [index, side] of state.sides.entries()) {
+      for (const [lane, units] of side.board.entries()) {
+        for (const unit of units) {
+          if (unit.life > 0 || unit.legacy || abilityOf(unit)?.id !== 'lastlight') continue;
+          unit.legacy = true;
+          const heirs = units.filter(ally => ally !== unit && ally.life > 0);
+          for (const ally of heirs) ally.buff += abilityOf(unit).n;
+          if (heirs.length) events.push({ type: 'ability', kind: 'lastlight', side: index, id: unit.id, lane, target: heirs[0].id, amount: abilityOf(unit).n });
+        }
+      }
+    }
+  }
+
   function clearFallen(state) {
     if (state.rule === 'shadow' && !state.shadowSpent && state.sides[1].board.flat().some(unit => unit.boss && unit.life <= 0)) state.shadowSpent = 'due';
     for (const side of state.sides) side.board = side.board.map(lane => lane.filter(unit => unit.life > 0));
@@ -479,7 +491,7 @@
       }
     }
     for (const [index, side] of state.sides.entries()) {
-      side.energy = energyByRound[state.round - 1] + (side.bonusEnergy ?? 0) + Number(index === 1 && state.rule === 'noon') + Number(gifted(side, 'rally') && lastRound(state)) + Number(gifted(side, 'kindle') && state.round === 2);
+      side.energy = energyByRound[state.round - 1] + (side.bonusEnergy ?? 0) + Number(index === 1 && state.rule === 'noon') + Number(gifted(side, 'rally') && lastRound(state));
       if (gifted(side, 'mender')) {
         const hurt = side.board.flat().filter(unit => unit.life < unit.maxLife).sort((a, b) => (b.maxLife - b.life) - (a.maxLife - a.life))[0];
         if (hurt) heal(hurt, 2);
@@ -515,7 +527,9 @@
     }
   }
 
-  function resolveRound(state, plans, capture = true) {
+  // `advance` false stops after the score, before the next round starts: the computer's look-ahead must not see
+  // the lane trait the next round reveals.
+  function resolveRound(state, plans, capture = true, advance = true) {
     if (state.outcome !== null) throw new Error('The match is over.');
     validate(state, plans);
 
@@ -543,6 +557,7 @@
         refresh(next);
       }
     }
+    legacy(next, plays);
     clearFallen(next);
     record('reveal', plays);
 
@@ -581,16 +596,7 @@
     record('clash', hits);
 
     const legacies = [];
-    for (const [index, side] of next.sides.entries()) {
-      for (const [lane, units] of side.board.entries()) {
-        for (const unit of units) {
-          if (unit.life > 0 || abilityOf(unit)?.id !== 'lastlight') continue;
-          const heirs = units.filter(ally => ally !== unit && ally.life > 0);
-          for (const ally of heirs) ally.buff += abilityOf(unit).n;
-          if (heirs.length) legacies.push({ type: 'ability', kind: 'lastlight', side: index, id: unit.id, lane, target: heirs[0].id, amount: abilityOf(unit).n });
-        }
-      }
-    }
+    legacy(next, legacies);
     clearFallen(next);
     refresh(next);
     const scored = [0, 0];
@@ -615,7 +621,7 @@
     }
     if (state.round === (state.rounds ?? energyByRound.length)) {
       next.outcome = Math.sign(next.sides[0].points - next.sides[1].points);
-    } else {
+    } else if (advance) {
       startRound(next);
     }
     return { state: next, phases };
@@ -624,7 +630,7 @@
   // The bot looks only at the board it can see. The other side's uncommitted plan is never an input.
   function evaluate(state, sideIndex, plan) {
     const plans = sideIndex === 0 ? [plan, {}] : [{}, plan];
-    const simulated = resolveRound(state, plans, false).state;
+    const simulated = resolveRound(state, plans, false, false).state;
     const mine = simulated.sides[sideIndex];
     const theirs = simulated.sides[1 - sideIndex];
     const boardValue = simulated.sides.map((team, index) => team.board.reduce((sum, units, lane) =>
@@ -632,7 +638,8 @@
     const spent = playsOf(plan).reduce((total, play) => total + cards[play.id].cost, 0);
     return (mine.points - theirs.points) * 2.2 + (boardValue[sideIndex] - boardValue[1 - sideIndex]) * 0.62
       + spent * 0.18 + (mine.hand.length - theirs.hand.length) * 0.4
-      - (plan.wake && state.round < 6 ? (7 - state.round) * 0.8 : 0)
+      // An Awakening is worth more the earlier it lands; the computer only keeps one back a little, for a better target.
+      - (plan.wake ? ((state.rounds ?? energyByRound.length) - state.round) * wakePatience : 0)
       // A Call comes once: the computer keeps it until it is worth more than waiting.
       - (plan.call != null && !lastRound(state) ? ((state.rounds ?? energyByRound.length) - state.round) * callPatience : 0);
   }
@@ -676,7 +683,7 @@
     // so a child cannot learn the computer's habit by heart.
     const bridges = lanes.map((_, lane) => lane).filter(lane => canCall(state, sideIndex, lane))
       .map(lane => ({ lane, score: evaluate(state, sideIndex, { ...plan, call: lane }) })).filter(option => option.score > best).sort((a, b) => b.score - a.score);
-    if (bridges.length) plan.call = (bridges[1] && bridges[0].score - bridges[1].score < 0.5 && state.callToss !== false && Math.random() < 0.5 ? bridges[1] : bridges[0]).lane;
+    if (bridges.length) plan.call = (bridges[1] && bridges[0].score - bridges[1].score < 0.5 && state.callToss !== false && ((state.toss ?? 0) >>> (state.round % 31)) % 2 === 1 ? bridges[1] : bridges[0]).lane;
     return plan;
   }
 
@@ -702,6 +709,6 @@
 
   Animyth.battle = {
     createMatch, canPlay, canWake, canCall, lanePower, laneValue, power, locate, priority, resolveRound, preview, refresh, advantage, traitActive,
-    chooseBot: (state, seen) => state.lesson ? lessonPlan(state, seen) : choosePlan(state, 1), lessonPlan, choosePlan, waveDestination, awakenBonus, energyByRound, laneValues,
+    chooseBot: (state, seen) => state.lesson ? lessonPlan(state, seen) : choosePlan(state, 1), lessonPlan, choosePlan, waveDestination, awakenBonus, awakenings, energyByRound, laneValues,
   };
 })();

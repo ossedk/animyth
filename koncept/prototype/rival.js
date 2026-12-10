@@ -273,7 +273,7 @@
         <p class="rival-kicker">${rival.friendly ? 'A friendly match' : rival.training ? 'No rival is near your strength right now' : 'Your rival'}</p>
         <div class="rival-versus"><figure><img alt="" src="${A.awakener.get().portrait}"><figcaption><strong>${A.awakener.name()}</strong><span>You</span></figcaption></figure>
           <b aria-hidden="true"><i></i>VS</b>
-          <figure class="${rival.training ? 'is-training' : ''}"><img alt="" src="${face(rival)}"><figcaption><strong>${title(rival)}</strong><span>${rival.training ? 'Played by the computer' : place(rival)}</span></figcaption></figure></div>
+          <figure class="${rival.training ? 'is-training' : ''}"><img alt="" src="${face(rival)}"><figcaption><strong>${title(rival)}</strong><span>${rival.training ? 'Played by the computer' : place(rival)}</span>${element(rival)}</figcaption></figure></div>
         <p class="rival-how">${rival.training ? 'This is a training rival, not another player. The match still counts for your league.' : rival.friendly ? 'This is your friend\'s deck. The computer plays it for them, and nothing changes in your league.' : 'This is another Awakener\'s deck. The computer plays it for them; they are not here right now.'}</p>
         <div class="rival-actions"><button type="button" class="primary" data-battle>Battle</button><button type="button" class="quiet" data-back>Not now</button></div>`);
       dialog.querySelector('[data-battle]').focus({ preventScroll: true });
@@ -345,7 +345,14 @@
   }
   if (friendLink || linkedDeck) window.addEventListener('load', () => setTimeout(() => whenCalm(() => { if (linkedDeck) offerDeck(); else openFriendLink(); }), 1500));
 
-  A.rival = { api: { ask, account, key: KEY, base: BASE }, ui: { shell, crest, panel, place, face, title, storeDeck, withAccount }, open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, calls: () => store.get(KEY) ? store.get(ME)?.calls ?? [] : [], callProgress: id => { const at = store.get(KEY) ? store.get(ME)?.callProgress : null; return at?.id === id ? at : null; }, chapter: () => store.get(ME)?.chapter ?? 1, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
+  // The element the rival's deck plays most, with the element that beats it, so a child can plan before the match.
+  function element(rival) {
+    const lead = A.factions?.[rival?.faction];
+    if (!lead) return '';
+    const answer = Object.keys(A.factions).find(id => A.factions[id].beats === rival.faction);
+    return `<span class="rival-element" style="--faction:${lead.color}"><svg class="icon" aria-hidden="true"><use href="#i-${lead.mark}"/></svg>Mostly ${lead.name}${answer ? ` · <b style="color:${A.factions[answer].color}">${A.factions[answer].name} beats it</b>` : ''}</span>`;
+  }
+  A.rival = { api: { ask, account, key: KEY, base: BASE }, ui: { shell, crest, panel, place, face, title, element, storeDeck, withAccount }, open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, calls: () => store.get(KEY) ? store.get(ME)?.calls ?? [] : [], callProgress: id => { const at = store.get(KEY) ? store.get(ME)?.callProgress : null; return at?.id === id ? at : null; }, chapter: () => store.get(ME)?.chapter ?? 1, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
   document.addEventListener('click', event => { if (event.target.closest('[data-rival]')) show(); });
   packs();
 })();
