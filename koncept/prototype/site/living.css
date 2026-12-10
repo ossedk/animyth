@@ -554,3 +554,20 @@ footer nav a { color: var(--soft); text-decoration: none; } footer nav a:hover {
   .realms-swipe { display: block; text-align: center; margin: 4px 0 30px; font: 700 11px/1 var(--title); letter-spacing: .24em; text-transform: uppercase; color: var(--quiet); }
   .realms-swipe::after { content: ' →'; }
 }
+
+/* ---- Home: the story film. A cinema screen; nothing is fetched until it is played, then it streams with sound. ---- */
+.watch i { width: 0; height: 0; border-style: solid; border-width: .45em 0 .45em .72em; border-color: transparent transparent transparent currentColor; }
+.story { position: relative; padding: clamp(60px, 9vw, 130px) 0; background: radial-gradient(ellipse at 50% 45%, #22170a 0, var(--night) 68%); }
+.cinema { position: relative; margin: clamp(24px, 4vw, 48px) auto 0; max-width: 1240px; aspect-ratio: 16 / 9; border-radius: clamp(12px, 1.6vw, 22px); overflow: hidden; background: #000; box-shadow: 0 30px 90px #000c, 0 0 0 1px #ffd79a33, 0 0 90px #ffb45c26; }
+.story-film { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.story-film::cue { font: 600 clamp(15px, 1.8vw, 26px)/1.35 var(--text); color: #fff6e2; background: #07090dbb; }
+.cinema-play { all: unset; position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; cursor: pointer; text-align: center; color: #fff6e2; background: radial-gradient(ellipse at 50% 50%, #07090d10, #07090daa 80%); transition: opacity .5s var(--ease); -webkit-tap-highlight-color: transparent; }
+.cinema-play i { position: relative; width: clamp(72px, 9vw, 108px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 50% 35%, var(--gold-bright), #c4761f); box-shadow: 0 0 0 10px #ffd79a2e, 0 0 70px #ffb45c99; animation: cinema-pulse 2.8s ease-in-out infinite; transition: transform .3s var(--ease); }
+.cinema-play i::after { content: ''; position: absolute; inset: 0; margin: auto; translate: 12% 0; width: 30%; height: 36%; background: #1d1104; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.cinema-play:hover i { transform: scale(1.07); }
+.cinema-play:focus-visible i { outline: 3px solid var(--gold-bright); outline-offset: 8px; }
+.cinema-play span { font: 700 clamp(18px, 2.3vw, 30px)/1.2 var(--title); letter-spacing: .04em; text-shadow: 0 2px 18px #000, 0 0 40px #000; }
+.cinema-play small { display: block; margin-top: 8px; font: 600 clamp(12px, 1.2vw, 15px)/1 var(--text); letter-spacing: .1em; text-transform: uppercase; opacity: .85; }
+.cinema[data-playing] .cinema-play { opacity: 0; pointer-events: none; }
+@keyframes cinema-pulse { 50% { box-shadow: 0 0 0 16px #ffd79a1a, 0 0 100px #ffb45ccc; } }
+@media (max-width: 700px) { .story .cinema { width: 100vw; margin-inline: calc(50% - 50vw); border-radius: 0; box-shadow: 0 20px 60px #000c; } }

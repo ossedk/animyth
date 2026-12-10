@@ -11,7 +11,7 @@ globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
 const { cards, factions, placeRules, outfits, calls, forge, leagues } = globalThis.Animyth;
 const growHeroes = ['tan-braids-brown-ember-rillik', 'olive-scarf-black-veil-ombi', 'beige-curly-chestnut-lumen-mossum', 'ebony-braids-black-grove-mossum'];
-const V = 22;  // bump when living.css, living.js or the stage change
+const V = 23;  // bump when living.css, living.js or the stage change
 // Link previews need whole addresses, so shared pictures point at the live site.
 const SITE = 'https://animyth.wecode.dev/';
 // The pages in the top bar: the world, the legends, your hero, the arena and the page for grown-ups.
@@ -116,8 +116,6 @@ const tile = (root, item, lazy = true) => `<a class="tile" href="${root}site/leg
 const portrait = (root, item, cls = '', lazy = false) => `<div class="alive ${cls}" data-art="${root}assets/${item.art}"${item.living ? ` data-depth="${root}assets/living/${item.id}-depth.webp" data-blink="${root}assets/living/${item.id}-blink.webp"` : ''}><img src="${root}assets/${item.art}" alt="${esc(item.name)}, a legend of ${factions[item.realm].name}" width="660" height="990"${lazy ? ' loading="lazy" decoding="async"' : ''}><i class="sheen" aria-hidden="true"></i></div>`;
 
 // ---- The home page ------------------------------------------------------------------------------------------------
-const shots = [['whole', 'Kalyra was whole, and every legend was awake.'], ['shatter', 'Then the Hollow came, and the world broke apart.'],
-  ['asleep', 'Its legends fell asleep inside cards.'], ['found', 'Until someone found them.']];
 const awakeners = ['beige-short-copper-ember-ombi', 'ebony-braids-black-grove-mossum', 'beige-long-silver-veil-rillik', 'brown-puffs-black-ember-ombi', 'brown-scarf-black-lumen-rillik', 'ebony-bun-silver-bastion-rillik']
   .filter(name => existsSync(join(here, 'assets', 'awakener', 'ready', `${name}.webp`)));
 function home() {
@@ -142,7 +140,7 @@ function home() {
   const handIds = ['kazrith', 'calderon', 'lunessa'].filter(id => by[id]);
   const castIds = all.filter(item => item.rarity === 'legendary' || item.rarity === 'epic').sort((x, y) => rank[x.rarity] - rank[y.rarity] || x.no - y.no).slice(0, 12).map(item => item.id);
   const sleepers = ['ombi', 'mossum', 'rillik', 'plumm', 'tuffel', 'olumo', 'kazrith', 'lunessa', 'aegisaur', 'bulo', 'cindrel', 'pipple', 'vexara', 'agerly', 'brontik', 'yggrum'].filter(id => by[id]);
-  return `${head({ root, title: 'Animyth · Collect 150 legends, battle in 3D', about: 'A free card battle game in your browser. Collect 150 legends, play a card and watch your legend leap out of it to battle across three bridges. Nothing to install, nothing to buy.', path: '', share: 'home', ld: [{ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Animyth', url: SITE, image: `${SITE}assets/share/home.jpg`, description: 'A free collectible card battle game in the browser: collect 150 legends and watch them leap out of their cards to battle in 3D.', genre: ['Collectible card game', 'Strategy'], gamePlatform: ['Web browser', 'Phone', 'Tablet', 'Computer'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, publisher: maker, author: maker }, { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Animyth', url: `${SITE}site/` }] })}
+  return `${head({ root, title: 'Animyth · Collect 150 legends, battle in 3D', about: 'A free card battle game in your browser. Collect 150 legends, play a card and watch your legend leap out of it to battle across three bridges. Nothing to install, nothing to buy.', path: '', share: 'home', ld: [{ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Animyth', url: SITE, image: `${SITE}assets/share/home.jpg`, description: 'A free collectible card battle game in the browser: collect 150 legends and watch them leap out of their cards to battle in 3D.', genre: ['Collectible card game', 'Strategy'], gamePlatform: ['Web browser', 'Phone', 'Tablet', 'Computer'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, publisher: maker, author: maker }, { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Animyth', url: `${SITE}site/` }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'The story of Kalyra', description: 'How the legends of Animyth fell asleep inside cards, and who wakes them: the two-minute story of the world of Kalyra.', thumbnailUrl: `${SITE}assets/film/kalyra/poster.webp`, uploadDate: '2026-12-10', duration: 'PT1M58S', contentUrl: `${SITE}assets/film/kalyra/kalyra-1080.mp4`, inLanguage: 'en', isFamilyFriendly: true, publisher: maker }] })}
 <body class="page-home">${bar(root, 'world')}
 <main id="main">
 <section class="hero">
@@ -151,9 +149,19 @@ function home() {
     <img class="mark" src="${root}assets/brand/wordmark-560.webp" srcset="${root}assets/brand/wordmark-560.webp 560w, ${root}assets/brand/wordmark.webp 1400w" sizes="min(760px, 88vw)" alt="Animyth" width="1400" height="394" fetchpriority="high">
     <h1>Every legend wakes</h1>
     <p class="lede">Collect 150 legends. Play a card, and watch your legend leap out of it to battle.</p>
-    <div class="actions"><a class="play big needs-play" href="${root}">Play free</a><a class="ghost" href="#battle">See how it plays</a></div>
+    <div class="actions"><a class="play big needs-play" href="${root}">Play free</a><a class="ghost watch" href="#film" data-watch><i aria-hidden="true"></i>Watch the story</a></div>
     <p class="note">A card battle game in your browser. Phone, tablet or computer. Nothing to install, nothing to buy.</p>
     <div class="hero-hand" aria-hidden="true">${handIds.map((id, index) => `<a class="hand-card" href="legends/${id}/" tabindex="-1" style="--i:${index - 1};--rarity:${rarities[by[id].rarity][1]}"><img src="${root}assets/thumbs/${id}.webp" alt="" width="420" height="525" decoding="async"></a>`).join('')}</div>
+  </div>
+</section>
+
+<section class="story" id="film" aria-labelledby="story-title">
+  <div class="wrap">
+    <div class="head rise"><p class="eyebrow">The story of Kalyra · 2 minutes</p><h2 id="story-title">How the legends fell asleep</h2><p>A world woven out of stories, a hunger with no shape, and the one who wakes them again. Turn the sound on.</p></div>
+    <figure class="cinema rise">
+      <video class="story-film" playsinline preload="none" poster="${root}assets/film/kalyra/poster.webp" data-poster-small="${root}assets/film/kalyra/poster-960.webp" data-hls="${root}assets/film/kalyra/hls/master.m3u8" data-mp4="${root}assets/film/kalyra/kalyra-1080.mp4" data-mp4-small="${root}assets/film/kalyra/kalyra-720.mp4"><track kind="subtitles" srclang="en" label="English" src="${root}assets/film/kalyra/kalyra-en.vtt"></video>
+      <button type="button" class="cinema-play" aria-label="Play the story of Kalyra, two minutes, with sound"><i aria-hidden="true"></i><span>Play the story<small>2:00 · sound on</small></span></button>
+    </figure>
   </div>
 </section>
 
@@ -211,15 +219,6 @@ function home() {
   </div>
 </section>
 
-<section class="film film-short" id="film" aria-label="The story of Kalyra">
-  <div class="film-stage">
-    ${shots.map(([name], index) => `<video class="shot" muted playsinline preload="none" loop poster="${root}assets/intro/film/${name}-wide.webp" data-wide="${root}assets/intro/film/${name}-wide.mp4" data-tall="${root}assets/intro/film/${name}-tall.mp4" data-poster-tall="${root}assets/intro/film/${name}-tall.webp" data-line="${root}assets/audio/film/line-${name}.mp3"${index ? '' : ' data-on'}></video>`).join('\n    ')}
-    <div class="film-shade"></div>
-    <div class="film-words">${shots.map(([, line], index) => `<p${index ? '' : ' data-on'}>${line.split(' ').map((word, at) => `<span style="--w:${at}">${word}</span>`).join(' ')}</p>`).join('')}</div>
-    <p class="film-tag eyebrow">The story of Kalyra</p>
-    <ol class="film-dots" aria-hidden="true">${shots.map((_, index) => `<li${index ? '' : ' data-on'}></li>`).join('')}</ol>
-  </div>
-</section>
 
 
 <div class="realms-head wrap"><div class="head rise"><p class="eyebrow">Six realms</p><h2>A world in six pieces</h2><p>The Hollow took something from every realm. Travel through all six, wake the Warden at the end of each path, and watch the realm heal.</p></div>

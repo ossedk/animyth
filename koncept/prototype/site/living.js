@@ -68,7 +68,7 @@
     },
     air(name, volume = .32) {
       this.want = name ? [name, volume] : null;
-      if (!this.on) return;
+      if (!this.on || this.held) return;
       if (this.bed?.name === name) return;
       const old = this.bed; this.bed = null;
       if (old) this.fade(old.clip, 0, 900, () => old.clip.pause());
@@ -76,6 +76,13 @@
       const clip = new Audio(`${assets}audio/${name}.mp3`); clip.loop = true; clip.volume = 0;
       this.bed = { name, clip, volume };
       clip.play().then(() => { this.unlocked = true; this.fade(clip, volume, 1400); }).catch(() => { this.bed = null; });
+    },
+    // While the story film plays with its own sound, the site's music and realm air keep quiet.
+    held: false,
+    hold(on) {
+      this.held = on;
+      if (on && this.bed) { const old = this.bed; this.bed = null; this.fade(old.clip, 0, 400, () => old.clip.pause()); }
+      else if (!on && this.want) this.air(...this.want);
     },
     duck(ms) { if (!this.bed) return; const bed = this.bed; this.fade(bed.clip, bed.volume * .3, 300); setTimeout(() => this.bed === bed && this.fade(bed.clip, bed.volume, 900), ms); },
     set(on) {
@@ -254,6 +261,37 @@ void main() {
     } else { addEventListener('scroll', place, { passive: true }); addEventListener('resize', place); showing = 0; place(); }
   }
 
+  // ---- Home: the story film. Nothing is fetched until it is asked for. Then it streams: HLS where the browser plays it
+  // (every iPhone and iPad, Safari, Android), otherwise a progressive MP4 matched to the screen. On a phone it goes full screen.
+  const story = $('.story-film');
+  if (story) {
+    const cinema = story.closest('.cinema'), button = $('.cinema-play', cinema);
+    if (innerWidth < 760 && story.dataset.posterSmall) story.poster = story.dataset.posterSmall;
+    let fed = false;
+    const start = () => {
+      if (!fed) {
+        fed = true;
+        const big = innerWidth * (devicePixelRatio || 1) > 1400 && !light;
+        story.src = story.canPlayType('application/vnd.apple.mpegurl') ? story.dataset.hls : big ? story.dataset.mp4 : story.dataset.mp4Small;
+      }
+      story.controls = true; story.muted = false; cinema.toggleAttribute('data-playing', true); sound.hold(true);
+      story.play().catch(() => { story.muted = true; story.play().catch(() => {}); });
+      if (matchMedia('(pointer: coarse)').matches && innerWidth < 900) {
+        const full = story.requestFullscreen ?? story.webkitRequestFullscreen;
+        if (full) Promise.resolve(full.call(story)).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+        else try { story.webkitEnterFullscreen?.(); } catch {}
+      }
+    };
+    button.addEventListener('click', start);
+    $$('[data-watch]').forEach(link => link.addEventListener('click', event => { event.preventDefault(); cinema.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' }); start(); }));
+    story.addEventListener('play', () => sound.hold(true));
+    story.addEventListener('pause', () => sound.hold(false));
+    story.addEventListener('ended', () => { cinema.removeAttribute('data-playing'); story.controls = false; if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); });
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) screen.orientation?.unlock?.(); });
+    // Scrolled away while it plays inline: the film waits for you.
+    new IntersectionObserver(([entry]) => { if (!entry.isIntersecting && !story.paused && !document.fullscreenElement && !story.webkitDisplayingFullscreen) story.pause(); }, { threshold: .2 }).observe(story);
+  }
+
   // ---- Home: press and hold a card to wake a legend ----
   const sleeper = $('.sleeper');
   if (sleeper) {
@@ -296,7 +334,7 @@ void main() {
     const backs = realmParts.map(part => [part, $('.realm-back', part)]);
     const drift = () => { for (const [part, back] of backs) { const box = part.getBoundingClientRect(); if (box.bottom > 0 && box.top < innerHeight) back.style.setProperty('--shift', ((box.top + box.height / 2 - innerHeight / 2) * -.08).toFixed(1)); } };
     if (!calm) { addEventListener('scroll', drift, { passive: true }); drift(); }
-    const zones = [...realmParts, ...$$('.hero, .film, .wake, .you, .battle, .promise, .cast, .tease')];
+    const zones = [...realmParts, ...$$('.hero, .film, .story, .wake, .you, .battle, .promise, .cast, .tease')];
     const where = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
