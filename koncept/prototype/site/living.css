@@ -425,3 +425,10 @@ footer nav a { color: var(--soft); text-decoration: none; } footer nav a:hover {
 }
 @media (prefers-reduced-motion: reduce) { .grow-art { transition: none; scale: 1; } .grow-frame.flash .grow-flash, .forge-try-art img.struck { animation: none; } }
 .grow-pair > .grow-card:first-child { align-content: center; } .grow-pair > .grow-card:first-child .grow-calls { margin: 10px 0; }
+/* On a phone the looks sit in one sliding row right under the picture, so the picture stays in view while you tap. */
+@media (max-width: 900px) {
+  .grow-frame { width: min(250px,62vw,calc(46svh * .667)); }
+  .grow-words { gap: 10px; width: 100%; min-width: 0; } .grow-looks { order: -1; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; width: 100vw; margin: 0 calc(50% - 50vw); padding: 6px 20px 12px; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .grow-looks::-webkit-scrollbar { display: none; } .grow-looks button { flex: none; scroll-snap-align: center; white-space: nowrap; }
+  .grow-name { font-size: clamp(30px,9vw,44px) !important; } .grow-how { min-height: 4.4em; }
+}

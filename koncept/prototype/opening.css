@@ -64,7 +64,7 @@ body.intro-open .topbar { visibility: hidden; }
 .intro-kicker, .awk-kicker { margin: 0; font: 600 clamp(11px,1vw,14px)/1 var(--title); letter-spacing: .36em; text-indent: .36em; text-transform: uppercase; color: #dcc491; }
 .intro-wake h2, .awk h2 { margin: 0 0 clamp(4px,1.4vh,16px); font: 700 clamp(25px,3.8vw,54px)/1.06 var(--title) !important; letter-spacing: .03em; color: transparent; text-wrap: balance;
   background: linear-gradient(#fff6d8,#f0c26c 60%,#b9792f); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 3px 3px #000); }
-.intro-cards { display: flex; gap: clamp(10px,3vw,46px); justify-content: center; align-items: flex-start; width: min(96vw,1000px); }
+.intro-cards { display: flex; gap: clamp(10px,3vw,46px); justify-content: center; align-items: flex-start; width: min(100%,1000px); min-width: 0; box-sizing: border-box; }
 .intro-cards button { all: unset; box-sizing: border-box; flex: 1 1 0; min-width: 0; max-width: 250px; display: grid; justify-items: center; gap: 6px; cursor: pointer; touch-action: none; -webkit-touch-callout: none; transition: opacity .5s, transform .5s, filter .5s; }
 .wake-card { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; --charge: 0; transition: transform .25s; }
 .wake-card .grand-card { width: 100%; height: 100%; pointer-events: none; }
