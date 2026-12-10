@@ -1097,6 +1097,495 @@ function groundRunner(from, to, hue, seconds, faction) {
     }
   }, clear() {} });
 }
+// ───────── Pieces for the signature moves of the epic and legendary cards ─────────
+// Each one removes itself when its time is up, thins out on slower machines and stays away under reduced motion.
+const lift = (point,height) => point.clone().add(v(0,height,0));
+const ringPoint = (center,radius,turn) => center.clone().add(v(Math.cos(turn)*radius,0,Math.sin(turn)*radius));
+const pushed = (point,direction,far) => point.clone().addScaledVector(direction,far);
+// Something that happens a beat later, on the arena's own clock, so slow motion and freezes carry it along.
+function after(seconds, action) { progress({ duration: Math.max(.001,seconds), render() {}, clear: action }); }
+
+// Drawn signs: each is painted once, the first time a legend needs it.
+const emblems = {};
+function emblem(kind) {
+  if (emblems[kind]) return emblems[kind];
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const pen = canvas.getContext('2d');
+  pen.translate(128,128);
+  pen.strokeStyle = pen.fillStyle = '#fff'; pen.shadowColor = '#fff'; pen.shadowBlur = 9; pen.lineCap = pen.lineJoin = 'round';
+  const ring = (radius,wide) => { pen.lineWidth = wide; pen.beginPath(); pen.arc(0,0,radius,0,Math.PI*2); pen.stroke(); };
+  const spokes = (count,near,far,wide,turn = 0) => { pen.lineWidth = wide; for (let i = 0; i < count; i++) { const a = turn+i/count*Math.PI*2; pen.beginPath(); pen.moveTo(Math.cos(a)*near,Math.sin(a)*near); pen.lineTo(Math.cos(a)*far,Math.sin(a)*far); pen.stroke(); } };
+  const polygon = (count,radius,turn = 0) => { pen.beginPath(); for (let i = 0; i < count; i++) { const a = turn+i/count*Math.PI*2; pen[i ? 'lineTo' : 'moveTo'](Math.cos(a)*radius,Math.sin(a)*radius); } pen.closePath(); };
+  switch (kind) {
+    case 'gear':
+      pen.lineCap = 'butt'; ring(72,16); spokes(12,78,108,21); spokes(4,24,66,10,.4); ring(22,9);
+      break;
+    case 'rune':
+      ring(112,5); ring(88,3); spokes(24,92,108,3);
+      pen.lineWidth = 4; polygon(3,84,-Math.PI/2); pen.stroke(); polygon(3,84,Math.PI/2); pen.stroke(); ring(34,4);
+      for (let i = 0; i < 6; i++) { pen.save(); pen.rotate(i/6*Math.PI*2+.52); pen.translate(0,-62); pen.lineWidth = 3.5; pen.beginPath(); pen.moveTo(-7,8); pen.lineTo(0,-9); pen.lineTo(7,8); pen.moveTo(-4,1); pen.lineTo(i%2 ? 9 : 4,1); pen.stroke(); pen.restore(); }
+      break;
+    case 'clock':
+      ring(110,7); ring(96,2.5); spokes(12,78,92,7); spokes(60,86,92,2);
+      pen.lineWidth = 8; pen.beginPath(); pen.moveTo(0,0); pen.lineTo(0,-70); pen.stroke();
+      pen.lineWidth = 10; pen.beginPath(); pen.moveTo(0,0); pen.lineTo(42,14); pen.stroke();
+      pen.beginPath(); pen.arc(0,0,10,0,Math.PI*2); pen.fill();
+      break;
+    case 'keyhole':
+      ring(108,8); spokes(8,84,98,6,.39);
+      pen.beginPath(); pen.arc(0,-24,30,0,Math.PI*2); pen.fill();
+      pen.beginPath(); pen.moveTo(-15,-6); pen.lineTo(-29,62); pen.lineTo(29,62); pen.lineTo(15,-6); pen.closePath(); pen.fill();
+      break;
+    case 'snow':
+      spokes(6,0,108,7); ring(18,5);
+      for (let i = 0; i < 6; i++) { pen.save(); pen.rotate(i/6*Math.PI*2); pen.lineWidth = 5; for (const [far,long] of [[48,24],[78,18]]) { pen.beginPath(); pen.moveTo(far+long*.7,-long); pen.lineTo(far,0); pen.lineTo(far+long*.7,long); pen.stroke(); } pen.restore(); }
+      break;
+    case 'sun':
+      pen.beginPath(); pen.arc(0,0,44,0,Math.PI*2); pen.fill(); ring(60,5);
+      for (let i = 0; i < 16; i++) { pen.save(); pen.rotate(i/16*Math.PI*2); pen.beginPath(); pen.moveTo(70,-9); pen.lineTo(i%2 ? 98 : 122,0); pen.lineTo(70,9); pen.closePath(); pen.fill(); pen.restore(); }
+      break;
+    case 'moon':
+      pen.beginPath(); pen.arc(0,0,96,0,Math.PI*2); pen.fill();
+      pen.globalCompositeOperation = 'destination-out'; pen.shadowBlur = 0;
+      pen.beginPath(); pen.arc(40,-14,82,0,Math.PI*2); pen.fill();
+      pen.globalCompositeOperation = 'source-over'; pen.shadowBlur = 9;
+      for (const [x,y,size] of [[58,-52,9],[88,20,6],[40,56,7]]) { pen.beginPath(); for (let i = 0; i < 8; i++) { const a = i/8*Math.PI*2, r = i%2 ? size*.35 : size; pen[i ? 'lineTo' : 'moveTo'](x+Math.cos(a)*r,y+Math.sin(a)*r); } pen.closePath(); pen.fill(); }
+      break;
+    case 'eye':
+      pen.lineWidth = 8; pen.beginPath(); pen.moveTo(-116,0); pen.quadraticCurveTo(0,-98,116,0); pen.quadraticCurveTo(0,98,-116,0); pen.closePath(); pen.stroke();
+      pen.lineWidth = 9; pen.beginPath(); pen.arc(0,0,40,0,Math.PI*2); pen.stroke();
+      pen.beginPath(); pen.ellipse(0,0,10,33,0,0,Math.PI*2); pen.fill();
+      spokes(7,64,84,4,Math.PI+.3);
+      break;
+    case 'rose':
+      for (const [count,far,wide,long,turn] of [[8,70,24,42,0],[6,40,20,30,.4],[5,16,13,19,.9]]) for (let i = 0; i < count; i++) {
+        pen.save(); pen.rotate(turn+i/count*Math.PI*2); pen.lineWidth = 5;
+        pen.beginPath(); pen.ellipse(far,0,long,wide,0,0,Math.PI*2); pen.stroke();
+        pen.globalAlpha = .1; pen.fill(); pen.restore();
+      }
+      break;
+    case 'stars': {
+      const sky = [[-86,-36],[-44,-74],[2,-30],[52,-64],[90,-8],[42,34],[-8,66],[-62,30]];
+      pen.lineWidth = 2.5; pen.globalAlpha = .8; pen.beginPath(); sky.forEach(([x,y],i) => pen[i ? 'lineTo' : 'moveTo'](x,y)); pen.lineTo(sky[2][0],sky[2][1]); pen.stroke();
+      pen.globalAlpha = 1;
+      for (const [index,[x,y]] of sky.entries()) { const size = index%3 ? 11 : 17; pen.beginPath(); for (let i = 0; i < 8; i++) { const a = i/8*Math.PI*2, r = i%2 ? size*.3 : size; pen[i ? 'lineTo' : 'moveTo'](x+Math.cos(a)*r,y+Math.sin(a)*r); } pen.closePath(); pen.fill(); }
+      pen.setLineDash([3,11]); ring(116,3);
+      break;
+    }
+    case 'hex':
+      pen.lineWidth = 9; polygon(6,112,Math.PI/6); pen.stroke();
+      pen.lineWidth = 4; polygon(6,34,Math.PI/6); pen.stroke();
+      for (let i = 0; i < 6; i++) { const a = i/6*Math.PI*2; pen.save(); pen.translate(Math.cos(a)*60,Math.sin(a)*60); polygon(6,34,Math.PI/6); pen.stroke(); pen.restore(); }
+      break;
+    case 'disc':
+      pen.shadowBlur = 5; pen.beginPath(); pen.arc(0,0,100,0,Math.PI*2); pen.fill();
+      break;
+    case 'pane':
+      pen.lineWidth = 7; pen.beginPath(); pen.ellipse(0,0,74,112,0,0,Math.PI*2); pen.stroke();
+      pen.globalAlpha = .16; pen.fill(); pen.globalAlpha = .7; pen.lineWidth = 5;
+      for (const [x,y,long] of [[-30,-46,34],[-6,-30,54],[22,-4,30]]) { pen.beginPath(); pen.moveTo(x-long*.5,y+long*.5); pen.lineTo(x+long*.5,y-long*.5); pen.stroke(); }
+      break;
+    case 'fangs':
+      pen.lineWidth = 4; pen.globalAlpha = .7; pen.beginPath(); pen.arc(0,150,172,Math.PI*1.31,Math.PI*1.69); pen.stroke(); pen.globalAlpha = 1;
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI*(1.335+i*.066), long = i === 1 || i === 4 ? 96 : 52, wide = (i === 1 || i === 4 ? .02 : .015)*Math.PI, lean = (i-2.5)*5;
+        const fromX = Math.cos(a-wide)*172, fromY = 150+Math.sin(a-wide)*172, toX = Math.cos(a+wide)*172, toY = 150+Math.sin(a+wide)*172;
+        const tipX = Math.cos(a)*(172-long)-lean, tipY = 150+Math.sin(a)*(172-long);
+        pen.beginPath(); pen.moveTo(fromX,fromY); pen.quadraticCurveTo(fromX-lean*.2,(fromY+tipY)*.5,tipX,tipY); pen.quadraticCurveTo(toX-lean*.6,(toY+tipY)*.5,toX,toY); pen.closePath(); pen.fill();
+      }
+      break;
+    case 'wave': {
+      const crest = x => -34-26*Math.sin(x*.049)-15*Math.sin(x*.113+1.1);
+      const body = pen.createLinearGradient(0,-80,0,128);
+      body.addColorStop(0,'#ffffffe0'); body.addColorStop(.28,'#ffffff78'); body.addColorStop(.8,'#ffffff2a'); body.addColorStop(1,'#ffffff00');
+      pen.shadowBlur = 0; pen.fillStyle = body;
+      pen.beginPath(); pen.moveTo(-128,128); for (let x = -128; x <= 128; x += 4) pen.lineTo(x,crest(x)*(1-(x/128)**6)+70*(x/128)**6); pen.lineTo(128,128); pen.closePath(); pen.fill();
+      pen.shadowBlur = 12; pen.lineWidth = 8; pen.beginPath(); for (let x = -120; x <= 120; x += 4) pen[x === -120 ? 'moveTo' : 'lineTo'](x,crest(x)*(1-(x/128)**6)+70*(x/128)**6); pen.stroke();
+      pen.globalAlpha = .35; pen.lineWidth = 3; for (let x = -100; x <= 100; x += 25) { pen.beginPath(); pen.moveTo(x,crest(x)+16); pen.quadraticCurveTo(x+9,40,x-4,104); pen.stroke(); }
+      const sides = pen.createLinearGradient(-128,0,128,0);
+      sides.addColorStop(0,'#fff0'); sides.addColorStop(.2,'#fff'); sides.addColorStop(.8,'#fff'); sides.addColorStop(1,'#fff0');
+      pen.globalAlpha = 1; pen.shadowBlur = 0; pen.globalCompositeOperation = 'destination-in'; pen.fillStyle = sides; pen.fillRect(-128,-128,256,256);
+      break;
+    }
+  }
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  return emblems[kind] = texture;
+}
+const beamTexture = (() => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const pen = canvas.getContext('2d');
+  const across = pen.createLinearGradient(0,0,64,0);
+  across.addColorStop(0,'#fff0'); across.addColorStop(.32,'#ffffff70'); across.addColorStop(.5,'#fff'); across.addColorStop(.68,'#ffffff70'); across.addColorStop(1,'#fff0');
+  pen.fillStyle = across; pen.fillRect(0,0,64,64);
+  const along = pen.createLinearGradient(0,0,0,64);
+  along.addColorStop(0,'#fff0'); along.addColorStop(.12,'#fff'); along.addColorStop(.88,'#fff'); along.addColorStop(1,'#fff0');
+  pen.globalCompositeOperation = 'destination-in'; pen.fillStyle = along; pen.fillRect(0,0,64,64);
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  return texture;
+})();
+const latticeTexture = (() => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const pen = canvas.getContext('2d');
+  pen.strokeStyle = '#fff'; pen.lineWidth = 3; pen.shadowColor = '#fff'; pen.shadowBlur = 4;
+  for (let i = -4; i <= 8; i++) {
+    pen.beginPath(); pen.moveTo(i*32,0); pen.lineTo(i*32+64,128); pen.stroke();
+    pen.beginPath(); pen.moveTo(i*32,0); pen.lineTo(i*32-64,128); pen.stroke();
+  }
+  for (const y of [0,64,128]) { pen.beginPath(); pen.moveTo(0,y); pen.lineTo(128,y); pen.stroke(); }
+  const texture = new T.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = T.RepeatWrapping; texture.repeat.set(9,3);
+  texture.colorSpace = T.SRGBColorSpace;
+  return texture;
+})();
+const lightInk = (map,hue) => new T.MeshBasicMaterial({ map, color:hue, transparent:true, depthWrite:false, opacity:0, blending:T.AdditiveBlending, toneMapped:false, side:T.DoubleSide });
+
+// A drawn sign: lying on the stone and turning, or standing in the air facing the eye.
+const signGeometry = new T.PlaneGeometry(1,1);
+function sigil(kind, point, hue, size, seconds, { flat = true, spin = 1, grow = .3, rise = 0, dark = false, on = null } = {}) {
+  if (reduce.matches) return;
+  let object;
+  if (flat) {
+    object = new T.Mesh(signGeometry,lightInk(emblem(kind),hue));
+    object.material.polygonOffset = true; object.material.polygonOffsetFactor = -4;
+    object.rotation.x = -Math.PI/2;
+    object.position.set(point.x,terrain.heightAt(point.x,point.z)+.05,point.z);
+  } else {
+    object = glowSprite(emblem(kind),hue,size,0);
+    if (dark) object.material.blending = T.NormalBlending;
+    object.position.copy(point); object.renderOrder = dark ? 8 : 6;
+  }
+  // A sign that belongs to a fighter travels with it.
+  const material = object.material, turn = flat && spin ? Math.random()*6.28 : 0, from = on?.current.clone();
+  scene.add(object);
+  progress({ duration: seconds, render(p) {
+    const open = 1-(1-clamp(p/grow))**3, fade = 1-smooth((p-.72)/.28), wide = size*(.2+.8*open);
+    object.scale.set(wide,wide,1);
+    if (flat) object.rotation.z = turn+spin*p*seconds;
+    else {
+      material.rotation = spin*p*seconds;
+      object.position.copy(point);
+      if (on) object.position.add(on.current).sub(from);
+      object.position.y += rise*p;
+    }
+    material.opacity = (dark ? 1 : .92)*Math.min(1,open*1.4)*fade;
+  }, clear() { object.removeFromParent(); material.dispose(); } });
+}
+// Lights that circle a point: moons, worlds, blades, a mane of flame. They can close in, fly apart or stand as an upright ring.
+function circling(center, hue, count, radius, seconds, { map = glow, size = .3, close = 1, turns = 1, tilt = 0, rise = 0, face = false, upright = false, on = null } = {}) {
+  if (reduce.matches) return;
+  count = few(count);
+  const lights = Array.from({ length: count }, () => { const sprite = glowSprite(map,hue,size,0); sprite.renderOrder = 6; scene.add(sprite); return sprite; });
+  const first = Math.random()*6.28, from = on?.current.clone(), middle = center.clone();
+  progress({ duration: seconds, render(p) {
+    const far = radius*(1+(close-1)*p*p), fade = Math.min(1,p*8)*(1-p**3);
+    if (on) middle.copy(center).add(on.current).sub(from);
+    lights.forEach((sprite,i) => {
+      const a = first+i/count*Math.PI*2+turns*Math.PI*2*p, x = Math.cos(a)*far, z = Math.sin(a)*far;
+      if (upright) sprite.position.set(middle.x+x,middle.y+z,middle.z);
+      else sprite.position.set(middle.x+x,middle.y+rise*p+z*tilt,middle.z+z);
+      if (face) sprite.material.rotation = upright ? a+Math.PI/2 : -a;
+      sprite.material.opacity = fade;
+    });
+  }, clear() { for (const sprite of lights) { sprite.removeFromParent(); sprite.material.dispose(); } } });
+}
+// Bands of light built once towards the eye: a ray, a bolt, a crack in the stone.
+function ribbonGeometry(paths, width, flat, capped = false) {
+  const positions = [], uvs = [], indices = [], side = v(), along = v(), up = v(0,1,0), eye = v();
+  const longest = Math.max(...paths.map(path => path.length-1));
+  for (let step = 0; step < longest; step++) for (const path of paths) {
+    if (step >= path.length-1) continue;
+    const a = path[step], b = path[step+1];
+    along.subVectors(b,a);
+    side.crossVectors(along,flat ? up : eye.subVectors(camera.position,a)).normalize().multiplyScalar(width*.5*(flat ? 1-.55*step/longest : 1));
+    const base = positions.length/3;
+    positions.push(a.x-side.x,a.y-side.y,a.z-side.z,a.x+side.x,a.y+side.y,a.z+side.z,b.x-side.x,b.y-side.y,b.z-side.z,b.x+side.x,b.y+side.y,b.z+side.z);
+    uvs.push(0,capped ? 0 : .5,1,capped ? 0 : .5,0,capped ? 1 : .5,1,capped ? 1 : .5);
+    indices.push(base,base+1,base+2,base+1,base+3,base+2);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+  geometry.setIndex(indices);
+  return geometry;
+}
+function band(geometry, hue) {
+  const object = new T.Mesh(geometry,lightInk(beamTexture,hue));
+  object.frustumCulled = false; object.renderOrder = 6;
+  scene.add(object);
+  return object;
+}
+// One clean ray of light from here to there, with a white heart.
+function beam(from, to, hue, width, seconds) {
+  if (reduce.matches) return;
+  const outer = band(ribbonGeometry([[from,to]],width,false,true),hue), inner = band(ribbonGeometry([[from,to]],width*.38,false,true),0xffffff);
+  progress({ duration: seconds, render(p) {
+    const lit = Math.min(1,p*9)*(1-p)**1.2*(.86+.14*Math.sin(p*70));
+    outer.material.opacity = lit; inner.material.opacity = Math.min(1,p*9)*(1-p)**2;
+  }, clear() { for (const object of [outer,inner]) { object.removeFromParent(); object.geometry.dispose(); object.material.dispose(); } } });
+}
+// Lightning, or antlers of light when it holds steady: a jagged path with forks.
+function bolt(from, to, hue, seconds = .28, forks = 2, steady = false, on = null) {
+  if (reduce.matches) return;
+  const reachLength = from.distanceTo(to), steps = lite ? 6 : 9, shake = reachLength*.075;
+  const main = Array.from({ length: steps+1 }, (_,i) => { const point = from.clone().lerp(to,i/steps); if (i && i < steps) point.add(v((Math.random()-.5)*shake*2,(Math.random()-.5)*shake,(Math.random()-.5)*shake)); return point; });
+  const paths = [main];
+  for (let fork = 0; fork < (lite ? Math.min(1,forks) : forks); fork++) {
+    const root = main[2+Math.floor(Math.random()*(steps-3))], lean = v(Math.random()-.5,Math.random()*.5-.1,(Math.random()-.5)*.4).normalize();
+    paths.push(Array.from({ length: 4 }, (_,i) => root.clone().addScaledVector(lean,i*reachLength*.11).add(i ? v((Math.random()-.5)*shake,(Math.random()-.5)*shake,0) : v())));
+  }
+  const outer = band(ribbonGeometry(paths,.2,false),hue), inner = band(ribbonGeometry(paths,.07,false),0xffffff);
+  const total = outer.geometry.index.count, began = on?.current.clone();
+  progress({ duration: seconds, render(p) {
+    if (on) for (const object of [outer,inner]) object.position.copy(on.current).sub(began);
+    const lit = steady ? Math.min(1,p*5)*(1-p**4) : (1-p)*(.55+.45*Math.sin(p*61));
+    if (steady) for (const object of [outer,inner]) object.geometry.setDrawRange(0,Math.ceil(clamp(p*3.2)*total/6)*6);
+    outer.material.opacity = lit; inner.material.opacity = lit;
+  }, clear() { for (const object of [outer,inner]) { object.removeFromParent(); object.geometry.dispose(); object.material.dispose(); } } });
+}
+// Cracks that run out over the stone and glow from inside before they cool.
+function fissures(ground, hue, count, reach, seconds = 1.8) {
+  if (reduce.matches) return;
+  count = few(count);
+  const first = Math.random()*6.28;
+  const paths = Array.from({ length: count }, (_,i) => {
+    let turn = first+i/count*6.28+(Math.random()-.5)*.5, x = ground.x, z = ground.z;
+    return Array.from({ length: 6 }, () => {
+      const point = v(x,terrain.heightAt(x,z)+.05,z), stride = reach/5*(.7+Math.random()*.6);
+      turn += (Math.random()-.5)*.95; x += Math.cos(turn)*stride; z += Math.sin(turn)*stride;
+      return point;
+    });
+  });
+  const outer = band(ribbonGeometry(paths,.3,true),hue), inner = band(ribbonGeometry(paths,.07,true),new T.Color(hue).lerp(white,.55));
+  for (const object of [outer,inner]) { object.renderOrder = 2; object.material.polygonOffset = true; object.material.polygonOffsetFactor = -4; }
+  const total = outer.geometry.index.count;
+  progress({ duration: seconds, render(p) {
+    const shown = Math.ceil(clamp(p*seconds/.2)*total/6)*6, heat = 1-smooth((p-.2)/.8);
+    outer.geometry.setDrawRange(0,shown); inner.geometry.setDrawRange(0,shown);
+    outer.material.opacity = heat*(.86+.14*Math.sin(p*45)); inner.material.opacity = heat**2.5;
+  }, clear() { for (const object of [outer,inner]) { object.removeFromParent(); object.geometry.dispose(); object.material.dispose(); } } });
+}
+// Light or water that falls over a patch of the board: rain, snow, embers, seeds, stars.
+function rain(center, hue, count, seconds, { radius = 1, height = 3, speed = 1, length = .32 } = {}) {
+  if (reduce.matches) return;
+  count = few(count);
+  const drops = Array.from({ length: count }, () => { const turn = Math.random()*6.28, far = Math.sqrt(Math.random())*radius; return { x:center.x+Math.cos(turn)*far, z:center.z+Math.sin(turn)*far, phase:Math.random(), pace:.8+Math.random()*.5 }; });
+  const tails = new T.BufferAttribute(new Float32Array(count*6),3), heads = new T.BufferAttribute(new Float32Array(count*3),3);
+  const lineGeometry = new T.BufferGeometry().setAttribute('position',tails), pointGeometry = new T.BufferGeometry().setAttribute('position',heads);
+  const lineMaterial = new T.LineBasicMaterial({ color:hue, transparent:true, depthWrite:false, blending:T.AdditiveBlending, toneMapped:false });
+  const pointMaterial = sparksMaterial.clone();
+  pointMaterial.color.set(hue); pointMaterial.size = .1;
+  const lines = new T.LineSegments(lineGeometry,lineMaterial), points = new T.Points(pointGeometry,pointMaterial);
+  lines.frustumCulled = points.frustumCulled = false;
+  scene.add(lines,points);
+  const cycles = Math.max(1,seconds*1.5*speed), floor = center.y+.06;
+  progress({ duration: seconds, render(p) {
+    drops.forEach((drop,i) => {
+      const y = floor+height*(1-(p*cycles*drop.pace+drop.phase)%1);
+      tails.setXYZ(i*2,drop.x,y+length*speed,drop.z); tails.setXYZ(i*2+1,drop.x,y,drop.z); heads.setXYZ(i,drop.x,y,drop.z);
+    });
+    tails.needsUpdate = heads.needsUpdate = true;
+    lineMaterial.opacity = pointMaterial.opacity = Math.min(1,p*6)*(1-p**3);
+  }, clear() { lines.removeFromParent(); points.removeFromParent(); lineGeometry.dispose(); pointGeometry.dispose(); lineMaterial.dispose(); pointMaterial.dispose(); } });
+}
+// Grains that turn about a point: a twister that climbs and widens, or a whirlpool that draws in and closes.
+function vortex(center, hue, count, seconds, { radius = .8, height = 1.6, turns = 2, inward = false, size = .1, flare = 1.5 } = {}) {
+  if (reduce.matches) return;
+  count = few(count);
+  const grains = Array.from({ length: count }, () => ({ turn: Math.random()*6.28, level: Math.random(), far: .5+Math.random()*.5 }));
+  const attr = new T.BufferAttribute(new Float32Array(count*3),3);
+  const geometry = new T.BufferGeometry().setAttribute('position',attr);
+  const material = sparksMaterial.clone();
+  material.color.set(hue); material.size = size;
+  const object = new T.Points(geometry,material);
+  object.frustumCulled = false;
+  scene.add(object);
+  progress({ duration: seconds, render(p) {
+    grains.forEach((grain,i) => {
+      const u = inward ? grain.level : (grain.level+p*1.3)%1;
+      const far = inward ? radius*grain.far*(1-p)**1.4+.04 : radius*grain.far*(.3+(flare-.3)*u);
+      const a = grain.turn+turns*6.28*(inward ? p*(1+p) : p+u*.5);
+      attr.setXYZ(i,center.x+Math.cos(a)*far,center.y+height*u*(inward ? 1-p*.7 : 1),center.z+Math.sin(a)*far);
+    });
+    attr.needsUpdate = true;
+    material.opacity = Math.min(1,p*8)*(inward ? 1-p**6 : 1-p**3);
+  }, clear() { object.removeFromParent(); geometry.dispose(); material.dispose(); } });
+}
+// Slivers of glass, ice or light thrown out and tumbling.
+const shardGeometry = new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([0,.17,0,-.05,-.08,0,.065,-.06,0],3));
+function shards(point, hue, count, seconds, reach = 1.6) {
+  if (reduce.matches) return;
+  count = few(count);
+  const material = new T.MeshBasicMaterial({ color:hue, side:T.DoubleSide, transparent:true, depthWrite:false, blending:T.AdditiveBlending, toneMapped:false });
+  const object = new T.InstancedMesh(shardGeometry,material,count);
+  object.frustumCulled = false;
+  scene.add(object);
+  const bits = Array.from({ length: count }, () => ({
+    fly: v((Math.random()-.5)*2,.2+Math.random()*1.3,(Math.random()-.5)*2).multiplyScalar(reach*(.5+Math.random()*.6)),
+    axis: v(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize(), spin: 6+Math.random()*10, size: .8+Math.random()*1.3 }));
+  const matrix = new T.Matrix4(), turn = new T.Quaternion(), scale = v(), at = v();
+  progress({ duration: seconds, render(p) {
+    const t = p*seconds;
+    bits.forEach((bit,i) => {
+      at.copy(point).addScaledVector(bit.fly,t); at.y = Math.max(.07,at.y-2.6*t*t);
+      turn.setFromAxisAngle(bit.axis,bit.spin*t); scale.setScalar(bit.size*(1-p*.5));
+      object.setMatrixAt(i,matrix.compose(at,turn,scale));
+    });
+    object.instanceMatrix.needsUpdate = true;
+    material.opacity = (1-p)**.8;
+  }, clear() { object.removeFromParent(); material.dispose(); object.dispose(); } });
+}
+// A wall of water that stands up, rolls from one place to another and falls where it arrives.
+// The wall is bent like a breaking wave: its ends trail behind and its crest leans over the way it travels.
+const standGeometry = new T.PlaneGeometry(1,1,14,4);
+standGeometry.translate(0,.5,0);
+for (let i = 0, spot = standGeometry.attributes.position; i < spot.count; i++) spot.setZ(i,-1.15*spot.getX(i)**2+.26*spot.getY(i)**2);
+function tidalWall(from, to, hue, seconds, size = 1.8) {
+  if (reduce.matches) return;
+  const water = new T.Mesh(standGeometry,lightInk(emblem('wave'),hue)), foam = new T.Mesh(standGeometry,lightInk(emblem('wave'),0xffffff));
+  const heading = Math.atan2(to.x-from.x,to.z-from.z), total = seconds+.28;
+  for (const object of [water,foam]) { object.rotation.y = heading; object.renderOrder = 5; scene.add(object); }
+  progress({ duration: total, render(p) {
+    const t = p*total, travel = clamp(t/seconds), stand = smooth(t/(seconds*.45)), fall = smooth((t-seconds)/.28);
+    const x = from.x+(to.x-from.x)*travel, z = from.z+(to.z-from.z)*travel, y = terrain.heightAt(x,z);
+    const tall = size*.78*stand*(1-fall)*(1+.06*Math.sin(t*14));
+    water.position.set(x,y,z); foam.position.set(x,y+.02,z);
+    water.scale.set(size*1.5*(1+.3*fall),Math.max(.001,tall),1); foam.scale.set(size*1.38*(1+.3*fall),Math.max(.001,tall*.86),1);
+    water.material.opacity = .9*stand*(1-fall); foam.material.opacity = .42*stand*(1-fall);
+  }, clear() { for (const object of [water,foam]) { object.removeFromParent(); object.material.dispose(); } } });
+}
+// Roots that come up in a ring and arch shut over whoever stands inside.
+function rootCage(ground, glowHue, seconds = 1.6, size = 1) {
+  if (reduce.matches) return;
+  const material = new T.MeshStandardMaterial({ color:0x3a2a18, emissive:glowHue, emissiveIntensity:.32, roughness:.85, flatShading:true });
+  const cage = new T.Group(), count = lite ? 4 : 7, first = Math.random()*6.28;
+  cage.position.set(ground.x,terrain.heightAt(ground.x,ground.z)-.02,ground.z);
+  const roots = Array.from({ length: count }, (_,i) => {
+    const a = first+i/count*6.28, lean = a+.9, far = .62*size, tall = (1.35+Math.random()*.25)*size;
+    const curve = new T.CatmullRomCurve3([
+      v(Math.cos(a)*far,0,Math.sin(a)*far),
+      v(Math.cos(a+.25)*far*1.22,tall*.38,Math.sin(a+.25)*far*1.22),
+      v(Math.cos(lean)*far*.82,tall*.78,Math.sin(lean)*far*.82),
+      v(Math.cos(lean+.5)*far*.16,tall,Math.sin(lean+.5)*far*.16)]);
+    const geometry = new T.TubeGeometry(curve,12,(.085+Math.random()*.03)*size,5,false);
+    // Thick where it leaves the ground, thin where it closes: every ring of the tube is drawn in towards its middle.
+    for (let ring = 0, spot = geometry.attributes.position, middle = v(); ring <= 12; ring++) {
+      curve.getPointAt(ring/12,middle);
+      const thin = 1-.82*ring/12;
+      for (let side = 0; side <= 5; side++) { const at = ring*6+side; spot.setXYZ(at,middle.x+(spot.getX(at)-middle.x)*thin,middle.y+(spot.getY(at)-middle.y)*thin,middle.z+(spot.getZ(at)-middle.z)*thin); }
+    }
+    const object = new T.Mesh(geometry,material);
+    object.castShadow = false;
+    cage.add(object);
+    return { geometry, wait: i*.03 };
+  });
+  scene.add(cage);
+  progress({ duration: seconds, render(p) {
+    const t = p*seconds;
+    for (const { geometry, wait } of roots) geometry.setDrawRange(0,Math.ceil(clamp((t-wait)/.2)**.7*12)*30);
+    cage.scale.y = Math.max(.001,1-smooth((p-.72)/.28));
+  }, clear() { cage.removeFromParent(); material.dispose(); for (const { geometry } of roots) geometry.dispose(); } });
+}
+// A sun gone dark: a black disc, a thin bright rim and a corona that breathes.
+function eclipse(point, hue, size, seconds) {
+  if (reduce.matches) return;
+  const corona = glowSprite(glow,hue,size*2.3,0), rim = glowSprite(ringTexture,0xffffff,size*1.07,0), disc = glowSprite(emblem('disc'),0x05030a,size,0);
+  disc.material.blending = T.NormalBlending;
+  corona.renderOrder = 6; rim.renderOrder = 7; disc.renderOrder = 8;
+  for (const sprite of [corona,rim,disc]) { sprite.position.copy(point); scene.add(sprite); }
+  progress({ duration: seconds, render(p) {
+    const open = 1-(1-clamp(p/.28))**3, fade = 1-smooth((p-.78)/.22);
+    corona.scale.setScalar(size*(1.5+.9*open)*(1+.05*Math.sin(p*30))); rim.scale.setScalar(size*1.07*(.6+.4*open)); disc.scale.setScalar(size*(.6+.4*open));
+    corona.material.opacity = .85*open*fade; rim.material.opacity = open*fade; disc.material.opacity = Math.min(1,open*1.5)*fade;
+  }, clear() { for (const sprite of [corona,rim,disc]) { sprite.removeFromParent(); sprite.material.dispose(); } } });
+}
+// A ward: a half-sphere of latticed light over one fighter.
+const domeGeometry = new T.SphereGeometry(1,24,10,0,Math.PI*2,0,Math.PI/2);
+function dome(ground, hue, size, seconds) {
+  if (reduce.matches) return;
+  const object = new T.Mesh(domeGeometry,lightInk(latticeTexture,hue));
+  object.position.set(ground.x,terrain.heightAt(ground.x,ground.z),ground.z);
+  object.renderOrder = 5;
+  scene.add(object);
+  progress({ duration: seconds, render(p) {
+    const open = 1-(1-clamp(p/.22))**3;
+    object.scale.setScalar(size*(.3+.7*open)*(1+.06*Math.sin(open*Math.PI)));
+    object.rotation.y = p*seconds*.7;
+    object.material.opacity = .7*open*(1-smooth((p-.7)/.3))*(.82+.18*Math.sin(p*38));
+  }, clear() { object.removeFromParent(); object.material.dispose(); } });
+}
+// A cut block of stone that falls out of the sky, lands hard, sits and sinks away.
+const blockGeometry = new T.CylinderGeometry(.47,.3,.62,4);
+blockGeometry.rotateY(Math.PI/4);
+function dropStone(ground, fall, size = 1, hue = 0x52728c) {
+  if (reduce.matches) return;
+  const material = new T.MeshStandardMaterial({ color:0x1d242b, emissive:hue, emissiveIntensity:.035, roughness:.95, flatShading:true });
+  const block = new T.Mesh(blockGeometry,material), tail = glowSprite(glow,hue,size*1.2,0);
+  const floor = terrain.heightAt(ground.x,ground.z)+.31*size, total = fall+.24;
+  block.castShadow = true;
+  scene.add(block,tail);
+  progress({ duration: total, render(p) {
+    const t = p*total, drop = clamp(t/fall), rest = Math.max(0,t-fall);
+    const squash = 1-.16*Math.exp(-rest*11)*Math.cos(rest*26)*(drop >= 1 ? 1 : 0), gone = smooth((rest-.04)/.18);
+    block.position.set(ground.x,floor+5.2*(1-drop*drop)-.3*size*gone,ground.z);
+    block.rotation.y = (1-drop)*2.4;
+    block.scale.set(size*(2-squash)*(1-gone),Math.max(.001,size*squash*(1-gone)),size*(2-squash)*(1-gone));
+    tail.position.copy(block.position).add(v(0,.5*size,0));
+    tail.scale.set(size*.8,size*(1+2.4*drop),1);
+    tail.material.opacity = .75*Math.min(1,drop*4)*(drop >= 1 ? Math.max(0,1-rest*6) : 1);
+  }, clear() { block.removeFromParent(); tail.removeFromParent(); material.dispose(); tail.material.dispose(); } });
+}
+// Towers that rise in a ring, lit from inside, and sink back. Gives the tops of the towers, to fire from.
+const towerGeometry = new T.CylinderGeometry(.15,.21,1,8);
+towerGeometry.translate(0,.5,0);
+const crenelGeometry = new T.CylinderGeometry(.25,.19,.2,8);
+crenelGeometry.translate(0,1.06,0);
+const merlonGeometry = new T.BoxGeometry(.1,.13,.1);
+const towerCount = () => lite ? 4 : 6;
+const towerSpots = (ground,radius) => Array.from({ length: towerCount() }, (_,i) => ringPoint(ground,radius,i/towerCount()*6.28+.52));
+const towerTops = (ground,radius) => towerSpots(ground,radius).map(spot => v(spot.x,terrain.heightAt(spot.x,spot.z)+1.3,spot.z));
+function ramparts(ground, hue, radius, seconds) {
+  if (reduce.matches) return;
+  const material = new T.MeshStandardMaterial({ color:0x2a333c, emissive:hue, emissiveIntensity:.04, roughness:.95, flatShading:true });
+  const towers = towerSpots(ground,radius).map((spot,i) => {
+    const tower = new T.Group(), lamp = glowSprite(glow,hue,.36,0);
+    for (const geometry of [towerGeometry,crenelGeometry]) { const part = new T.Mesh(geometry,material); part.castShadow = false; tower.add(part); }
+    for (let tooth = 0; tooth < 4; tooth++) { const part = new T.Mesh(merlonGeometry,material); part.castShadow = false; part.position.set(Math.cos(tooth*Math.PI/2)*.2,1.22,Math.sin(tooth*Math.PI/2)*.2); tower.add(part); }
+    tower.position.set(spot.x,terrain.heightAt(spot.x,spot.z)-.02,spot.z);
+    tower.rotation.y = i*1.3;
+    scene.add(tower,lamp);
+    return { tower, lamp, wait: i*.05, tall: 1+(i%2)*.14 };
+  });
+  progress({ duration: seconds, render(p) {
+    const t = p*seconds, down = smooth((p-.8)/.2);
+    for (const { tower, lamp, wait, tall } of towers) {
+      const up = clamp((t-wait)/.16), high = tall*up*(1+.16*Math.sin(up*Math.PI))*(1-down);
+      tower.scale.set(1,Math.max(.001,high),1);
+      lamp.position.copy(tower.position).add(v(0,.74*high,0));
+      lamp.material.opacity = .85*up*(1-down)*(.8+.2*Math.sin(t*9+wait*40));
+    }
+  }, clear() { for (const { tower, lamp } of towers) { tower.removeFromParent(); lamp.removeFromParent(); lamp.material.dispose(); } material.dispose(); } });
+}
+// Two rows of teeth that snap shut on a point.
+function jaws(point, hue, size, seconds = .3) {
+  if (reduce.matches) return;
+  const upper = glowSprite(emblem('fangs'),hue,size,0), lower = glowSprite(emblem('fangs'),hue,size,0);
+  lower.material.rotation = Math.PI;
+  for (const sprite of [upper,lower]) { sprite.renderOrder = 7; scene.add(sprite); }
+  progress({ duration: seconds, render(p) {
+    const shut = clamp(p/.4)**3, gap = size*(.6-.46*shut), lit = Math.min(1,p*12)*(1-smooth((p-.55)/.45));
+    upper.position.copy(point).add(v(0,gap,0)); lower.position.copy(point).add(v(0,-gap,0));
+    upper.material.opacity = lower.material.opacity = lit;
+  }, clear() { for (const sprite of [upper,lower]) { sprite.removeFromParent(); sprite.material.dispose(); } } });
+}
+// Something that falls out of the sky onto a mark.
+function comet(to, hue, seconds, { size = .7, lean = v(-1.2,4.6,-.6), rock = false, delay = 0 } = {}) {
+  projectile(to.clone().add(lean),to,hue,seconds,{ arc:0, size, tail:24, rock, delay });
+}
 
 // How each legend fights. The body type and its attack profile choose the move, the realm chooses what it is made of,
 // and the legend's own name turns the angle, the side it comes from and its colour, so no two fight quite alike.
@@ -1737,6 +2226,331 @@ const grand = {
   lunessa(from,to) { const heart = worldPoint(to); wisps(heart,0xb9a0ff,few(26),1.2,1.5); burst(heart,0xe6dcff,2,.55); ripple(to.home,0x6b4fd6,2.2,.8); pillar(to.home,0xb9a0ff,.9); },
   bulo(from,to) { for (const size of [1.4,2.1,2.9]) ripple(to.home,0x6fd6ff,size,.5+size*.12); motes(worldPoint(to),0xc9f1ff,few(44),1.1,{ rise:2.2, gravity:5, spread:1, size:.08 }); burst(worldPoint(to),0x9fe6ff,1.9,.45); },
 };
+// Signature moves of the epic and legendary cards: every one has a wind-up and an impact of its own, written from who the
+// creature is. `c` holds both fighters, where they stand (`at`, `to`), their stones (`home`, `ground`), the way the blow
+// travels (`dir`, `across`) and `lead`, the time left until the blow lands, so what is thrown in the wind-up arrives with it.
+const F1 = 0xff7a2a, F2 = 0xffb347, F3 = 0xff3b14, F4 = 0xffe2a0;
+const W1 = 0x4fd8ff, W2 = 0xbfefff, W3 = 0x1f8fd0, W4 = 0x7af5e0;
+const G1 = 0x8fe05a, G2 = 0xffe08a, G3 = 0x3f9a3a, G4 = 0xff9ac8;
+const V1 = 0xb07aff, V2 = 0xe6dcff, V3 = 0x6b3fd6, V4 = 0xff7ad9;
+const B1 = 0xa9c4dc, B2 = 0xffc56a, B4 = 0x7fd0ff;
+const L1 = 0xffe38a, L2 = 0xfff6d8, L3 = 0xffb52e, L4 = 0x9fd8ff;
+const rainbow = [0xff6b6b,0xffd166,0x7ae582,0x6fd6ff,0xb9a0ff];
+const finishers = {
+  // ── Ember ──
+  // Molten coil: a ring of lava circles the enemy and pulls tight.
+  scoriax: {
+    wind(c) { vortex(lift(c.ground,.14),F1,44,c.lead+.08,{ radius:1.25, height:.3, turns:1.5, inward:true, size:.13 }); fissures(c.home,F3,3,1,1.4); gather(c.at,F2,c.lead,.5);
+      circling(lift(c.ground,.16),F1,10,1.2,c.lead+.05,{ close:.4, turns:1.2, size:.4 }); },
+    hit(c) { circling(c.to,F2,9,.9,.32,{ close:.1, turns:.8, size:.4 }); fissures(c.ground,F1,7,1.2,2.2); pillar(c.ground,F3,.55); scorch(c.ground,F1,1.3); shockRing(c.to,F1,1.5,.3);
+      motes(c.to,F4,26,1.1,{ rise:1.6, gravity:-.6, spread:.4 }); },
+  },
+  // Back-fire: the volcano on its back lobs three lava bombs that land one after another.
+  vulkit: {
+    wind(c) { const vent = lift(c.at,.5); burst(vent,F1,.9,.3); wisps(vent,0x6a5a52,4,.9,.5); motes(vent,F2,18,.8,{ rise:2.4, spread:.3, gravity:4 });
+      [-.55,0,.5].forEach((far,i) => projectile(vent,lift(pushed(c.ground,c.across,far),.2),i === 1 ? F2 : F1,c.lead+i*.12,{ arc:2.3, bend:far*.6, size:.5, tail:20 })); },
+    hit(c) { [-.55,0,.5].forEach((far,i) => after(i*.12,() => { const spot = pushed(c.ground,c.across,far);
+        burst(lift(spot,.25),F2,1.2,.3); scorch(spot,F1,.8); scatterStone(spot); motes(lift(spot,.2),F1,12,.8,{ rise:1.8, spread:.5, gravity:5 }); jolt(.12,.1); }));
+      wisps(c.to,0x6a5a52,5,1.2,.9); fissures(c.ground,F3,4,.9,1.8); },
+  },
+  // Furnace hammer: the fists go white-hot, and the blow sends a line of fire up through the enemy.
+  coalossus: {
+    wind(c) { gather(lift(c.at,.2),F4,c.lead,.75); fissures(c.home,F1,5,.8,1.2); flash(lift(c.at,.2),F1,1.3,c.lead); },
+    hit(c) { fissures(c.ground,F1,9,1.5,2.4); scatterStone(c.ground); shockRing(c.to,F4,2,.36); jolt(.25,.2);
+      [0,1,2,3].forEach(i => after(i*.07,() => { const spot = pushed(c.ground,c.dir,(i-.8)*.55); pillar(spot,i%2 ? F2 : F1,.6); scorch(spot,F3,.7); }));
+      motes(c.to,F2,22,1.2,{ rise:1.5, spread:.7, gravity:1.5 }); },
+  },
+  // Pride roar: the mane flares out into a ring of fire, and the roar rolls over the enemy in three waves.
+  ignarok: {
+    wind(c) { circling(lift(c.at,.15),F1,12,.32,c.lead,{ close:2.8, turns:.5, size:.5, upright:true, on:c.me }); gather(lift(c.at,.1),F2,c.lead,.6); streaks(c.at,F2,10,1.2,c.lead,.2); },
+    hit(c) { breath(c.at,c.to,F1,F2,.3); scorch(c.ground,F1,1.4);
+      [0,1,2].forEach(i => after(i*.08,() => shockRing(c.at.clone().lerp(c.to,.3+i*.5),i ? F1 : F4,1.1+i*.75,.34)));
+      motes(c.to,F2,20,1,{ rise:1.2, spread:.8, gravity:-.5 }); },
+  },
+  // Rebirth dive: a twister of flame lifts it, burning wings close on the enemy, and embers rain after.
+  solfurn: {
+    wind(c) { vortex(c.home,F1,60,c.lead+.2,{ radius:.5, height:2.2, turns:2.5, size:.13 }); motes(c.at,F4,16,c.lead,{ rise:2.2, gravity:-1, spread:.3, size:.07 }); },
+    hit(c) { slash(c.to,F1,2.7,.5,.34,-1.2); slash(c.to,F2,2.7,Math.PI-.5,.34,1.2); pillar(c.ground,F2,.7); burst(c.to,F4,1.6,.4); scorch(c.ground,F1,1.2);
+      rain(c.ground,F2,26,1.1,{ radius:1.1, height:2.6 }); },
+  },
+  // Warden of Ember: wings of fire open, the breath pours out, and the sky answers with falling fire.
+  kazrith: {
+    wind(c) { const chest = lift(c.at,.4); slash(chest,F1,3.3,.55,c.lead,-.9); slash(chest,F1,3.3,Math.PI-.55,c.lead,.9); gather(lift(c.at,.25),F4,c.lead,1.1);
+      fissures(c.home,F1,8,1.3,1.8); vortex(c.home,F2,50,c.lead+.2,{ radius:.7, height:2.4, turns:1.5 }); },
+    hit(c) { breath(lift(c.at,.2),c.to,F1,F4,.4); fissures(c.ground,F3,12,1.9,3); shockRing(c.to,F4,2.8,.42); rain(c.ground,F2,34,1.6,{ radius:1.5, height:3 });
+      [0,1,2,3].forEach(i => { const spot = ringPoint(c.ground,.9,i*1.7+.4);
+        comet(lift(spot,.1),i%2 ? F2 : F1,.34,{ size:.8, delay:.1+i*.11, lean:v(-1.4+i*.5,4.6,-.6) });
+        after(.44+i*.11,() => { burst(lift(spot,.2),F2,1.3,.3); scorch(spot,F1,.8); scatterStone(spot); jolt(.14,.1); }); }); },
+  },
+  // The mountain wakes: its crown erupts, lightning walks in the ash, and the sky comes down as burning rock.
+  calderon: {
+    wind(c) { const crown = lift(c.at,.7); pillar(c.home,F3,c.lead+.3); wisps(crown,0x6a5a52,8,1.4,1.2); fissures(c.home,F1,9,1.4,2); streaks(crown,F2,18,2.2,.6,.9);
+      for (let i = 0; i < 5; i++) projectile(crown,crown.clone().add(v((i-2)*.55,4.4,(i%2-.5)*.6)),i%2 ? F2 : F1,c.lead*.9,{ arc:0, size:.5, delay:i*.04, tail:16 }); },
+    hit(c) { bolt(c.to.clone().add(v(-1.3,3.4,0)),c.to,F4,.3,2); after(.2,() => bolt(c.to.clone().add(v(1.1,3.2,.2)),lift(c.ground,.1),F2,.28,2));
+      fissures(c.ground,F1,14,2.1,3.2); scorch(c.ground,F3,2.1); shockRing(c.to,F4,2.8,.42); wisps(c.to,0x6a5a52,8,1.6,1.3); jolt(.3,.25);
+      for (let i = 0; i < 6; i++) { const spot = i ? ringPoint(c.ground,.75+.25*(i%2),i*1.26) : c.ground.clone();
+        comet(lift(spot,.1),i%2 ? F2 : F1,.3,{ size:.9, delay:i*.1, lean:v((i-2.5)*.3,4.8,-.4) });
+        after(.3+i*.1,() => { burst(lift(spot,.2),F2,1.4,.3); scorch(spot,F1,.9); scatterStone(spot); motes(lift(spot,.2),F1,10,.8,{ rise:1.8, spread:.5, gravity:5 }); jolt(.16,.12); }); } },
+  },
+  // ── Tide ──
+  // Riptide lash: two ribbons of water whip round, one great lash lands, and the tide pulls life back to it.
+  ondeel: {
+    wind(c) { energyRibbon(c.at,c.to,W1,.9,.09,c.lead+.1,.8); energyRibbon(c.at,c.to,W2,.5,.06,c.lead+.1,-.8); motes(c.at,W2,14,c.lead,{ spread:.5, rise:1.2, gravity:4, size:.07 }); },
+    hit(c) { slash(c.to,W1,3,.1,.3,1.6); motes(c.to,W2,30,.8,{ spread:1.2, rise:2, gravity:7, size:.08 }); ripple(c.ground,W1,1.9,.7);
+      after(.12,() => { energyRibbon(c.to,c.at,W4,.7,.07,.5,.3); projectile(c.to,c.at,W4,.45,{ arc:.6, size:.3 }); projectile(c.to,c.at,W2,.5,{ arc:.9, bend:.4, size:.24, delay:.06 }); }); },
+  },
+  // Pearl cannon: a ward of water swells round the shell, the pearl charges, and fires one clean ray.
+  pearlback: {
+    wind(c) { dome(c.home,W4,.95,c.lead+.25); gather(lift(c.at,.2),W2,c.lead,.8); ripple(c.home,W1,1.6,c.lead); },
+    hit(c) { beam(lift(c.at,.15),pushed(c.to,c.dir,2.2),W4,.5,.42); shockRing(c.to,W2,2,.36); burst(c.to,W2,1.5,.35); ripple(c.ground,W4,1.9,.7); ripple(c.ground,0xffffff,1.2,.5);
+      motes(c.to,W2,26,1.5,{ spread:.7, rise:1.3, gravity:-1.2, size:.09 }); },
+  },
+  // Winter's seal: a snowflake freezes onto the stone under the enemy, then the ice comes up and shatters.
+  glacielle: {
+    wind(c) { sigil('snow',c.ground,W2,2.3,c.lead+.6,{ spin:.6 }); rain(c.ground,W2,22,c.lead+.3,{ radius:1, height:2.4, speed:.5, length:.1 }); wisps(c.to,0xd8f4ff,4,c.lead+.2,.7); },
+    hit(c) { spikes(c.ground,'tide',1.3); shards(c.to,0xe8fbff,22,1,1.6); shockRing(c.to,0xffffff,2.2,.4); burst(c.to,W2,1.4,.3);
+      motes(c.to,0xe8fbff,18,1.6,{ spread:.8, rise:.5, gravity:.3, size:.06 }); },
+  },
+  // Breaker: the sea stands up behind it and rolls over the enemy as one wall.
+  marrowave: {
+    wind(c) { tidalWall(pushed(c.home,c.dir,-.8),pushed(c.ground,c.dir,.3),W1,c.lead,2); ripple(c.home,W1,1.8,.6); motes(c.at,W2,16,c.lead,{ spread:.7, rise:1.6, gravity:5, size:.08 }); },
+    hit(c) { motes(c.to,W2,44,1,{ spread:1.4, rise:2.6, gravity:7 }); ripple(c.ground,W2,2.4,.8); ripple(c.ground,W1,1.6,.6); wisps(c.to,0x8fdcff,5,.9,.9); shockRing(c.to,W2,1.8,.3);
+      after(.22,() => rain(c.ground,W2,20,.8,{ radius:1.2, height:1.8 })); },
+  },
+  // Lure and jaws: one small light in the dark water, and then the deep closes its teeth.
+  abyssoth: {
+    wind(c) { const lure = lift(c.to,.75); flash(lure,W4,.9,c.lead); circling(lure,W4,3,.16,c.lead,{ turns:1.5, size:.22 }); gather(lure,W4,c.lead,.5); wisps(c.to,0x1f4f7a,6,c.lead+.3,.9); },
+    hit(c) { jaws(c.to,W4,2.7,.34);
+      after(.15,() => { burst(c.to,W2,1.7,.35); shockRing(c.to,W4,1.9,.34); motes(c.to,W2,22,1.4,{ spread:.6, rise:1.2, gravity:-1, size:.08 }); energyRibbon(c.to,c.at,W4,.5,.06,.5); jolt(.2,.2); }); },
+  },
+  // Maelstrom: twin spirals of water climb her, the tide circle opens under the enemy, and a geyser takes it.
+  thalmora: {
+    wind(c) { vortex(c.home,W1,60,c.lead+.3,{ radius:.6, height:2.4, turns:2 }); vortex(c.home,W4,40,c.lead+.3,{ radius:.9, height:1.8, turns:-1.6 });
+      sigil('rune',c.ground,W4,2.8,c.lead+1.3,{ spin:-1.2 }); rain(c.ground,W2,24,c.lead+.6,{ radius:1.5, height:3 }); },
+    hit(c) { pillar(c.ground,W2,1); vortex(c.ground,W1,80,1.2,{ radius:.5, height:3, turns:3, flare:2.2, size:.12 }); circling(c.to,W2,8,1.6,.4,{ close:.1, turns:1, size:.36 });
+      motes(c.to,W2,50,1.1,{ spread:1.3, rise:3, gravity:7 }); for (const size of [1.5,2.3,3.1]) ripple(c.ground,size > 2 ? W1 : W2,size,.5+size*.12); shockRing(c.to,W2,2.6,.4);
+      after(.3,() => { ripple(c.home,W4,1.6,.9); motes(c.at,W4,14,1.2,{ rise:1, gravity:-.5, spread:.4, size:.07 }); }); },
+  },
+  // The drowned bell: three tolls ring out over the water, the sea closes in from both ends, and rains back down.
+  leviarch: {
+    wind(c) { const bell = lift(c.at,.9); gather(bell,W2,c.lead,.6);
+      [0,1,2].forEach(i => after(i*c.lead/3.2,() => { shockRing(bell,i === 2 ? W2 : W4,2.2+i*.7,.5); ripple(c.home,W1,1.6+i*.5,.6); jolt(.06,.05); }));
+      tidalWall(pushed(c.ground,c.dir,-2.6),c.ground,W1,c.lead,2.3); tidalWall(pushed(c.ground,c.dir,2.2),c.ground,W3,c.lead,2); },
+    hit(c) { pillar(c.ground,W2,1.1); motes(c.to,W2,60,1.3,{ spread:1.5, rise:3.4, gravity:7 }); for (const size of [1.6,2.5,3.3]) ripple(c.ground,size > 2 ? W3 : W2,size,.5+size*.12);
+      shockRing(c.to,W2,2.6,.4); after(.12,() => shockRing(c.to,W4,3.4,.5)); scorch(c.ground,W3,1.8); wisps(c.to,0x8fdcff,7,1.2,1.2); jolt(.35,.3);
+      after(.5,() => rain(c.ground,W2,40,1.4,{ radius:1.7, height:3.4 })); },
+  },
+  // ── Grove ──
+  // Wing dust: the eye-spots on its wings flash, golden dust spirals out, and settles on the enemy.
+  cindervale: {
+    wind(c) { for (const far of [-.55,.55]) sigil('eye',lift(pushed(c.at,c.across,far),.2),G2,.95,c.lead+.1,{ flat:false, spin:0, on:c.me }); circling(c.at,G2,10,.3,c.lead,{ close:3.2, turns:1, size:.2, on:c.me }); },
+    hit(c) { vortex(c.to,G2,50,.9,{ radius:1.3, height:1, turns:1.5, inward:true, size:.09 }); shockRing(c.to,G2,1.8,.36);
+      after(.25,() => motes(c.to,0xfff3c4,20,1.4,{ rise:.5, gravity:.5, spread:.6, size:.06 })); },
+  },
+  // Thorn pounce: petals whirl round its paws, three claw strokes land, and a rose opens where the enemy stood.
+  petalynx: {
+    wind(c) { vortex(c.home,G4,40,c.lead+.2,{ radius:.7, height:.9, turns:2, size:.11 }); leafBurst(c.at,.5); },
+    hit(c) { [0,1,2].forEach(i => after(i*.07,() => slash(c.to.clone().add(v((i-1)*.22,(1-i)*.12,0)),i === 1 ? 0xffffff : G4,1.9,-.9+i*.25,.2,.9)));
+      sigil('rose',c.ground,G4,2.2,1.5,{ spin:.5 }); motes(c.to,G4,28,1.2,{ spread:.9, rise:1.4, gravity:2, size:.09 }); leafBurst(c.to,1.1); },
+  },
+  // Crown of the wood: antlers of light branch up from its head, and the charge tears a furrow of thorns through the enemy.
+  verdantler: {
+    wind(c) { const head = lift(c.at,.45); for (const lean of [-1,1]) bolt(head,head.clone().add(v(lean*.8,1.3,0)),G1,c.lead+.15,2,true,c.me); motes(head,G2,12,c.lead,{ rise:1.2, gravity:-.3, spread:.4, size:.07 }); },
+    hit(c) { streaks(c.to,G1,16,2.2,.4,.1); leafBurst(c.to,1.3); shockRing(c.to,G2,1.8,.32); ripple(c.ground,G1,1.9,.7);
+      [0,1,2,3].forEach(i => after(i*.06,() => spikes(pushed(c.ground,c.dir,(i-.5)*.5),'grove',.9))); },
+  },
+  // Rootbound: roots run under the stone, leaves start to fall, and a cage of roots closes over the enemy.
+  oldbough: {
+    wind(c) { groundRunner(c.home,c.ground,G3,c.lead,'grove'); rain(c.ground,G1,18,c.lead+.6,{ radius:1.2, height:2.6, speed:.5, length:.12 }); ripple(c.home,G3,1.7,.7); },
+    hit(c) { rootCage(c.ground,0x2f5a1c,1.7,1); leafBurst(c.to,1.4); ripple(c.ground,G1,2,.8); scatterStone(c.ground); motes(c.to,G2,14,1.4,{ rise:.8, gravity:.4, spread:.7, size:.07 }); },
+  },
+  // Bloom lance: a flower opens under her, a lance of spring light leaves her antlers, and blossoms open round the enemy.
+  sylvara: {
+    wind(c) { sigil('rose',c.home,G2,2,c.lead+.4,{ spin:.4 }); gather(lift(c.at,.4),G1,c.lead,.7); motes(c.at,G2,12,c.lead+.2,{ rise:.9, gravity:-.2, spread:.6, size:.06 }); },
+    hit(c) { beam(lift(c.at,.4),pushed(c.to,c.dir,1.6),G2,.26,.36); burst(c.to,G2,1.5,.35); ripple(c.ground,G1,1.8,.7); leafBurst(c.to,.9,true);
+      [0,1,2].forEach(i => after(.08+i*.1,() => { const spot = ringPoint(c.ground,.85,i*2.1+.4); sigil('rose',spot,i === 1 ? G4 : G1,.95,1.3,{ spin:.8 }); motes(lift(spot,.1),G2,6,.9,{ rise:.9, gravity:.3, spread:.2, size:.06 }); })); },
+  },
+  // The first tree: seeds rise from its shell, a trunk of light stands up through the enemy, and a golden crown opens and sheds.
+  heartwood: {
+    wind(c) { sigil('rose',c.home,G1,2.8,c.lead+.8,{ spin:.3 }); motes(c.at,G2,30,c.lead+.3,{ rise:2, gravity:-.4, spread:.5, size:.08 }); vortex(c.home,G1,40,c.lead+.2,{ radius:.9, height:1.6, turns:1 }); },
+    hit(c) { const crown = lift(c.ground,2.05); beam(c.ground,lift(c.ground,2.2),G1,.75,1.1); spikes(c.ground,'grove',1.5);
+      circling(crown,G2,12,.3,1.1,{ close:4.2, turns:.4, size:.75, tilt:.25 }); circling(crown,G1,9,.2,1.1,{ close:4.4, turns:-.3, size:.6, rise:.25, tilt:.25 }); leafBurst(crown,2.2,true);
+      shockRing(c.to,G2,2.4,.4); ripple(c.ground,G1,2.6,.8);
+      after(.35,() => rain(c.ground,G2,34,1.5,{ radius:1.6, height:3, speed:.7, length:.14 })); after(.3,() => { ripple(c.home,G1,1.8,.9); ripple(c.home,0xffffff,1.1,.6); }); },
+  },
+  // World-root: the ground greens and cracks under its fists; the blow lands twice, and the second brings the roots up.
+  yggrum: {
+    wind(c) { fissures(c.home,G1,10,1.4,1.8); vortex(c.home,G1,50,c.lead+.2,{ radius:1, height:2, turns:1.2 }); gather(lift(c.at,.5),G2,c.lead,1); leafBurst(c.at,1.2); },
+    hit(c) { fissures(c.ground,G1,12,1.8,3); scatterStone(c.ground); shockRing(c.to,G2,2.4,.38); spikes(c.ground,'grove',1.2); leafBurst(c.to,1.5);
+      after(.3,() => { jolt(.5,.45); noise('slam',c.me.id); rootCage(c.ground,0x2f5a1c,1.9,1.35); ripple(c.ground,G1,3.1,.9); ripple(c.ground,0xffffff,2.2,.6); shockRing(c.to,G1,3.2,.45);
+        scatterStone(c.ground); leafBurst(lift(c.to,.4),2,true); }); },
+  },
+  // ── Veil ──
+  // Shroud: her veils unwind in two sweeping ribbons and wind themselves round the enemy as a ring of blades.
+  vexara: {
+    wind(c) { energyRibbon(c.at,c.to,V1,1.2,.1,c.lead+.15,1.1); energyRibbon(c.at,c.to,V4,.4,.07,c.lead+.15,-1.1); wisps(c.at,V3,5,c.lead+.2,.8); },
+    hit(c) { circling(c.to,V1,8,.8,.7,{ map:slashTexture, size:1.1, turns:1.6, face:true, close:.55, tilt:.35 }); circling(c.to,V2,5,.5,.6,{ map:slashTexture, size:.8, turns:-1.2, face:true, tilt:-.3 });
+      burst(c.to,V2,1.6,.4); wisps(c.to,V3,6,1,.9); },
+  },
+  // Broken mirror: a pane of glass stands up before the enemy, shows it its own face, and shatters into it.
+  mirrow: {
+    wind(c) { const pane = pushed(c.to,c.dir,-.45); sigil('pane',pane,V2,1.8,c.lead+.03,{ flat:false, spin:0, grow:.5 }); flash(pane,V2,1.2,c.lead*.6); },
+    hit(c) { shards(c.to,V2,26,1,1.9); burst(c.to,0xffffff,1.9,.3); shockRing(c.to,V1,1.7,.3); slash(c.to,V2,2.2,2.2,.22);
+      [0,1,2].forEach(i => after(i*.06,() => trace(c.to.clone().add(v((i-1)*1.3,1.5-.3*i,.4)),c.to,i%2 ? V4 : V2))); },
+  },
+  // Heavy dream: a moon hangs over the enemy, stars drift down, and sleep lands like a paw.
+  somnol: {
+    wind(c) { sigil('moon',lift(c.to,1.35),V2,1.1,c.lead+.9,{ flat:false, spin:0, rise:.25 }); rain(c.ground,V2,16,c.lead+.8,{ radius:1.1, height:2.4, speed:.35, length:.08 }); wisps(c.to,V1,4,c.lead+.3,.6); },
+    hit(c) { [0,1].forEach(i => after(i*.16,() => shockRing(c.to,i ? V1 : V2,1.6+i*1.2,.6))); scorch(c.ground,V3,1.5); ripple(c.ground,V1,2.1,.9); sigil('stars',c.ground,V2,2,1.6,{ spin:.3 });
+      motes(c.to,V2,22,1.8,{ rise:.7, gravity:-.3, spread:.5, size:.07 }); wisps(c.to,V3,6,1.4,.9); },
+  },
+  // Soul siphon: one eye opens above its hood, the fangs strike, and what they take flows back along the coil.
+  revenor: {
+    wind(c) { const hood = lift(c.at,.75); sigil('eye',hood,V4,1.3,c.lead+.2,{ flat:false, spin:0, on:c.me }); shockRing(hood,V1,1.6,c.lead); },
+    hit(c) { for (const far of [-.22,.22]) slash(pushed(c.to,c.across,far),V2,2,Math.PI/2+far,.22,.5); burst(c.to,V4,1.4,.3); wisps(c.to,V3,5,1,.8);
+      after(.14,() => { for (let i = 0; i < 4; i++) projectile(c.to,lift(c.at,.2),i%2 ? V4 : V1,.5,{ arc:.5+i*.25, bend:(i-1.5)*.5, size:.26, delay:i*.05 }); });
+      after(.7,() => burst(lift(c.at,.2),V4,1,.3)); },
+  },
+  // Night wing: stars wheel round it as it glides, one wing sweeps the lane, and its echo sweeps back.
+  noctilus: {
+    wind(c) { circling(c.at,V2,10,1.5,c.lead+.2,{ map:starTexture, size:.3, turns:.6, tilt:.3 }); wisps(c.at,V3,5,c.lead+.2,1); },
+    hit(c) { slash(c.to,V1,3.6,0,.32,2.2); streaks(c.to,V2,14,2,.4,.1);
+      after(.2,() => { slash(c.to,V2,3.9,Math.PI,.34,-2.2); shockRing(c.to,V2,2.2,.36); motes(c.to,V2,24,1.2,{ spread:1.2, rise:.8, gravity:.6, size:.08 }); jolt(.2,.2); noise('impact',c.me.id); }); },
+  },
+  // Three heads: three eyes open in the dark, and each head takes its turn: left, right, then the crown.
+  umbralisk: {
+    wind(c) { [-1,1,0].forEach((far,i) => after(i*c.lead/4,() => sigil('eye',lift(pushed(c.at,c.across,far*.7),far ? .55 : .95),far ? V1 : V4,1,c.lead+.3,{ flat:false, spin:0, on:c.me })));
+      wisps(c.at,V3,8,c.lead+.3,1.2); fissures(c.home,V3,6,1.2,1.6); },
+    hit(c) { [-1,1,0].forEach((far,i) => after(i*.13,() => { trace(lift(pushed(c.at,c.across,far*.9),far ? .5 : 1),c.to,far ? V1 : V4); jaws(pushed(c.to,c.across,far*.25),far ? V1 : V4,far ? 1.7 : 2.7,.28);
+        after(.12,() => { burst(c.to,V2,far ? 1.2 : 2.1,.3); jolt(far ? .14 : .4,far ? .12 : .4); if (!far) noise('impact',c.me.id); }); }));
+      after(.42,() => { pillar(c.ground,V1,.9); shockRing(c.to,V1,2.8,.42); scorch(c.ground,V3,2); wisps(c.to,V3,8,1.4,1.2); motes(c.to,V2,24,1.4,{ rise:.8, gravity:-.4, spread:.8, size:.075 }); }); },
+  },
+  // Moonfall: a crescent rises behind the queen, her moths circle, and the moon comes down on the enemy.
+  lunessa: {
+    wind(c) { sigil('moon',lift(pushed(c.at,c.dir,-.3),.85),V2,1.5,c.lead+.3,{ flat:false, spin:0, rise:.3, on:c.me }); circling(lift(c.at,.2),V4,8,.9,c.lead+.3,{ turns:.8, size:.22, tilt:.5, on:c.me });
+      sigil('stars',c.home,V1,2.4,c.lead+.6,{ spin:.3 }); projectile(lift(c.at,1.7),c.to,V2,c.lead,{ arc:1.5, size:.8, tail:26 }); },
+    hit(c) { slash(c.to,V2,3.4,.9,.34,1.4); sigil('moon',lift(c.to,.2),V2,2,.5,{ flat:false, spin:0, grow:.2 }); sigil('rune',c.ground,V1,2.8,1.8,{ spin:-.8 });
+      rain(c.ground,V2,30,1.4,{ radius:1.5, height:3, speed:.8 }); shockRing(c.to,V2,2.6,.42); motes(c.to,V4,18,1.5,{ rise:.9, gravity:-.3, spread:.9, size:.08 }); },
+  },
+  // Hush: the great eye opens over the board, everything leans toward it, its gaze comes down as one ray, and then the silence breaks.
+  nihilune: {
+    wind(c) { const sky = lift(c.to,1.12); sigil('eye',sky,V1,2.2,c.lead+.8,{ flat:false, spin:0, grow:.5 }); gather(sky,V4,c.lead,1.2);
+      vortex(c.to,V2,60,c.lead,{ radius:1.8, height:1.4, turns:1.2, inward:true, size:.08 }); },
+    hit(c) { const sky = lift(c.to,1.12); beam(sky,c.ground,V1,.9,.55); sigil('disc',c.to,0x08040f,1.9,.5,{ flat:false, dark:true, spin:0, grow:.6 }); scorch(c.ground,V3,2.2); wisps(c.to,V3,8,1.4,1.2);
+      after(.34,() => { shockRing(c.to,V2,3.4,.5); streaks(c.to,V1,26,2.8,.5,.1); shards(c.to,V4,18,1,1.8); flash(c.to,V2,2.4,.4); jolt(.45,.4); noise('impact',c.me.id); }); },
+  },
+  // ── Bastion ──
+  // Wall and fist: a wall stands up at its back, and the punch pins the enemy against a second one.
+  tuffel: {
+    wind(c) { raiseStone(c.home,c.dir.z < 0,c.lead+.5); scatterStone(c.home); sigil('keyhole',lift(c.at,.1),B2,.8,c.lead+.1,{ flat:false, spin:0, on:c.me }); gather(c.at,B2,c.lead,.5); },
+    hit(c) { raiseStone(c.ground,c.dir.z > 0,1.1); shockRing(c.to,B1,1.9,.32); scatterStone(c.ground); streaks(c.to,B2,10,1.5,.35,.2); wisps(lift(c.ground,.25),0x9db4c8,5,.9,.9);
+      after(.1,() => scatterStone(pushed(c.ground,c.dir,.4))); },
+  },
+  // Keystone: the missing block of an arch falls out of the sky and locks into place on the enemy.
+  keystone: {
+    wind(c) { dropStone(c.ground,c.lead,1,B4); sigil('keyhole',c.ground,B4,1.7,c.lead+.6,{ spin:0 }); ripple(c.home,B4,1.4,.6); },
+    hit(c) { scatterStone(c.ground); shockRing(c.to,B1,2,.34); ripple(c.ground,B4,2,.7); pillar(c.ground,B4,.5); wisps(lift(c.ground,.25),0x9db4c8,5,.9,.9); jolt(.25,.2); },
+  },
+  // Overclock: its gears spin up, a clock face opens under the enemy, and three ticks land faster than one.
+  gearling: {
+    wind(c) { sigil('gear',lift(pushed(c.at,c.across,.5),.25),B2,1,c.lead+.1,{ flat:false, spin:7, on:c.me }); sigil('gear',lift(pushed(c.at,c.across,-.45),.55),B2,.7,c.lead+.1,{ flat:false, spin:-10, on:c.me });
+      sigil('clock',c.ground,B2,2.3,c.lead+1,{ spin:5 }); },
+    hit(c) { sigil('gear',c.to,0xffe2a8,2.2,.55,{ flat:false, spin:16, grow:.15 }); streaks(c.to,B2,14,1.9,.4,.2);
+      [0,1,2].forEach(i => after(i*.09,() => { sparks(c.to,B2,few(20),1.3,.5); slash(c.to,B2,1.6,i*2.1,.16,1.2); jolt(.1,.08); })); },
+  },
+  // Rune ward: its runes light the ground, a ward closes over it, and four pillars of rune-light pin the enemy.
+  wardstone: {
+    wind(c) { sigil('rune',c.home,B4,2.2,c.lead+.6,{ spin:.8 }); dome(c.home,B4,.9,c.lead+.3); },
+    hit(c) { sigil('rune',c.ground,B4,2.5,1.6,{ spin:-1 }); shockRing(c.to,B1,2,.36); burst(c.to,B4,1.4,.3); scatterStone(c.ground);
+      [0,1,2,3].forEach(i => after(i*.06,() => pillar(ringPoint(c.ground,.7,i*Math.PI/2+.6),B4,.7))); },
+  },
+  // Aftershock: one stamp to warn, one blow to land, and a second wave that rolls on behind it.
+  colossum: {
+    wind(c) { scatterStone(c.home); ripple(c.home,B1,2,.6); jolt(.15,.1); gather(lift(c.at,.5),B4,c.lead,.8); fissures(c.home,B4,5,1,1.4); },
+    hit(c) { fissures(c.ground,B4,9,1.5,2.4); scatterStone(c.ground); shockRing(c.to,B1,2,.34); groundRunner(c.ground,pushed(c.ground,c.dir,2.2),B4,.45,'bastion');
+      after(.26,() => { jolt(.4,.35); noise('slam',c.me.id); ripple(c.ground,0xffffff,2.6,.6); ripple(c.ground,B4,3.2,.8); shockRing(c.to,B4,2.8,.4); scatterStone(pushed(c.ground,c.dir,.5)); }); },
+  },
+  // Shield wall: a great crest stands before the knight, banners of light rise at his sides, and the wall itself strikes.
+  bastior: {
+    wind(c) { sigil('hex',lift(pushed(c.at,c.dir,.45),.2),B4,2.1,c.lead+.05,{ flat:false, spin:0, grow:.6 }); dome(c.home,B4,1.15,c.lead+.3);
+      for (const far of [-.9,.9]) pillar(pushed(c.home,c.across,far),B2,c.lead+.5); },
+    hit(c) { sigil('hex',c.to,0xffffff,3.4,.4,{ flat:false, spin:0, grow:.25 }); shockRing(c.to,B4,2.8,.4); after(.1,() => shockRing(c.to,B1,3.6,.45)); streaks(c.to,B4,24,2.6,.5,.15);
+      raiseStone(c.ground,c.dir.z > 0,1.2); scatterStone(c.ground); fissures(c.ground,B4,8,1.5,2.2); after(.2,() => { ripple(c.home,B2,2,.9); ripple(c.home,0xffffff,1.2,.6); }); },
+  },
+  // The lock: the keyhole on its frill burns, three horn-lights converge, and the ground locks shut round the enemy.
+  aegisaur: {
+    wind(c) { sigil('keyhole',lift(c.at,.45),B2,1.5,c.lead+.2,{ flat:false, spin:0, on:c.me }); fissures(c.home,B2,8,1.3,1.8); gather(lift(c.at,.3),B2,c.lead,1); },
+    hit(c) { for (const far of [-.5,0,.5]) beam(lift(pushed(c.at,c.across,far),.3),pushed(c.to,c.dir,1.2),far ? B4 : B2,.2,.4);
+      sigil('keyhole',c.ground,B2,2.8,1.8,{ spin:-1.5 }); spikes(c.ground,'bastion',1.3); shockRing(c.to,B2,2.6,.4); after(.25,() => { ripple(c.ground,B2,2.6,.7); scatterStone(c.ground); }); },
+  },
+  // Siege: its towers rise in a ring round the enemy, the gate comes down, and every wall looses at once.
+  citadrel: {
+    wind(c) { ramparts(c.ground,B2,1.25,c.lead+1.7); dropStone(c.ground,c.lead,1.3,B2); fissures(c.home,B2,6,1.1,1.6); },
+    hit(c) { scatterStone(c.ground); fissures(c.ground,B2,12,1.9,3); shockRing(c.to,B1,3,.42); wisps(lift(c.ground,.3),0x9db4c8,8,1.2,1.3); jolt(.3,.25);
+      towerTops(c.ground,1.25).forEach((top,i) => { projectile(top,c.to,B2,.24,{ arc:.5, size:.3, rock:true, delay:i*.05, tail:10 });
+        after(.24+i*.05,() => { burst(c.to,B2,.9,.25); sparks(c.to,B2,few(10),1,.4); jolt(.08,.06); }); }); },
+  },
+  // ── Lumen ──
+  // Jar of dawn: she lifts the lid and fireflies climb out; then the whole jar of morning breaks over the enemy.
+  solette: {
+    wind(c) { const jar = lift(c.at,.1); motes(jar,L1,26,c.lead+.3,{ rise:1.6, gravity:-.5, spread:.35, size:.08 }); gather(jar,L2,c.lead,.6); flash(jar,L3,1.2,c.lead); },
+    hit(c) { sigil('sun',c.to,L1,2.3,.55,{ flat:false, spin:1.5 }); circling(c.to,L2,12,.2,.6,{ close:7, turns:.3, size:.26 }); pillar(c.ground,L1,.6); burst(c.to,L2,1.7,.35);
+      motes(c.to,L1,20,1.3,{ rise:1.2, gravity:2.2, spread:.9, size:.08 }); },
+  },
+  // Northern crown: curtains of aurora arc over the lane, and their light falls on the enemy as the ram lands.
+  auroram: {
+    wind(c) { for (const [tint,rise,bend] of [[0x7af5c0,1.9,.9],[0x6fd6ff,2.3,0],[0xb9a0ff,2,-.9]]) energyRibbon(c.home,c.ground,tint,rise,.16,c.lead+.6,bend);
+      motes(c.at,0x7af5c0,12,c.lead+.2,{ rise:1.4, gravity:-.3, spread:.5, size:.07 }); },
+    hit(c) { vortex(c.to,L4,44,.7,{ radius:.9, height:.2, turns:2, inward:true }); rain(c.ground,0x7af5c0,22,1.2,{ radius:1.2, height:3, speed:.8, length:.6 }); rain(c.ground,0xb9a0ff,16,1.2,{ radius:1.4, height:3, speed:.6, length:.6 });
+      shockRing(c.to,L4,2,.36); ripple(c.ground,0x7af5c0,2,.8); burst(c.to,L2,1.4,.3); },
+  },
+  // Prism: the horn drinks one ray of white light and gives it back in every colour.
+  prismane: {
+    wind(c) { const horn = lift(c.at,.5); gather(horn,0xffffff,c.lead,1); beam(lift(c.at,3.4),horn,0xffffff,.22,c.lead+.05); },
+    hit(c) { rainbow.forEach((tint,i) => { after(i*.05,() => shockRing(c.to,tint,1.2+i*.45,.4)); ripple(c.ground,tint,1.2+i*.35,.7); }); shards(c.to,0xffffff,20,.9,1.7); },
+  },
+  // Feather fan: a sun stands at her back, seven golden feathers fan out and find the enemy together; warmth is left behind.
+  heliora: {
+    wind(c) { const chest = lift(c.at,.3); sigil('sun',pushed(chest,c.dir,-.3),L3,2,c.lead+.3,{ flat:false, spin:.8 });
+      for (let i = 0; i < 7; i++) projectile(chest,c.to,i%2 ? L1 : L3,c.lead,{ arc:.5+Math.abs(i-3)*.12, bend:(i-3)*.42, size:.26, tail:12 }); },
+    hit(c) { for (let i = 0; i < 7; i++) after(i*.02,() => burst(c.to.clone().add(v((i-3)*.1,(i%3-1)*.14,0)),i%2 ? L1 : L2,.8,.25)); streaks(c.to,L1,12,1.8,.4,.3); leafBurst(c.to,1,true);
+      after(.25,() => { ripple(c.home,L3,1.7,.9); motes(c.at,L1,14,1.2,{ rise:.9, gravity:-.4, spread:.4, size:.07 }); }); },
+  },
+  // Eclipse talon: the sun goes dark above the enemy, and the eagle falls out of it.
+  zenithar: {
+    wind(c) { const dark = lift(c.to,1.02); eclipse(dark,L3,1.05,c.lead+.6); streaks(dark,L1,10,1.3,c.lead,0); },
+    hit(c) { beam(lift(c.to,1.02),c.ground,L1,.4,.36); slash(c.to,L2,2.6,.8,.24,1.1); slash(c.to,L1,2.6,Math.PI-.8,.24,-1.1); streaks(c.to,L1,18,2.2,.45,.2); shockRing(c.to,L3,2,.34); scorch(c.ground,L3,1.2); },
+  },
+  // Star-forged: a constellation draws itself behind him, worlds circle his fist, and a galaxy turns where the blow lands.
+  astralon: {
+    wind(c) { sigil('stars',lift(pushed(c.at,c.dir,-.4),1.1),L4,2.8,c.lead+.4,{ flat:false, spin:.15, grow:.7, on:c.me });
+      circling(lift(c.at,.3),L1,3,.75,c.lead+.2,{ turns:1.2, size:.34, tilt:.4, on:c.me }); circling(lift(c.at,.3),L4,2,1.05,c.lead+.2,{ turns:-.9, size:.24, tilt:-.3, on:c.me }); gather(lift(c.at,.3),L4,c.lead,.9); },
+    hit(c) { const plane = lift(c.ground,.5); vortex(plane,L4,90,1.1,{ radius:1.9, height:.15, turns:1.3, inward:true, size:.09 }); vortex(plane,0xb9a0ff,50,1.1,{ radius:1.5, height:.1, turns:1.6, inward:true });
+      sigil('stars',c.ground,L4,3,1.8,{ spin:.6 }); burst(c.to,L2,2.2,.45); shockRing(c.to,L1,2.8,.42);
+      [0,1,2].forEach(i => { const spot = ringPoint(c.ground,.7,i*2.1); comet(lift(spot,.2),i ? L4 : L1,.3,{ size:.6, delay:.08+i*.12, lean:v(-1+i,4.6,-.5) });
+        after(.38+i*.12,() => { burst(lift(spot,.3),L2,1.4,.3); shockRing(lift(spot,.3),L4,1.4,.3); jolt(.14,.1); }); }); },
+  },
+  // Noon: the sun-wheel turns under the lion, the sun climbs to its height, and noon comes down as one column.
+  solarch: {
+    wind(c) { sigil('sun',c.home,L3,3,c.lead+.8,{ spin:1.2 }); sigil('sun',lift(c.to,.85),L1,1.3,c.lead+.2,{ flat:false, spin:.6, rise:.45, grow:.8 });
+      circling(lift(c.at,.1),L1,10,.4,c.lead,{ close:2.5, upright:true, size:.3, turns:.3, on:c.me }); },
+    hit(c) { beam(lift(c.to,3.2),c.ground,L1,1.3,.7); sigil('sun',c.ground,L1,3.2,1.6,{ spin:2 }); fissures(c.ground,L3,12,1.8,2.6); pillar(c.ground,L2,.9); streaks(c.to,L1,28,2.8,.5,.4);
+      circling(c.to,L2,14,.3,.6,{ close:7, size:.3, turns:.2 }); scorch(c.ground,L3,1.9); },
+  },
+  // Nova storm: a halo opens over its head and wings of light spread; then light strikes four times and the star bursts.
+  novaryn: {
+    wind(c) { const chest = lift(c.at,.35); shockRing(lift(c.at,.75),L2,1.5,c.lead); slash(chest,L2,3,.5,c.lead,-.8); slash(chest,L2,3,Math.PI-.5,c.lead,.8);
+      motes(c.at,L2,24,c.lead+.3,{ rise:1.8, gravity:-.6, spread:.6, size:.07 }); },
+    hit(c) { [0,1,2,3].forEach(i => after(i*.09,() => { const last = i === 3, spot = last ? c.ground : ringPoint(c.ground,.8,i*2.1+.5);
+        bolt(lift(spot,4).add(v((i-1.5)*.5,0,0)),lift(spot,.1),last ? 0xffffff : L1,.26,last ? 3 : 1); burst(lift(spot,.25),L2,last ? 2.2 : 1,.3); jolt(last ? .35 : .1,last ? .3 : .08); }));
+      after(.3,() => { flash(c.to,L2,3,.5); [0,1,2].forEach(k => after(k*.07,() => shockRing(c.to,k%2 ? L1 : 0xffffff,2+k,.45))); streaks(c.to,L2,30,3,.55,.2);
+        rain(c.ground,L1,30,1.3,{ radius:1.7, height:3.2 }); }); },
+  },
+};
+function finisherScene(piece, enemy, hue, lead) {
+  const dir = v(enemy.home.x-piece.home.x,0,enemy.home.z-piece.home.z).normalize();
+  return { me: piece, foe: enemy, hue, lead, at: worldPoint(piece), to: worldPoint(enemy), home: piece.home.clone(), ground: enemy.home.clone(), dir, across: v(dir.z,0,-dir.x) };
+}
 // Rarer legends arrive with more ceremony. Commons simply step out of the card.
 function arrival(piece) {
   const rarity = cards[piece.id].rarity, hue = unitColor(piece.id);
@@ -1869,11 +2683,19 @@ function attack(piece,motion,p) {
     leafBurst(impact,1.04);
   });
   trigger(motion,'signature',p>=.49&&style.staged,()=>strikeEffect(piece,enemy));
-  trigger(motion,'grand',p>=.30&&Boolean(grand[id])&&piece.rig,()=>{
+  // Under reduced motion the signature moves stay away and the blow lands as it always did.
+  const finisher = reduce.matches ? null : finishers[id], legend = cards[id].rarity === 'legendary';
+  trigger(motion,'grand',p>=.30&&Boolean(finisher || grand[id]&&piece.rig),()=>{
     // A Warden gathers itself: the board dims and time slows before the blow.
-    slowMo(.34,.4);
-    pillar(piece.home,hue,.9);
-    ripple(piece.home,hue,1.5,.6);
+    slowMo(finisher && legend ? .52 : .34,finisher && legend ? .3 : .4);
+    if (!finisher || grand[id]) pillar(piece.home,hue,.9);
+    ripple(piece.home,hue,finisher && legend ? 1.9 : 1.5,.6);
+    if (!finisher) return;
+    // Epic and legendary cards wind up in their own way; a legendary also takes the light and the camera for a breath.
+    if (legend && !reduce.matches) { stage.dataset.awakening = ''; dimUntil = realNow()+1.05; jolt(.1,.5); ripple(piece.home,0xffffff,1.3,.45); }
+    const span = piece.rig ? motion.seconds ?? (motion.close ? 1.5 : 1.14) : .73;
+    const lead = T.MathUtils.clamp(((motion.warp ? motion.warp.b : hitAt)-clamp((time-motion.start)/span))*span,.2,1.3);
+    finisher.wind(finisherScene(piece,enemy,hue,lead));
   });
   trigger(motion,'contact',p>=hitAt,()=>{
     const dealt = motion.hit.damage[enemy.side];
@@ -1884,6 +2706,11 @@ function attack(piece,motion,p) {
     enemy.hit = { start: time, fallen: falls, from: piece.home.clone(), power: clamp(dealt/4) };
     if (motion.hit.fallen[enemy.side] && owes) enemy.doomed = { from: piece.home.clone(), hit: motion.hit };
     if (grand[id] && piece.rig) { grand[id](piece,enemy,hue); jolt(.45,.5); }
+    if (finisher) {
+      finisher.hit(finisherScene(piece,enemy,hue,0));
+      jolt(legend ? .5 : .3,legend ? .6 : .35);
+      if (legend) { flash(worldPoint(enemy),hue,2.6,.45); if (!motion.finale) slowMo(.42,.34); }
+    }
     if (motion.finale) {
       // The decisive blow: a long breath of slow motion, a hard push in, and the light drains from the board.
       slowMo(.95,.18);
@@ -2387,7 +3214,7 @@ function projectOverlay(lane = focusedLane()) {
     // An upright phone looks almost straight down, so a plate pinned at a creature's feet would lie on top of it.
     // There the lane names and plates move down the screen into the open strip above the hand.
     const upright = lane === undefined && width < 900 && width/height < .85;
-    const drop = !upright ? 0 : entry.kind === 'lane' ? tune('label',30) : entry.kind === 'seat' ? (entry.far ? tune('farplate',24) : tune('plate',30)) : 0;
+    const drop = !upright ? 0 : entry.kind === 'lane' ? tune('label',70) : entry.kind === 'seat' ? (entry.far ? tune('farplate',24) : tune('plate',30)) : 0;
     const projected = (1-helper.y)*height*.5+drop;
     const y = clearance && lane===undefined ? Math.min(projected,dockTop-clearance) : projected;
     placed.push({ entry, x, y });
@@ -2496,7 +3323,7 @@ function viewCamera() {
   trauma = Math.max(0,trauma-shakeStep*1.7);
   punch = Math.max(0,punch-shakeStep*3.4);
   const tremor = reduce.matches ? 0 : trauma*trauma;
-  aim += ((observed ? .02 : entranceTarget?.z ?? duelTarget?.z ?? (focusNow ? cinematic.depth : narrow ? (aspect < .85 ? tune('z',-1.1) : .60) : arenaOverview.lookDepth))-aim)*response;
+  aim += ((observed ? .02 : entranceTarget?.z ?? duelTarget?.z ?? (focusNow ? cinematic.depth : narrow ? (aspect < .85 ? tune('z',.6) : .60) : arenaOverview.lookDepth))-aim)*response;
   // On tablet-shaped screens the hand covers more of the lower board, so the overview steps back until the whole field sits between the scoreboard and the hand.
   const squarish = narrow ? 0 : clamp((1.72-aspect)/.36);
   const overview = (narrow ? (aspect < .85 ? tune('w',15.1) : 13.45) : aspect > 2.05 ? 16.3 : arenaOverview.fieldWidth)*(1+.30*squarish);
