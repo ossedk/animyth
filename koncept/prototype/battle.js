@@ -1,6 +1,7 @@
 (() => {
-  const { cards, factions, lanes, traits, starterDeck, keepers } = Animyth;
+  const { cards, factions, lanes, traits, starterDeck, keepers, calls = {} } = Animyth;
   const energyByRound = [2, 3, 4, 5, 6, 7];
+  const callPatience = 0.6;
   // Later rounds are worth more, so an early lead can be overturned.
   const laneValues = [1, 1, 2, 2, 3, 3];
   const awakenBonus = 2;
@@ -60,6 +61,8 @@
         const own = lesson || gentle ? [] : options.gifts?.[side] ?? [], has = id => own.includes(id), opening = has('scout') ? 5 : 4;
         return {
           gifts: own, realm: options.realms?.[side] ?? null,
+          // The Awakener's Call: one a match, laid on a bridge with the cards (see callNow).
+          call: lesson || gentle || !calls[options.calls?.[side]] ? null : options.calls[side], called: false,
           deckName: side === 0 ? 'yourDeck' : options.foeName ?? keepers[keeper].name,
           deck: order.slice(opening),
           hand: order.slice(0, opening),
@@ -193,6 +196,27 @@
     const side = state.sides[sideIndex];
     const target = locate(side, id);
     return state.outcome === null && side.wakes > 0 && target !== null && !target.unit.awake && !target.unit.planned;
+  }
+
+  // A Call is laid in secret with the cards, once a match, from the round it opens in.
+  function canCall(state, sideIndex, lane) {
+    const side = state.sides[sideIndex];
+    return state.outcome === null && Boolean(side.call) && !side.called && state.round >= calls[side.call].from
+      && Number.isInteger(lane) && lane >= 0 && lane < maxLanes && (!state.openLanes || state.openLanes.includes(lane));
+  }
+
+  // The Call lands after the cards are shown and awakened, before the legends fight.
+  function callNow(state, sideIndex, lane, events) {
+    const side = state.sides[sideIndex], units = side.board[lane], front = state.sides[1 - sideIndex].board[lane][0];
+    const event = { type: 'call', kind: side.call, side: sideIndex, lane, ids: units.map(unit => unit.id) };
+    side.called = true;
+    switch (side.call) {
+      case 'guard': for (const unit of units.slice(0, calls.guard.n ?? 2)) unit.guarded = true; event.ids = units.slice(0, calls.guard.n ?? 2).map(unit => unit.id); break;
+      case 'twin': if (units[0]) { units[0].twin = true; units[0].slow -= calls.twin.n ?? 0; } event.ids = units.slice(0, 1).map(unit => unit.id); break;
+      case 'restore': for (const unit of units) { unit.maxLife += calls.restore.n ?? 0; } event.amount = units.reduce((total, unit) => total + heal(unit, unit.maxLife), 0); break;
+      case 'gale': if (front) front.slow += calls.gale.n ?? 2; event.ids = front ? [front.id] : []; break;
+    }
+    events.push(event);
   }
 
   const playsOf = plan => plan?.plays ?? (plan?.play ? [plan.play] : []);
@@ -486,6 +510,7 @@
       if (new Set(plays.map(play => play.id)).size !== plays.length) throw new Error('This card cannot be played here.');
       preview(state, side, plays);
       if (plan.wake && !canWake(state, side, plan.wake)) throw new Error('This card cannot be awakened this round.');
+      if (plan.call != null && !canCall(state, side, plan.call)) throw new Error('The Call cannot be used here.');
     }
   }
 
@@ -526,6 +551,10 @@
     }
     record('awaken', wakes);
 
+    const called = [];
+    for (const side of order) if (plans[side].call != null) callNow(next, side, plans[side].call, called);
+    record('call', called);
+
     const hits = [];
     for (let lane = 0; lane < maxLanes; lane += 1) {
       const [friends, enemies] = next.sides.map(side => side.board[lane]);
@@ -534,11 +563,19 @@
       const ash = Number(traitActive(next, lane) === 'ashfall');
       const hurt = (strength, target) => strength > 0
         ? Math.max(0, strength + ash - (abilityOf(target)?.id === 'bulwark' ? abilityOf(target).n : 0) - Number(next.place === 'bastion')) : 0;
-      const damage = [hurt(power(b, friends), a), hurt(power(a, enemies), b)];
+      // Twin Strike: the legend strikes twice. Guard: a guarded legend cannot fall; it is left with 1 Health.
+      const damage = [hurt(power(b, friends), a) * (b.twin ? 2 : 1), hurt(power(a, enemies), b) * (a.twin ? 2 : 1)];
       const lifeBefore = [a.life, b.life];
-      a.life = Math.max(0, a.life - damage[0]);
-      b.life = Math.max(0, b.life - damage[1]);
-      hits.push({ type: 'hit', lane, ids: [a.id, b.id], damage, lifeBefore, fallen: [a.life === 0, b.life === 0] });
+      a.life = Math.max(a.guarded ? Math.min(1, a.life) : 0, a.life - damage[0]);
+      b.life = Math.max(b.guarded ? Math.min(1, b.life) : 0, b.life - damage[1]);
+      // What is left of a twin strike after the front legend falls carries on to the one behind it.
+      const through = [a.twin && enemies[1] ? Math.max(0, damage[1] - lifeBefore[1]) : 0, b.twin && friends[1] ? Math.max(0, damage[0] - lifeBefore[0]) : 0];
+      if (through[0] && !b.guarded) enemies[1].life = Math.max(enemies[1].guarded ? 1 : 0, enemies[1].life - through[0]);
+      if (through[1] && !a.guarded) friends[1].life = Math.max(friends[1].guarded ? 1 : 0, friends[1].life - through[1]);
+      const hit = { type: 'hit', lane, ids: [a.id, b.id], damage, lifeBefore, fallen: [a.life === 0, b.life === 0] };
+      if (a.twin || b.twin) hit.twin = [Boolean(a.twin), Boolean(b.twin)];
+      if (a.guarded || b.guarded) hit.guarded = [Boolean(a.guarded), Boolean(b.guarded)];
+      hits.push(hit);
     }
     record('clash', hits);
 
@@ -571,7 +608,7 @@
     next.history.push({ round: state.round, events: roundEvents, scored, lanes: results });
 
     for (const side of next.sides) {
-      for (const unit of side.board.flat()) unit.slow = 0;
+      for (const unit of side.board.flat()) { unit.slow = 0; delete unit.guarded; delete unit.twin; }
     }
     if (state.round === (state.rounds ?? energyByRound.length)) {
       next.outcome = Math.sign(next.sides[0].points - next.sides[1].points);
@@ -592,7 +629,9 @@
     const spent = playsOf(plan).reduce((total, play) => total + cards[play.id].cost, 0);
     return (mine.points - theirs.points) * 2.2 + (boardValue[sideIndex] - boardValue[1 - sideIndex]) * 0.62
       + spent * 0.18 + (mine.hand.length - theirs.hand.length) * 0.4
-      - (plan.wake && state.round < 6 ? (7 - state.round) * 0.8 : 0);
+      - (plan.wake && state.round < 6 ? (7 - state.round) * 0.8 : 0)
+      // A Call comes once: the computer keeps it until it is worth more than waiting.
+      - (plan.call != null && !lastRound(state) ? ((state.rounds ?? energyByRound.length) - state.round) * callPatience : 0);
   }
 
   function choosePlan(state, sideIndex) {
@@ -630,6 +669,11 @@
         plan.wake = unit.id;
       }
     }
+    // The Call goes to the bridge where it changes most. Between two near-equal bridges the pick is a coin toss,
+    // so a child cannot learn the computer's habit by heart.
+    const bridges = lanes.map((_, lane) => lane).filter(lane => canCall(state, sideIndex, lane))
+      .map(lane => ({ lane, score: evaluate(state, sideIndex, { ...plan, call: lane }) })).filter(option => option.score > best).sort((a, b) => b.score - a.score);
+    if (bridges.length) plan.call = (bridges[1] && bridges[0].score - bridges[1].score < 0.5 && state.callToss !== false && Math.random() < 0.5 ? bridges[1] : bridges[0]).lane;
     return plan;
   }
 
@@ -654,7 +698,7 @@
   }
 
   Animyth.battle = {
-    createMatch, canPlay, canWake, lanePower, laneValue, power, locate, priority, resolveRound, preview, refresh, advantage, traitActive,
+    createMatch, canPlay, canWake, canCall, lanePower, laneValue, power, locate, priority, resolveRound, preview, refresh, advantage, traitActive,
     chooseBot: (state, seen) => state.lesson ? lessonPlan(state, seen) : choosePlan(state, 1), lessonPlan, choosePlan, waveDestination, awakenBonus, energyByRound, laneValues,
   };
 })();

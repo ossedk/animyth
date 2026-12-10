@@ -61,8 +61,9 @@ function jolt(amount, zoom = amount * .6) {
   punch = Math.min(1, punch + zoom);
 }
 const clockStart = now();
-const phaseFallback = { reveal: 580, awaken: 820, clash: 820, score: 510 };
-const phaseHero = { reveal: 1850, awaken: 1480, clash: 1340, score: 510 };
+const phaseFallback = { reveal: 580, awaken: 820, call: 2300, clash: 820, score: 510 };
+const callHues = { guard: '#ffd76a', twin: '#ff9a4d', restore: '#7dffa8', gale: '#9fd8ff' };
+const phaseHero = { reveal: 1850, awaken: 1480, call: 2300, clash: 1340, score: 510 };
 let lastRound = false;
 const signaturePairs = [['ombi','tuffel'],['skifer','mossum']];
 const signaturePair = hit => hit && signaturePairs.find(pair => pair.every(id => hit.ids.includes(id)));
@@ -2088,6 +2089,16 @@ function processPhase(phase,score) {
       if (piece.rig && (!actor || piece.lane===preferredLane)) actor = piece;
     }
     if (actor) phaseLabel(cards[actor.id].name + ' · ' + move(actor.id,'wake'));
+  } else if (phase.name === 'call') {
+    // A Call lands on the legends it touches: rings of its light spread from under each of them.
+    for (const [index, event] of phase.events.entries()) {
+      const owner = event.kind === 'gale' ? 1 - event.side : event.side;
+      for (const id of event.ids ?? []) {
+        const piece = pieces.get(owner + '-' + id);
+        if (!piece) continue;
+        for (const [size, until] of [[1.1, 1.1], [1.7, 1.6], [2.3, 2.1]]) ripple(piece.home, callHues[event.kind], size, until + index * 2.3);
+      }
+    }
   } else if (phase.name === 'clash') {
     // The rules resolve all lanes together. The camera visits each active duel in turn.
     let opens = time;

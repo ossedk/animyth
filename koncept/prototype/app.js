@@ -49,10 +49,12 @@
 
   // Both sides bring an Awakener's gifts: the player's own build, and a build that grows with the opponent.
   const rivalBuilds = [[], ['bold'], ['bold', 'steadfast'], ['scout', 'vanguard'], ['caller', 'mender', 'stand']];
+  // Stronger opponents bring a Call of their own.
+  const rivalCalls = [null, null, 'gale', 'guard', 'twin'];
   const matchOptions = () => {
     const options = chooseMatch(), mine = Animyth.awakener?.get?.();
     const rival = step?.match ? Math.min(4, (step.chapter ?? 1) - 1 + Number(step.kind === 'warden')) : options.keeper ?? 0;
-    return { ...options, place: askedPlace(), gifts: [Animyth.awakener?.build?.() ?? [], rivalBuilds[rival] ?? []], realms: [mine?.realm ?? null, step?.realm ?? null] };
+    return { ...options, place: askedPlace(), gifts: [Animyth.awakener?.build?.() ?? [], rivalBuilds[rival] ?? []], calls: [Animyth.awakener?.call?.() ?? null, rivalCalls[rival] ?? null], realms: [mine?.realm ?? null, step?.realm ?? null] };
   };
   const chooseMatch = () => {
     if (tryout.length) return { deck: twelve(tryout, 0), foe: twelve(tryout, 12), keeper: 0 };
@@ -217,6 +219,8 @@
   let plans = [];
   const draft = () => battle.preview(state, 0, plans);
   let wake = null;
+  // The bridge the Call is laid on this round, and whether the player is choosing one.
+  let call = null, callPick = false;
   let resolving = false;
   let coachEnabled = false;
   let inspection = { id: 'ombi', side: 0 };
@@ -400,6 +404,9 @@
       return `<section class="lane" data-result="${laneResult}"${closed ? ' data-closed' : ''} aria-label="${name}">
         ${battleSide(view, 1, lane, phase)}
         <div class="lane-hud" data-anchor="lane-${lane}">
+          ${!resolving && callPick && battle.canCall(state, 0, lane) ? `<button type="button" class="call-target" data-action="call-lane" data-lane="${lane}" data-focus="call-${lane}" aria-label="${t('callHere', { call: Animyth.calls[state.sides[0].call].name, lane: name })}"><img alt="" src="assets/awakener/calls/${state.sides[0].call}.webp"><span>${t('callHereShort')}</span></button>`
+            : !resolving && call === lane ? `<span class="call-mark" aria-label="${t('callOn', { call: Animyth.calls[state.sides[0].call].name, lane: name })}"><img alt="" src="assets/awakener/calls/${state.sides[0].call}.webp"></span>`
+            : phase?.name === 'call' ? phase.events.filter(event => event.lane === lane).map(event => `<span class="call-mark is-live" data-side="${event.side}"><img alt="" src="assets/awakener/calls/${event.kind}.webp"></span>`).join('') : ''}
           <div class="lane-divider"><h3>${name}</h3><span class="lane-points" aria-label="${t('lanePoints', { value: worth })}">${worth}</span></div>
           <div class="lane-meta">${laneTrait(view, lane, name)}
             ${totals.some(Boolean) && !closed ? `<span class="lane-power" data-lead="${totals[0] > totals[1] ? 'you' : totals[1] > totals[0] ? 'bot' : 'tie'}" aria-label="${t('yourPower', { power: totals[0] })} · ${t('keeperPower', { power: totals[1] })}"><b>${totals[0]}</b><span aria-hidden="true">–</span><b>${totals[1]}</b><em>${totals[0] > totals[1] ? t('laneLeadYou', { value: worth }) : totals[1] > totals[0] ? t('laneLeadBot', { value: worth, name: $('botName').textContent }) : t('laneTied')}</em></span>` : ''}
@@ -432,28 +439,44 @@
     const commit = $('commit');
     const needsLane = !ended && selected !== null;
     commit.disabled = resolving || needsLane;
-    commit.classList.toggle('pass', !resolving && !ended && !selected && !wake && !plans.length);
-    const hasPlanned = Boolean(wake || plans.length);
+    commit.classList.toggle('pass', !resolving && !ended && !selected && !wake && !plans.length && call === null);
+    const hasPlanned = Boolean(wake || plans.length || call !== null);
+    // The Call: one a match. The button shows whether it is ready, laid on a bridge, or spent.
+    const mine = state.sides[0], myCall = mine.call ? Animyth.calls[mine.call] : null, callButton = $('callButton');
+    callButton.hidden = !myCall;
+    if (myCall) {
+      const ready = !resolving && !ended && !mine.called && lanes.some((_, lane) => battle.canCall(state, 0, lane));
+      callButton.disabled = !ready;
+      callButton.dataset.state = mine.called || (resolving && call !== null) ? 'spent' : call !== null ? 'planned' : ready ? 'ready' : 'waiting';
+      callButton.setAttribute('aria-pressed', String(callPick));
+      const note = callButton.dataset.state === 'spent' ? t('callSpent') : call !== null ? lanes[call] : ready ? t('callReady') : t('callFrom', { round: myCall.from });
+      const html = `<img alt="" src="assets/awakener/calls/${mine.call}.webp"><span><b>${myCall.name}</b><small>${note}</small></span>`;
+      if (callButton.dataset.html !== html) { callButton.innerHTML = html; callButton.dataset.html = html; }
+      callButton.setAttribute('aria-label', `${t('yourCall')}: ${myCall.name}. ${myCall.text} ${note}`);
+    }
     commit.textContent = ended ? ($('rematch').dataset.label || t('replay')) : t(resolving ? 'resolving' : needsLane || hasPlanned ? 'reveal' : 'pass');
-    $('clear').hidden = ended || resolving || (!selected && !wake && !plans.length);
+    $('clear').hidden = ended || resolving || (!selected && !wake && !plans.length && call === null && !callPick);
     $('clear').textContent = t(hasPlanned ? 'clearPlan' : 'cancel');
     const queue = $('turnQueue');
     queue.hidden = resolving || ended || !hasPlanned;
     queue.innerHTML = queue.hidden ? '' : plans.map(({ id, lane }) => `<li><button type="button" data-action="unplan" data-card="${id}" data-focus="queue-${id}" aria-label="${t('removePlan', { card:nameOf(id), lane:lanes[lane] })}">${icon(factions[cards[id].faction].mark)}<span><b>${nameOf(id)}</b><small>${lanes[lane]}</small></span>${icon('close')}</button></li>`).join('')
-      + (wake ? `<li><button type="button" data-action="wake" data-card="${wake}" data-focus="queue-wake" aria-label="${t('removeAwake')}">${icon('awaken')}<span><b>${nameOf(wake)}</b><small>${t('awakening')}</small></span>${icon('close')}</button></li>` : '');
+      + (wake ? `<li><button type="button" data-action="wake" data-card="${wake}" data-focus="queue-wake" aria-label="${t('removeAwake')}">${icon('awaken')}<span><b>${nameOf(wake)}</b><small>${t('awakening')}</small></span>${icon('close')}</button></li>` : '')
+      + (call !== null ? `<li><button type="button" data-action="uncall" data-focus="queue-call" aria-label="${t('removeCall')}"><img class="queue-call" alt="" src="assets/awakener/calls/${mine.call}.webp"><span><b>${myCall.name}</b><small>${lanes[call]}</small></span>${icon('close')}</button></li>` : '');
     let prompt = t('chooseCard');
     let title = '';
     let crest = '';
     if (ended) prompt = t('seeLog');
-    else if (phase) prompt = t({ reveal: 'phaseReveal', awaken: 'phaseAwaken', clash: 'phaseClash', score: 'phaseScore' }[phase.name]);
-    else if (selectedCard) {
+    else if (phase) prompt = t({ reveal: 'phaseReveal', awaken: 'phaseAwaken', call: 'phaseCall', clash: 'phaseClash', score: 'phaseScore' }[phase.name]);
+    else if (callPick && myCall) {
+      crest = 'spark'; title = myCall.name; prompt = myCall.text + ' ' + t('chooseBridge');
+    } else if (selectedCard) {
       crest = factions[selectedCard.faction].mark;
       const ability = cardText(selected).ability;
       title = selectedCard.name + (ability ? ' · ' + ability.name : '');
       prompt = ability ? ability.timing + ': ' + ability.text : t('chooseLane');
     } else if (hasPlanned) {
-      crest = plans.length ? 'check' : 'awaken';
-      title = plans.length ? t(plans.length === 1 ? 'plannedOne' : 'plannedCount', { count: plans.length }) : t('awake', { card: nameOf(wake) });
+      crest = plans.length ? 'check' : wake ? 'awaken' : 'spark';
+      title = plans.length ? t(plans.length === 1 ? 'plannedOne' : 'plannedCount', { count: plans.length }) : wake ? t('awake', { card: nameOf(wake) }) : t('callOn', { call: myCall.name, lane: lanes[call] });
       prompt = lanes.some((_, lane) => view.sides[0].hand.some(id => battle.canPlay(view, 0, id, lane)))
         ? t('placeMore') : t('readyToReveal');
     }
@@ -491,7 +514,22 @@
     }
   }
 
+  // The Call's showpiece: the hero rises beside the board, the emblem flares and the banner names the Call.
+  function showCall(event) {
+    const info = Animyth.calls[event.kind], mine = event.side === 0, hero = mine ? Animyth.awakener?.get?.() : null;
+    const who = mine ? Animyth.awakener?.name?.() ?? t('you') : $('botName').textContent;
+    const show = document.createElement('div');
+    show.className = 'call-show' + (hero?.portrait ? ' has-hero' : ''); show.dataset.side = event.side; show.dataset.kind = event.kind; show.setAttribute('aria-hidden', 'true');
+    show.innerHTML = `${hero?.portrait ? `<div class="call-hero"><img alt="" src="${hero.portrait}"></div>` : ''}
+      <div class="call-core"><div class="call-flare"><i></i><i></i><img alt="" src="assets/awakener/calls/${event.kind}.webp"></div>
+      <div class="call-banner"><small>${t('callsOut', { name: who })}</small><strong>${info.name}</strong><span>${lanes[event.lane]}</span></div></div>`;
+    $('arenaStage').append(show);
+    if (!soundscape.cue?.('call-' + event.kind)) soundscape.wake?.('call');
+    return show;
+  }
+
   function eventText(event) {
+    if (event.type === 'call') return t('callLog', { side: event.side === 0 ? t('you') : $('botName').textContent, call: Animyth.calls[event.kind].name, lane: lanes[event.lane] });
     if (event.type === 'hit') {
       const [first, second] = event.ids.map(nameOf);
       const [hurtFirst, hurtSecond] = event.damage;
@@ -559,7 +597,7 @@
       const counted = record.lanes.map((lane, index) => lane.totals.some(Boolean) || lane.winner ? `<li data-side="${lane.winner === 1 ? 'you' : lane.winner === -1 ? 'bot' : ''}">${t('logLane', { lane: lanes[index], you: lane.totals[0], bot: lane.totals[1] })} · <b>${
         lane.winner === 1 ? t('logLaneYou', { value: lane.value }) : lane.winner === -1 ? t('logLaneBot', { value: lane.value, name: foe }) : t('logLaneTie')}</b></li>` : '').join('');
       return `<section class="log-round"><h3><span>${t('round', { round: record.round, count: state.rounds ?? battle.energyByRound.length })}</span><b>+${record.scored[0]} / +${record.scored[1]}</b></h3>
-        ${group(t('logPlays'), 'stack', of('play')) || `<p class="log-none">${t('logNone')}</p>`}${group(t('logWakes'), 'awaken', of('wake'))}${group(t('logAbilities'), 'spark', of('ability'))}${group(t('logFights'), 'sword', of('hit'))}
+        ${group(t('logPlays'), 'stack', of('play')) || `<p class="log-none">${t('logNone')}</p>`}${group(t('logWakes'), 'awaken', of('wake'))}${group(t('logCalls'), 'spark', of('call'))}${group(t('logAbilities'), 'spark', of('ability'))}${group(t('logFights'), 'sword', of('hit'))}
         <h4>${icon('crown')}${t('logLanes')}</h4><ul>${counted}</ul><p class="log-total">${t('logTotal', { you: total[0], bot: total[1] })}</p></section>`;
     });
     $('logBody').innerHTML = rounds.length ? rounds.toReversed().join('') : `<p class="log-none">${t('logEmpty')}</p>`;
@@ -822,6 +860,7 @@
     selected = null;
     plans = [];
     wake = null;
+    call = null; callPick = false;
     render();
   }
 
@@ -985,7 +1024,7 @@
       return;
     }
     soundscape.start();
-    const plan = { plays: plans, wake };
+    const plan = { plays: plans, wake, call };
     const bot = battle.chooseBot(state, plan);
     soundscape.intensity(state.round);
     const next = battle.resolveRound(state, [plan, bot]);
@@ -1013,7 +1052,7 @@
       render();
       await Animyth.arena?.prepare(arriving);
     }
-    const duration = { reveal: 560, awaken: 1160, clash: 820, score: 490 };
+    const duration = { reveal: 560, awaken: 1160, call: 2300, clash: 820, score: 490 };
     for (const phase of next.phases) {
       if (phase.name !== 'score' && !phase.events.length) continue;
       if (phase.name === 'awaken') {
@@ -1026,6 +1065,18 @@
         announce(wakeEvents.map(eventText).join(' '));
       }
       render({ view: phase.state, phase, score: phase.name === 'score' ? round : undefined });
+      if (phase.name === 'call') {
+        // The Call is a showpiece of its own: each hero steps forward in turn. A tap skips it.
+        announce(phase.events.map(eventText).join(' '));
+        document.body.dataset.skippable = '';
+        for (const event of phase.events) {
+          const show = showCall(event);
+          await Promise.race([wait(reduceMotion.matches ? 900 : duration.call), new Promise(resolve => { skipShow = resolve; })]);
+          skipShow = null; show.remove();
+        }
+        delete document.body.dataset.skippable;
+        continue;
+      }
       if (!Animyth.arena?.audio(phase)) soundscape.play(phase);
       const pause = Animyth.arena?.duration(phase) ?? (reduceMotion.matches ? 35 : duration[phase.name]);
       // The Awakening is a showpiece, and a showpiece can be skipped with a tap.
@@ -1167,6 +1218,24 @@
         break;
       case 'wake':
         toggleWake(card);
+        break;
+      case 'call':
+        if (call !== null) { call = null; callPick = false; announce(t('callRemoved')); } else callPick = !callPick;
+        render();
+        if (callPick && keyboard) $('lanes').querySelector('[data-action="call-lane"]')?.focus();
+        break;
+      case 'call-lane':
+        if (!battle.canCall(state, 0, Number(lane))) break;
+        call = Number(lane); callPick = false;
+        soundscape.placement?.('lift');
+        render();
+        announce(t('callOn', { call: Animyth.calls[state.sides[0].call].name, lane: lanes[call] }));
+        if (keyboard) $('commit').focus();
+        break;
+      case 'uncall':
+        call = null; callPick = false;
+        render();
+        announce(t('callRemoved'));
         break;
       case 'inspect':
         inspection = { id: card, side: Number(side) };

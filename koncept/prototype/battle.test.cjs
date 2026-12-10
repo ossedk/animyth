@@ -368,9 +368,81 @@ test('every realm bends one rule in its own arena', () => {
 test('no gift is worth much more than another', () => {
   // 90 simulated matches a gift is a coarse measure, so the bar is wide; tools/gift-sim.cjs with 1500 gives the fine one.
   process.argv[2] = '90';
-  const { rows } = require('./tools/gift-sim.cjs');
+  const { rows, callRows } = require('./tools/gift-sim.cjs');
   const edges = rows.map(row => row[2]);
   assert.equal(rows.length, 15);
   assert.ok(Math.min(...edges) > 0, 'every gift does something: ' + JSON.stringify(rows));
-  assert.ok(Math.max(...edges) - Math.min(...edges) < 30, 'spread too wide: ' + JSON.stringify(rows));
+  assert.ok(Math.max(...edges) - Math.min(...edges) < 30, 'spread too wide: ' + JSON.stringify(rows));  const callEdges = callRows.map(row => row[2]);
+  assert.equal(callRows.length, 4);
+  assert.ok(Math.min(...callEdges) > 0, 'every Call does something: ' + JSON.stringify(callRows));
+  assert.ok(Math.max(...callEdges) - Math.min(...callEdges) < 30, 'Calls too far apart: ' + JSON.stringify(callRows));
+});
+
+// The Awakener's Call: one a match, laid on a bridge with the cards, landing before the legends fight.
+function calling(call, player, bot, round = 2) {
+  const match = fixture(player, bot);
+  match.round = round;
+  match.sides[0].call = call; match.sides[0].called = false;
+  return match;
+}
+const callOn = (match, lane = 0) => battle.resolveRound(match, [{ plays: [], wake: null, call: lane }, { plays: [], wake: null }]);
+
+test('Guard: legends on the bridge cannot fall this round', () => {
+  const plain = battle.resolveRound(calling('guard', [['ombi'], [], []], [['mossum'], [], []]), [{ plays: [] }, { plays: [] }]).state;
+  assert.equal(plain.sides[0].board[0].length, 0, 'without the Call the legend falls');
+  const { state, phases } = callOn(calling('guard', [['ombi'], [], []], [['mossum'], [], []]));
+  assert.equal(state.sides[0].board[0][0].life, 1);
+  assert.equal(state.sides[0].board[0][0].guarded, undefined, 'the guard lasts one round');
+  assert.equal(state.sides[0].called, true);
+  const call = phases.find(phase => phase.name === 'call');
+  assert.deepEqual(call.events.map(event => [event.type, event.kind, event.side, event.lane]), [['call', 'guard', 0, 0]]);
+  assert.deepEqual(phases.find(phase => phase.name === 'clash').events[0].guarded, [true, false]);
+});
+
+test('Twin Strike: the front legend strikes twice and the rest carries through', () => {
+  const { state, phases } = callOn(calling('twin', [['mossum'], [], []], [['skifer', 'ombi'], [], []]));
+  assert.equal(state.sides[1].board[0].length, 0, 'both legends on the bridge fall');
+  assert.equal(state.sides[0].board[0][0].slow, 0);
+  assert.deepEqual(phases.find(phase => phase.name === 'clash').events[0].twin, [true, false]);
+  const plain = battle.resolveRound(calling('twin', [['mossum'], [], []], [['skifer', 'ombi'], [], []]), [{ plays: [] }, { plays: [] }]).state;
+  assert.equal(plain.sides[1].board[0].length, 2);
+});
+
+test('Restore: legends on the bridge gain 1 Health and are healed to full', () => {
+  const match = calling('restore', [['skifer', 'ombi'], [], []], [[], [], []]);
+  match.sides[0].board[0][0].life = 1;
+  const { state } = callOn(match);
+  assert.deepEqual(state.sides[0].board[0].map(unit => [unit.life, unit.maxLife]), [[6, 6], [3, 3]]);
+});
+
+test('Gale: the enemy front legend has 3 less Power for one round', () => {
+  const { state } = callOn(calling('gale', [['ombi'], [], []], [['askefroe'], [], []]));
+  assert.equal(state.sides[0].board[0][0].life, 2, 'a legend with 1 Power does no harm in a gale');
+  assert.equal(state.sides[1].board[0][0]?.slow ?? 0, 0);
+});
+
+test('a Call comes once a match, from round 2, and never in a lesson', () => {
+  assert.equal(battle.canCall(calling('guard', [[], [], []], [[], [], []], 1), 0, 0), false);
+  assert.throws(() => callOn(calling('guard', [[], [], []], [[], [], []], 1)));
+  const { state } = callOn(calling('guard', [['ombi'], [], []], [[], [], []]));
+  assert.equal(battle.canCall(state, 0, 1), false);
+  assert.throws(() => callOn(state, 1));
+  assert.equal(battle.canCall(calling('guard', [[], [], []], [[], [], []]), 1, 0), false, 'the other side has no Call');
+  assert.equal(battle.createMatch(0, { random: seeded(), calls: ['guard', null] }).sides[0].call, 'guard');
+  assert.equal(battle.createMatch(0, { random: seeded(), lesson: true, calls: ['guard', null] }).sides[0].call, null);
+  assert.equal(battle.createMatch(0, { random: seeded(), calls: ['nothing', null] }).sides[0].call, null);
+});
+
+test('the computer uses its Call, on a bridge where it has a legend to gain from it', () => {
+  let used = 0;
+  for (let index = 0; index < 12; index += 1) {
+    let match = battle.createMatch(index, { random: seeded(40 + index), deck: starterDeck, foe: starterDeck, calls: ['guard', 'twin'] });
+    for (let guard = 0; match.outcome === null && guard < 12; guard += 1) {
+      const plans = [battle.choosePlan(match, 0), battle.choosePlan(match, 1)];
+      plans.forEach((plan, side) => { if (plan.call != null) { used += 1; assert.ok(battle.canCall(match, side, plan.call)); } });
+      match = battle.resolveRound(match, plans, false).state;
+    }
+    assert.ok(match.sides.every(side => side.called === true || side.called === false));
+  }
+  assert.ok(used >= 12, 'used ' + used + ' Calls in 12 matches');
 });

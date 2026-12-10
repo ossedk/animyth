@@ -309,3 +309,8 @@ body.intro-open .topbar { visibility: hidden; }
 .awk-carried img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2px solid #f6d08a; box-shadow: 0 0 12px #f6d08a55, 0 3px 8px #000a; }
 @media (max-width: 700px) { .awk-relic span { font-size: 8.6px; letter-spacing: 0; } .awk-relic-told img { width: 52px; height: 52px; } .awk-relic-told p { font-size: 13px; } .awk-carried img { width: 38px; height: 38px; } }
 @media (prefers-reduced-motion: reduce) { .awk-relic img, .awk-relic[data-fresh] img, .awk-relic-told[data-fresh] { animation: none; transition: none; } }
+
+/* The Call: four emblems, one carried into battle. */
+.awk-calls { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.awk-calls .awk-relic img { width: min(100%,96px); }
+.awk-call-list { margin-bottom: 14px; }

@@ -280,7 +280,15 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     },
   };
   // What a player has from the start, and how many wins open the other two.
+  // The Awakener's Call: one a match, laid on a bridge in secret with the cards and shown with them.
+  // `from` is the round a Call opens in; it is the one knob the balance test turns (tools/gift-sim.cjs).
+  const calls = {
+    guard: { name: 'Guard', from: 2, text: 'Your legends on this bridge cannot fall this round. They are left with 1 Health.' },
+    twin: { name: 'Twin Strike', from: 2, n: 2, text: 'Your front legend on this bridge has 2 more Power and strikes twice this round. What is left over hits the legend behind.' },
+    restore: { name: 'Restore', from: 2, n: 1, text: 'Your legends on this bridge gain 1 Health and are healed to full before they fight.' },
+    gale: { name: 'Gale', from: 2, n: 3, text: 'The enemy\'s front legend on this bridge has 3 less Power this round.' },
+  };
   const giftSlots = [['dawn', 0, 'Dawn gift', 'At the start of a match'], ['heart', 3, 'Heart gift', 'All match long'], ['dusk', 8, 'Dusk gift', 'In the last round']];
 
-  globalThis.Animyth = { ...globalThis.Animyth, gifts, giftSlots, placeRules, cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
+  globalThis.Animyth = { ...globalThis.Animyth, gifts, giftSlots, calls, placeRules, cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
 })();

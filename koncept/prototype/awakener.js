@@ -225,6 +225,17 @@
     }).join('');
   }
   // The relics in hand, small, under the Awakener's card.
+  // ---- The Call: one great move a match --------------------------------------------------------------------
+  const CALL_OPENS = 2, callArt = id => `assets/awakener/calls/${id}.webp`;
+  const calling = awakener => A.calls?.[awakener?.call] ? awakener.call : 'guard';
+  function callRow(awakener, fresh = null) {
+    const open = wins() >= CALL_OPENS, held = calling(awakener), told = A.calls[held], left = CALL_OPENS - wins();
+    return `<fieldset class="awk-gifts awk-call"${open ? '' : ' disabled'}><legend>Choose one<small>${open ? 'Once a match, from round 2' : `Opens at ${CALL_OPENS} wins · you have ${wins()}`}</small></legend>
+      <div class="awk-relics awk-calls">${Object.entries(A.calls).map(([id, item]) => `<button type="button" class="awk-relic" data-call="${id}" aria-pressed="${open && id === held}" aria-label="${item.name}. ${item.text}"${id === fresh ? ' data-fresh' : ''}><img alt="" loading="lazy" src="${callArt(id)}"><span>${item.name}</span></button>`).join('')}</div>
+      ${open ? `<div class="awk-relic-told"${fresh ? ' data-fresh' : ''}><img alt="" src="${callArt(held)}"><p><strong>${told.name}</strong>${told.text}</p></div>`
+        : `<p class="awk-gift-text">Win ${left} more ${left === 1 ? 'battle' : 'battles'} to open your Call.</p>`}</fieldset>`;
+  }
+
   const carried = awakener => `<div class="awk-carried" aria-label="The relics you carry">${chosen(awakener).map(id => `<img alt="${Object.values(A.gifts).find(set => set[id])[id].name}" src="${giftArt(id)}">`).join('')}</div>`;
 
   // ---- Where the Awakener shows up ---------------------------------------------------------------------------
@@ -235,13 +246,20 @@
     dialog.className = 'awk-dialog';
     dialog.innerHTML = `<div class="awk-sheet"><div class="awk-side"><div class="awk-holder">${card(awakener, { tilt: true })}</div>
       <p class="awk-welcome">Awakener of ${A.factions[awakener.realm].name}, with ${A.cards[awakener.companion]?.name ?? 'a friend'} at your side.</p>${carried(awakener)}</div>
-      <div class="awk-build"><h3>Your gifts</h3><p class="awk-fine">Carry one gift from each row into battle. Every gift is as strong as the others; they change how you play. A change counts from your next battle.</p><div class="awk-gift-list">${giftRows(awakener)}</div></div></div>
+      <div class="awk-build"><h3>Your Call</h3><p class="awk-fine">Your one great move in a match. Lay it on a bridge together with your cards: it is shown with them and lands before the legends fight.</p><div class="awk-call-list">${callRow(awakener)}</div>
+      <h3>Your gifts</h3><p class="awk-fine">Carry one gift from each row into battle. Every gift is as strong as the others; they change how you play. A change counts from your next battle.</p><div class="awk-gift-list">${giftRows(awakener)}</div></div></div>
       <div class="awk-actions"><button type="button" class="quiet" data-change>Change my look</button><button type="button" class="awk-next" data-close>Close</button></div>`;
     document.body.append(dialog);
     dialog.showModal();
     dialog.addEventListener('click', event => {
       if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
       if (event.target.closest('[data-change]')) { dialog.close(); create({}); }
+      const picked = event.target.closest('[data-call]');
+      if (picked && !picked.closest('fieldset').disabled) {
+        const saved = store.set({ ...store.get(), call: picked.dataset.call }) ?? store.get();
+        dialog.querySelector('.awk-call-list').innerHTML = callRow(store.get(), picked.dataset.call);
+        A.soundscape?.cue?.('ui-select');
+      }
       const gift = event.target.closest('[data-gift]');
       if (gift && !gift.closest('fieldset').disabled) {
         const saved = store.get();
@@ -277,7 +295,7 @@
     grid.insertAdjacentHTML('afterbegin', `<button type="button" class="atlas-tile awk-tile" aria-label="${nameOf(awakener)}, your Awakener card">${card(awakener, { small: true })}</button>`);
   }
 
-  A.awakener = { get: () => store.get(), build: () => chosen(), create, card, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
+  A.awakener = { get: () => store.get(), build: () => chosen(), call: () => { const awakener = store.get(); return awakener && wins() >= CALL_OPENS ? calling(awakener) : null; }, create, card, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
   if (globalThis.document) window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('openAwakener')?.addEventListener('click', showCard);
     document.addEventListener('click', event => { if (event.target.closest('.awk-tile')) { event.stopPropagation(); showCard(); } }, true);
