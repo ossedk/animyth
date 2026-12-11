@@ -36,6 +36,8 @@ export const fullRigs = {
 // The other upright legends were given the same five recorded motions, so they share one set of timings.
 // Nubbin (very large head) and Lunessa (floor-length gown) crumple under these motions and keep the hand-made rig.
 for (const id of ['brazik', 'pipple', 'pebblo', 'agerly']) fullRigs[id] = { ...fullRigs.askefroe };
+// Rillik was rebuilt from new card art in December 2026 and given the same five motions.
+fullRigs.rillik = { ...fullRigs.askefroe };
 // Mossum and Tuffel were rebuilt from their card art and rigged the same way as Ashfrog.
 for (const id of ['mossum', 'tuffel']) fullRigs[id] = { ...fullRigs.askefroe };
 // Legendaries on the same five motions (punch lands at .625 s for all three). Bastior and Citadrel were rejected.
@@ -43,6 +45,8 @@ for (const id of ['calderon', 'yggrum', 'astralon']) fullRigs[id] = { ...fullRig
 // Same motions, punch at .625 s. Rejected: Marrowave (no limbs), Sylvara and Keystone (four-legged), Solette (jar stretches between the hands).
 for (const id of ['coalossus', 'mirrow', 'colossum']) fullRigs[id] = { ...fullRigs.askefroe };
 const fullLegends = new Map();
+// Legends whose models were made again (new card art, December 2026): their files carry a new version stamp.
+const renewed = new Set(['rillik', 'plumm', 'brontik', 'skifer', 'agerly', 'cindervale']);
 // Legends that stand on a real skeleton (shoulders, elbows, wrists, hips, knees, hocks, a spine, a neck, a tail),
 // rigged by the model service and moved here by hand-keyed motion instead of recorded clips.
 const wantFull = (() => {
@@ -52,7 +56,7 @@ const wantFull = (() => {
 function loadLegend(id) {
   if (legendReady(id)) return Promise.resolve();
   if (!pending.has(id)) {
-    pending.set(id,fetchModel('assets/' + id + '-tripo.glb?v=' + (id === 'kazrith' ? 'roster-10' : 'roster-9')).then(({scene})=>{
+    pending.set(id,fetchModel('assets/' + id + '-tripo.glb?v=' + (id === 'kazrith' ? 'roster-10' : renewed.has(id) ? 'roster-11' : 'roster-9')).then(({scene})=>{
       // A legend whose file carries a real skeleton needs nothing else.
       if (scene.userData.bones) { legends.set(id,fitTextures(scene)); return; }
       if (!scene.getObjectByName('head')?.isBone || !scene.getObjectByName('fore_L')?.isBone) {
@@ -60,7 +64,7 @@ function loadLegend(id) {
       }
       legends.set(id,fitTextures(scene));
       if (!wantFull || !fullRigs[id]) return;
-      return fetchModel('assets/' + id + '-full.glb?v=full-6').then(full => {
+      return fetchModel('assets/' + id + '-full.glb?v=' + (renewed.has(id) ? 'full-7' : 'full-6')).then(full => {
         if (full.animations.some(clip => clip.name === 'idle') && full.animations.some(clip => clip.name === 'attack')) { fitTextures(full.scene); fullLegends.set(id, full); }
       }, () => {});
     }).finally(()=>pending.delete(id)));

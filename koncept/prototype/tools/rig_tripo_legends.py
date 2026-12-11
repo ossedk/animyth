@@ -128,6 +128,11 @@ AUTO = {
     "tuffel": ("biped",1.52,{}),
     "kazrith": ("quad",1.59,{"tail":True,"head":(.6,.95)}),
     "olumo": ("winged",1.38,{}),
+    # Repainted with the house model in December 2026 (new card art and new neutral-pose pictures).
+    "rillik": ("biped",1.43,{"tail":True}),
+    "brontik": ("quad",1.30,{"head":(.45,.85)}),
+    "agerly": ("biped",1.59,{}),
+    "cindervale": ("winged",1.45,{}),
 }
 # Wave 2: one line per legend in tools/wave2-rig.json (written by tools/wave2-setup.mjs from the card list).
 import json
