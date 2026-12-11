@@ -60,10 +60,13 @@
 .finish-premium .legend-trim { filter:saturate(1.2) brightness(1.22) !important; }
 .finish-premium.collectible { animation:premium-aura 4s ease-in-out infinite alternate; }
 .finish-premium .artwork img { animation:premium-breathe 5s ease-in-out infinite; transform-origin:50% 70%; }
-.finish-premium .card-sheen {
-  opacity:.7; mix-blend-mode:color-dodge;
-  background:conic-gradient(from var(--spin,0deg) at 50% 40%,#ff7ad955,#ffe66d55,#6dffd855,#6d9bff55,#d27bff55,#ff7ad955);
-  animation:premium-spin 9s linear infinite;
+/* The rainbow is painted once on a square sheet that turns about the light's centre. Turning the gradient's own
+   angle made Safari paint and keep a new picture every frame, which ran a phone out of memory in a few minutes. */
+.finish-premium .card-sheen { opacity:.7; mix-blend-mode:color-dodge; }
+.finish-premium .card-sheen::before {
+  content:''; position:absolute; left:50%; top:40%; width:260%; aspect-ratio:1; translate:-50% -50%;
+  background:conic-gradient(#ff7ad955,#ffe66d55,#6dffd855,#6d9bff55,#d27bff55,#ff7ad955);
+  animation:finish-turn 9s linear infinite;
 }
 .finish-premium .card-sparkle {
   opacity:1; background:radial-gradient(1.2px 1.2px at 22% 30%,#fff 60%,#0000),radial-gradient(1.6px 1.6px at 71% 18%,#fff 60%,#0000),radial-gradient(1.3px 1.3px at 60% 55%,#fff 60%,#0000),radial-gradient(1.4px 1.4px at 34% 68%,#fff 60%,#0000),radial-gradient(1.2px 1.2px at 82% 44%,#fff 60%,#0000);
@@ -73,7 +76,7 @@
 @keyframes foil-drift { from { background-position:0% 20%; } to { background-position:100% 80%; } }
 @keyframes gold-sweep { 0%,35% { background-position:120% 0; } 75%,100% { background-position:-60% 0; } }
 @keyframes premium-breathe { 50% { transform:scale(1.045) translateY(-.6%); } }
-@keyframes premium-spin { to { --spin:360deg; } }
+@keyframes finish-turn { to { rotate:1turn; } }
 @keyframes premium-aura { from { filter:drop-shadow(0 0 3cqw #9be7ffcc); } to { filter:drop-shadow(0 0 4.5cqw #d79bffdd); } }
 @keyframes sparkle { from { opacity:.25; } to { opacity:1; } }
 

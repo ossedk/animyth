@@ -250,8 +250,10 @@ h1, h2, h3, .brand, .brand strong,
   background: linear-gradient(105deg,#0000 38%,#fff6cf 49%,#ffd66b 52%,#0000 63%); background-size: 300% 100%; animation: gold-sweep 3.4s ease-in-out infinite;
 }
 :is(.mini-card,.deck-add)[data-finish=gold] .artwork img { filter: sepia(.45) saturate(1.5) hue-rotate(-12deg) brightness(1.06); }
+/* Painted once on a square sheet and turned about the light's centre; the art's bevel clips it (see finish-turn). */
 :is(.mini-card,.deck-add)[data-finish=premium] .artwork::after {
-  background: conic-gradient(from var(--spin,0deg) at 50% 40%,#ff7ad955,#ffe66d55,#6dffd855,#6d9bff55,#d27bff55,#ff7ad955); animation: premium-spin 9s linear infinite; opacity: .7;
+  inset: auto; left: 50%; top: 40%; width: 260%; height: auto; aspect-ratio: 1; translate: -50% -50%;
+  background: conic-gradient(#ff7ad955,#ffe66d55,#6dffd855,#6d9bff55,#d27bff55,#ff7ad955); animation: finish-turn 9s linear infinite; opacity: .7;
 }
 :is(.mini-card,.deck-add):is([data-finish=gold],[data-finish=premium]) :is(.mini-frame,.legend-trim) { filter: saturate(1.4) brightness(1.22); }
 :is(.battle-live .hand .mini-card):is([data-rarity=epic],[data-rarity=legendary]) { filter: drop-shadow(0 0 5px color-mix(in srgb,var(--rarity) 75%,#0000)); }
@@ -308,18 +310,27 @@ h1, h2, h3, .brand, .brand strong,
   filter: drop-shadow(calc(var(--tilt-x) * -14px) calc(16px + var(--tilt-y) * -8px) 18px #000c) !important;
 }
 .grand-card .mini-top, .grand-card .mini-bottom, .grand-card .mini-gem { transform: translateZ(26px); }
+/* The light is painted once on a sheet twice the glare's size and slid with the tilt. Writing the tilt into the
+   gradient itself made Safari paint and keep a new picture every frame: a phone ran out of memory in a few minutes. */
 .grand-glare {
-  position: absolute; inset: 15.8% 5.2% 17.4%; z-index: 1; pointer-events: none; mix-blend-mode: soft-light;
-  background: radial-gradient(ellipse 70% 55% at calc(50% + var(--tilt-x) * -42%) calc(38% + var(--tilt-y) * -40%), #fff5 0, #fff0 62%);
+  position: absolute; inset: 15.8% 5.2% 17.4%; z-index: 1; pointer-events: none; mix-blend-mode: soft-light; overflow: hidden;
 }
-.grand-aura { position: absolute; inset: -9%; z-index: -1; border-radius: 12%; pointer-events: none; opacity: 0; }
+.grand-glare::before {
+  content: ''; position: absolute; inset: -50%;
+  background: radial-gradient(ellipse 35% 27.5% at 50% 44%, #fff5 0, #fff0 62%);
+  translate: calc(var(--tilt-x) * -21%) calc(var(--tilt-y) * -20%);
+}
+.grand-aura { position: absolute; inset: -9%; z-index: -1; border-radius: 12%; pointer-events: none; opacity: 0; overflow: hidden; }
 .grand-card:is([data-rarity=epic],[data-rarity=legendary]) .grand-aura {
   opacity: .8; filter: blur(22px);
   background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--rarity) 62%, #0000) 0, #0000 68%);
 }
 .grand-card[data-rarity=legendary] .grand-aura {
-  background: conic-gradient(from var(--spin, 0deg), #ffb23c99, #fff1b899, #ff7a3c88, #ffd76a99, #ffb23c99);
-  inset: -4%; filter: blur(26px); animation: premium-spin 11s linear infinite, aura-breathe 4.2s ease-in-out infinite;
+  background: none; inset: -4%; filter: blur(26px); animation: aura-breathe 4.2s ease-in-out infinite;
+}
+.grand-card[data-rarity=legendary] .grand-aura::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 260%; aspect-ratio: 1; translate: -50% -50%;
+  background: conic-gradient(#ffb23c99, #fff1b899, #ff7a3c88, #ffd76a99, #ffb23c99); animation: finish-turn 11s linear infinite;
 }
 @keyframes aura-breathe { 50% { opacity: .5; scale: 1.05; } }
 .grand-finish, .grand-stamp {

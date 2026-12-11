@@ -39,8 +39,12 @@
 .kc[data-finish=gold] :is(.mini-cost,.stat-piece) { color: #ffe08a; text-shadow: 0 1px 2px #0b0806, 0 0 2cqw #ffb23c; }
 .kc[data-finish=premium] .card-finish {
   opacity: .5; mix-blend-mode: overlay;
-  background: conic-gradient(from var(--spin,0deg) at 50% 42%,#ff7ad9,#ffe66d,#6dffd8,#6d9bff,#d27bff,#ff7ad9);
-  animation: premium-spin 9s linear infinite;
+}
+/* Painted once and turned (see finish-turn in unbox.css): the card's cut edge clips the turning sheet. */
+.kc[data-finish=premium] .card-finish::before {
+  content: ''; position: absolute; left: 50%; top: 42%; width: 260%; aspect-ratio: 1; translate: -50% -50%;
+  background: conic-gradient(#ff7ad9,#ffe66d,#6dffd8,#6d9bff,#d27bff,#ff7ad9);
+  animation: finish-turn 9s linear infinite;
 }
 .kc[data-finish=premium] .card-finish::after {
   content: ''; position: absolute; inset: 15.8% 5.2% 17.4%;
@@ -77,13 +81,18 @@
 .grand-card[data-rarity=legendary] .grand-aura { inset: -3%; filter: blur(9cqw); }
 .grand-card[data-rarity=rare] .grand-aura { opacity: .45; background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--rarity) 55%, #0000) 0, #0000 66%); }
 .grand-card[data-finish=gold] .grand-aura { opacity: .85; background: radial-gradient(ellipse at 50% 50%, #ffc24dbb 0, #0000 68%); animation: none; }
-.grand-card[data-finish=premium] .grand-aura { opacity: .9; inset: -3%; background: conic-gradient(from var(--spin,0deg), #ff7ad999, #ffe66d99, #6dffd899, #6d9bff99, #d27bff99, #ff7ad999); animation: premium-spin 9s linear infinite, aura-breathe 4.2s ease-in-out infinite; }
+.grand-card[data-finish=gold] .grand-aura::before { content: none; }
+.grand-card[data-finish=premium] .grand-aura { opacity: .9; inset: -3%; background: none; animation: aura-breathe 4.2s ease-in-out infinite; }
+.grand-card[data-finish=premium] .grand-aura::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 260%; aspect-ratio: 1; translate: -50% -50%;
+  background: conic-gradient(#ff7ad999, #ffe66d99, #6dffd899, #6d9bff99, #d27bff99, #ff7ad999); animation: finish-turn 9s linear infinite;
+}
 .grand-finish, .grand-stamp { font-size: clamp(8px, 4.6cqw, 17px); padding: .3em 1em; }
 .grand-stamp { font-size: clamp(7px, 3.9cqw, 14px); }
 .grand-card[data-edition=founder] .grand-stamp { color: #fff3cf; background: linear-gradient(180deg,#3a1d52,#1a0e2b); box-shadow: 0 0 0 1px #ffd27a, 0 0 10px #ffb23c99; }
 .grand-card.has-labels { margin-block: 4% 4%; }
 .grand-card:not([data-depth-host]) .grand-glare { display: none; }
-@media (prefers-reduced-motion: reduce) { .kc::before, .kc .mini-gem, .card-finish, .card-finish::after, .grand-aura { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .kc::before, .kc .mini-gem, .card-finish, .card-finish::before, .card-finish::after, .grand-aura, .grand-aura::before { animation: none !important; } }
 
 /* ── Where the card sits ─────────────────────────────────────────────────────────────────────────────── */
 /* Pack reveals and the Guide */
