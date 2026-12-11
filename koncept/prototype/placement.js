@@ -21,6 +21,23 @@
 
   const card = id => hand.querySelector(`[data-card="${id}"]`);
   const target = lane => board.querySelector(`.placement-target[data-lane="${lane}"]`);
+  // On an upright phone the whole column of a lane, from the score down to the hand, takes a card: a thumb
+  // need not find the small mark, and a lane that already holds a creature is as easy to hit as an empty one.
+  const columnTarget = (x, y) => {
+    if (!document.body.classList.contains('battle-live') || !matchMedia('(max-width: 700px) and (orientation: portrait)').matches) return null;
+    const dock = document.querySelector('.player-panel')?.getBoundingClientRect().top ?? innerHeight;
+    if (y < 96 || y > dock - 4) return null;
+    const signs = [0, 1, 2].map(lane => board.querySelector(`.lane-hud[data-anchor="lane-${lane}"]`));
+    if (signs.some(sign => !sign || !sign.getClientRects().length)) return null;
+    const xs = signs.map(sign => center(sign).x);
+    const lane = x < (xs[0] + xs[1]) / 2 ? 0 : x < (xs[1] + xs[2]) / 2 ? 1 : 2;
+    return target(lane);
+  };
+  const targetAt = (x, y) => {
+    const hit = document.elementFromPoint(x, y);
+    if (hit?.closest('button:not(.placement-target), summary, a, input')) return hit.closest('.placement-target');
+    return hit?.closest('.placement-target') ?? columnTarget(x, y);
+  };
   const center = element => {
     const { left, top, width, height } = element.getBoundingClientRect();
     return { x:left + width / 2, y:top + height / 2 };
@@ -265,7 +282,7 @@
 
   function bind({ canDrag, lift, drop }) {
     function hover(x, y) {
-      const button = document.elementFromPoint(x, y)?.closest('.placement-target');
+      const button = targetAt(x, y);
       if (button === drag.over) return;
       drag.over?.removeAttribute('data-over');
       drag.over = button;
@@ -377,6 +394,12 @@
       event.stopImmediatePropagation();
       event.preventDefault();
     }, true);
+    // With a card chosen, a tap anywhere in a lane's column on a phone places it there.
+    document.addEventListener('click', event => {
+      if (!hand.querySelector('[aria-pressed="true"]') || event.target.closest('button, summary, a, input, details, dialog, nav, header')) return;
+      const chosen = columnTarget(event.clientX, event.clientY);
+      if (chosen) chosen.click();
+    });
   }
 
   Animyth.placement = { bind, refresh, takeCard, land, aimedLane:() => aim };

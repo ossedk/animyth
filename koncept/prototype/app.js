@@ -1399,8 +1399,11 @@
     menu.addEventListener('click', event => {
       event.stopPropagation();
       if (nav.dataset.open) return shut();
+      // Giving up lives in the phone's menu, away from the Play button where a thumb could hit it by mistake.
+      $('menuGiveUp').hidden = $('giveUp').hidden || !document.body.classList.contains('battle-live');
       nav.dataset.open = 'true'; menu.setAttribute('aria-expanded', 'true');
     });
+    $('menuGiveUp').addEventListener('click', () => $('giveUp').click());
     // A choice is made, or the player taps elsewhere: the menu closes. Sound and speed stay open so their state shows.
     nav.addEventListener('click', event => { const button = event.target.closest('button'); if (button && button !== menu && !['sound', 'fast'].includes(button.id)) shut(); });
     document.addEventListener('pointerdown', event => { if (nav.dataset.open && !nav.contains(event.target)) shut(); });

@@ -3857,6 +3857,14 @@ function projectOverlay(lane = focusedLane()) {
     const y = clearance && lane===undefined ? Math.min(projected,dockTop-clearance) : projected;
     placed.push({ entry, x, y });
   }
+  // An upright phone shows the three lane plaques on one line at the foot of the bridges (design/mobile-ux).
+  if (lane === undefined && width <= 700 && width/height < .85) {
+    const signs = placed.filter(item => item.entry.kind === 'lane');
+    // The whole plaque (name, trait and score) stays above the hand on a short screen.
+    const tallest = Math.max(...signs.map(item => item.entry.element.offsetHeight));
+    const floor = Math.min(Math.max(...signs.map(item => item.y)),dockTop-tallest+8);
+    for (const item of signs) item.y = floor;
+  }
   // In the overview your own plates in one lane are stacked from the lane's name upward, so none lies on top of another.
   if (lane === undefined) for (const index of [0,1,2]) {
     const column = placed.filter(item => item.entry.own === index && item.entry.half).sort((a,b) => (a.entry.rank < 0 ? -1 : b.entry.rank < 0 ? 1 : b.entry.rank-a.entry.rank));
@@ -3969,17 +3977,18 @@ function viewCamera() {
     : duelTarget ? duelYaw*duelSide(duel,duelYaw,duelReach,duelRise)
     : close ? (bridgeDuel ? -1.39-.16*sweep : lane===2 ? -1.01-.32*sweep : .80+.69*sweep)
     : focusNow && cinematic.phase==='clash' ? (lane === 2 ? -.53 : .58)
-    : focusNow ? .56 : overviewYaw+endK*(.24+.028*Math.min(14,endAge))+sweepK*.42;
+    : focusNow ? .56 : (upright && width <= 700 ? tune('oyaw',0) : overviewYaw)+endK*(.24+.028*Math.min(14,endAge))+sweepK*.42;
   yaw += Math.atan2(Math.sin(shotYaw-yaw),Math.cos(shotYaw-yaw))*response;
   const realT = realNow(), shakeStep = Math.min(.1,realT-lastShake);
   lastShake = realT;
   trauma = Math.max(0,trauma-shakeStep*1.7);
   punch = Math.max(0,punch-shakeStep*3.4);
   const tremor = reduce.matches ? 0 : trauma*trauma;
-  aim += ((observed ? .02 : entranceTarget?.z ?? duelTarget?.z ?? (focusNow ? cinematic.depth : (narrow ? (aspect < .85 ? tune('z',.6) : .60) : arenaOverview.lookDepth)*(1-.4*endK)+seat(0,1,0).z*.4*endK))-aim)*response;
+  aim += ((observed ? .02 : entranceTarget?.z ?? duelTarget?.z ?? (focusNow ? cinematic.depth : (narrow ? (aspect < .85 ? (width <= 700 ? tune('z',.2) : .6) : .60) : arenaOverview.lookDepth)*(1-.4*endK)+seat(0,1,0).z*.4*endK))-aim)*response;
   // On tablet-shaped screens the hand covers more of the lower board, so the overview steps back until the whole field sits between the scoreboard and the hand.
   const squarish = narrow ? 0 : clamp((1.72-aspect)/.36);
-  const overview = (narrow ? (aspect < .85 ? tune('w',15.1) : 13.45) : aspect > 2.05 ? 16.3 : arenaOverview.fieldWidth)*(1+.30*squarish);
+  // An upright phone looks straight up the three bridges, close enough that they fill the width (see design/mobile-ux).
+  const overview = (narrow ? (aspect < .85 ? (width <= 700 ? tune('w',11.5) : 15.1) : 13.45) : aspect > 2.05 ? 16.3 : arenaOverview.fieldWidth)*(1+.30*squarish);
   const push = 0;
   const separation = duelTarget && !victor ? duelists[0].current.clone().sub(duelists[1].current) : null;
   const projectedSpan = separation ? Math.abs(separation.x*Math.cos(yaw)-separation.z*Math.sin(yaw)) : 0;

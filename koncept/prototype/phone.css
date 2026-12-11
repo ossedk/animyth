@@ -60,7 +60,7 @@
    The board needs the screen. The seven top buttons fold into one menu at the right, the score plate moves up
    into the same row as the emblem, the round and what a lane is worth share one slim line under it, and the
    arena's rule stays a small chip the player can open (it is also said aloud at the start of the battle). */
-.battle-menu { display: none !important; }
+.battle-menu, .menu-give-up, .menu-give-up[hidden] { display: none !important; }
 .top-actions .menu-label { display: none; }
 @media (max-width: 700px) {
   html body.battle-live .topbar-inner { height: 52px; }
@@ -77,7 +77,7 @@
     animation: menu-drop .18s cubic-bezier(.2, .9, .3, 1);
   }
   html body.battle-live .top-actions[data-open] > .battle-menu { position: absolute; top: 0; right: 0; }
-  html body.battle-live .top-actions[data-open] > button.quiet:not(.battle-menu, .awk-chip) {
+  html body.battle-live .top-actions[data-open] > button.quiet:not(.battle-menu, .awk-chip, [hidden]) {
     display: flex !important; align-items: center; justify-content: flex-start !important; gap: 12px; width: 100%; min-height: 46px; padding: 0 16px !important;
     font-size: 15px; letter-spacing: .02em; white-space: nowrap;
   }
@@ -109,3 +109,73 @@
 }
 @keyframes menu-drop { from { opacity: 0; translate: 0 -8px; } }
 @media (prefers-reduced-motion: reduce) { html body.battle-live .top-actions[data-open] { animation: none; } }
+
+/* ── The phone battle, laid out after design/mobile-ux/reference-1.png ───────────────────────────────────
+   The camera looks straight up the three bridges (arena.mjs). On the board each creature carries only a small
+   Power / Health badge; its name and details are one tap away. Each lane has one plaque at its foot: name and
+   worth, then its trait mark and the score. The hand sits in a gentle arc between an energy orb and an
+   awakening orb, with one wide Play button and an undo beside it. Giving up moved into the menu. */
+@media (max-width: 700px) and (orientation: portrait) {
+  /* The arena's rule: a round chip under the menu button, its name and text open on a tap. */
+  html body.battle-live .place-rule { position: absolute !important; top: 50px !important; left: auto !important; right: -50px !important; translate: none !important; justify-items: end; z-index: 30; }
+  html body.battle-live .place-rule summary { width: 40px; height: 40px; min-height: 0; padding: 0; justify-content: center; border-radius: 50%; }
+  html body.battle-live .place-rule summary > span { display: none; }
+  html body.battle-live .place-rule summary .icon { font-size: 19px; width: 19px; height: 19px; }
+  html body.battle-live .place-rule[open] p { max-width: min(78vw, 300px) !important; text-align: left; border-radius: 10px; }
+
+  /* Creatures on the board: a small badge under the figure. */
+  html body.battle-live .board-unit .mini-card {
+    display: inline-flex !important; align-items: center; width: auto !important; min-width: 0 !important; height: auto !important; min-height: 0 !important; padding: 1px 8px 2px !important; line-height: 1 !important;
+    border-radius: 99px; clip-path: none !important; background: linear-gradient(180deg, #1d1813f2, #0d0b09f2) !important;
+    border: 1.5px solid color-mix(in srgb, var(--faction, #d5ad83) 70%, #e8c993) !important; box-shadow: 0 2px 7px #000b, inset 0 0 0 1px #0008 !important;
+  }
+  html body.battle-live .board-unit .mini-card :is(.mini-name, .unit-crest, .mini-frame, .mini-top, .mini-gem) { display: none !important; }
+  html body.battle-live .board-unit .mini-card .mini-bottom { position: static !important; inset: auto !important; display: block !important; padding: 0 !important; background: none !important; }
+  html body.battle-live .board-unit .mini-card .mini-stats { margin: 0 !important; gap: 7px !important; font-size: 14px !important; line-height: 1.1; }
+  html body.battle-live .board-unit .mini-card .mini-stats .icon { width: 10px !important; height: 10px !important; }
+  html body.battle-live .board-unit .mini-card .unit-mark { position: absolute; top: -9px; right: -9px; width: 16px; height: 16px; }
+  html body.battle-live .board-unit .wake-control { width: 34px !important; height: 34px !important; border-radius: 50% !important; clip-path: none !important; font-size: 13px !important; }
+
+  /* Lane plaques: name and worth, then the trait as a mark and the lane's score. */
+  html body.battle-live .lane-hud { display: grid; justify-items: center; gap: 3px; translate: -50% -14px !important; }
+  html body.battle-live .lane-meta { display: flex !important; align-items: center; gap: 4px; flex-wrap: nowrap; }
+  html body.battle-live .lane-trait { position: relative; }
+  html body.battle-live .lane-trait summary { min-height: 30px !important; width: 30px; padding: 0 !important; justify-content: center; border-radius: 50% !important; clip-path: none !important; }
+  html body.battle-live .lane-trait summary > span { display: none !important; }
+  html body.battle-live .lane-trait[open] .trait-description { position: absolute; z-index: 40; bottom: calc(100% + 6px); left: 50%; translate: -50% 0; width: min(64vw, 240px); }
+  html body.battle-live .lane-power em { display: none !important; }
+  html body.battle-live .lane-power { padding-inline: 10px !important; }
+
+  /* The hand and its controls. */
+  html body.battle-live .resources { position: relative; height: 0; min-height: 0 !important; padding: 0 !important; margin: 0 !important; }
+  html body.battle-live .resources > :is(.energy-resource, .wake-resource) {
+    position: absolute; z-index: 3; top: 26px; display: grid; place-items: center; align-content: center; gap: 0; width: 54px; height: 54px; padding: 0 !important;
+    border-radius: 50%; clip-path: none !important; border: 2px solid #e2bd7d !important; box-shadow: 0 4px 12px #000c, inset 0 -6px 12px #0006 !important;
+  }
+  html body.battle-live .resources > .energy-resource { left: 2px; background: radial-gradient(circle at 40% 32%, #6fd7ff, #1c7fb0 55%, #0b3550) !important; }
+  html body.battle-live .resources > .wake-resource { right: 2px; background: radial-gradient(circle at 40% 32%, #ffe2a0, #c98a2c 55%, #5a3510) !important; }
+  html body.battle-live .resources > span strong { font: 800 17px/1 var(--title, var(--display)) !important; color: #fff; text-shadow: 0 1px 3px #000; }
+  html body.battle-live .resources > span > span { font-size: 6.5px !important; letter-spacing: .06em; text-transform: uppercase; color: #fff4dc; text-shadow: 0 1px 2px #000; }
+  html body.battle-live .resources > span .icon { display: none; }
+  html body.battle-live .resources .call-button { position: absolute; z-index: 3; right: 0; top: -40px; }
+  html body.battle-live .hand { justify-content: center !important; padding-inline: 50px !important; gap: 0 !important; overflow: visible !important; }
+  html body.battle-live .hand .mini-card { flex: 0 1 84px !important; width: 84px !important; height: auto !important; margin-inline: -5px !important; transition: transform .18s ease-out, translate .18s ease-out; transform-origin: 50% 120%; }
+  html body.battle-live .hand .mini-card:first-child:not(:last-child) { rotate: -5deg; translate: 0 5px; }
+  html body.battle-live .hand .mini-card:last-child:not(:first-child) { rotate: 5deg; translate: 0 5px; }
+  html body.battle-live .hand .mini-card:nth-child(2):not(:nth-last-child(2)):not(:last-child) { rotate: -2deg; translate: 0 1px; }
+  html body.battle-live .hand .mini-card:nth-last-child(2):not(:nth-child(2)):not(:first-child) { rotate: 2deg; translate: 0 1px; }
+  html body.battle-live .hand .mini-card[aria-pressed=true] { rotate: 0deg !important; translate: 0 -16px !important; z-index: 2; }
+  html body.battle-live .turn-queue { display: none !important; }
+  html body.battle-live .turn-prompt { font-size: 13px; text-align: center; }
+  html body.battle-live .turn-buttons .give-up { display: none !important; }
+  html body.battle-live .turn-buttons { justify-content: center; }
+  html body.battle-live .turn-buttons .primary { flex: 1 1 auto; max-width: 260px; min-height: 50px !important; font-size: 17px !important; }
+  html body.battle-live .turn-buttons .clear-button {
+    flex: none; width: 50px; min-height: 50px !important; padding: 0 !important; font-size: 0 !important; border-radius: 50% !important; clip-path: none !important; position: relative;
+  }
+  html body.battle-live .turn-buttons .clear-button::before {
+    content: ''; position: absolute; inset: 14px; background: #f3d9b7;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14 4 9l5-5'/%3E%3Cpath d='M4 9h10.5a5.5 5.5 0 0 1 0 11H11'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14 4 9l5-5'/%3E%3Cpath d='M4 9h10.5a5.5 5.5 0 0 1 0 11H11'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+}
