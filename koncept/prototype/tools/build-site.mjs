@@ -11,9 +11,13 @@ globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
 const { cards, factions, placeRules, outfits, calls, forge, leagues } = globalThis.Animyth;
 const growHeroes = ['tan-braids-brown-ember-rillik', 'olive-scarf-black-veil-ombi', 'beige-curly-chestnut-lumen-mossum', 'ebony-braids-black-grove-mossum'];
-const V = 23;  // bump when living.css, living.js or the stage change
+const V = 24;  // bump when living.css, living.js or the stage change
 // Link previews need whole addresses, so shared pictures point at the live site.
-const SITE = 'https://animyth.wecode.dev/';
+const SITE = 'https://animyth.gg/';
+// The website is the top of its own domain (the site folder is what the web server serves there), and the game lives beside it.
+// `root` is the way from a page up to the game's folder, for its pictures; `at(root)` is the way to the top of the website.
+const PLAY = 'https://play.animyth.gg/';
+const at = root => root.slice(3) || './';
 // The pages in the top bar: the world, the legends, your hero, the arena and the page for grown-ups.
 const pages = [['world', 'World', ''], ['legends', 'Legends', 'legends/'], ['awakener', 'Awakener', 'awakener/'], ['arena', 'Arena', 'arena/'], ['parents', 'Parents', 'parents/']];
 
@@ -66,7 +70,7 @@ const ofRealm = realm => all.filter(item => item.realm === realm).sort((a, b) =>
 // link previews, structured data, the sitemap) is ready either way, so opening it is one change here.
 const INDEX = false;
 const head = ({ root, title, about, path, share, ld, extra = '' }) => {
-  const url = `${SITE}site/${path}`, picture = `${SITE}assets/share/${share}.jpg`;
+  const url = `${SITE}${path}`, picture = `${SITE}assets/share/${share}.jpg`;
   return `<!doctype html>
 <html lang="en" class="no-js">
 <head>
@@ -83,34 +87,34 @@ const head = ({ root, title, about, path, share, ld, extra = '' }) => {
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(about)}"><meta name="twitter:image" content="${picture}">
 <link rel="icon" href="${root}assets/brand/icon-128.png"><link rel="apple-touch-icon" href="${root}assets/brand/icon-192.png">
 ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>\n` : ''}<link rel="preload" href="${root}assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${root}site/living.css?v=${V}">${extra}
+<link rel="stylesheet" href="${at(root)}living.css?v=${V}">${extra}
 </head>`;
 };
 // Structured data: who makes the game, and where a page sits.
 const maker = { '@type': 'Organization', name: 'Appointed A/S', url: SITE, address: { '@type': 'PostalAddress', addressLocality: 'København', addressCountry: 'DK' } };
-const crumbs = (...steps) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Animyth', ''], ...steps].map(([name, path], index) => ({ '@type': 'ListItem', position: index + 1, name, item: `${SITE}site/${path}` })) });
+const crumbs = (...steps) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Animyth', ''], ...steps].map(([name, path], index) => ({ '@type': 'ListItem', position: index + 1, name, item: `${SITE}${path}` })) });
 const bar = (root, here) => `<a class="skip" href="#main">Skip to content</a>
 <canvas class="motes" aria-hidden="true"></canvas><div class="glow" aria-hidden="true"></div>
 <header class="bar">
-  <a class="home" href="${root}site/" aria-label="Animyth, the world of Kalyra"><img src="${root}assets/brand/emblem.webp" alt="" width="42" height="42"><img class="word" src="${root}assets/brand/wordmark-560.webp" alt="Animyth" height="26"></a>
+  <a class="home" href="${at(root)}" aria-label="Animyth, the world of Kalyra"><img src="${root}assets/brand/emblem.webp" alt="" width="42" height="42"><img class="word" src="${root}assets/brand/wordmark-560.webp" alt="Animyth" height="26"></a>
   <nav aria-label="Pages">
-    <div class="pages" id="pages">${pages.map(([id, label, path]) => `<a href="${root}site/${path}"${here === id ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</div>
+    <div class="pages" id="pages">${pages.map(([id, label, path]) => `<a href="${at(root)}${path}"${here === id ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</div>
     <button type="button" class="menu" aria-expanded="false" aria-controls="pages" aria-label="Menu"><i aria-hidden="true"></i></button>
     <button type="button" class="sound" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path class="waves" d="M15 9a4.200 4.200 0 010 6M17.500 6.500a7.800 7.800 0 010 11" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/><path class="mute" d="M15.500 9.500l5 5M20.500 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg></button>
-    <a class="play needs-play" href="${root}">Play</a>
+    <a class="play needs-play" href="${PLAY}">Play</a>
   </nav>
 </header>`;
 const foot = root => `<footer>
   <img src="${root}assets/brand/emblem.webp" alt="" width="56" height="56" loading="lazy">
-  <nav aria-label="More"><a href="${root}site/">The world</a><a href="${root}site/legends/">All legends</a><a href="${root}site/parents/">For parents</a><a href="${root}site/privacy/">Privacy</a><a class="needs-play" href="${root}">Play</a></nav>
+  <nav aria-label="More"><a href="${at(root)}">The world</a><a href="${at(root)}legends/">All legends</a><a href="${at(root)}parents/">For parents</a><a href="${at(root)}privacy/">Privacy</a><a class="needs-play" href="${PLAY}">Play</a></nav>
   <p>Animyth · Every legend wakes.</p>
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
-<script src="${root}site/living.js?v=${V}" data-root="${root}"></script>
+<script src="${at(root)}living.js?v=${V}" data-root="${root}"></script>
 </body>
 </html>`;
 const gem = item => `<i class="gem" style="--rarity:${rarities[item.rarity][1]}" aria-hidden="true"></i>`;
-const tile = (root, item, lazy = true) => `<a class="tile" href="${root}site/legends/${item.id}/" data-id="${item.id}" data-realm="${item.realm}" data-rarity="${item.rarity}" data-name="${esc(item.name.toLowerCase())}" style="--hue:${factions[item.realm].color};--rarity:${rarities[item.rarity][1]}">
+const tile = (root, item, lazy = true) => `<a class="tile" href="${at(root)}legends/${item.id}/" data-id="${item.id}" data-realm="${item.realm}" data-rarity="${item.rarity}" data-name="${esc(item.name.toLowerCase())}" style="--hue:${factions[item.realm].color};--rarity:${rarities[item.rarity][1]}">
   <img src="${root}assets/thumbs/${item.id}.webp" alt="" width="420" height="525"${lazy ? ' loading="lazy" decoding="async"' : ''}>${gem(item)}<span class="tile-name">${esc(item.name)}</span>${item.title ? `<span class="tile-title">${esc(item.title)}</span>` : ''}</a>`;
 // A living portrait: a canvas that gives the painting depth and lets it blink; the picture itself is what shows without scripts.
 const portrait = (root, item, cls = '', lazy = false) => `<div class="alive ${cls}" data-art="${root}assets/${item.art}"${item.living ? ` data-depth="${root}assets/living/${item.id}-depth.webp" data-blink="${root}assets/living/${item.id}-blink.webp"` : ''}><img src="${root}assets/${item.art}" alt="${esc(item.name)}, a legend of ${factions[item.realm].name}" width="660" height="990"${lazy ? ' loading="lazy" decoding="async"' : ''}><i class="sheen" aria-hidden="true"></i></div>`;
@@ -149,7 +153,7 @@ function home() {
     <img class="mark" src="${root}assets/brand/wordmark-560.webp" srcset="${root}assets/brand/wordmark-560.webp 560w, ${root}assets/brand/wordmark.webp 1400w" sizes="min(760px, 88vw)" alt="Animyth" width="1400" height="394" fetchpriority="high">
     <h1>Every legend wakes</h1>
     <p class="lede">Collect 150 legends. Play a card, and watch your legend leap out of it to battle.</p>
-    <div class="actions"><a class="play big needs-play" href="${root}">Play free</a><a class="ghost watch" href="#film" data-watch><i aria-hidden="true"></i>Watch the story</a></div>
+    <div class="actions"><a class="play big needs-play" href="${PLAY}">Play free</a><a class="ghost watch" href="#film" data-watch><i aria-hidden="true"></i>Watch the story</a></div>
     <p class="note">A card battle game in your browser. Phone, tablet or computer. Nothing to install, nothing to buy.</p>
     <div class="hero-hand" aria-hidden="true">${handIds.map((id, index) => `<a class="hand-card" href="legends/${id}/" tabindex="-1" style="--i:${index - 1};--rarity:${rarities[by[id].rarity][1]}"><img src="${root}assets/thumbs/${id}.webp" alt="" width="420" height="525" decoding="async"></a>`).join('')}</div>
   </div>
@@ -235,7 +239,7 @@ function home() {
       <div class="vow rise" style="--i:2"><h3>No account</h3><p>No sign-up and no name. The game never asks your child for an e-mail. Progress is saved in the browser on your own device.</p></div>
       <div class="vow rise" style="--i:3"><h3>No pressure to return</h3><p>Missing a day costs nothing. There are no streaks to lose and nothing is ever taken away.</p></div>
     </div>
-    <div class="closing rise"><a class="play big needs-play" href="${root}">Play free</a><a href="parents/">Read more on the page for parents</a></div>
+    <div class="closing rise"><a class="play big needs-play" href="${PLAY}">Play free</a><a href="parents/">Read more on the page for parents</a></div>
   </div>
 </section>
 </main>
@@ -311,7 +315,7 @@ function awakenerPage() {
       <ol>${leagues.map((step, index) => `<li data-league="${step.id}" style="--i:${index}"><i aria-hidden="true"></i><b>${step.name.replace(' League', '')}</b><span>${step.wins ? `${step.wins} wins` : 'Everyone starts here'}</span>${Object.values(outfits).find(item => item.league === step.id) ? `<small>${Object.values(outfits).find(item => item.league === step.id).name} outfit</small>` : ''}</li>`).join('')}</ol>
       <p class="small">You never lose a league you have reached, and there is nothing to do every day. Play when you want to.</p>
     </div>
-    <div class="closing rise"><a class="play big needs-play" href="${root}">Make my Awakener</a></div>
+    <div class="closing rise"><a class="play big needs-play" href="${PLAY}">Make my Awakener</a></div>
   </div>
 </section>
 
@@ -364,7 +368,7 @@ function arenaPage() {
         </ul>
       </div>
     </div>
-  <div class="closing rise"><a class="play big needs-play" href="${root}">Play free</a><a href="../parents/">How we keep it safe, for parents</a></div>
+  <div class="closing rise"><a class="play big needs-play" href="${PLAY}">Play free</a><a href="../parents/">How we keep it safe, for parents</a></div>
 </div></section>
 </main>
 ${foot(root)}`;
@@ -454,7 +458,7 @@ ${facts.length || item.ability ? `<section class="lg-facts">
     <div class="head rise"><p class="eyebrow">Also from ${factions[realm].name}</p><h2>Who sleeps nearby</h2></div>
     <div class="grid small">${kin.filter(entry => entry.id !== item.id).slice(0, 12).map(entry => tile(root, entry)).join('\n')}</div>
     <nav class="pager rise" aria-label="More legends"><a href="../${before.id}/"><span>Before</span>${esc(before.name)}</a><a href="../?realm=${realm}">All of ${factions[realm].name}</a><a href="../${after.id}/"><span>Next</span>${esc(after.name)}</a></nav>
-    <div class="closing rise"><p class="lede">${esc(item.name)} is still asleep in its card.</p><a class="play big needs-play" href="${root}">Play free and wake it</a></div>
+    <div class="closing rise"><p class="lede">${esc(item.name)} is still asleep in its card.</p><a class="play big needs-play" href="${PLAY}">Play free and wake it</a></div>
   </div>
 </section>
 </main>
@@ -472,6 +476,9 @@ for (const item of all) put(join(site, 'legends', item.id, 'index.html'), legend
 put(join(site, 'legends.json'), JSON.stringify(all.map(({ id, name, realm, rarity, title, line, sound }) => ({ id, name, realm, rarity, title, line, sound }))));
 // The sitemap and robots file live at the top of the domain, next to the game.
 const pagesForMap = ['', 'legends/', 'awakener/', 'arena/', 'parents/', 'privacy/', ...all.map(item => `legends/${item.id}/`)];
-put(join(here, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${SITE}</loc></url>\n${pagesForMap.map(path => `<url><loc>${SITE}site/${path}</loc></url>`).join('\n')}\n</urlset>\n`);
-put(join(here, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /painter/\nDisallow: /admin/\n\nSitemap: ${SITE}sitemap.xml\n`);
+put(join(site, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pagesForMap.map(path => `<url><loc>${SITE}${path}</loc></url>`).join('\n')}\n</urlset>\n`);
+put(join(site, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /painter/\nDisallow: /site/\n\nSitemap: ${SITE}sitemap.xml\n`);
+// The game's own domain: the game may be found, its services, the owner's panel and its copy of the website may not.
+put(join(here, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /painter/\nDisallow: /admin/\nDisallow: /site/\n`);
+rmSync(join(here, 'sitemap.xml'), { force: true });
 console.log(`site built: ${all.length} legends, ${all.filter(item => item.story.length).length} with a story, ${all.filter(item => item.living).length} living portraits`);

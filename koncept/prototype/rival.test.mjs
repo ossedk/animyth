@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 process.env.RIVAL_DB = ':memory:';
+process.env.RIVAL_ADMIN_KEY = 'test-key-for-the-panel';
 const { handle, score, rate, standing, leagueOf, strength, clock, limits, rollPack, chapterOutfits, PIECES, nameWords, publicCache, evenBuilds, leadFaction } = await import('./tools/rival-server.mjs');
 const { battle, cards, starterDeck, keepers, playable } = globalThis.Animyth;
 
@@ -432,4 +433,22 @@ test('a rival is shown with the element its deck plays most', () => {
   if (!begun.rival.training) assert.ok(begun.rival.faction, 'a found rival carries its element');
   assert.ok(['ember', 'tide', 'grove', 'veil', 'bastion', 'lumen'].includes(begun.rival.faction));
   void a;
+});
+
+test('anonymous counts add up per day and place, and only known steps are kept', () => {
+  const sent = (body, address) => handle('POST', '/count', body, { headers: { 'x-forwarded-for': address }, socket: {} });
+  assert.equal(sent({ source: 'portal', steps: ['visit', 'battle_start', 'not-a-step', '<script>'] }, '9.9.9.1')[1].counted, 2);
+  assert.equal(sent({ source: 'anything else', steps: ['visit'] }, '9.9.9.2')[1].counted, 1);
+  assert.equal(sent({ steps: [] }, '9.9.9.3')[0], 400);
+  assert.equal(sent({ source: 'portal', steps: ['visit'] }, '9.9.9.4')[0], 200);
+  // The panel: closed without the key, and with it the figures carry no secret, id or address.
+  const panel = key => handle('POST', '/admin/stats', {}, { headers: { authorization: `Admin ${key}`, 'x-forwarded-for': '9.9.9.5' }, socket: {} });
+  assert.equal(panel('wrong')[0], 401);
+  assert.equal(panel('')[0], 401);
+  const [status, stats] = panel('test-key-for-the-panel');
+  assert.equal(status, 200);
+  const counted = Object.fromEntries(stats.counts.map(row => [`${row.source}:${row.step}`, row.n]));
+  assert.equal(counted['portal:visit'], 2); assert.equal(counted['portal:battle_start'], 1); assert.equal(counted['site:visit'], 1);
+  assert.ok(stats.totals.players >= 1 && stats.players.length >= 1);
+  assert.ok(!/secret|"id"|9\.9\.9|1\.1\.1/.test(JSON.stringify(stats)), 'no secret, id or address in the panel');
 });

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Animyth · Admin</title>
+  <link rel="icon" href="../assets/brand/icon-128.png">
+  <style>
+    :root { color-scheme: dark; --ink: #f3e9d2; --dim: #a99f8a; --gold: #e2b25a; --line: #3a3326; --panel: #17150f; --back: #0c0b08; --good: #8fd18a; --bad: #e58a7a; --site: #e2b25a; --portal: #8a7ae0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--back); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 18px clamp(14px, 3vw, 36px); border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #0c0b08ee; backdrop-filter: blur(8px); z-index: 2; }
+    header h1 { margin: 0; font: 600 20px/1 Georgia, serif; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+    header small { color: var(--dim); }
+    header .grow { flex: 1; }
+    button, select, input { font: inherit; color: inherit; background: #221e15; border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; min-height: 40px; }
+    button { cursor: pointer; } button:hover { border-color: var(--gold); }
+    button.main { background: var(--gold); color: #1b1408; border-color: var(--gold); font-weight: 600; }
+    main { padding: clamp(14px, 3vw, 36px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; max-width: 1500px; margin: 0 auto; }
+    h2 { margin: 0 0 12px; font: 600 14px/1 system-ui; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+    section { min-width: 0; }
+    h2 { line-height: 1.5; }
+    h2 small { color: var(--dim); letter-spacing: 0; text-transform: none; font-weight: 400; margin-left: 8px; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+    .tile b { display: block; font: 600 28px/1.1 Georgia, serif; font-variant-numeric: tabular-nums; }
+    .tile span { color: var(--dim); font-size: 13px; }
+    .tile.warn b { color: var(--bad); }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: auto; }
+    table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+    th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid #262117; white-space: nowrap; }
+    th { color: var(--dim); font-weight: 500; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; position: sticky; top: 0; background: var(--panel); cursor: default; }
+    th[data-sort] { cursor: pointer; } th[data-sort]:hover { color: var(--ink); }
+    td.num, th.num { text-align: right; }
+    tr:last-child td { border-bottom: 0; }
+    .bar { display: inline-block; height: 8px; border-radius: 4px; vertical-align: middle; margin-right: 8px; min-width: 2px; }
+    .site { background: var(--site); } .portal { background: var(--portal); }
+    .key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 6px 0 14px; }
+    .dim { color: var(--dim); } .good { color: var(--good); } .bad { color: var(--bad); }
+    .wrap { white-space: normal; max-width: 520px; color: var(--dim); font-size: 13px; }
+    #gate { max-width: 440px; margin: 12vh auto; padding: 28px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; display: grid; gap: 14px; }
+    #gate p { margin: 0; color: var(--dim); } #gate code { color: var(--ink); background: #221e15; padding: 2px 6px; border-radius: 5px; font-size: 13px; }
+    #gate input { width: 100%; } #wrong { color: var(--bad); min-height: 1.4em; }
+    [hidden] { display: none !important; }
+    .tabs { display: flex; gap: 6px; } .tabs button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+  </style>
+</head>
+<body>
+  <form id="gate" hidden>
+    <h1 style="margin:0;font:600 22px Georgia,serif;color:var(--gold);letter-spacing:.1em">ANIMYTH · ADMIN</h1>
+    <p>Indtast admin-nøglen. Den ligger på serveren i filen <code>~/animyth-painter/admin.key</code> og gemmes kun i denne fane.</p>
+    <input id="key" type="password" autocomplete="off" aria-label="Admin-nøgle" required>
+    <button class="main">Åbn</button>
+    <div id="wrong" role="alert"></div>
+  </form>
+
+  <div id="app" hidden>
+    <header>
+      <h1>Animyth · Admin</h1>
+      <small id="stamp"></small>
+      <span class="grow"></span>
+      <div class="tabs" role="group" aria-label="Periode">
+        <button data-days="1" aria-pressed="false">I dag</button>
+        <button data-days="7" aria-pressed="true">7 dage</button>
+        <button data-days="30" aria-pressed="false">30 dage</button>
+      </div>
+      <button id="again">Opdater</button>
+      <button id="out">Lås</button>
+    </header>
+    <main>
+      <section><h2>Spillere med konto <small>kun animyth.gg – CrazyGames-spillere har ingen konto hos os</small></h2><div class="tiles" id="totals"></div></section>
+      <section>
+        <h2>Tragt <small>anonyme tællinger pr. enhed<span class="key site"></span>Animyth<span class="key portal"></span>CrazyGames</small></h2>
+        <div class="panel"><table id="funnel"></table></div>
+      </section>
+      <section><h2>Dag for dag</h2><div class="panel" style="max-height:420px"><table id="days"></table></div></section>
+      <section><h2>Spillere <small id="playerCount"></small></h2><div class="panel" style="max-height:620px"><table id="players"></table></div></section>
+      <section><h2>Nedbrud og fejl <small>de seneste 60</small></h2><div class="panel" style="max-height:520px"><table id="trails"></table></div></section>
+    </main>
+  </div>
+
+  <script>
+  (() => {
+    const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    const door = local ? 'http://127.0.0.1:8766/rival/admin/stats' : '/painter/rival/admin/stats';
+    const firsts = ['Ember', 'Moon', 'Star', 'River', 'Storm', 'Thorn', 'Sun', 'Frost', 'Sky', 'Stone', 'Dawn', 'Shadow', 'Wild', 'Silver', 'Bright', 'Cloud', 'Iron', 'Spark', 'Tide', 'Leaf', 'Mist', 'Gold', 'Swift', 'Brave'];
+    const seconds = ['walker', 'keeper', 'heart', 'song', 'runner', 'whisper', 'guard', 'seeker', 'rider', 'weaver', 'finder', 'dancer', 'caller', 'watcher', 'wing', 'bloom', 'shield', 'light', 'wanderer', 'dreamer', 'friend', 'tamer', 'sage', 'spark'];
+    const steps = [['visit', 'Besøg'], ['story_seen', 'Historie set'], ['companion_picked', 'Væsen valgt'], ['awakener_made', 'Helt lavet'], ['first_pack', 'Første pakke'], ['battle_start', 'Kampe startet'], ['first_card', 'Første kort spillet'],
+      ['first_win', 'Første sejr'], ['second_battle', 'Anden kamp'], ['minute_1', 'Spillede 1 min'], ['minute_3', '3 min'], ['minute_5', '5 min'], ['minute_10', '10 min'], ['minute_20', '20 min'], ['minute_30', '30 min'],
+      ['returned', 'Kom igen en anden dag'], ['battle_won', 'Kampe vundet'], ['battle_lost', 'Kampe tabt']];
+    const $ = id => document.getElementById(id), safe = value => String(value ?? '').replace(/[&<>"]/g, mark => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[mark]));
+    const number = value => Number(value ?? 0).toLocaleString('da-DK'), when = at => at ? new Date(at).toLocaleString('da-DK', { dateStyle: 'short', timeStyle: 'short' }) : '–';
+    const ago = at => { const hours = (Date.now() - at) / 36e5; return hours < 1 ? 'nu' : hours < 24 ? `${Math.round(hours)} t` : `${Math.round(hours / 24)} d`; };
+    let data = null, days = 7, order = ['seen', -1];
+
+    async function load() {
+      const key = sessionStorage.getItem('animyth.admin');
+      if (!key) return gate();
+      let answer; try { answer = await fetch(door, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Admin ${key}` }, body: '{}' }); } catch { return gate('Serveren svarer ikke.'); }
+      if (answer.status === 401) { sessionStorage.removeItem('animyth.admin'); return gate('Nøglen passer ikke.'); }
+      if (!answer.ok) return gate(answer.status === 429 ? 'For mange forsøg. Vent et minut.' : `Serveren svarede ${answer.status}.`);
+      data = await answer.json();
+      $('gate').hidden = true; $('app').hidden = false; draw();
+    }
+    function gate(message = '') { $('app').hidden = true; $('gate').hidden = false; $('wrong').textContent = message; $('key').value = ''; $('key').focus(); }
+
+    function draw() {
+      const t = data.totals;
+      $('stamp').textContent = `Hentet ${when(data.at)}`;
+      $('totals').innerHTML = [[t.players, 'Konti i alt'], [t.today, 'Aktive i dag'], [t.week, 'Aktive 7 dage'], [t.month, 'Aktive 30 dage'], [t.newWeek, 'Nye 7 dage'], [t.withCode, 'Med gemmekode'], [t.parents, 'Forældre bekræftet'],
+        [t.matches, 'Rivalkampe'], [t.liveRunning, 'Live-kampe i gang'], [t.packsOpened, 'Pakker åbnet'], [t.crashesWeek, 'Nedbrud 7 dage', t.crashesWeek > 0], [t.errorsWeek, 'Fejl 7 dage', t.errorsWeek > 0]]
+        .map(([value, label, warn]) => `<div class="tile${warn ? ' warn' : ''}"><b>${number(value)}</b><span>${label}</span></div>`).join('');
+
+      const since = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
+      const sum = { site: {}, portal: {} };
+      for (const row of data.counts) if (row.day >= since) sum[row.source][row.step] = (sum[row.source][row.step] ?? 0) + row.n;
+      const most = Math.max(1, ...steps.map(([step]) => Math.max(sum.site[step] ?? 0, sum.portal[step] ?? 0)));
+      const cell = (source, step) => { const n = sum[source][step] ?? 0, visits = sum[source].visit ?? 0, share = visits && !/^battle_(won|lost|start)$/.test(step) && step !== 'visit' ? ` <span class="dim">${Math.round(n / visits * 100)} %</span>` : '';
+        return `<td><span class="bar ${source}" style="width:${Math.round(n / most * 160)}px"></span>${number(n)}${share}</td>`; };
+      $('funnel').innerHTML = `<tr><th>Trin</th><th>Animyth</th><th>CrazyGames</th></tr>` + steps.map(([step, label]) => `<tr><td>${label}</td>${cell('site', step)}${cell('portal', step)}</tr>`).join('');
+
+      const byDay = {};
+      for (const row of data.counts) ((byDay[row.day] ??= { site: {}, portal: {} })[row.source])[row.step] = row.n;
+      const dayCols = [['visit', 'Besøg'], ['battle_start', 'Kampe'], ['minute_1', '1 min'], ['minute_10', '10 min'], ['returned', 'Igen']];
+      $('days').innerHTML = `<tr><th>Dag</th>${['Animyth', 'CrazyGames'].map(name => dayCols.map(([, label]) => `<th class="num">${name === 'Animyth' ? '' : 'CG '}${label}</th>`).join('')).join('')}</tr>` +
+        (Object.keys(byDay).sort().reverse().map(day => `<tr><td>${day}</td>${['site', 'portal'].map(source => dayCols.map(([step]) => `<td class="num">${number(byDay[day][source][step])}</td>`).join('')).join('')}</tr>`).join('') || '<tr><td class="dim" colspan="11">Ingen tællinger endnu.</td></tr>');
+
+      const cols = [['name', 'Navn'], ['realm', 'Rige'], ['league', 'Liga'], ['points', 'Point', 1], ['rating', 'Rating', 1], ['matches', 'Kampe', 1], ['wins', 'Sejre', 1], ['cards', 'Kort', 1], ['packs', 'Pakker', 1], ['friends', 'Venner', 1], ['code', 'Gemmekode'], ['parent', 'Forælder'], ['created', 'Oprettet'], ['seen', 'Sidst set']];
+      const rows = data.players.map(row => ({ ...row, name: `${firsts[row.name0] ?? '?'}${seconds[row.name1] ?? ''}` })).sort((a, b) => (a[order[0]] > b[order[0]] ? 1 : a[order[0]] < b[order[0]] ? -1 : 0) * order[1]);
+      $('playerCount').textContent = `${number(rows.length)} vist, nyeste først – navne er to ord fra spillets liste, aldrig fri tekst`;
+      $('players').innerHTML = `<tr>${cols.map(([id, label, num]) => `<th data-sort="${id}"${num ? ' class="num"' : ''}>${label}${order[0] === id ? (order[1] > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr>` +
+        (rows.map(row => `<tr>${cols.map(([id, , num]) => `<td${num ? ' class="num"' : ''}>${id === 'created' ? when(row.created) : id === 'seen' ? `${when(row.seen)} <span class="dim">(${ago(row.seen)})</span>` : id === 'code' || id === 'parent' ? (row[id] ? '<span class="good">ja</span>' : '<span class="dim">nej</span>') : num ? number(row[id]) : safe(row[id])}</td>`).join('')}</tr>`).join('') || '<tr><td class="dim" colspan="14">Ingen konti endnu.</td></tr>');
+
+      $('trails').innerHTML = `<tr><th>Tid</th><th>Type</th><th>Version</th><th class="num">Varede</th><th>Skærm</th><th>Sidste trin</th><th>Browser</th></tr>` +
+        (data.trails.map(row => `<tr><td>${when(row.at)}</td><td class="${row.kind === 'crash' ? 'bad' : ''}">${safe(row.kind)}</td><td>${safe(row.version)}</td><td class="num">${number(row.lasted)} s</td><td>${safe(row.screen)}</td><td class="wrap">${row.last.map(safe).join(' → ')}</td><td class="wrap">${safe(row.browser)}</td></tr>`).join('') || '<tr><td class="dim" colspan="7">Ingen nedbrud eller fejl.</td></tr>');
+    }
+
+    $('gate').addEventListener('submit', event => { event.preventDefault(); sessionStorage.setItem('animyth.admin', $('key').value.trim()); load(); });
+    $('again').addEventListener('click', load);
+    $('out').addEventListener('click', () => { sessionStorage.removeItem('animyth.admin'); data = null; gate(); });
+    document.querySelector('.tabs').addEventListener('click', event => { const button = event.target.closest('button'); if (!button) return; days = Number(button.dataset.days); document.querySelectorAll('.tabs button').forEach(other => other.setAttribute('aria-pressed', other === button)); draw(); });
+    $('players').addEventListener('click', event => { const head = event.target.closest('th[data-sort]'); if (!head) return; order = [head.dataset.sort, order[0] === head.dataset.sort ? -order[1] : -1]; draw(); });
+    load();
+  })();
+  </script>
+</body>
+</html>

@@ -359,10 +359,10 @@ const parentKey = (() => {
 })();
 const cleanEmail = value => { const text = String(value ?? '').trim().toLowerCase(); return text.length <= 254 && /^[^\s@<>"',;:\\]+@[^\s@<>"',;:\\]+\.[a-z0-9-]{2,}$/.test(text) ? text : null; };
 const emailHash = email => createHmac('sha256', parentKey).update(email).digest('hex');
-const SITE = process.env.RIVAL_SITE ?? 'https://animyth.wecode.dev';
+const SITE = process.env.RIVAL_SITE ?? 'https://animyth.gg';
 // Mail goes out through the server's own sendmail. Tests and a server without mail replace `mail.send`.
 export const mail = {
-  from: process.env.RIVAL_MAIL_FROM ?? 'Animyth <no-reply@animyth.wecode.dev>',
+  from: process.env.RIVAL_MAIL_FROM ?? 'Animyth <no-reply@animyth.gg>',
   send(to, subject, text) {
     const child = spawn(process.env.RIVAL_SENDMAIL ?? '/usr/sbin/sendmail', ['-t', '-i'], { stdio: ['pipe', 'ignore', 'ignore'] });
     child.on('error', error => console.error(new Date().toISOString(), 'mail', error.message));
@@ -589,7 +589,7 @@ const routes = {
     const token = randomBytes(18).toString('base64url');
     db.prepare(`insert into parents (player, email, token, wants, confirmed, made) values (?, ?, ?, 'add', 0, ?)
       on conflict(player, email) do update set token = excluded.token, wants = 'add', made = excluded.made`).run(player.id, emailHash(email), hash(token), now());
-    mail.send(email, 'Confirm your e-mail for an Animyth save', `Someone asked to connect this address to a saved Animyth game, so that a new save code can be sent here if the code is lost.\n\nIf that was you, open this link within 24 hours:\n${SITE}/site/parents/?confirm=${token}\n\nIf it was not you, do nothing. The address is not kept.${signature}`);
+    mail.send(email, 'Confirm your e-mail for an Animyth save', `Someone asked to connect this address to a saved Animyth game, so that a new save code can be sent here if the code is lost.\n\nIf that was you, open this link within 24 hours:\n${SITE}/parents/?confirm=${token}\n\nIf it was not you, do nothing. The address is not kept.${signature}`);
     return SENT;
   },
   // The link from a mail: it confirms an address, or removes it.
@@ -625,7 +625,7 @@ const routes = {
     if (!known) return SENT;
     const token = randomBytes(18).toString('base64url');
     db.prepare("update parents set token = ?, wants = 'remove', made = ? where email = ? and confirmed = 1").run(hash(token), now(), emailHash(email));
-    mail.send(email, 'Remove your e-mail from Animyth', `Open this link within 24 hours to remove this address from every saved Animyth game it is connected to:\n${SITE}/site/parents/?confirm=${token}\n\nThe saved games themselves are not touched. If you did not ask for this, do nothing.${signature}`);
+    mail.send(email, 'Remove your e-mail from Animyth', `Open this link within 24 hours to remove this address from every saved Animyth game it is connected to:\n${SITE}/parents/?confirm=${token}\n\nThe saved games themselves are not touched. If you did not ask for this, do nothing.${signature}`);
     return SENT;
   },
   // Hide my name and look from others, or show them again.
@@ -701,6 +701,59 @@ export function trail(body, request) {
   return [200, { kept: true }];
 }
 
+// Anonymous counts: how many reached each step, per day and per place the game was played (our own site or a
+// portal). No account, no device id and no address is stored: one row per day, place and step, and a number.
+db.exec('create table if not exists counts (day text not null, source text not null, step text not null, n integer not null default 0, primary key (day, source, step))');
+const countSteps = new Set(['visit', 'returned', 'story_seen', 'companion_picked', 'awakener_made', 'first_pack', 'first_card', 'first_win', 'second_battle',
+  'battle_start', 'battle_won', 'battle_lost', 'minute_1', 'minute_3', 'minute_5', 'minute_10', 'minute_20', 'minute_30']);
+const countDay = (at = now()) => new Date(at).toISOString().slice(0, 10);
+export function count(body, request) {
+  if (!allowed('count:' + (request?.headers?.['x-forwarded-for'] ?? request?.socket?.remoteAddress), 90, 60e3)) return [429, { error: 'slow' }];
+  const source = body?.source === 'portal' ? 'portal' : 'site';
+  const steps = Array.isArray(body?.steps) ? body.steps.slice(0, 12).filter(step => countSteps.has(step)) : [];
+  if (!steps.length) return [400, { error: 'steps' }];
+  const add = db.prepare('insert into counts (day, source, step, n) values (?, ?, ?, 1) on conflict (day, source, step) do update set n = n + 1');
+  for (const step of steps) add.run(countDay(), source, step);
+  return [200, { counted: steps.length }];
+}
+
+// The owner's panel. Its key lives beside the database (admin.key, made on first start) and never leaves the server
+// in an answer; whoever holds it may read the figures below. Nothing here can change a player or the game.
+const adminKeyFile = process.env.RIVAL_DB === ':memory:' ? null : join(dirname(process.env.RIVAL_DB ?? join(here, '..', 'rival.sqlite')), 'admin.key');
+const adminKey = (() => {
+  if (!adminKeyFile) return process.env.RIVAL_ADMIN_KEY ?? randomBytes(24).toString('base64url');
+  if (!existsSync(adminKeyFile)) writeFileSync(adminKeyFile, randomBytes(24).toString('base64url') + '\n', { mode: 0o600 });
+  return readFileSync(adminKeyFile, 'utf8').trim();
+})();
+export function adminStats(body, request) {
+  if (!allowed('admin:' + (request?.headers?.['x-forwarded-for'] ?? request?.socket?.remoteAddress), 30, 60e3)) return [429, { error: 'slow' }];
+  const given = Buffer.from(String(request?.headers?.authorization ?? '').replace(/^Admin\s+/, '')), key = Buffer.from(adminKey);
+  if (given.length !== key.length || !timingSafeEqual(given, key)) return [401, { error: 'key' }];
+  const one = (sql, ...values) => Object.values(db.prepare(sql).get(...values) ?? { n: 0 })[0] ?? 0;
+  const at = now(), day = 864e5;
+  const owns = text => { try { const cards = JSON.parse(text); return Array.isArray(cards) ? cards.length : Object.keys(cards).length; } catch { return 0; } };
+  const players = db.prepare(`select p.name0, p.name1, p.realm, p.points, p.rating, p.wins, p.matches, p.defended, p.hidden, p.public_name, p.created, p.seen, p.login is not null as code,
+    o.cards, (select count(*) from sealed s where s.player = p.id and s.opened = 1) as packs, (select count(*) from parents x where x.player = p.id and x.confirmed = 1) as parent,
+    (select count(*) from friends f where f.player = p.id) as friends from players p left join owned o on o.player = p.id order by p.seen desc limit 1000`).all()
+    .map(({ cards, ...row }) => ({ ...row, rating: Math.round(row.rating), league: leagueNames[leagueOf(row.points)], cards: owns(cards) }));
+  return [200, {
+    at, version: process.env.RIVAL_VERSION ?? '',
+    totals: {
+      players: one('select count(*) from players'), today: one('select count(*) from players where seen > ?', at - day), week: one('select count(*) from players where seen > ?', at - 7 * day),
+      month: one('select count(*) from players where seen > ?', at - 30 * day), newWeek: one('select count(*) from players where created > ?', at - 7 * day),
+      withCode: one('select count(*) from players where login is not null'), parents: one('select count(*) from parents where confirmed = 1'),
+      matches: one('select coalesce(sum(matches), 0) from players'), liveRunning: one('select count(*) from live where done = 0'), packsOpened: one('select count(*) from sealed where opened = 1'),
+      saves: one('select count(*) from saves'), crashesWeek: one("select count(*) from trails where kind = 'crash' and at > ?", at - 7 * day), errorsWeek: one("select count(*) from trails where kind != 'crash' and at > ?", at - 7 * day),
+    },
+    players,
+    counts: db.prepare('select day, source, step, n from counts where day >= ? order by day desc').all(countDay(at - 60 * day)),
+    trails: db.prepare('select at, kind, version, device, lasted, trail from trails order by id desc limit 60').all().map(row => {
+      let device = {}, steps = []; try { device = JSON.parse(row.device); steps = JSON.parse(row.trail); } catch {}
+      return { at: row.at, kind: row.kind, version: row.version, lasted: row.lasted, screen: `${device.w}x${device.h}@${device.dpr}`, browser: String(device.ua ?? '').slice(0, 160), last: steps.slice(-4).map(step => `${step[1]} ${step[2]}`.trim()) };
+    }),
+  }];
+}
+
 // Accounts nobody has used for a year are deleted, with their decks and matches. Finished matches are kept 30 days.
 function sweep() {
   const old = now() - 365 * 864e5;
@@ -710,11 +763,14 @@ function sweep() {
   db.prepare('delete from sealed where opened = 1 and made < ?').run(now() - 30 * 864e5);
   db.prepare('delete from matches where player in (select id from players where seen < ?) or started < ?').run(old, now() - 30 * 864e5);
   db.prepare('delete from players where seen < ?').run(old);
+  db.prepare('delete from counts where day < ?').run(countDay(now() - 400 * 864e5));
   db.prepare('delete from trails where at < ? or id <= (select max(id) from trails) - 5000').run(now() - 60 * 864e5);
 }
 
 export function handle(method, path, body, request) {
   if (method === 'POST' && path === '/trail') return trail(body, request);
+  if (method === 'POST' && path === '/count') return count(body, request);
+  if (method === 'POST' && path === '/admin/stats') return adminStats(body, request);
   const route = routes[`${method} ${path}`];
   if (!route) return [404, { error: 'unknown' }];
   if (path === '/account' || path === '/login') return route(body, request);

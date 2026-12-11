@@ -3,7 +3,8 @@
 (() => {
   const html = document.documentElement, body = document.body;
   html.classList.remove('no-js');
-  const root = document.currentScript.dataset.root, assets = root + 'assets/', version = new URL(document.currentScript.src).searchParams.get('v') ?? '1';
+  // `root` leads up to the game's folder (its pictures and models); `top` is the top of this website; the game itself has its own address.
+  const root = document.currentScript.dataset.root, top = root.slice(3) || './', play = 'https://play.animyth.gg/', assets = root + 'assets/', version = new URL(document.currentScript.src).searchParams.get('v') ?? '1';
   if (new URLSearchParams(location.search).get('from') === 'portal') body.classList.add('portal');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const $ = (pick, from = document) => from.querySelector(pick), $$ = (pick, from = document) => [...from.querySelectorAll(pick)];
@@ -48,7 +49,7 @@
     pitches: null,
     async cry(id, realm, large, volume = .9) {
       if (!this.on) return null;
-      this.pitches ??= fetch(`${root}site/legends.json?v=${version}`).then(answer => answer.json()).then(list => {
+      this.pitches ??= fetch(`${top}legends.json?v=${version}`).then(answer => answer.json()).then(list => {
         const big = item => ['epic', 'legendary'].includes(item.rarity), groups = {}, rates = {};
         for (const item of list) (groups[`${item.realm}-${big(item)}`] ??= []).push(item.id);
         for (const ids of Object.values(groups)) ids.sort().forEach((one, at) => { rates[one] = 0.78 + 0.44 * (ids.length > 1 ? at / (ids.length - 1) : .5); });
@@ -297,7 +298,7 @@ void main() {
   if (sleeper) {
     const ids = sleeper.dataset.ids.split(','), face = $('.sleeper-face img', sleeper), ring = $('.ring', sleeper), told = $('.woken'), hint = $('.wake-hint');
     let legends = null, queue = [], held = null, charge = null;
-    fetch(root + 'site/legends.json').then(reply => reply.json()).then(list => { legends = Object.fromEntries(list.map(item => [item.id, item])); }).catch(() => {});
+    fetch(top + 'legends.json').then(reply => reply.json()).then(list => { legends = Object.fromEntries(list.map(item => [item.id, item])); }).catch(() => {});
     const next = () => { if (!queue.length) queue = [...ids].sort(() => Math.random() - .5); return queue.pop(); };
     let waiting = next(); face.src = `${assets}thumbs/${waiting}.webp`;
     const wake = () => {
@@ -439,7 +440,7 @@ void main() {
     let asked = false;
     const begin = () => {
       if (asked) return; asked = true; wakeButton.hidden = true; wait.hidden = false; sound.one('pack-charge', .5);
-      const script = document.createElement('script'); script.src = `${root}site/stage.bundle.js?v=${version}.2`;
+      const script = document.createElement('script'); script.src = `${top}stage.bundle.js?v=${version}.2`;
       script.onload = () => window.KalyraStage.mount({ canvas: $('canvas', stage), id: stage.dataset.id, root, hue: getComputedStyle(body).getPropertyValue('--hue').trim(), calm })
         .then(show => { wait.hidden = true; moves.hidden = false; stage.classList.add('ready'); sound.one('awaken', .7);
           moves.addEventListener('click', event => { const move = event.target.closest('button')?.dataset.move; if (!move) return; show.act(move);
@@ -483,9 +484,9 @@ void main() {
     const ask = (path, body = {}) => fetch(api + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(answer => answer.ok ? answer.json() : Promise.reject(answer.status));
     const esc = text => String(text ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
     // Outfit looks are painted on the server and served from there; the plain looks ship with the site.
-    const face = look => /-o-/.test(look) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? `/painter/art/assets/awakener/ready/${encodeURIComponent(look)}.webp` : `${assets}awakener/ready/${encodeURIComponent(look)}.webp`;
+    const face = look => /-o-/.test(look) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? `${play}painter/art/assets/awakener/ready/${encodeURIComponent(look)}.webp` : `${assets}awakener/ready/${encodeURIComponent(look)}.webp`;
     const nameOf = name => Array.isArray(name) ? name.join(' ') : name;
-    const legends = fetch(`${root}site/legends.json?v=${version}`).then(answer => answer.json()).then(list => Object.fromEntries(list.map(item => [item.id, item]))).catch(() => ({}));
+    const legends = fetch(`${top}legends.json?v=${version}`).then(answer => answer.json()).then(list => Object.fromEntries(list.map(item => [item.id, item]))).catch(() => ({}));
     const tones = { common: '#b9b4a8', rare: '#6fb4ff', epic: '#c48bff', legendary: '#ffc861' };
     const list = $('.board-list'), deckList = $('.deck-list');
     const quiet = (where, text) => { where.innerHTML = `<${where.tagName === 'OL' ? 'li' : 'p'} class="board-wait">${text}</${where.tagName === 'OL' ? 'li' : 'p'}>`; };
@@ -525,9 +526,9 @@ void main() {
     Promise.all([ask('/public/decks'), legends]).then(([answer, cards]) => {
       if (!answer.decks?.length) return quiet(deckList, 'The first decks of the week are still being played. Look again soon.');
       deckList.innerHTML = answer.decks.map(deck => {
-        const link = `${root}?deck=${deck.cards.map(encodeURIComponent).join('.')}${deck.call ? `&call=${encodeURIComponent(deck.call)}` : ''}`;
+        const link = `${play}?deck=${deck.cards.map(encodeURIComponent).join('.')}${deck.call ? `&call=${encodeURIComponent(deck.call)}` : ''}`;
         return `<article class="deck rise seen"><div class="deck-top"><b>${esc(deck.leagueName ?? '')} league deck</b><span>${deck.wins ?? 0} wins${deck.call && calls[deck.call] ? ` · ${esc(calls[deck.call])}` : ''}</span></div>
-          <div class="deck-cards">${deck.cards.map(id => `<a href="${root}site/legends/${encodeURIComponent(id)}/" title="${esc(cards[id]?.name ?? id)}" style="--rarity:${tones[cards[id]?.rarity] ?? '#fff3'}"><img src="${assets}thumbs/${encodeURIComponent(id)}.webp" alt="${esc(cards[id]?.name ?? id)}" loading="lazy" decoding="async"></a>`).join('')}</div>
+          <div class="deck-cards">${deck.cards.map(id => `<a href="${top}legends/${encodeURIComponent(id)}/" title="${esc(cards[id]?.name ?? id)}" style="--rarity:${tones[cards[id]?.rarity] ?? '#fff3'}"><img src="${assets}thumbs/${encodeURIComponent(id)}.webp" alt="${esc(cards[id]?.name ?? id)}" loading="lazy" decoding="async"></a>`).join('')}</div>
           <a class="play needs-play" href="${link}">Play this deck</a></article>`;
       }).join('');
     }).catch(() => quiet(deckList, 'The top decks are resting right now. Try again a little later.'));

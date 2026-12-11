@@ -77,7 +77,7 @@
   const league = () => [...A.leagues].reverse().find(step => wins() >= step.wins) ?? A.leagues[0];
   const ownsOutfit = (awakener, id) => id === awakener.realm || found().includes(id) || Boolean(A.outfits[id]?.realm && A.campaign?.healed?.(id)) || Boolean(A.outfits[id]?.league && wins() >= leagueAt(A.outfits[id].league).wins) || (A.outfits[id]?.rival != null && (A.rival?.league?.() ?? -1) >= A.outfits[id].rival);
   // On a game portal the outfit and artifact pictures are not in the package: the very same files come from our own server.
-  const far = path => A.portal?.active ? (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8766/art/' : 'https://animyth.wecode.dev/painter/art/') + path : path;
+  const far = path => A.portal?.active ? (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8766/art/' : 'https://play.animyth.gg/painter/art/') + path : path;
   A.farArt = far;
   const outfitArt = (awakener, id) => id === awakener.realm || !awakener.portrait?.includes('assets/awakener/ready/') ? null : far(awakener.portrait.replace('.webp', `-o-${id}.webp`));
   // The hero as they are dressed now. A ready-made hero has every outfit painted; a painted hero keeps the one they wear.

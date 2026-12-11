@@ -11,8 +11,8 @@ import { readFile } from 'node:fs/promises';
 import { join as joinPath, dirname as dirOf } from 'node:path';
 import { fileURLToPath as pathOf } from 'node:url';
 // Where the game's own files are: beside this tool at home, the site's folder on the server.
-const SITE = '/home/forge/animyth.wecode.dev/current/koncept/prototype';
-const ART = process.env.ART_DIR ?? (existsSync(SITE) ? SITE : joinPath(dirOf(pathOf(import.meta.url)), '..'));
+const SITE = ['/home/forge/animyth.gg/current/koncept/prototype', '/home/forge/animyth.wecode.dev/current/koncept/prototype'].find(folder => existsSync(folder)) ?? '';
+const ART = process.env.ART_DIR ?? (SITE ? SITE : joinPath(dirOf(pathOf(import.meta.url)), '..'));
 import { options, valid, keyOf, prompt } from './awakener-prompt.mjs';
 import sharp from 'sharp';
 import { layers } from './living-layers.mjs';
@@ -21,7 +21,7 @@ import { dressedTrue, outfits } from './outfits.mjs';
 
 const PORT = Number(process.env.PAINTER_PORT) || 8766, CACHE = 'assets/awakener/cache', DAILY_LIMIT = 200, EACH_LIMIT = 8, HOSTED = Boolean(process.env.PAINTER_HOSTED);
 const art = { ombi: 'assets/duel-ombi-art.webp', mossum: 'assets/mossum.webp', rillik: 'assets/rillik.webp' };
-const allowed = origin => (HOSTED ? /^https:\/\/animyth\.wecode\.dev$/ : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/).test(origin ?? '');
+const allowed = origin => (HOSTED ? /^https:\/\/((play\.)?animyth\.gg|animyth\.wecode\.dev)$/ : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/).test(origin ?? '');
 const visits = new Map();
 mkdirSync(CACHE, { recursive: true });
 const running = new Map();
@@ -63,7 +63,10 @@ createServer(async (request, response) => {
   if (request.method === 'GET' && request.url === '/health') { response.writeHead(200, { ...headers, 'content-type': 'application/json' }).end('{"ok":true}'); return; }
   // Rival matches live in their own small service (tools/rival-server.mjs); this door passes them through.
   if (request.method === 'POST' && request.url.startsWith('/rival/')) {
-    if (HOSTED ? !allowed(origin) : origin && !allowed(origin)) { response.writeHead(404, headers).end(); return; }
+    // The anonymous counts come from wherever the game is played, a portal's own pages included; everything else only from our own pages.
+    const open = request.url === '/rival/count';
+    if (!open && (HOSTED ? !allowed(origin) : origin && !allowed(origin))) { response.writeHead(404, headers).end(); return; }
+    if (open) headers['access-control-allow-origin'] = '*';
     let sent = '';
     for await (const chunk of request) { sent += chunk; if (sent.length > (request.url.startsWith('/rival/save/put') ? 1_810_000 : 20000)) { response.writeHead(413, headers).end(); return; } }
     try {

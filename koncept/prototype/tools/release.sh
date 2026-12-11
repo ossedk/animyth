@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.." || exit 1
 out="${1:-../release}"
 rm -rf "$out" && mkdir -p "$out/prototype" || exit 1
-rsync -a --exclude 'assets/generated' --exclude '*.k1.glb' --exclude 'vendor/basis' --exclude 'tools' --exclude '*.test.cjs' --exclude '*.md' \
+rsync -a --exclude 'assets/generated' --exclude '*.k1.glb' --exclude '/admin' --exclude 'vendor/basis' --exclude 'tools' --exclude '*.test.cjs' --exclude '*.md' \
   --exclude 'rig-compare.html' --exclude 'rig-gallery.html' --exclude 'duel.html' --exclude 'duel.bundle.js' --exclude 'duel.css' \
   --exclude '*.mjs' --exclude 'art-prompts.txt' --exclude '.DS_Store' --exclude '/site' --exclude 'assets/film' --exclude 'assets/gameplay' --exclude 'assets/share' --exclude 'robots.txt' --exclude 'sitemap.xml' --exclude 'assets/audio/tales' --exclude 'assets/thumbs' --exclude 'assets/awakener/forge' --exclude 'assets/awakener/ready/*-o-*' --exclude 'assets/awakener/cache' --exclude '.gitignore' --exclude 'rival.sqlite*' ./ "$out/prototype/"
 # The packed creature pictures (*.k1.glb) are left out: with them the folder would pass a portal's size limit. legend-models.mjs does not ask for them there.
