@@ -36,7 +36,8 @@
   const tryout = (new URLSearchParams(location.search).get('try') ?? '').split(',').filter(id => cards[id]);
   const twelve = (ids, shift) => Array.from({ length: 12 }, (_, index) => ids[(index + shift) % ids.length]);
   let homeLanes = null;
-  const askedPlace = () => new URLSearchParams(location.search).get('place') ?? (tryout.length ? 'ember' : step?.realm);
+  // Two friends against a Warden stand in that Warden's own place (live.js names it on the run).
+  const askedPlace = () => new URLSearchParams(location.search).get('place') ?? Animyth.rivalRun?.place ?? (tryout.length ? 'ember' : step?.realm);
   // Long names: a name that does not fit its half of the score plate is set smaller, down to 60%, before it is cut.
   function fitNames() {
     for (const name of document.querySelectorAll('.scoreboard .team h2')) {
@@ -64,7 +65,8 @@
     return { ...options, place: askedPlace(), gifts: [Animyth.awakener?.build?.() ?? [], rivalBuilds[rival] ?? []], calls: [Animyth.awakener?.call?.() ?? null, rivalCalls[rival] ?? null], realms: [mine?.realm ?? null, step?.realm ?? null] };
   };
   const chooseMatch = () => {
-    if (tryout.length) return { deck: twelve(tryout, 0), foe: twelve(tryout, 12), keeper: 0 };
+    // ?warden=<id> puts that Warden on the tryout board, to look at it without playing a chapter up to it.
+    if (tryout.length) { const warden = new URLSearchParams(location.search).get('warden'); return { deck: twelve(tryout, 0), foe: twelve(tryout, 12), keeper: 0, ...(cards[warden] ? { boss: warden } : {}) }; }
     const base = { deck: collection.deck() ?? starterDeck, keeper: collection.keeper() };
     step = campaign.node();
     if (!step?.match) return { ...base, gentle: collection.read().matches <= 1 };

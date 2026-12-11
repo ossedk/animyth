@@ -15,6 +15,8 @@
     strike: ['On Play', 'Deal {n} damage to the front enemy here.'],
     drain: ['On Play', 'Deal {n} damage to the front enemy here and heal this unit by the same amount.'],
     storm: ['On Play', 'Deal {n} damage to the front enemy in every lane.'],
+    crash: ['On Play', 'Deal {n} damage to every enemy in this lane, front and back.'],
+    moonshade: ['When defeated', 'The first time she falls it was only her shadow: she returns next round at half Health.'],
     rally: ['On Play', 'The other ally here gains +{n} Power this match.'],
     bolster: ['On Play', 'The other ally here gains +{n} Health.'],
     ambush: ['On Play', 'If no enemy is here, gain +{n} Power this match.'],
@@ -40,7 +42,7 @@
   // The ability as it fits on the card itself: when it happens (an icon) and what it does, in a few words.
   // The full wording stays in abilityTexts and the card's own text.
   const shortTexts = {
-    strike: '{n} damage to the enemy in front', drain: '{n} damage in front, heals itself', storm: '{n} damage to every enemy in front',
+    strike: '{n} damage to the enemy in front', drain: '{n} damage in front, heals itself', storm: '{n} damage to every enemy in front', crash: '{n} damage to both enemies here', moonshade: 'Falls once, returns next round',
     rally: 'Ally here +{n} Power', bolster: 'Ally here +{n} Health', ambush: '+{n} Power if no enemy is here', charge: '+{n} Power if an enemy is here',
     kindle: '+{n} energy next round', chill: 'Enemy in front −{n} Power', hush: 'Every enemy in front −{n} Power',
     bulwark: 'Takes {n} less damage', inspire: 'Ally here +{n} Power', lastlight: 'When it falls: ally here +{n} Power',

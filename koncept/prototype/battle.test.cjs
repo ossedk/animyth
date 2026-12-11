@@ -125,15 +125,15 @@ test('a strike that defeats its target removes it before the clash', () => {
   assert.equal(phases.find(phase => phase.name === 'clash').events.length, 0);
 });
 
-test('awakening adds +2/+2, costs one Awakening and triggers Lunessa’s faction buff', () => {
-  const match = fixture([['lunessa'], ['murkit'], []]);
-  const { state } = battle.resolveRound(match, [{ wake: 'lunessa' }, {}]);
+test('awakening adds +2/+2, costs one Awakening and triggers Kazrith’s faction buff', () => {
+  const match = fixture([['kazrith'], ['cindrel'], []]);
+  const { state } = battle.resolveRound(match, [{ wake: 'kazrith' }, {}]);
   const [queen] = state.sides[0].board[0];
   assert.equal(queen.buff, 2);
-  assert.equal(queen.maxLife, cards.lunessa.life + 2);
+  assert.equal(queen.maxLife, cards.kazrith.life + 2);
   assert.equal(state.sides[0].board[1][0].buff, 1);
   assert.equal(state.sides[0].wakes, match.sides[0].wakes - 1);
-  assert.throws(() => battle.resolveRound(state, [{ wake: 'lunessa' }, {}]));
+  assert.throws(() => battle.resolveRound(state, [{ wake: 'kazrith' }, {}]));
 });
 
 test('the sixteen hand-tuned legends are at or above the stat budget of the generated set', () => {
@@ -490,4 +490,120 @@ test('the computer\'s coin toss is fixed by the match seed', () => {
   const a = battle.createMatch(4, { random: seeded(11) }), b = battle.createMatch(4, { random: seeded(11) });
   assert.equal(a.toss, b.toss);
   assert.ok(Number.isInteger(a.toss));
+});
+
+test('round 5 deals two cards, the other rounds one', () => {
+  let state = battle.createMatch(0, { random: seeded() });
+  const sizes = [];
+  for (let round = 1; round < 6; round++) {
+    const before = state.sides[0].hand.length;
+    state = battle.resolveRound(state, [{}, {}]).state;
+    sizes.push(state.sides[0].hand.length - before);
+  }
+  // Entering rounds 2, 3, 4, 5 and 6.
+  assert.deepEqual(sizes, [1, 1, 1, 2, 1]);
+});
+
+test('Tidal Crash hits the front and the back of its lane', () => {
+  const match = fixture([[], [], []], [['kazrith', 'aegisaur'], ['murkit'], []], [['leviarch'], []]);
+  const { state } = battle.resolveRound(match, [{ plays: [{ id: 'leviarch', lane: 0 }] }, {}], false);
+  const foes = state.sides[1].board[0];
+  assert.equal(cards.leviarch.ability.id, 'crash');
+  // Kazrith also takes the clash; Aegisaur stands behind and takes only the wave.
+  assert.equal(foes.find(unit => unit.id === 'aegisaur').life, cards.aegisaur.life - cards.leviarch.ability.n);
+  assert.equal(state.sides[1].board[1][0].life, cards.murkit.life);
+});
+
+test('the moon queen returns once, at half Health, the round after she falls', () => {
+  const match = fixture([['lunessa'], [], []], [['kazrith'], [], []]);
+  match.sides[0].board[0][0].life = 1;
+  let { state } = battle.resolveRound(match, [{}, {}]);
+  const back = state.sides[0].board[0].find(unit => unit.id === 'lunessa');
+  assert.ok(back, 'she is back on her bridge');
+  assert.equal(back.life, Math.ceil(cards.lunessa.life / 2));
+  assert.equal(back.shade, true);
+  back.life = 1;
+  ({ state } = battle.resolveRound(state, [{}, {}]));
+  assert.equal(state.sides[0].board.flat().some(unit => unit.id === 'lunessa'), false, 'the second fall is final');
+});
+
+test('Kindred Ground counts kin anywhere on your side, and Clear Spring heals 2', () => {
+  const kin = battle.createMatch(0, { random: seeded(), traits: ['kinship', 'spring', 'crown'] });
+  kin.traits = kin.traits.map(trait => ({ ...trait, round: 1 }));
+  const unit = id => ({ id, base: cards[id].power, life: cards[id].life, maxLife: cards[id].life, buff: 0, slow: 0, rod: 0, awake: false });
+  kin.sides[0].board = [[unit('cindrel')], [unit('kazrith')], []];
+  kin.sides[1].board = [[], [], []];
+  battle.refresh(kin);
+  assert.equal(kin.sides[0].board[0][0].terrain, 1, 'an Ember ally in another lane is kin');
+  kin.sides[0].board[1][0].life -= 2;
+  const { state } = battle.resolveRound(kin, [{}, {}]);
+  assert.equal(state.sides[0].board[1][0].life, cards.kazrith.life, 'the spring gave back 2');
+});
+
+// ---- Co-op against a Warden: the rules live in tools/rival-coop.mjs, on top of the engine ----
+test('a side may be told which bridges it plays on (co-op only; off by default)', () => {
+  const state = battle.createMatch(0, { deck: starterDeck, random: seeded(3), gifts: [[], []] });
+  const id = state.sides[0].hand.find(card => cards[card].cost <= state.sides[0].energy);
+  assert.equal(state.sides[0].lanes, undefined);
+  for (const lane of [0, 1, 2]) assert.equal(battle.canPlay(state, 0, id, lane), true);
+  state.sides[0].lanes = [0, 1];
+  assert.equal(battle.canPlay(state, 0, id, 2), false);
+  assert.equal(battle.canPlay(state, 0, id, 0), true);
+  assert.throws(() => battle.resolveRound(state, [{ plays: [{ id, lane: 2 }], wake: null }, {}]));
+  const foe = state.sides[1].hand.find(card => cards[card].cost <= state.sides[1].energy);
+  assert.equal(battle.canPlay(state, 1, foe, 2), true, 'the other side is not held to it');
+});
+
+test('co-op rules: two hands on one side, a shared draw, one Awakening each, and the same match from the same seed', async () => {
+  const { coopRules, WARDENS, HOME, WARDEN_ENERGY } = await import('./tools/rival-coop.mjs');
+  const rules = coopRules({ battle, cards, playable, factions });
+  const other = playable.filter(id => !starterDeck.includes(id) && cards[id].rarity !== 'legendary').slice(0, 12);
+  const play = (seed, realm) => {
+    let { state, coop } = rules.create({ decks: [starterDeck, other], realm, random: seeded(seed), index: seed });
+    const log = [];
+    assert.equal(state.sides[1].board[1][0].id, WARDENS[realm].boss);
+    assert.equal(state.sides[0].energy, battle.energyByRound[0] * 2, 'the team side carries both players\' energy');
+    assert.equal(state.sides[1].energy >= Math.round(battle.energyByRound[0] * WARDEN_ENERGY), true);
+    assert.deepEqual(coop.wakes, [1, 1]);
+    while (state.outcome === null) {
+      const before = JSON.stringify([state, coop]);
+      const views = [0, 1].map(who => rules.own(state, coop, who));
+      for (const who of [0, 1]) {
+        assert.deepEqual(views[who].sides[0].hand, coop.hands[who]);
+        // The round's full energy for each; energy a legend kindles for next round is shared, like a draw.
+        assert.equal(views[who].sides[0].energy, coop.energy);
+        assert.ok(coop.energy >= battle.energyByRound[state.round - 1] && state.sides[0].energy === coop.energy * 2);
+        assert.ok(coop.hands[who].every(id => (who ? !starterDeck.includes(id) : starterDeck.includes(id))), 'a hand holds only its owner\'s cards');
+      }
+      assert.deepEqual([...state.sides[0].hand].sort(), [...coop.hands[0], ...coop.hands[1]].sort());
+      assert.equal(state.sides[0].deck.length, coop.tags.length);
+      const plans = [0, 1].map(who => rules.choose(state, coop, who));
+      for (const who of [0, 1]) {
+        assert.equal(rules.allowed(state, coop, who, plans[who]), true);
+        assert.ok(plans[who].plays.every(move => move.lane === HOME[who] || move.lane === 1));
+        const theirs = coop.hands[1 - who][0];
+        assert.equal(rules.allowed(state, coop, who, { plays: [{ id: theirs, lane: HOME[who] }], wake: null }), false, 'not my friend\'s card');
+      }
+      const hands = coop.hands.map(hand => hand.length), round = rules.resolve(state, coop, plans);
+      assert.equal(JSON.stringify([state, coop]), before, 'nothing given to the rules is changed');
+      // A draw is shared: both players draw the same number, while they have cards left.
+      for (const who of [0, 1]) assert.equal(round.coop.hands[who].length, hands[who] - round.played[who].length + round.drew[who]);
+      if (round.coop.tags.includes(0) && round.coop.tags.includes(1)) assert.equal(round.drew[0], round.drew[1]);
+      assert.ok(round.coop.wakes.every((left, who) => left === coop.wakes[who] - Number(round.waker === who)));
+      assert.ok(round.state.sides[0].board[HOME[0]].every(unit => unit.owner !== 1) && round.state.sides[0].board[HOME[1]].every(unit => unit.owner !== 0));
+      log.push(JSON.stringify([round.team, round.foe, round.state.sides.map(side => side.points)]));
+      state = round.state; coop = round.coop;
+    }
+    return log.join('|') + state.outcome;
+  };
+  for (const realm of Object.keys(WARDENS)) assert.equal(play(11, realm), play(11, realm), `${realm}: the same seed makes the same match`);
+  assert.notEqual(play(11, 'tide'), play(12, 'tide'));
+  // No legend stands in both decks: the guest's twin is swapped for another of about the same cost.
+  const twin = rules.withoutTwins(starterDeck, [...starterDeck.slice(0, 3), ...other.slice(0, 9)], []);
+  assert.equal(new Set([...starterDeck, ...twin.deck]).size, 24);
+  assert.equal(twin.lent.length, 3);
+  for (const swap of twin.lent) assert.ok(Math.abs(cards[swap.to].cost - cards[swap.from].cost) <= 2, `${swap.from} → ${swap.to}`);
+  const mirror = rules.create({ decks: [starterDeck, starterDeck], realm: 'ember', random: seeded(5) });
+  assert.equal(new Set([...mirror.state.sides[0].hand, ...mirror.state.sides[0].deck]).size, 24, 'two friends with the same deck can still play');
+  assert.equal(mirror.coop.lent.length, 12);
 });

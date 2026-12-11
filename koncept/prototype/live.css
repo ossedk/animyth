@@ -105,3 +105,92 @@
   .arena-body .rival-list li:has(.live-friend) > .live-friend { grid-column: 1 / 3; justify-self: stretch; justify-content: center; }
   .arena-body .rival-list li.is-calling [data-unfriend] { display: inline-flex; }
 }
+
+/* ---- Rooms: play a friend by a short code, and face a Warden together. Dark glass, gold edge, like the name plates ---- */
+.arena-foot .live-door.room-door { border-color: #f6d08a66; background: linear-gradient(180deg,#1d1a12,#11100c); color: #fff3d2; }
+.arena-foot .live-door.room-door:hover { border-color: #ffd98a; background: linear-gradient(180deg,#2a2416,#15130d); }
+.room-door small { color: #cdbf9f; font-size: 13px; }
+.room-door > i { background: #ffd98a; box-shadow: 0 0 10px #ffd98a; } .room-door > i::after { border-color: #ffd98a; }
+.room-hub { display: grid; justify-items: center; gap: 6px; text-align: center; padding: clamp(4px,1.4vh,14px) 0 2px; }
+.room-hub .live-title { max-width: 26ch; }
+.room-cards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; width: min(100%,720px); margin-top: 10px; text-align: left; }
+.room-card { display: grid; align-content: start; gap: 10px; padding: 18px 16px 16px; border-radius: 16px; border: 1px solid #f6d08a40; background: linear-gradient(180deg,#141a1fe6,#0a0d11e6); box-shadow: 0 10px 26px #0008, inset 0 1px 0 #ffffff14; }
+.room-card h3 { margin: 0; font: 700 15px/1.1 var(--title); letter-spacing: .14em; text-transform: uppercase; color: #ffd98a; }
+.room-card > p { margin: 0 0 2px; font: 500 14px/1.4 var(--display); color: #cfc5ae; }
+.room-card .room-choice { display: grid; gap: 4px; justify-items: start; width: 100%; min-height: 60px; padding: 10px 16px; text-align: left; white-space: normal; }
+.room-choice small { font: 500 13px/1.25 var(--display); letter-spacing: 0; text-transform: none; opacity: .86; }
+.room-card .primary.room-choice.room-coop { border-color: #c9a0ff88; background: linear-gradient(180deg,#3a2a57,#1f1730); color: #f4e9ff; box-shadow: 0 0 0 1px #0a0c10, 0 8px 20px #0007, inset 0 1px 0 #ffffff22; }
+.room-card .primary.room-choice.room-coop:hover { border-color: #dcc2ff; background: linear-gradient(180deg,#463368,#261c3a); }
+.room-entry { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+.room-entry input { min-width: 0; min-height: 56px; padding: 0 12px; border-radius: 12px; border: 1px solid #f6d08a55; background: #05070acc; color: #fff3d6; font: 700 clamp(20px,5.4vw,26px)/1 ui-monospace,"SF Mono",Menlo,monospace; letter-spacing: .22em; text-align: center; text-transform: uppercase; box-shadow: inset 0 2px 8px #000a; }
+.room-entry input::placeholder { color: #8d8676; font-size: 13px; letter-spacing: .16em; }
+.room-entry input:focus-visible { outline: 2px solid #ffd98a; outline-offset: 2px; }
+.room-entry .primary { min-height: 56px; min-width: 88px; padding-inline: 18px; }
+.room-note { margin: 2px 0 0; font-size: 14px; text-align: left; } .room-note[hidden] { display: none; }
+.room-hub > .rival-actions { margin-top: 10px; } .room-hub > .rival-actions .quiet { min-height: 46px; min-width: min(100%,200px); }
+.room-lead { margin-top: 0; max-width: 52ch; }
+
+/* The code, each letter on its own plate, large enough to read aloud across a room. */
+.room-code { display: grid; gap: 10px; justify-items: center; margin: 8px 0 4px; }
+.room-code span { font: 600 13px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: #cdbf9f; }
+.room-code b { display: flex; gap: clamp(6px,1.6vw,10px); user-select: all; }
+.room-code b i { display: grid; place-items: center; width: clamp(44px,12vw,64px); aspect-ratio: 4/5; border-radius: 12px; border: 1px solid #f6d08a88; background: linear-gradient(180deg,#1c232af2,#0a0d11f2); box-shadow: 0 8px 20px #000a, inset 0 1px 0 #ffffff1f, 0 0 18px #ffd98a22; font: 700 clamp(26px,7.4vw,40px)/1 ui-monospace,"SF Mono",Menlo,monospace; font-style: normal; color: #fff3d6; text-shadow: 0 0 16px #ffd98a88; }
+.room-closes { margin: 6px 0 0; font-size: 13px; color: #a99f8b; }
+.room-wait .live-count .live-ring { --ink: #ffd98a; }
+
+/* Six Wardens to choose from. */
+.room-wardens { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; width: min(100%,860px); margin-top: 12px; }
+.room-warden { --realm: #ffd98a; position: relative; display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 12px; align-items: center; min-height: 104px; padding: 10px 12px 10px 10px; border-radius: 16px; border: 1px solid color-mix(in srgb,var(--realm) 55%,#0000); background: radial-gradient(120% 140% at 0 0,color-mix(in srgb,var(--realm) 20%,#0000),#0000 60%), linear-gradient(180deg,#141a1ff2,#0a0d11f2); box-shadow: 0 10px 24px #0009, inset 0 1px 0 #ffffff14; color: #f5ecd6; text-align: left; cursor: pointer; transition: translate .18s, border-color .18s, box-shadow .18s; }
+.room-warden:hover, .room-warden:focus-visible { translate: 0 -2px; border-color: var(--realm); box-shadow: 0 14px 30px #000b, 0 0 24px color-mix(in srgb,var(--realm) 35%,#0000), inset 0 1px 0 #ffffff22; }
+.room-warden:focus-visible { outline: 2px solid #ffd98a; outline-offset: 2px; }
+.room-warden img { width: 76px; aspect-ratio: 3/4; object-fit: cover; object-position: 50% 20%; border-radius: 10px; border: 1px solid color-mix(in srgb,var(--realm) 70%,#000); box-shadow: 0 0 0 2px #0a0c10, 0 0 18px color-mix(in srgb,var(--realm) 40%,#0000); background: #0a0c10; }
+.room-warden span { display: grid; gap: 3px; min-width: 0; }
+.room-warden strong { font: 700 17px/1.1 var(--title); letter-spacing: .05em; color: #fff3d2; }
+.room-warden em { font: 700 13px/1 var(--display); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb,var(--realm) 75%,#fff); }
+.room-warden small { font: 500 13px/1.3 var(--display); color: #cfc5ae; }
+
+/* The two of us against the Warden. */
+.room-versus .room-team > div { display: flex; justify-content: center; width: 100%; }
+.room-versus .room-team img { width: 56%; max-width: 132px; } .room-versus .room-team img + img { margin-left: -14%; margin-top: 12%; }
+.room-versus .room-boss img { border-color: var(--realm,#f6d08a); box-shadow: 0 0 0 3px #0a0c10, 0 0 40px color-mix(in srgb,var(--realm,#ffd98a) 60%,#0000); }
+.room-rule { max-width: 52ch; margin: 10px auto 0; text-align: center; font-size: 14px; }
+
+/* In the match: my friend beside the clock. */
+.live-team { display: flex; gap: 8px; align-items: center; min-width: 0; margin: 0; padding: 0 4px 0 10px; border-left: 1px solid #f6d08a33; }
+.live-team[hidden] { display: none; }
+.live-team img { flex: none; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; object-position: 50% 18%; border: 1px solid #f6d08a; box-shadow: 0 0 10px #7fb8ff55; background: #0a0c10; }
+.live-team span { display: grid; gap: 2px; min-width: 0; }
+.live-team b { font: 700 13px/1.1 var(--display); color: #fff3d2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
+.live-team em { font: 500 13px/1.1 var(--display); font-style: normal; color: #a9c8e6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
+.live-status strong { font-size: 13px; } .live-status span { font-size: 13px; }
+.live-emotes { grid-template-columns: repeat(4,1fr); width: min(380px,calc(100vw - 16px)); }
+.live-emotes button span { font-size: 13px; }
+.live-bubble.is-friend { background: #e6f1ff; border-color: #7fb8ff; } .live-bubble.is-friend::before { border-color: #7fb8ff; }
+.live-bubble.is-friend b { font-weight: 700; color: #1d3a5c; }
+
+/* The bridges say whose they are; my friend's legends carry a blue mark. */
+.lane[data-coop] .lane-divider h3[data-coop-label]::after { content: attr(data-coop-label); display: inline-block; margin-left: .55em; padding: .18em .55em .12em; border-radius: 999px; border: 1px solid #f6d08a88; background: #0a0d11cc; font: 700 13px/1.1 var(--display); letter-spacing: .04em; text-transform: none; color: #ffe7b0; vertical-align: .08em; white-space: nowrap; }
+.lane[data-coop="mate"] .lane-divider h3[data-coop-label]::after { border-color: #7fb8ffaa; color: #cfe4ff; }
+.lane[data-coop="shared"] .lane-divider h3[data-coop-label]::after { border-color: #c9a0ffaa; color: #ead9ff; }
+.lane[data-coop="mate"] .lane-divider { opacity: .9; }
+.board-unit.is-mate .mini-name { color: #cfe4ff; }
+.board-unit.is-mate .mini-name::before { content: ""; display: inline-block; width: .5em; height: .5em; margin-right: .4em; border-radius: 50%; background: #7fb8ff; box-shadow: 0 0 6px #7fb8ff; vertical-align: .08em; }
+
+@media (max-width: 720px) {
+  .room-cards { grid-template-columns: 1fr; gap: 10px; }
+  .room-wardens { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .room-warden { grid-template-columns: 56px minmax(0,1fr); gap: 9px; padding: 8px 9px 8px 8px; } .room-warden img { width: 56px; }
+  .room-warden strong { font-size: 15px; }
+  .live-status strong { font-size: 13px; letter-spacing: .06em; } .live-status span { font-size: 13px; }
+  .live-team { padding-left: 7px; } .live-team img { width: 30px; height: 30px; } .live-team b, .live-team em { max-width: 26vw; }
+  .live-emote-open { width: 44px; height: 44px; }
+}
+@media (max-width: 420px) {
+  .room-wardens { grid-template-columns: 1fr; }
+  .live-hud:has(.live-team:not([hidden])) .live-status span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .room-warden { transition: none; } .room-warden:hover, .room-warden:focus-visible { translate: none; } }
+
+/* The element chip under a rival's name: its bold words are text, not a second VS medal. */
+.arena-body .rival-versus .rival-element { font-size: 13px; }
+.arena-body .rival-versus .rival-element b { position: static; display: inline; width: auto; aspect-ratio: auto; font: inherit; font-weight: 750; text-shadow: none; animation: none; }

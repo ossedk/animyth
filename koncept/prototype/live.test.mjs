@@ -184,14 +184,14 @@ test('leaving a match hands my side to the computer at once', () => {
   assert.equal(answer.over, true);
 });
 
-test('six fixed emotes, not many in a row, and never a word of a player\'s own', () => {
+test('eight fixed emotes, not many in a row, and never a word of a player\'s own', () => {
   const a = account(), b = account();
   const seat = seated(a, b);
   ok('/live/emote', { match: seat.id, emote: 2 }, a);
   assert.deepEqual(ok('/live/poll', { match: seat.id, have: 1 }, b).emote, { id: 2, n: 1 });
   assert.equal(ok('/live/poll', { match: seat.id, have: 1 }, a).emote, undefined, 'my own emote is not sent back to me');
   assert.equal(ask('/live/emote', { match: seat.id, emote: 3 }, a)[0], 429, 'too soon after the last one');
-  for (const bad of [6, -1, 'hello', 1.5, null, { text: 'hi' }]) assert.equal(ask('/live/emote', { match: seat.id, emote: bad }, b)[0], 400);
+  for (const bad of [8, -1, 'hello', 1.5, null, { text: 'hi' }]) assert.equal(ask('/live/emote', { match: seat.id, emote: bad }, b)[0], 400);
   wait(7000);
   for (const player of [a, b]) assert.equal(ok('/live/poll', { match: seat.id, have: 1 }, player).emote, undefined, 'an emote fades');
   let sent = 0;
@@ -227,4 +227,176 @@ test('a whole open live match: both seats agree with the server every round, and
   assert.equal(results[0].change, outcome === 1 ? 10 : 0); assert.equal(results[1].change, outcome === -1 ? 10 : 0);
   assert.equal(results[0].me.points + results[1].me.points, outcome === 0 ? 0 : 10);
   assert.equal(ok('/me', {}, a).me.matches, 1);
+});
+
+// ---- Rooms: two friends meet by a short code, with no friend list ----
+const { ROOM_MS, ROOM_LETTERS, ROOM_LENGTH, EMOTES } = await import('./tools/rival-live.mjs');
+const { HOME, WARDENS } = await import('./tools/rival-coop.mjs');
+
+test('a room code is short, has no look-alike characters, and seats two friends who are not on each other\'s list', () => {
+  const a = account(), b = account(otherDeck);
+  const room = ok('/live/room', { mode: 'duel' }, a);
+  assert.equal(room.waiting, true); assert.equal(room.mode, 'duel');
+  assert.equal(room.room.length, ROOM_LENGTH);
+  assert.ok([...room.room].every(letter => ROOM_LETTERS.includes(letter)));
+  assert.ok(!/[01OIL]/.test(ROOM_LETTERS), 'no 0, O, 1, I or L');
+  assert.equal(ok('/live/poll', { view: true }, a).room, room.room, 'the host keeps the code while waiting');
+  // Typed in small letters, with a space and a dash: it is the same code.
+  const typed = `${room.room.slice(0, 2).toLowerCase()} -${room.room.slice(2).toLowerCase()}`;
+  const joined = ok('/live/enter', { code: typed }, b), mine = ok('/live/poll', { view: true }, a);
+  assert.ok(joined.match); assert.equal(mine.match, joined.match);
+  assert.equal(joined.friendly, true, 'a room match is friendly'); assert.equal(joined.coop, undefined);
+  assert.deepEqual(joined.rival.name, [3, 7], 'only the two name words, as numbers');
+  assert.equal(ask('/live/enter', { code: room.room }, account())[0], 404, 'a used code is gone');
+  // The whole match plays like any live match, and scores nothing.
+  const seat = { id: joined.match, views: [mine.state, joined.state] };
+  let decided;
+  while (seat.views[0].outcome === null) decided = round(seat, [a, b]);
+  assert.equal(decided[0].result.friendly, true); assert.equal(decided[0].result.change, 0);
+  assert.equal(ok('/me', {}, a).me.matches, 0); assert.equal(ok('/me', {}, b).me.points, 0);
+});
+
+test('a room closes by itself, cannot be entered by its host, and wrong codes run out', () => {
+  const a = account(), b = account(), c = account();
+  const room = ok('/live/room', {}, a);
+  assert.equal(ask('/live/enter', { code: room.room }, a)[0], 404, 'not my own room');
+  assert.equal(ask('/live/enter', { code: 'ZZZZZ' === room.room ? 'YYYYY' : 'ZZZZZ' }, b)[0], 404);
+  assert.equal(ask('/live/enter', { code: '' }, b)[0], 404);
+  assert.equal(ask('/live/enter', { code: { text: 'hello' } }, b)[0], 404);
+  // A second room from the same host replaces the first.
+  ok('/live/poll', {}, a);
+  const again = ok('/live/room', { mode: 'duel' }, a);
+  assert.notEqual(again.room, undefined);
+  if (again.room !== room.room) assert.equal(ask('/live/enter', { code: room.room }, b)[0], 404, 'the old code no longer works');
+  // The host stops asking: the room is gone with them.
+  wait(7000);
+  assert.equal(ask('/live/enter', { code: again.room }, b)[0], 404, 'nobody is waiting behind that code');
+  // A room that is kept open still ends after ten minutes.
+  const long = ok('/live/room', {}, a);
+  for (let passed = 0; passed < ROOM_MS + 5000; passed += 4000) { wait(4000); ok('/live/poll', {}, a); if (passed > ROOM_MS) break; }
+  assert.equal(ask('/live/enter', { code: long.room }, b)[0], 404, 'the code has run out');
+  assert.equal(ok('/live/poll', {}, a).idle, true);
+  // Guessing is slow: ten tries in ten minutes.
+  let refused = 0;
+  for (let tries = 0; tries < 14; tries += 1) refused += ask('/live/enter', { code: 'QQQQQ' }, c)[0] === 429;
+  assert.ok(refused >= 4, `tries run out (${refused})`);
+  // Leaving closes my room.
+  const last = ok('/live/room', {}, a); ok('/live/leave', {}, a);
+  assert.equal(ask('/live/enter', { code: last.room }, b)[0], 404);
+});
+
+test('whoever waits in a room is never seated with a stranger', () => {
+  const a = account(), b = account();
+  ok('/live/room', {}, a);
+  assert.equal(ok('/live/join', {}, b).waiting, true, 'the open queue does not see the room');
+  assert.equal(ok('/live/poll', {}, a).match, undefined);
+  ok('/live/leave', {}, a); ok('/live/leave', {}, b);
+});
+
+// ---- Co-op: the same code, two friends on one side, a Warden on the other ----
+// What the game does with a decided co-op round: my friend's cards and the team's energy are put on my side only now.
+function localTeam(view, decided) {
+  const state = structuredClone(view), [team, foe] = state.sides;
+  team.hand.push(...decided.team.cards); team.energy = decided.team.energy; team.wakes = decided.team.wakes; delete team.lanes;
+  for (const play of decided.bot.plays ?? []) { const at = foe.hand.findIndex(card => card?.hidden); if (at >= 0) foe.hand[at] = play.id; else foe.hand.push(play.id); }
+  return battle.resolveRound(state, [decided.mine, decided.bot], false).state;
+}
+const field = state => JSON.stringify({ round: state.round, outcome: state.outcome, sides: state.sides.map(side => ({ points: side.points, board: side.board.map(lane => lane.map(unit => [unit.id, unit.life, unit.awake ?? false])) })) });
+function coopSeat(a, b, realm = 'grove') {
+  const room = ok('/live/room', { mode: 'coop', realm }, a);
+  assert.equal(room.mode, 'coop'); assert.equal(room.realm, realm);
+  const joined = ok('/live/enter', { code: room.room }, b), mine = ok('/live/poll', { view: true }, a);
+  assert.equal(mine.match, joined.match);
+  return { id: joined.match, answers: [mine, joined], views: [mine.state, joined.state] };
+}
+
+test('co-op: each friend holds their own hand and bridge, and the Warden stands on the middle one', () => {
+  const a = account(), b = account(otherDeck);
+  assert.equal(ask('/live/room', { mode: 'coop', realm: 'nowhere' }, a)[0], 400);
+  assert.equal(ask('/live/room', { mode: 'coop' }, a)[0], 400);
+  const seat = coopSeat(a, b, 'grove');
+  for (const side of [0, 1]) {
+    const answer = seat.answers[side], view = seat.views[side], [team, foe] = view.sides;
+    assert.equal(answer.friendly, true);
+    assert.equal(answer.rival.coop, true); assert.equal(answer.rival.warden, WARDENS.grove.boss); assert.equal(answer.rival.name, null);
+    assert.equal(answer.coop.home, HOME[side]); assert.equal(answer.coop.shared, 1); assert.equal(answer.coop.wakes, 1);
+    assert.deepEqual(answer.coop.mate.name, [3, 7], 'my friend is two name words, as numbers');
+    assert.equal(answer.coop.mate.hand, 4);
+    assert.equal(team.hand.length, 4, 'my own four cards');
+    assert.ok(team.hand.every(id => [starterDeck, otherDeck][side].includes(id)), 'and only mine');
+    assert.equal(team.energy, battle.energyByRound[0], 'the round\'s full energy for each');
+    assert.equal(team.wakes, 1, 'one Awakening each');
+    assert.deepEqual(team.lanes, [HOME[side], 1]);
+    assert.ok(foe.hand.every(card => card.hidden) && foe.deck.every(card => card.hidden), 'the Warden\'s cards are hidden');
+    assert.equal(foe.board[1][0].id, WARDENS.grove.boss); assert.equal(foe.board[1][0].boss, true);
+    assert.equal(view.rule, 'regrow');
+  }
+  assert.notEqual(seat.answers[0].coop.lead, seat.answers[1].coop.lead, 'one of the two leads the round');
+  // A plan on my friend's bridge, two legends on the shared one, a card I do not hold, or a Call: none is taken.
+  const [mine] = seat.views, cheap = mine.sides[0].hand.filter(id => cards[id].cost <= 1);
+  const any = mine.sides[0].hand.find(id => cards[id].cost <= mine.sides[0].energy);
+  const refuse = plan => assert.equal(ask('/live/plan', { match: seat.id, round: 1, plan }, a)[0], 400, JSON.stringify(plan));
+  refuse({ plays: [{ id: any, lane: HOME[1] }], wake: null });
+  refuse({ plays: [{ id: seat.views[1].sides[0].hand[0], lane: HOME[0] }], wake: null });
+  refuse({ plays: [], wake: null, call: 0 });
+  if (cheap.length >= 2) refuse({ plays: [{ id: cheap[0], lane: 1 }, { id: cheap[1], lane: 1 }], wake: null });
+  ok('/live/plan', { match: seat.id, round: 1, plan: { plays: [{ id: any, lane: HOME[0] }], wake: null } }, a);
+  for (const player of [a, b]) ok('/live/leave', { match: seat.id }, player);
+});
+
+test('a whole co-op match: both screens agree with the server every round, and nothing is scored', () => {
+  for (const realm of Object.keys(WARDENS)) {
+    const a = account(), b = account(otherDeck), seat = coopSeat(a, b, realm);
+    let last, rounds = 0, held = [0, 0];
+    while (seat.views[0].outcome === null) {
+      const number = seat.views[0].round;
+      const plans = seat.views.map(view => { const plan = battle.choosePlan(view, 0); return { plays: plan.plays ?? [], wake: plan.wake ?? null }; });
+      // A view lets each player plan only what the server will take, except a second card on the shared bridge.
+      for (const [side, plan] of plans.entries()) { let shared = 0; plan.plays = plan.plays.filter(play => play.lane !== 1 || (shared += 1) <= 1); }
+      const first = ok('/live/plan', { match: seat.id, round: number, plan: plans[0] }, a);
+      assert.equal(first.decided, undefined);
+      const second = ok('/live/plan', { match: seat.id, round: number, plan: plans[1] }, b);
+      const decided = [ok('/live/poll', { match: seat.id, have: number }, a).decided, second.decided];
+      for (const side of [0, 1]) {
+        assert.deepEqual(decided[side].team.cards, JSON.parse(JSON.stringify(plans[1 - side].plays.map(play => play.id))), 'my friend\'s cards are named only now');
+        assert.equal(decided[side].mine.plays.length, plans[0].plays.length + plans[1].plays.length, 'every planned card is played');
+        assert.equal(field(localTeam(seat.views[side], decided[side])), field(decided[side].next), `${realm}: seat ${side} and the server agree on round ${number}`);
+        if (decided[side].team.kept) held[side] += 1;
+        seat.views[side] = decided[side].next;
+      }
+      const [x, y] = seat.views;
+      assert.equal(JSON.stringify(x.sides[0].board.flat().map(unit => unit.id)), JSON.stringify(y.sides[0].board.flat().map(unit => unit.id)), 'one board for both');
+      for (const unit of x.sides[0].board.flat()) assert.equal(unit.mate, !y.sides[0].board.flat().find(other => other.id === unit.id).mate, 'each legend is mine or my friend\'s');
+      for (const [side, view] of seat.views.entries()) {
+        assert.ok(view.sides[0].hand.every(id => (side === 0 ? starterDeck : otherDeck).includes(id) || !starterDeck.includes(id)), 'a hand holds only its owner\'s cards');
+        assert.ok(view.sides[0].board[HOME[1 - side]].every(unit => unit.mate), 'my friend\'s bridge holds only their legends');
+        assert.ok(view.sides[0].board[1].filter(unit => !unit.mate).length <= 1, 'one place each on the shared bridge');
+      }
+      last = decided; rounds += 1;
+    }
+    assert.ok(rounds >= 4 && rounds <= 6);
+    for (const side of [0, 1]) {
+      assert.equal(last[side].result.friendly, true); assert.equal(last[side].result.coop, true); assert.equal(last[side].result.change, 0);
+      assert.equal(last[side].result.outcome, seat.views[0].outcome, 'the team wins or loses together');
+    }
+    assert.equal(seat.views[0].outcome, seat.views[1].outcome);
+    assert.equal(ok('/me', {}, a).me.matches, 0); assert.equal(ok('/me', {}, b).me.matches, 0);
+  }
+});
+
+test('co-op: a friend who leaves is played by the computer, with their own cards, and emotes reach the friend', () => {
+  const a = account(), b = account(otherDeck), seat = coopSeat(a, b, 'tide');
+  ok('/live/emote', { match: seat.id, emote: EMOTES - 1 }, a);
+  assert.deepEqual(ok('/live/poll', { match: seat.id, have: 1 }, b).emote, { id: EMOTES - 1, n: 1 });
+  ok('/live/leave', { match: seat.id }, b);
+  let view = seat.views[0], rounds = 0;
+  while (view.outcome === null && rounds < 8) {
+    const plan = battle.choosePlan(view, 0); let shared = 0;
+    const answer = ok('/live/plan', { match: seat.id, round: view.round, plan: { plays: (plan.plays ?? []).filter(play => play.lane !== 1 || (shared += 1) <= 1), wake: plan.wake ?? null } }, a);
+    assert.ok(answer.decided, 'the round is decided at once: the computer chose for my friend');
+    assert.ok(answer.decided.team.cards.every(id => otherDeck.includes(id) || !starterDeck.includes(id)));
+    assert.equal(field(localTeam(view, answer.decided)), field(answer.decided.next));
+    view = answer.decided.next; rounds += 1;
+  }
+  assert.notEqual(view.outcome, null);
 });

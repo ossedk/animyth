@@ -100,7 +100,7 @@ glacielle|Glacielle|4|E|serpent|chill:3|Black Ice|an ice serpent with a clear gl
 marrowave|Marrowave|5|E|biped|rally:2|High Tide|a towering living wave shaped like a great sea-horse, with foam for a mane and a calm fish-like face
 abyssoth|Abyssoth|5|E|swimmer|drain:2|Deep Pull|an anglerfish with a moon for a lure
 thalmora|Thalmora|5|L|serpent|bloom:2|Healing Rain|a sea dragon whose mane falls as rain
-leviarch|Leviarch|6|L|swimmer|strike:5|Tidal Crash|an ancient whale carrying a drowned bell tower`,
+leviarch|Leviarch|6|L|swimmer|crash:3|Tidal Crash|an ancient whale carrying a drowned bell tower`,
     grove: `
 spriggle|Spriggle|1|C|rooted|||a two-leaf sprout with stubby root feet
 *nubbin|Nubbin|1|C|quad|bolster:1|Acorn Cap|a mouse wearing an acorn cap far too big for it
@@ -146,7 +146,7 @@ moonmask|Moonmask|4|R|biped|bulwark:1|Pale Mask|a tall masked guardian with slee
 revenor|Revenor|4|E|serpent|drain:2|Dream Eater|a long dream serpent with star freckles
 noctilus|Noctilus|5|E|swimmer|echo:2|Midnight|a deep-night manta with constellations under its wings
 umbralisk|Umbralisk|5|L|serpent|strike:3|Shadow Fang|a crowned shadow serpent with a second, paler head
-*lunessa|Lunessa|5|L|biped|gloedeboelge|Night Court|a moon queen in a gown of falling dusk
+*lunessa|Lunessa|5|L|biped|moonshade|Night Court|a moon queen in a gown of falling dusk
 nihilune|Nihilune|6|L|floater|hush:2|Total Eclipse|a vast dark moon with a single patient eye`,
     bastion: `
 *pebblo|Pebblo|1|C|biped|||a round pebble with stubby arms and a determined frown
@@ -210,7 +210,7 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
   // before the clash cost the most. Abilities that wait for an ally or an Awakening cost little or nothing, and the last
   // few give a bigger body than a legend with no ability at all.
   const abilityCost = {
-    strike: [1.3, .65], drain: [.4, 1.2], chill: [0, .92], storm: [0, 1.25], hush: [0, 1.5],
+    crash: [0, .8], moonshade: [1.5, 0], strike: [1.3, .65], drain: [.4, 1.2], chill: [0, .92], storm: [0, 1.25], hush: [0, 1.5],
     charge: [.6, .3], ambush: [.2, 0], kindle: [1.3, 0], bulwark: [-1, 1.6], stjernekort: [1.15, 0], tempo: [.6, 0],
     mur: [1.1, 0], maske: [.75, 0], rod: [1, 0], gnist: [.6, 0], frostbite: [.5, 0], heling: [.35, 0], emberdust: [1, 0],
     boelge: [0, 0], rally: [.1, 0], inspire: [.1, 0], lastlight: [.2, 0], bolster: [1.4, -.9], echo: [1.6, -1],
@@ -257,9 +257,9 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     smallfolk: { name: 'Narrow Pass', text: 'Units that cost 2 or less have +1 Power here.' },
     giants: { name: 'Giant Steps', text: 'Units that cost 4 or more have +1 Power here.' },
     crown: { name: 'Crown Stone', text: 'This lane is worth 1 extra point.' },
-    kinship: { name: 'Kindred Ground', text: 'Two units of the same faction here each have +1 Power.' },
+    kinship: { name: 'Kindred Ground', text: 'A unit here has +1 Power while another of its realm is on your side.' },
     ashfall: { name: 'Ashfall', text: 'Units here take 1 extra damage in a clash.' },
-    spring: { name: 'Clear Spring', text: 'Units here heal 1 Health at the start of each round.' },
+    spring: { name: 'Clear Spring', text: 'Units here heal 2 Health at the start of each round.' },
     lonewolf: { name: 'Lone Watch', text: 'A unit alone on its side here has +2 Power.' },
   };
 

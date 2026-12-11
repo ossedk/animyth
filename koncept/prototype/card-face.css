@@ -352,3 +352,46 @@
 .place-rule summary { white-space: nowrap; }
 .battle-live .place-rule p { border-radius: 4px; padding: 6px 13px; line-height: 1.25; text-wrap: balance; }
 .battle-live .place-rule summary { border-radius: 4px; }
+
+/* ── Accessibility floor ──────────────────────────────────────────────────────────────────────────────────────
+   Measured on a 375 px phone in a running battle: everything a finger has to hit is at least 44 px, and the text a
+   child has to read to play is at least 12-13 px. A label that must stay slim keeps its look and grows an unseen
+   touch area instead. The print inside a card face is the one exception: a card is itself the button, and
+   selecting it shows the same words large. */
+.battle-live .board-unit .wake-control { min-height: 34px; }
+.battle-live details.lane-trait summary, .battle-live .lane-power { position: relative; }
+.battle-live details.lane-trait summary::after { content: ''; position: absolute; inset: -12px -4px; }
+@media (pointer: coarse), (max-width: 700px) {
+  .battle-live .top-actions .quiet { min-width: 44px; min-height: 44px; }
+  .battle-live .board-unit .mini-card { min-height: 44px; }
+  .battle-live .board-unit .wake-control { width: 44px; min-width: 44px; height: auto; min-height: 44px; inset: 50% auto auto calc(100% + 4px); translate: 0 -50%; padding: 0; justify-content: center; }
+  .battle-live .board-unit .wake-control span { display: none; }
+  .battle-live .board-unit .wake-control .icon { width: 20px; height: 20px; }
+  .battle-live details.lane-trait summary::after { inset: -15px -4px; }
+  .battle-live .turn-buttons :is(.primary,.quiet), .battle-live #commit, .battle-live #giveUp { min-height: 46px; }
+  .battle-live #giveUp { min-width: 46px; }
+  .battle-live .turn-queue button { min-height: 44px; }
+}
+@media (max-width: 700px) {
+  .battle-live .board-unit .mini-name { font-size: clamp(11px, calc(3.3vw * min(1, 8 / var(--len, 6))), 13px); letter-spacing: .04em; }
+  .battle-live .board-unit .mini-stats { font-size: 13px; }
+  .battle-live details.lane-trait summary { font-size: 12px; letter-spacing: .03em; padding: .34em .55em .3em; }
+  .battle-live .lane-power { font-size: 13px; }
+  .battle-live .lane-power em { font-size: .88em; letter-spacing: .03em; margin-left: .45em; padding-left: .45em; max-width: 6.5em; }
+  .battle-live .lane-divider h3 { font-size: 13px; }
+  .battle-live .lane-divider .lane-points { font-size: 13px; }
+  .battle-live .rounds .round-worth { font-size: 13px; }
+  .battle-live .resources :is(strong,span) { font-size: 13px; }
+  .battle-live .hand-heading span, .battle-live .turn-prompt { font-size: 13px; }
+  .battle-live .board-row-label span { font-size: 12px; }
+}
+@media (max-width: 700px) {
+  /* Three bridges share a phone's width, so each lane's labels keep to their own third: reading face, mixed case, cut with an ellipsis rather than laid over a neighbour. */
+  .battle-live .lane-meta { flex-direction: column; flex-wrap: nowrap; max-width: 32vw; margin-inline: auto; gap: 3px; }
+  .battle-live details.lane-trait { max-width: 100%; }
+  .battle-live details.lane-trait summary { max-width: 100%; font: 600 13px/1.1 var(--display); letter-spacing: 0; text-transform: none; }
+  .battle-live details.lane-trait[data-hidden] summary { text-transform: none; letter-spacing: 0; }
+  .battle-live details.lane-trait summary > :not(.icon) { overflow: hidden; text-overflow: ellipsis; }
+  .battle-live .lane-power { max-width: 100%; }
+  .battle-live .lane-power em { font: 600 .85em/1 var(--display); text-transform: none; letter-spacing: 0; max-width: 4.6em; }
+}

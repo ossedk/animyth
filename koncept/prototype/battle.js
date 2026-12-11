@@ -148,14 +148,14 @@
       const enemy = state.sides[1 - index];
       for (const [lane, units] of side.board.entries()) {
         const trait = traitActive(state, lane);
-        const sameFaction = units.length === 2 && cards[units[0].id].faction === cards[units[1].id].faction;
+        const kin = unit => side.board.flat().some(other => other !== unit && cards[other.id].faction === cards[unit.id].faction);
         for (const [row, unit] of units.entries()) {
           const card = cards[unit.id];
           unit.terrain = trait === 'highground' && row === 0 ? 1
             : trait === 'echo' && unit.awake ? 2
             : trait === 'smallfolk' && card.cost <= 2 ? 1
             : trait === 'giants' && card.cost >= 4 ? 1
-            : trait === 'kinship' && sameFaction ? 1
+            : trait === 'kinship' && kin(unit) ? 1
             : trait === 'lonewolf' && units.length === 1 ? 2 : 0;
           const facing = enemy.board[lane][0];
           unit.edge = row === 0 && facing && advantage(unit.id, facing.id) ? 1 : 0;
@@ -193,7 +193,9 @@
     const side = state.sides[sideIndex];
     return state.outcome === null && side.hand.includes(id) && cards[id].cost <= side.energy
       && Number.isInteger(lane) && lane >= 0 && lane < maxLanes && side.board[lane].length < 2
-      && (!state.openLanes || state.openLanes.includes(lane));
+      && (!state.openLanes || state.openLanes.includes(lane))
+      // Co-op only (off unless a side carries `lanes`): a player on a shared side may play on their own bridges.
+      && (!side.lanes || side.lanes.includes(lane));
   }
 
   function canWake(state, sideIndex, id) {
@@ -377,6 +379,13 @@
         events.push({ ...event, target: front.id, amount, fallen: front.life === 0 });
         break;
       }
+      case 'crash': {
+        // Tidal Crash: the wave breaks over the whole enemy side of this bridge, front and back.
+        const targets = [...enemy.board[lane]];
+        for (const target of targets) target.life = Math.max(0, target.life - n);
+        if (targets.length) events.push({ ...event, amount: n, count: targets.length, targets: targets.map(target => target.id), fallen: targets.some(target => target.life === 0) });
+        break;
+      }
       case 'storm': {
         const targets = enemy.board.map(units => units[0]).filter(Boolean);
         for (const target of targets) target.life = Math.max(0, target.life - n);
@@ -470,7 +479,13 @@
 
   function clearFallen(state) {
     if (state.rule === 'shadow' && !state.shadowSpent && state.sides[1].board.flat().some(unit => unit.boss && unit.life <= 0)) state.shadowSpent = 'due';
-    for (const side of state.sides) side.board = side.board.map(lane => lane.filter(unit => unit.life > 0));
+    for (const side of state.sides) {
+      // Night Court: the first time the moon queen falls it was only her shadow; she is owed a return next round.
+      for (const [lane, units] of side.board.entries()) for (const unit of units) {
+        if (unit.life <= 0 && !unit.boss && !unit.shade && abilityOf(unit)?.id === 'moonshade') (side.returning ??= []).push({ id: unit.id, lane });
+      }
+      side.board = side.board.map(lane => lane.filter(unit => unit.life > 0));
+    }
   }
 
   function startRound(state) {
@@ -490,6 +505,17 @@
         state.sides[1].board[lane].unshift(unit);
       }
     }
+    for (const side of state.sides) {
+      for (const { id, lane } of side.returning ?? []) {
+        const home = [lane, 1, 0, 2].find(index => side.board[index].length < 2 && state.openLanes?.includes(index) !== false);
+        if (home === undefined) continue;
+        const unit = makeUnit(id);
+        unit.life = Math.ceil(unit.maxLife / 2);
+        unit.shade = true;
+        side.board[home].push(unit);
+      }
+      side.returning = [];
+    }
     for (const [index, side] of state.sides.entries()) {
       side.energy = energyByRound[state.round - 1] + (side.bonusEnergy ?? 0) + Number(index === 1 && state.rule === 'noon') + Number(gifted(side, 'rally') && lastRound(state));
       if (gifted(side, 'mender')) {
@@ -498,6 +524,8 @@
       }
       side.bonusEnergy = 0;
       draw(side);
+      // The last two rounds hold half the points, so round 5 deals a second card: the ending is played with a hand.
+      if (state.round === 5 && !state.lesson) draw(side);
       // Last Rally: two more cards for the last round.
       if (gifted(side, 'rally') && lastRound(state)) { draw(side); draw(side); }
       for (const [lane, units] of side.board.entries()) {
@@ -506,7 +534,7 @@
             unit.rod += 1;
             unit.buff += 1;
           }
-          if (traitActive(state, lane) === 'spring') heal(unit, 1);
+          if (traitActive(state, lane) === 'spring') heal(unit, 2);
           // The Rootway: everything grows. A legend that lived through the round gains 1 Health.
           if (state.place === 'grove') { unit.maxLife += 1; unit.life += 1; unit.grown = (unit.grown ?? 0) + 1; }
         }

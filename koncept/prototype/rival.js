@@ -70,6 +70,8 @@
   const title = rival => rival.training ? 'Training rival' : rival.name ? A.awakener.nameOf({ name: rival.name }) : 'A hidden rival';
 
   function resultLine(result, outcome) {
+    // Two friends against a Warden: the line is theirs together (see live.js).
+    if (result.coop && A.live?.coopLine) return A.live.coopLine(outcome);
     if (result.friendly) return `<strong>A friendly match.</strong> ${outcome === 1 ? 'Well played!' : outcome === 0 ? 'A draw.' : 'Your friend\'s deck held.'} Nothing changes in your league.`;
     const me = result.me, parts = [];
     if (result.promoted) parts.push(`<strong>Promoted to ${me.leagueName}!</strong> Your next three matches cannot cost points.`);

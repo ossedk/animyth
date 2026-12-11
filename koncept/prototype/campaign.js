@@ -99,7 +99,7 @@
       traits: ['spring', 'smallfolk', 'crown'], rule: 'tide', title: 'Warden of the Tide', late: 1.5,
       ruleText: 'The tide is rising: Bulo gains 1 Power at the start of every round. End it early, or it carries the lane away.',
       steps: ['The Lantern Boats', 'The Shallow Reef', 'What the Sea Remembers', 'Kes', 'The Hungry Whirlpool', 'High Tide'],
-      tips: ['Veil beats Tide. Shadows slip under the water.', 'Small legends are strong in the Narrow Pass. Play wide.', 'One last race. She is as good as you now.', 'Clear Spring heals 1 each round. Park your toughest legend there.', 'It grows every round. Beat it early, before the tide comes in.'],
+      tips: ['Veil beats Tide. Shadows slip under the water.', 'Small legends are strong in the Narrow Pass. Play wide.', 'One last race. She is as good as you now.', 'Clear Spring heals 2 each round. Park your toughest legend there.', 'It grows every round. Beat it early, before the tide comes in.'],
       story: ['Beside the whirlpool drifts Bulo, with a village asleep on its back.', 'The Hollow fell into the sea. The sea could not swallow it.', 'Wake the last Warden, and see what the Hollow really is.'],
       hollow: ['This is the last one. After this there is only me.', 'I left yours awake. Did you never wonder why?', 'Come and see.'],
       woke: 'The bell on Bulo’s back rings. Every lantern boat answers.',

@@ -5,6 +5,7 @@ import { UnrealBloomPass } from '../showcase/vendor/three/addons/postprocessing/
 import { OutputPass } from '../showcase/vendor/three/addons/postprocessing/OutputPass.js';
 import { overview as arenaOverview } from './arena-overview.mjs';
 import { buildLegendModel, legendReady, loadLegendModels, restLegends } from './legend-models.mjs';
+import { hollowWarden, wardenStature } from './wardens.mjs';
 import { handheld } from './device.mjs';
 import { fighters } from './roster-moves.mjs';
 let warming = null, boardUp;
@@ -120,6 +121,28 @@ function cardArrivals(phase) {
   });
 }
 
+// When each ability of a reveal is shown. The camera follows each legend as it steps out and leaves for the next one
+// before the first has finished, so only the last to arrive can show its ability as it lands. The others wait for the
+// last entrance and are then shown one after another over the whole board (`wide` is when the camera pulls back).
+const abilityLength = { crash:3.2, storm:1.8, hush:1.7, fortify:1.6, bloom:1.6, emberdust:1.7, drain:1.5 };
+function abilitySchedule(phase) {
+  const arrivals = cardArrivals(phase), last = arrivals.at(-1);
+  const shows = [
+    ...phase.events.filter(event => event.type === 'play' && stanceAbilities.has(cards[event.id].ability?.id)).map(play => ({ kind:cards[play.id].ability.id, side:play.side, id:play.id, lane:play.lane })),
+    ...phase.events.filter(event => event.type === 'ability'),
+  ];
+  const landed = last ? last.offset + entryProfiles[last.event.id].seconds : 0;
+  let queued = 0, end = 0;
+  const list = shows.map(event => {
+    const arrival = arrivals.find(item => item.event.id === event.id && item.event.side === event.side);
+    const late = arrivals.length > 1 && arrival !== last;
+    const wait = late ? landed + .3 + .5*queued++ : arrival ? arrival.offset + entryProfiles[event.id].seconds*.8 : .7;
+    end = Math.max(end,wait + (abilityLength[event.kind] ?? 1.15));
+    return { event, wait };
+  });
+  return { list, end, wide: queued ? landed : null };
+}
+
 const angles = [
   { yaw:.88, label:'sideAngle' },
   { yaw:2.08, label:'rearAngle' },
@@ -189,7 +212,8 @@ function baseDuration(phase) {
   if (duels.length) return (duels.reduce((sum,hit) => sum+duelPlan(hit).length,0) + .55*authored)*1000;
   if (phase.name === 'reveal') {
     const last = cardArrivals(phase).at(-1);
-    if (last) return (last.offset + entryProfiles[last.event.id].seconds + .23) * 1000;
+    // A round in which an ability fires lasts until its effect has been seen.
+    if (last) return Math.max(last.offset + entryProfiles[last.event.id].seconds + .23,reduce.matches ? 0 : abilitySchedule(phase).end) * 1000;
   }
   return (featured(phase) ? phaseHero : phaseFallback)[phase.name];
 }
@@ -510,8 +534,8 @@ function makePortal(id) {
   return { group, front, glowFace, rear, trim, base, gate };
 }
 
-function acquireRig(id, side) {
-  const key = side + '-' + id;
+function acquireRig(id, side, warden = false) {
+  const key = side + '-' + id + (warden ? '-warden' : '');
   if (!sculptedActors.has(key)) {
     const rig = buildLegendModel(id);
     scene.add(rig.root);
@@ -536,9 +560,9 @@ function placementPoint(lane,row) {
   return point.add(v(0,.064,0));
 }
 
-function spawn(id, side) {
+function spawn(id, side, warden = false) {
   const card = makePortal(id);
-  const rig = hasRig(id) ? acquireRig(id, side) : null;
+  const rig = hasRig(id) ? acquireRig(id, side, warden) : null;
   const contact = new T.Mesh(new T.PlaneGeometry(1.66,1.38), shadowMaterial.clone());
   contact.rotation.x = -Math.PI / 2;
   scene.add(contact);
@@ -552,6 +576,7 @@ function release(piece) {
   piece.contact.removeFromParent();
   piece.contact.geometry.dispose();
   piece.contact.material.dispose();
+  piece.warden?.dispose(); piece.warden = null; if (piece.rig) piece.rig.hollow = null;
   if (piece.rig) piece.rig.root.visible = false;
   if (piece.rig?.threshold) piece.rig.threshold.constant = 1000;
 }
@@ -1251,6 +1276,22 @@ function emblem(kind) {
       pen.globalAlpha = 1; pen.shadowBlur = 0; pen.globalCompositeOperation = 'destination-in'; pen.fillStyle = sides; pen.fillRect(-128,-128,256,256);
       break;
     }
+    // Signs for what an ability does: mend, guard, grow stronger, draw a card.
+    case 'cross':
+      pen.lineCap = 'round'; pen.lineWidth = 34; pen.beginPath(); pen.moveTo(0,-74); pen.lineTo(0,74); pen.moveTo(-74,0); pen.lineTo(74,0); pen.stroke(); ring(112,5);
+      break;
+    case 'shield':
+      pen.lineWidth = 11; pen.beginPath(); pen.moveTo(0,-108); pen.lineTo(84,-76); pen.lineTo(84,6); pen.quadraticCurveTo(78,78,0,112); pen.quadraticCurveTo(-78,78,-84,6); pen.lineTo(-84,-76); pen.closePath(); pen.stroke();
+      pen.globalAlpha = .28; pen.fill(); pen.globalAlpha = 1;
+      pen.lineWidth = 7; pen.beginPath(); pen.moveTo(0,-64); pen.lineTo(0,66); pen.moveTo(-48,-22); pen.lineTo(48,-22); pen.stroke();
+      break;
+    case 'up':
+      pen.lineWidth = 22; for (const y of [-22,40]) { pen.beginPath(); pen.moveTo(-70,y+36); pen.lineTo(0,y-36); pen.lineTo(70,y+36); pen.stroke(); }
+      break;
+    case 'card':
+      pen.lineWidth = 9; pen.beginPath(); pen.roundRect(-66,-96,132,192,16); pen.stroke(); pen.globalAlpha = .3; pen.fill(); pen.globalAlpha = 1;
+      pen.save(); pen.rotate(Math.PI/4); pen.lineWidth = 7; pen.strokeRect(-26,-26,52,52); pen.restore();
+      break;
   }
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
@@ -1838,6 +1879,8 @@ function damageNumber(piece,dealt,heavy) {
   const aside = v(camera.matrixWorld.elements[0],0,camera.matrixWorld.elements[2]).normalize().multiplyScalar((piece.side ? -1 : 1)*(duelHud?.duel.side ?? 1)*-.7);
   // On a phone the foe's hearts sit over its head and yours at your side, so the number lands on the body instead, clear of both.
   if (phone) aside.set(0,0,0);
+  // It waits unseen where it will appear: one started from inside another effect is first drawn a frame later.
+  sprite.position.copy(from); sprite.material.opacity = 0;
   scene.add(sprite);
   const born = realNow(), bornAt = time, life = 1.35;
   progress({ duration: life*authored*1.6, render() {
@@ -2184,7 +2227,10 @@ function applyRig(piece, point, mode, at, size = 1, direction = baseDirection(pi
   // On an upright phone the whole board is as wide as a thumb is long, so in the overview creatures stand taller
   // than life, like pieces on a travel board. Close-ups bring them back to their true size.
   const stature = width < 900 && width/height < .85 ? 1+tune('stature',.5)*(1-shot) : 1;
-  rig.root.scale.set(sx,sy,sz).multiplyScalar(rig.scale * .82 * size * stature);
+  // A Warden is the Hollow's own: it gets its own rig (never shared with the same creature in the player's hand), stands half again as tall, and carries its darkness with it.
+  if (piece.unit?.boss && !piece.warden) piece.warden = hollowWarden(scene,piece,{ lite, still: reduce.matches });
+  rig.root.scale.set(sx,sy,sz).multiplyScalar(rig.scale * .82 * size * stature * (piece.warden ? wardenStature : 1));
+  piece.warden?.update(time-clockStart,camera,rig.root.position,rig.root.visible ? 1 : 0);
   const previous = piece.heading ?? direction;
   const turn = Math.atan2(Math.sin(direction-previous),Math.cos(direction-previous));
   piece.heading = previous + turn*(reduce.matches ? 1 : .22);
@@ -2795,6 +2841,504 @@ function attack(piece,motion,p) {
   });
 }
 
+// ── Abilities in the world ────────────────────────────────────────────────────────────────────────────────────
+// Every ability has a moment of its own on the bridge. One effect per kind of ability, in the colour of the legend
+// that used it, and larger the rarer the card. Each one answers three things at a glance: who did it (the light starts
+// at the caster), to whom (it travels to the target) and whether it helped or hurt (help rises and glows warm or
+// green; harm strikes, cracks and chills).
+const abilityScale = { common:1, uncommon:1.08, rare:1.14, epic:1.26, legendary:1.5 };
+const MEND = 0x9dffb0, GOLD = 0xffe2a0, FROST = 0xbfeaff, HURT = 0xff5a48, CHARGE = 0x7fdcff;
+// Abilities that never send an event of their own: they show their stance once, as the legend takes its place.
+const stanceAbilities = new Set(['bulwark','inspire','rod']);
+const sidePieces = side => [...pieces.values()].filter(piece => piece.side === side);
+// A card of light that leaves the legend and flies to its owner's hand.
+function flyCard(from, side, hue, seconds = .85) {
+  if (reduce.matches) return;
+  const to = from.clone().add(v(side === 0 ? .5 : -.5,.9,side === 0 ? 4.4 : -3.6));
+  const face = glowSprite(emblem('card'),hue,.1,0), shine = glowSprite(glow,hue,.1,0);
+  for (const sprite of [shine,face]) { sprite.renderOrder = 7; scene.add(sprite); }
+  progress({ duration: seconds, render(p) {
+    const travel = smooth(clamp((p-.22)/.78)), open = 1-(1-clamp(p/.22))**3;
+    const point = from.clone().lerp(to,travel);
+    point.y += .55*open + Math.sin(Math.PI*travel)*.9;
+    face.position.copy(point); shine.position.copy(point);
+    face.scale.set(.62*open,.62*open,1); shine.scale.setScalar(1.15*open);
+    face.material.rotation = Math.sin(p*9)*.16;
+    face.material.opacity = Math.min(1,p*8)*(1-smooth((p-.82)/.18));
+    shine.material.opacity = .45*face.material.opacity;
+  }, clear() { for (const sprite of [shine,face]) { sprite.removeFromParent(); sprite.material.dispose(); } } });
+  motes(lift(from,.3),hue,10,seconds,{ spread:.3, rise:1.2, gravity:-.3, size:.07 });
+}
+// A sign that rises over a legend's head and follows it: stronger, mended, guarded.
+// Light alone washes out against pale stone and a bright sky, so the sign is inked in a deep shade of its colour first
+// and lit on top of that.
+const deep = hue => new T.Color(hue).multiplyScalar(.3).getHex();
+function overhead(kind, piece, hue, size, seconds = 1.15) {
+  if (reduce.matches) return;
+  const point = lift(worldPoint(piece),.78), from = piece.current.clone();
+  const ink = glowSprite(emblem(kind),deep(hue),size,0), light = glowSprite(emblem(kind),hue,size,0);
+  ink.material.blending = T.NormalBlending; ink.renderOrder = 5; light.renderOrder = 6;
+  for (const sprite of [ink,light]) scene.add(sprite);
+  progress({ duration: seconds, render(p) {
+    const open = 1-(1-clamp(p/.22))**3, fade = 1-smooth((p-.72)/.28), wide = size*(.2+.8*open);
+    for (const sprite of [ink,light]) { sprite.position.copy(point).add(piece.current).sub(from); sprite.position.y += .55*p; }
+    ink.scale.set(wide*1.12,wide*1.12,1); light.scale.set(wide,wide,1);
+    light.material.opacity = .95*Math.min(1,open*1.4)*fade; ink.material.opacity = .8*Math.min(1,open*1.4)*fade;
+  }, clear() { for (const sprite of [ink,light]) { sprite.removeFromParent(); sprite.material.dispose(); } } });
+}
+// What every helping ability ends in, on the one it helps.
+function blessing(piece, hue, sign, size, tint = hue) {
+  overhead(sign,piece,tint,.95*size);
+  ripple(piece.home,tint,1.1*size,.8);
+  motes(lift(piece.home,.15),tint,14,1.15,{ spread:.42, rise:1.5, gravity:-.5, size:.085 });
+  flash(worldPoint(piece),hue,1.1*size,.45);
+}
+// What every harming ability ends in, on the one it hurts.
+function wound(piece, hue, size, faction, fallen = false, dealt = 0) {
+  const heart = worldPoint(piece);
+  fallen = Boolean(piece.swept) || fallen;
+  damageNumber(piece,dealt,fallen || dealt >= 3);
+  burst(heart,hue,1.5*size,.3);
+  shockRing(heart,hue,1.7*size,.36);
+  sparks(heart,hue,few(18),1.05*size,.5);
+  elementImpact(faction,heart,piece.home,.5*size,hue);
+  scorch(piece.home,hue,.95*size);
+  jolt(.22*size,.16*size);
+  noise('impact',piece.id);
+  if (fallen) { pillar(piece.home,0xffffff,.7); streaks(heart,HURT,14,1.6,.4); }
+  if (piece.swept) fell(piece);
+  // One that survives flinches from the blow.
+  else if (!piece.motion && !piece.hit?.fallen) piece.hit = { start: time, fallen: false, from: piece.home.clone().add(v(0,0,piece.side === 0 ? -1 : 1)), soft: true };
+}
+// An ability that strikes as a card is played can fell its target before the round's fight. The battle has already
+// taken that legend off the board by the time the reveal is shown, so the arena keeps it standing until the blow that
+// felled it has landed: a strike must be seen to hit someone.
+const harmful = new Set(['strike','drain','crash','storm']);
+function depart(key, piece) {
+  // Night Court: her first fall leaves a moon on the stone, so it is plain that something is not over.
+  if (cards[piece.id]?.ability?.id === 'moonshade' && piece.unit && !piece.unit.shade && !piece.unit.boss && latest?.view.outcome === null) leaveMoonMark(key,piece.home,latest.view.round);
+  release(piece);
+  if (pieces.get(key) === piece) pieces.delete(key);
+}
+function fell(piece) {
+  if (piece.hit?.fallen) return;
+  const key = piece.side + '-' + piece.id;
+  piece.hit = { start: time, fallen: true, from: piece.home.clone(), power: 1 };
+  if (piece.rig) noise('fall',piece.id);
+  after(1.15,() => { if (pieces.get(key) === piece && piece.swept) depart(key,piece); });
+}
+// The enemy legends at the front of each bridge as the ability met them: one it is about to fell still stands there.
+const frontLine = side => [0,1,2].map(lane => sidePieces(side).filter(piece => piece.lane === lane && piece.row === 0).sort((a,b) => Number(Boolean(b.swept))-Number(Boolean(a.swept)))[0]).filter(Boolean);
+// The face of a breaking wave: deep water at the foot, clear in the body, white foam along the crest.
+let waveFace = null;
+function waveTexture() {
+  if (waveFace) return waveFace;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 256;
+  const pen = canvas.getContext('2d');
+  const body = pen.createLinearGradient(0,256,0,0);
+  body.addColorStop(0,'rgba(8,52,92,0)'); body.addColorStop(.12,'rgba(10,70,118,.86)'); body.addColorStop(.5,'rgba(28,132,176,.8)');
+  body.addColorStop(.78,'rgba(120,214,232,.86)'); body.addColorStop(.9,'rgba(255,255,255,.98)'); body.addColorStop(1,'rgba(255,255,255,0)');
+  pen.fillStyle = body; pen.fillRect(0,0,256,256);
+  // Streaks of foam running down the face, and a ragged crest.
+  for (let index = 0; index < 46; index++) {
+    const x = (index*37.7)%256, top = 18+(index*53)%60, long = 50+(index*29)%120;
+    const streak = pen.createLinearGradient(0,top,0,top+long);
+    streak.addColorStop(0,'rgba(255,255,255,.75)'); streak.addColorStop(1,'rgba(255,255,255,0)');
+    pen.fillStyle = streak; pen.fillRect(x,top,2+(index%3),long);
+  }
+  pen.globalCompositeOperation = 'destination-out';
+  for (let index = 0; index < 20; index++) { pen.beginPath(); pen.arc(index*13.5+4,2+(index*7)%9,7+(index*5)%7,0,6.28); pen.fill(); }
+  // The wall thins to nothing at both ends, so it has no hard edge.
+  const ends = pen.createLinearGradient(0,0,256,0);
+  ends.addColorStop(0,'rgba(0,0,0,1)'); ends.addColorStop(.16,'rgba(0,0,0,0)'); ends.addColorStop(.84,'rgba(0,0,0,0)'); ends.addColorStop(1,'rgba(0,0,0,1)');
+  pen.fillStyle = ends; pen.fillRect(0,0,256,256);
+  waveFace = new T.CanvasTexture(canvas);
+  waveFace.colorSpace = T.SRGBColorSpace;
+  return waveFace;
+}
+// A wall of water that rises, rolls from one point to another along a bridge and breaks. `marks` are moments
+// (0–1 of the way) at which something stands in its path; `strike(index)` is called as the crest reaches each.
+function tidalWave(from, to, hue, seconds, { width = 2.1, height = 1.5, marks = [], strike = () => {} } = {}) {
+  if (reduce.matches) { marks.forEach((_,index) => strike(index)); return; }
+  const columns = lite ? 10 : 18, rows = 8;
+  const geometry = new T.PlaneGeometry(width,1,columns,rows);
+  const shape = geometry.attributes.position;
+  // The sheet leans back at the foot and curls forward at the top, as a wave about to break, and bows along the bridge.
+  for (let index = 0; index < shape.count; index++) {
+    const across = shape.getX(index)/(width/2), up = shape.getY(index)+.5;
+    shape.setXYZ(index,shape.getX(index),up-.16*up**4,-.3*(1-up)**1.6+.62*up**2.6-.22*across*across);
+  }
+  geometry.computeVertexNormals();
+  const water = new T.Mesh(geometry,new T.MeshBasicMaterial({ map:waveTexture(), color:new T.Color(hue).lerp(new T.Color(0xffffff),.2), transparent:true, opacity:0, depthWrite:false, side:T.DoubleSide, toneMapped:false }));
+  const shine = new T.Mesh(geometry,lightInk(waveTexture(),hue));
+  const crest = glowSprite(glow,0xe8fbff,1,0);
+  const heading = Math.atan2(to.x-from.x,to.z-from.z);
+  for (const object of [water,shine]) { object.rotation.y = heading; object.renderOrder = 6; scene.add(object); }
+  crest.renderOrder = 7; scene.add(crest);
+  const struck = new Set();
+  let sprayed = 0;
+  progress({ duration: seconds, render(p) {
+    // It rises in place, rolls, then falls on its face.
+    const roll = smooth(clamp((p-.2)/.66)), swell = 1-(1-clamp(p/.24))**3, fall = smooth((p-.84)/.16);
+    const point = from.clone().lerp(to,roll);
+    point.y = terrain.heightAt(point.x,point.z)-.04;
+    const tall = height*swell*(1-.86*fall)*(1+.07*Math.sin(p*31));
+    for (const object of [water,shine]) { object.position.copy(point); object.scale.set(1+.1*roll,tall,1+.5*roll+1.4*fall); }
+    water.material.opacity = Math.min(1,p*7)*(1-fall)**1.3;
+    shine.material.opacity = .2*water.material.opacity;
+    crest.position.set(point.x,point.y+tall*.86,point.z); crest.scale.set(width*1.5,tall*.7,1);
+    crest.material.opacity = .5*water.material.opacity;
+    // Foam flies off the crest all the way down the bridge.
+    if (p > .2 && p < .9 && roll*7 > sprayed) { sprayed++; motes(lift(point,tall*.85),0xeafcff,8,.8,{ spread:width*.36, rise:1.3, gravity:4.2, size:.085 }); }
+    marks.forEach((mark,index) => { if (!struck.has(index) && roll >= mark) { struck.add(index); strike(index); } });
+  }, clear() {
+    marks.forEach((_,index) => { if (!struck.has(index)) strike(index); });
+    for (const object of [water,shine]) { object.removeFromParent(); object.material.dispose(); }
+    geometry.dispose(); crest.removeFromParent(); crest.material.dispose();
+  } });
+}
+// What water leaves on stone: a dark wet patch with a thin bright rim that dries away.
+function wetRing(ground, size) {
+  scorch(ground,0x6fd0f0,size);
+  ripple(ground,0xbfefff,size*1.25,1.1);
+  after(.18,() => ripple(ground,0x6fd0f0,size*1.7,1.3));
+}
+
+// ── Night Court ───────────────────────────────────────────────────────────────────────────────────────────────
+// Lunessa's first fall is only her shadow. Nothing in the battle says so, so the arena does: a faint moon stays on
+// the stone where she fell, and when she is back on the board the mist gathers there and she steps out of it.
+const moonMarks = new Map();
+const MOON = 0xd9e4ff;
+function leaveMoonMark(key, ground, round) {
+  if (moonMarks.has(key)) return;
+  const floor = terrain.heightAt(ground.x,ground.z);
+  const dark = new T.Mesh(scorchGeometry,new T.MeshBasicMaterial({ map:shade, color:0x0a0f2a, transparent:true, depthWrite:false, opacity:0, polygonOffset:true, polygonOffsetFactor:-2 }));
+  // Inked in night blue under its light, so it shows on pale stone as well as dark; a small moon hangs over it too,
+  // where the eye is when the whole board is in view.
+  const ink = new T.Mesh(signGeometry,new T.MeshBasicMaterial({ map:emblem('moon'), color:0x141c5c, transparent:true, depthWrite:false, opacity:0, polygonOffset:true, polygonOffsetFactor:-3 }));
+  const moon = new T.Mesh(signGeometry,lightInk(emblem('moon'),MOON));
+  moon.material.polygonOffset = true; moon.material.polygonOffsetFactor = -4;
+  for (const [object,height,size] of [[dark,.03,1.9],[ink,.04,1.34],[moon,.05,1.2]]) {
+    object.rotation.x = -Math.PI/2; object.position.set(ground.x,floor+height,ground.z); object.scale.setScalar(size); scene.add(object);
+  }
+  const hungInk = glowSprite(emblem('moon'),0x141c5c,.62,0), hung = glowSprite(emblem('moon'),MOON,.54,0);
+  hungInk.material.blending = T.NormalBlending; hungInk.renderOrder = 5; hung.renderOrder = 6;
+  for (const sprite of [hungInk,hung]) scene.add(sprite);
+  const mark = { ground:ground.clone(), round, born:time, leaving:null };
+  moonMarks.set(key,mark);
+  // It breathes slowly for as long as a return is owed, and fades when she is back.
+  const beat = () => progress({ duration: 3.2, render(p) {
+    const lit = clamp((time-mark.born)/.9)*(mark.leaving === null ? 1 : 1-clamp((time-mark.leaving)/.8));
+    const breath = reduce.matches ? 0 : Math.sin(p*6.283);
+    moon.material.opacity = lit*(.62+.2*breath);
+    ink.material.opacity = lit*.8;
+    dark.material.opacity = lit*.72;
+    if (!reduce.matches) moon.rotation.z = ink.rotation.z = (time-mark.born)*.12;
+    for (const sprite of [hungInk,hung]) sprite.position.set(ground.x,floor+.95+.06*breath,ground.z);
+    hung.material.opacity = lit*(.8+.15*breath); hungInk.material.opacity = lit*.75;
+  }, clear() {
+    if (mark.leaving === null || time-mark.leaving < .8) { beat(); return; }
+    for (const object of [dark,ink,moon,hungInk,hung]) { object.removeFromParent(); object.material.dispose(); }
+  } });
+  beat();
+  if (!reduce.matches) { wisps(lift(ground,.3),MOON,6,1.6,.7); motes(lift(ground,.2),MOON,12,1.6,{ spread:.4, rise:.9, gravity:-.2, size:.07 }); }
+}
+function liftMoonMark(key) {
+  const mark = moonMarks.get(key);
+  if (!mark) return null;
+  mark.leaving = time;
+  moonMarks.delete(key);
+  return mark;
+}
+// A legend arrives as a dark shape and fills in with its own colours.
+function silhouette(piece, seconds) {
+  const rig = piece.rig;
+  if (!rig || reduce.matches) return;
+  const inks = [];
+  rig.root.traverse(object => { for (const material of [].concat(object.material ?? [])) if (material.color && !inks.some(ink => ink.material === material)) inks.push({ material, color:material.color.clone() }); });
+  const night = new T.Color(0x05071a);
+  progress({ duration: seconds, render(p) {
+    const fill = smooth((p-.38)/.62);
+    for (const ink of inks) ink.material.color.copy(night).lerp(ink.color,fill);
+  }, clear() { for (const ink of inks) ink.material.color.copy(ink.color); } });
+}
+function shadeReturn(piece, from) {
+  const ground = piece.home, at = lift(ground,.67);
+  noise('guard',piece.id);
+  if (reduce.matches) return;
+  // If she comes back on another bridge, the moon she left crosses to her new stone first.
+  if (from && from.distanceTo(ground) > .5) energyRibbon(lift(from,.2),lift(ground,.2),MOON,1.1,.09,.8);
+  vortex(ground,MOON,26,1.9,{ radius:.95, height:1.5, turns:1.6, inward:true, size:.09 });
+  wisps(at,MOON,8,1.9,.9);
+  sigil('rune',ground,MOON,3,2.6,{ spin:-.5 });
+  sigil('disc',lift(at,.95),MOON,2.3,2.5,{ flat:false, spin:0, grow:.35, on:piece });
+  sigil('moon',lift(at,.95),0xffffff,1.5,2.5,{ flat:false, spin:0, grow:.45, on:piece });
+  silhouette(piece,2.5);
+  after(1.25,() => { pillar(ground,MOON,1.1); shockRing(at,MOON,2.6,.5); motes(at,MOON,18,1.3,{ spread:.5, rise:1.4, gravity:-.4, size:.08 }); jolt(.16,.18); });
+}
+
+function abilityShow(event, wait = 0) {
+  if (reduce.matches) return;
+  const me = pieces.get(event.side + '-' + event.id);
+  if (!me) {
+    // Last Light comes from a legend that has already left the bridge: the light arrives on its heir out of the air.
+    const heir = event.kind === 'lastlight' && pieces.get(event.side + '-' + event.target);
+    if (heir) after(wait,() => { const hue = unitColor(event.id); comet(worldPoint(heir),hue,.55,{ size:.6 }); after(.55,() => { pillar(heir.home,hue,.9); blessing(heir,hue,'up',1,GOLD); }); });
+    return;
+  }
+  const card = cards[event.id], faction = card.faction, hue = unitColor(event.id);
+  const grand = card.rarity === 'legendary', size = abilityScale[card.rarity] ?? 1;
+  const ally = event.target ? pieces.get(event.side + '-' + event.target) : null;
+  const foe = event.target ? pieces.get((1-event.side) + '-' + event.target) : null;
+  const fronts = frontLine(1-event.side);
+  const forward = v(0,0,event.side === 0 ? -1 : 1);
+  after(wait,() => {
+    const at = worldPoint(me), ground = me.home;
+    // The caster's own tell, the same for every ability: the stone under it lights in its colour.
+    ripple(ground,hue,.95*size,.55);
+    if (grand) { sigil('rune',ground,hue,3.3,1.9,{ spin:.9 }); pillar(ground,hue,1); jolt(.28,.3); }
+    switch (event.kind) {
+      // ── Guarding ──
+      case 'mur': {
+        // Wall: a slab of stone and a shield of light stand up in front of it.
+        const wall = pushed(ground,forward,.78);
+        if (event.id !== 'tuffel') raiseStone(wall,me.side,.72);
+        sigil('shield',lift(wall,.95),hue,1.55*size,1.35,{ flat:false, spin:0, grow:.2 });
+        shockRing(lift(wall,.6),hue,1.9*size,.4);
+        noise('guard',me.id);
+        break;
+      }
+      case 'bulwark':
+        // Bulwark: a dome of latticed light closes over it and the ground takes a ward.
+        dome(ground,hue,1.12*size,1.6);
+        sigil('hex',ground,hue,1.9*size,1.6,{ spin:.5 });
+        overhead('shield',me,hue,.85*size,1.3);
+        noise('guard',me.id);
+        break;
+      case 'fortify':
+        // Fortify: one great ward on the stone, and a dome over every legend on its side.
+        sigil('hex',ground,hue,3.1*size,1.9,{ spin:.4 });
+        shockRing(at,hue,4.2*size,.55);
+        sidePieces(me.side).forEach((piece,index) => after(.12+index*.09,() => { dome(piece.home,hue,.86,1.3); blessing(piece,hue,'shield',.82*size); }));
+        noise('guard',me.id);
+        break;
+      case 'bolster':
+        // Bolster: plates of light pass to the ally and close around it.
+        if (!ally) break;
+        energyRibbon(at,worldPoint(ally),hue,.55,.13,.7);
+        after(.38,() => { dome(ally.home,hue,.84*size,1.15); blessing(ally,hue,'shield',.9*size); noise('guard',ally.id); });
+        break;
+      // ── Mending ──
+      case 'heling':
+        // Healing: a green thread to the ally, and life rises through it.
+        if (!ally) break;
+        energyRibbon(at,worldPoint(ally),MEND,.5,.1,.7);
+        after(.36,() => blessing(ally,hue,'cross',size,MEND));
+        break;
+      case 'emberdust':
+        // Ember Dust: warm embers drift over to the weakest friend, wherever it stands, and settle on it.
+        if (!ally) break;
+        energyRibbon(at,worldPoint(ally),0xffb45a,1.5,.09,.9);
+        after(.5,() => {
+          rain(ally.home,0xffc46a,22,1.4,{ radius:.6, height:2.3, speed:.55, length:.1 });
+          blessing(ally,0xffb45a,'cross',size,0xffd49a);
+        });
+        break;
+      case 'bloom':
+        // Bloom: a rose of light opens under it and every friend is mended at once.
+        sigil('rose',ground,MEND,2.7*size,1.9,{ spin:.35 });
+        leafBurst(at,1.25);
+        sidePieces(me.side).filter(piece => piece !== me).forEach((piece,index) => after(.2+index*.1,() => blessing(piece,hue,'cross',.85*size,MEND)));
+        break;
+      // ── Growing stronger ──
+      case 'rally':
+        // Rally: a banner of light passes to the ally, and its strength rises.
+        if (!ally) break;
+        energyRibbon(at,worldPoint(ally),hue,.7,.17,.8);
+        energyRibbon(at,worldPoint(ally),GOLD,.9,.06,.8,.2);
+        after(.42,() => { blessing(ally,hue,'up',size,GOLD); streaks(worldPoint(ally),hue,10,1,.35,.9); });
+        break;
+      case 'gnist':
+        // Spark: one spark hops to the weakest friend and catches.
+        if (!ally) break;
+        projectile(at,worldPoint(ally),0xffc86a,.48,{ arc:.95, size:.42, wobble:.2 });
+        after(.48,() => { sparks(worldPoint(ally),0xffc86a,few(20),.9,.55); blessing(ally,hue,'up',.9*size,GOLD); });
+        break;
+      case 'gloedeboelge': {
+        // Glow Wave: a ring of its realm's light rolls out, and every kin it reaches burns brighter.
+        shockRing(at,hue,5*size,.6);
+        ripple(ground,hue,2.6*size,.9);
+        const kin = sidePieces(me.side).filter(piece => piece !== me && cards[piece.id].faction === faction);
+        kin.forEach((piece,index) => {
+          energyRibbon(at,worldPoint(piece),hue,.8,.1,.75);
+          after(.34+index*.08,() => blessing(piece,hue,'up',.9*size,GOLD));
+        });
+        break;
+      }
+      case 'inspire': {
+        // Inspire: a small sun turns under it and its light reaches the ally beside it.
+        sigil('sun',ground,GOLD,2.2*size,1.9,{ spin:.6 });
+        circling(at,hue,4,.8,1.5,{ size:.22, turns:1.4 });
+        const beside = sidePieces(me.side).find(piece => piece !== me && piece.lane === me.lane);
+        if (beside) { energyRibbon(at,worldPoint(beside),GOLD,.6,.09,.8); after(.4,() => blessing(beside,hue,'up',.8*size,GOLD)); }
+        break;
+      }
+      case 'charge':
+        // Charge: it sees the enemy ahead, gathers itself and flares.
+        gather(at,hue,.42,.85);
+        if (foe) sigil('fangs',lift(worldPoint(foe),.85),HURT,.9*size,1,{ flat:false, spin:0, grow:.2, on:foe });
+        after(.42,() => { burst(at,hue,1.25*size,.3); streaks(at,hue,14,1.45*size,.4); overhead('up',me,hue,size); noise('charge',me.id); });
+        break;
+      case 'ambush':
+        // Ambush: nothing stands against it, so it sinks into shadow and comes out sharper.
+        wisps(at,0x2a2140,8,1.1,.9);
+        sigil('eye',lift(at,1.05),hue,1.25*size,1.25,{ flat:false, spin:0, grow:.3, on:me });
+        after(.5,() => { slash(pushed(at,forward,.5),hue,2.2*size,.5,.3,1.1); overhead('up',me,hue,.95*size); });
+        break;
+      case 'echo':
+        // Echo: its own shape rings out twice and folds back into it.
+        for (const [index,offset] of [-.62,.62].entries()) {
+          const ghost = at.clone().add(v(offset,0,0));
+          after(index*.14,() => { flash(ghost,hue,1.25*size,.5); energyRibbon(ghost,at,hue,.25,.12,.5); });
+        }
+        for (let index = 0; index < 3; index++) after(index*.16,() => shockRing(at,hue,(1.5+index*.75)*size,.5));
+        after(.5,() => overhead('up',me,hue,size));
+        break;
+      case 'rod':
+        // Root: it takes root where it stands, and will grow.
+        sigil('rose',ground,0x8fe07a,1.8*size,1.7,{ spin:.25 });
+        leafBurst(at,1.05);
+        motes(lift(ground,.1),0xa9e884,16,1.3,{ spread:.45, rise:1.4, gravity:-.4, size:.08 });
+        overhead('up',me,0xa9e884,.8*size,1.3);
+        break;
+      case 'lastlight':
+        // Last Light: what it had passes to the friend still standing.
+        if (!ally) break;
+        comet(worldPoint(ally),hue,.55,{ size:.6*size, lean:ground.clone().sub(ally.home).setY(2.6) });
+        after(.55,() => { pillar(ally.home,hue,.9); blessing(ally,hue,'up',size,GOLD); });
+        break;
+      // ── Cards and energy ──
+      case 'stjernekort':
+        // Star Map: the stars turn overhead and one of them comes down as a card.
+        sigil('stars',lift(at,1.05),hue,1.9*size,1.3,{ flat:false, spin:.3, grow:.3 });
+        after(.3,() => flyCard(at,me.side,GOLD));
+        break;
+      case 'tempo':
+        // Tempo: a card of light leaves it for the hand.
+        gather(at,GOLD,.3,.7);
+        after(.26,() => flyCard(at,me.side,GOLD));
+        break;
+      case 'kindle':
+        // Kindle: energy for the next round winds up out of the stone.
+        vortex(ground,CHARGE,24,1.3,{ radius:.5, height:1.8, turns:2.2, size:.09 });
+        pillar(ground,CHARGE,.9);
+        after(.45,() => projectile(lift(at,.6),at.clone().add(v(me.side === 0 ? -2.6 : 2.6,1.1,me.side === 0 ? 4.2 : -3.4)),CHARGE,.7,{ arc:.9, size:.5 }));
+        break;
+      // ── Hindering ──
+      case 'chill':
+        // Chill: a breath of frost crosses the bridge and the enemy in front slows under a snow sign.
+        if (!foe) break;
+        projectile(at,worldPoint(foe),FROST,.42,{ arc:.22, size:.42 });
+        after(.42,() => {
+          sigil('snow',foe.home,FROST,1.9*size,1.6,{ spin:.5 });
+          shards(worldPoint(foe),FROST,few(10),.7,.8);
+          wisps(worldPoint(foe),FROST,6,1.1,.6);
+          shockRing(worldPoint(foe),FROST,1.5*size,.4);
+        });
+        break;
+      case 'frostbite':
+        // Frostbite: ice bites up out of the stone around the enemy and snow falls on it.
+        if (!foe) break;
+        beam(at,worldPoint(foe),FROST,.11,.4);
+        after(.2,() => {
+          spikes(foe.home,'tide',1.25);
+          sigil('snow',foe.home,FROST,2.3*size,1.8,{ spin:.4 });
+          rain(foe.home,0xe6f6ff,20,1.4,{ radius:.7, height:2.2, speed:.5, length:.08 });
+          shockRing(worldPoint(foe),FROST,1.9*size,.42);
+          noise('impact',foe.id);
+        });
+        break;
+      case 'hush':
+        // Hush: a quiet rolls out over the whole far side, and every enemy in front goes still under a closing eye.
+        sigil('moon',lift(at,1.15),hue,1.5*size,1.5,{ flat:false, spin:0, grow:.3 });
+        shockRing(at,hue,6*size,.7);
+        fronts.forEach((piece,index) => after(.3+index*.12,() => {
+          sigil('eye',lift(worldPoint(piece),.85),hue,1.05*size,1.3,{ flat:false, spin:0, grow:.25, on:piece });
+          wisps(worldPoint(piece),hue,6,1.2,.6);
+          ripple(piece.home,hue,1.2,.8);
+        }));
+        break;
+      case 'maske':
+        // Mask: a mirror stands between them and it takes the enemy's strength for its own.
+        if (!foe) break;
+        sigil('pane',at.clone().lerp(worldPoint(foe),.5),hue,1.7*size,1.2,{ flat:false, spin:0, grow:.3 });
+        after(.3,() => beam(worldPoint(foe),at,hue,.1,.45));
+        after(.6,() => { flash(at,hue,1.5*size,.5); overhead('up',me,hue,.95*size); });
+        break;
+      case 'boelge':
+        // Wave: a wall of water lifts the enemy in front and carries it to another bridge.
+        if (!foe) break;
+        sigil('wave',lift(worldPoint(foe),.1),hue,2.6*size,1.25,{ flat:false, spin:0, grow:.18, on:foe });
+        energyRibbon(at,worldPoint(foe),hue,.4,.16,.6);
+        motes(worldPoint(foe),0xbfefff,18,1.1,{ spread:.9, rise:1.7, gravity:3.2, size:.09 });
+        ripple(foe.home,hue,1.5*size,.9);
+        break;
+      // ── Striking ──
+      case 'strike':
+        // Strike: it gathers, throws, and the enemy in front is hit before the fight begins.
+        if (!foe) break;
+        gather(at,hue,.3,.75);
+        after(.28,() => projectile(at,worldPoint(foe),hue,.3,{ arc:.3, size:.55*size }));
+        after(.58,() => wound(foe,hue,size,faction,false,event.amount));
+        break;
+      case 'drain':
+        // Drain: the blow lands, and the life it took runs back along a red thread.
+        if (!foe) break;
+        wisps(at,0x3a1020,6,.8,.6);
+        projectile(at,worldPoint(foe),HURT,.32,{ arc:.25, size:.5*size, wobble:.12 });
+        after(.32,() => { wound(foe,HURT,.9*size,faction,false,event.amount); energyRibbon(worldPoint(foe),at,0xff6a8a,.6,.1,.8); });
+        after(.85,() => blessing(me,hue,'cross',.8*size,MEND));
+        break;
+      case 'storm':
+        // Storm: the sky opens over the far side and every enemy in front is struck, one after another.
+        sigil('rune',lift(at,1.5),hue,2*size,1.5,{ flat:false, spin:1.2, grow:.3 });
+        fronts.forEach((piece,index) => {
+          const beat = .3+index*.16;
+          after(beat,() => bolt(lift(worldPoint(piece),3.4),worldPoint(piece),hue,.3,2));
+          after(beat+.06,() => { if (pieces.get(piece.side + '-' + piece.id) === piece) wound(piece,hue,.95*size,faction,false,event.amount); });
+        });
+        if (fronts.length) after(.3,() => rain(fronts[Math.floor(fronts.length/2)].home,hue,18,1.1,{ radius:2.4, height:3.2, speed:1.3 }));
+        break;
+      case 'crash': {
+        // Tidal Crash: the sea stands up behind it, rolls the length of the bridge and breaks over everyone in its way.
+        const struck = (event.targets ?? []).map(id => pieces.get((1-event.side) + '-' + id)).filter(Boolean).sort((a,b) => (a.row ?? 0)-(b.row ?? 0));
+        if (!struck.length) break;
+        const WATER = 0x58c8f0;
+        const start = pushed(ground,forward,-1.05), end = pushed(struck.at(-1).home,forward,1.15), run = start.distanceTo(end);
+        vortex(start,WATER,30,1.1,{ radius:1.05, height:1.9*size, turns:1.2, size:.1 });
+        motes(lift(start,.1),0xdff6ff,26,1.1,{ spread:.9, rise:2.6, gravity:2.2, size:.09 });
+        sigil('wave',lift(at,1.25),WATER,2.4*size,1.5,{ flat:false, spin:0, grow:.3, on:me });
+        ripple(start,WATER,2.4,1);
+        noise('charge',me.id);
+        after(.5,() => tidalWave(start,end,WATER,1.7,{ width:2.25, height:1.12*size, marks:struck.map(piece => clamp((start.distanceTo(piece.home)-.25)/run)),
+          strike(index) {
+            const piece = struck[index];
+            if (pieces.get(piece.side + '-' + piece.id) !== piece) return;
+            const heart = worldPoint(piece);
+            wound(piece,WATER,.95*size,'tide',false,event.amount);
+            motes(heart,0xeafcff,26,1.2,{ spread:.9, rise:2.5, gravity:4.6, size:.1 });
+            streaks(heart,0xdff6ff,12,1.5,.4,.7);
+            wetRing(piece.home,1.25*size);
+            if (index === 0) { slowMo(.3,.35); jolt(.34,.3); }
+          } }));
+        after(2.25,() => { wetRing(end,1.5*size); motes(lift(end,.3),0xeafcff,22,1.2,{ spread:1,rise:1.9,gravity:4.4,size:.09 }); });
+        break;
+      }
+    }
+  });
+}
+
 function awake(piece,motion,p) {
   const hue = unitColor(piece.id);
   if (piece.rig) applyRig(piece,piece.home,'wake',p);
@@ -2830,6 +3374,7 @@ function awake(piece,motion,p) {
     if (piece.id==='mossum') leafBurst(worldPoint(piece),1.42);
     if (piece.rig) noise('awake',piece.id);
     for (const target of motion.neighbours ?? []) trace(worldPoint(piece),worldPoint(target),hue);
+    for (const ability of motion.abilities ?? []) abilityShow(ability,.14);
   });
 }
 
@@ -2921,7 +3466,7 @@ function processPhase(phase,score) {
   let actor = null;
   let featuredLane = null;
   let duels = [];
-  let arrivals = [];
+  let arrivals = [], revealWide = null;
   phaseLabel('');
   if (phase.name === 'reveal') {
     const arrivalsInOrder = cardArrivals(phase);
@@ -2942,6 +3487,13 @@ function processPhase(phase,score) {
       }
     }
     if (actor) phaseLabel(t('stepsOut', { card: cards[arrivals[0]?.piece.id ?? actor.id].name }));
+    // Each ability shows as its legend finishes stepping out. An ability that only ever works quietly (a ward, an
+    // aura, roots) has no event of its own, so it shows its stance once, here.
+    const schedule = abilitySchedule(phase);
+    revealWide = schedule.wide;
+    for (const { event, wait } of schedule.list) abilityShow(event,wait);
+    // Whatever was kept standing for a blow and never met it leaves when the abilities are done.
+    after(schedule.end+.2,() => { for (const [key,piece] of pieces) if (piece.swept === phase && !piece.hit?.fallen) depart(key,piece); });
     for (const ability of phase.events.filter(event => event.type === 'ability')) {
       const piece = pieces.get(ability.side + '-' + ability.id);
       if (!piece) continue;
@@ -2972,6 +3524,7 @@ function processPhase(phase,score) {
       const piece = pieces.get(event.side + '-' + event.id);
       if (!piece) continue;
       begin(piece,'wake',.025);
+      piece.motion.abilities = phase.events.filter(ability => ability.type === 'ability' && ability.id === event.id && ability.side === event.side);
       piece.motion.neighbours = phase.events.filter(ability => ability.id === event.id && ability.side === event.side && ability.target)
         .map(ability => pieces.get(event.side + '-' + ability.target)).filter(Boolean);
       if (piece.rig && (!actor || piece.lane===preferredLane)) actor = piece;
@@ -3043,6 +3596,8 @@ function processPhase(phase,score) {
       const x = laneCenters[lane];
       if (outcome.winner) ripple(v(x,terrain.heightAt(x,0)+.04,0),bankColor[outcome.winner===1?0:1],1.28,.63);
     }
+    // Last Light is the one ability that fires after the fight.
+    for (const ability of phase.events.filter(event => event.type === 'ability')) abilityShow(ability,.15);
   }
   arrivals = arrivals.sort((a,b)=>a.start-b.start);
   const meeting = featuredLane === null ? 0 : (seat(0,featuredLane,0).z+seat(1,featuredLane,0).z)*.5;
@@ -3057,6 +3612,8 @@ function processPhase(phase,score) {
     began: time,
     until: duels.length ? duels.at(-1).start+duels.at(-1).length+.25 : time + duration(phase)/1000*speed - .20,
   } : null;
+  // Abilities that waited for a crowded reveal are shown over the whole board: the camera lets go as they begin.
+  if (cinematic && revealWide !== null && !reduce.matches) cinematic.until = Math.min(cinematic.until,time+revealWide+.1);
 }
 
 function sealedCardTexture(id) {
@@ -3164,7 +3721,7 @@ function sync(view, phase, score, planned = null) {
   latest = { view, phase, score, planned };
   lastRound = view.round >= (view.rounds ?? 6);
   // A new match: the pairs seen so far are forgotten and the ending's light goes out.
-  if (view.round < seenRound) meetings.clear();
+  if (view.round < seenRound) { meetings.clear(); for (const key of [...moonMarks.keys()]) liftMoonMark(key); }
   seenRound = view.round;
   if (view.outcome === null && !phase) ending = null;
   if (!renderer) return;
@@ -3174,7 +3731,7 @@ function sync(view, phase, score, planned = null) {
     const key = side + '-' + unit.id;
     keys.add(key);
     if (!pieces.has(key)) {
-      const piece = spawn(unit.id,side);
+      const piece = spawn(unit.id,side,!!unit.boss);
       piece.home.copy(terrainSeat(side,lane,row));
       if (piece.rig) piece.rig.root.visible = false;
       pieces.set(key,piece);
@@ -3194,14 +3751,20 @@ function sync(view, phase, score, planned = null) {
       }).catch(()=>{});
     }
     const piece = pieces.get(key);
+    // Night Court: she is back, as a shade. The moon she left lifts and she steps out of the mist on her stone.
+    if (unit.shade && !piece.unit && moonMarks.has(key)) shadeReturn(piece,liftMoonMark(key)?.ground);
     piece.unit = unit;
     piece.lane = lane;
     piece.row = row;
     piece.wanted.copy(terrainSeat(side,lane,row));
   }
+  // A moon whose queen found no room to return does not wait for ever.
+  for (const [key,mark] of moonMarks) if (view.round > mark.round+1) liftMoonMark(key);
   for (const [key,piece] of pieces) if (!keys.has(key)) {
-    release(piece);
-    pieces.delete(key);
+    // Felled by an ability played this round: it stands until that blow is shown (see `fell`).
+    if (phase?.name === 'reveal' && !reduce.matches && !restored && piece.unit && (piece.swept ?? phase) === phase
+      && phase.events.some(event => event.type === 'ability' && harmful.has(event.kind) && event.side !== piece.side)) { piece.swept = phase; continue; }
+    depart(key,piece);
   }
 
   overlay = [...stage.querySelectorAll('[data-anchor]')].map(element => {
@@ -3721,7 +4284,9 @@ function roundCall({ round = 1, rounds = 6, worth = 1, lead = 0 } = {}) {
   if (final) call.dataset.final = '';
   call.innerHTML = final
     ? `<small>${t('finalRoundKicker')}</small><strong>${t('finalRoundWorth',{ value: worth })}</strong><em>${lead < 0 ? (-lead+1 > worth*3 ? t('finalBrave') : t(-lead+1 === 1 ? 'finalNeedOne' : 'finalNeed',{ points: -lead+1 })) : lead > 0 ? t('finalHold') : t('finalEven')}</em>`
-    : `<small>${t('roundCallKicker',{ round, count: rounds })}</small><strong>${t('roundCallWorth',{ value: worth })}</strong>`;
+    : `<small>${t('roundCallKicker',{ round, count: rounds })}</small><strong>${t('roundCallWorth',{ value: worth })}</strong>`
+      // Round five deals two cards to each side (never in a lesson: lessons do not call this before the last round).
+      + (round === 5 ? `<em style="font:italic 600 15px/1.2 var(--display);color:#f3e6c8;letter-spacing:.03em;text-shadow:0 1px 3px #000">${t('roundCallTwoCards') === 'roundCallTwoCards' ? 'Two cards this round' : t('roundCallTwoCards')}</em>` : '');
   document.body.append(call);
   setTimeout(() => call.remove(),reduce.matches ? 2200 : final ? 3300 : 2100);
   if (final) {
@@ -3941,6 +4506,8 @@ window.Animyth.arena = {
       try { await loadLegendModels([id]); window.Animyth.trail?.mark('model',id); } catch (error) { console.warn('Could not load a combat model.',error); window.Animyth.trail?.mark('model-failed',id); }
     }
   },
+  // For rehearsing one ability's effect on the legends standing on the board: { kind, side, id, target }.
+  ability(event, wait = 0) { if (event.kind === 'shade') { const piece = pieces.get(event.side + '-' + event.id); if (piece) shadeReturn(piece,null); } else if (event.kind === 'moonmark') { const piece = pieces.get(event.side + '-' + event.id); if (piece) leaveMoonMark('test-' + event.id,piece.home,latest?.view.round ?? 1); } else abilityShow(event,wait); return { pieces:[...pieces.keys()], visuals:visuals.length }; },
   census() {
     const groups = {};
     scene?.traverseVisible(object => {
