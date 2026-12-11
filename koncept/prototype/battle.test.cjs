@@ -607,3 +607,28 @@ test('co-op rules: two hands on one side, a shared draw, one Awakening each, and
   assert.equal(new Set([...mirror.state.sides[0].hand, ...mirror.state.sides[0].deck]).size, 24, 'two friends with the same deck can still play');
   assert.equal(mirror.coop.lent.length, 12);
 });
+
+test('round stakes count only open bridges, including High Noon and active lane rules', () => {
+  const match = fixture();
+  match.rounds = match.round = 4;
+  match.openLanes = [0, 1];
+  match.place = 'ember';
+  assert.deepEqual(battle.roundStakes(match), { worth: 2, ceiling: 4 });
+  match.place = 'lumen';
+  assert.deepEqual(battle.roundStakes(match), { worth: 3, ceiling: 6 });
+  match.traits[1] = { id: 'crown', round: 4 };
+  assert.deepEqual(battle.roundStakes(match), { worth: '3–4', ceiling: 7 });
+});
+
+test('round stakes include Crowned on open lanes and a single Crest before and after the call', () => {
+  const match = fixture();
+  match.round = match.rounds = 4;
+  match.openLanes = [0, 1];
+  match.place = 'bastion';
+  Object.assign(match.sides[0], { gifts: ['crowned'], call: 'crest' });
+  assert.equal(battle.roundStakes(match).ceiling, 8);
+  Object.assign(match.sides[0], { called: true, crest: 0 });
+  assert.equal(battle.roundStakes(match).ceiling, 8);
+  match.openLanes = [1];
+  assert.equal(battle.roundStakes(match).ceiling, 4);
+});

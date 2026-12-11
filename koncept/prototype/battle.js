@@ -189,6 +189,22 @@
     return laneValues[round - 1] + Number(trait?.id === 'crown' && round >= trait.round) + gate + noon;
   }
 
+  function scoreBonus(state, side, lane) {
+    const crown = lastRound(state) && gifted(side, 'crowned') ? (lane === 1 ? 2 : 1) : 0;
+    return crown + (side.crest === lane ? calls.crest.n ?? 1 : 0);
+  }
+
+  // A scoring ceiling, not a prediction of which bridges can be won in combat.
+  function roundStakes(state) {
+    const open = state.openLanes ?? lanes.map((_, lane) => lane);
+    const side = state.sides[0];
+    const values = open.map(lane => laneValue(state, lane));
+    const canClaim = side.call === 'crest' && side.crest == null && open.some(lane => canCall(state, 0, lane));
+    const ceiling = open.reduce((sum, lane, i) => sum + values[i] + scoreBonus(state, side, lane), canClaim ? calls.crest.n ?? 1 : 0);
+    const low = Math.min(...values), high = Math.max(...values);
+    return { worth: low === high ? low : `${low}–${high}`, ceiling };
+  }
+
   function canPlay(state, sideIndex, id, lane) {
     const side = state.sides[sideIndex];
     return state.outcome === null && side.hand.includes(id) && cards[id].cost <= side.energy
@@ -630,13 +646,12 @@
     const scored = [0, 0];
     const results = lanes.map((_, lane) => {
       const totals = [lanePower(next, 0, lane), lanePower(next, 1, lane)];
-      const final = lastRound(next);
       const winner = Math.sign(totals[0] - totals[1]);
       const value = laneValue(next, lane);
       // Crowned: in the last round every lane you win is worth 1 more, and the middle lane 2 more.
       // Crest: from the round it is called, the bridge is worth more to its caller every time they win it.
       const victor = winner === 0 ? null : next.sides[winner === 1 ? 0 : 1];
-      const gain = winner === 0 ? 0 : value + (final && gifted(victor, 'crowned') ? (lane === 1 ? 2 : 1) : 0) + (victor.crest === lane ? calls.crest.n ?? 1 : 0);
+      const gain = winner === 0 ? 0 : value + scoreBonus(next, victor, lane);
       if (winner !== 0) scored[winner === 1 ? 0 : 1] += gain;
       return { winner, totals, value: winner === 0 ? value : gain };
     });
@@ -736,7 +751,7 @@
   }
 
   Animyth.battle = {
-    createMatch, canPlay, canWake, canCall, lanePower, laneValue, power, locate, priority, resolveRound, preview, refresh, advantage, traitActive,
+    createMatch, canPlay, canWake, canCall, lanePower, laneValue, roundStakes, power, locate, priority, resolveRound, preview, refresh, advantage, traitActive,
     chooseBot: (state, seen) => state.lesson ? lessonPlan(state, seen) : choosePlan(state, 1), lessonPlan, choosePlan, waveDestination, awakenBonus, awakenings, energyByRound, laneValues,
   };
 })();

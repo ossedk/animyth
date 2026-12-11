@@ -96,6 +96,7 @@
     const pal = campaign.companion();
     const who = { pal: [cards[pal].name, cards[pal].art], ani: ['Ani', 'voices/ani.webp'], rival: [campaign.rival.name, campaign.rival.art], hollow: ['The Hollow', ''], foe: [$('botName').textContent, ''] }[line.voice];
     box.dataset.voice = line.voice;
+    box.toggleAttribute('data-warden', step?.kind === 'warden');
     const face = line.voice === 'foe' ? `<span class="bark-hole bark-foe" aria-hidden="true">${icon('shield')}</span>` : '<span class="bark-hole" aria-hidden="true"></span>';
     box.innerHTML = `${who[1] ? `<img alt="" src="assets/${who[1]}">` : face}<div><strong>${who[0]}</strong><p>${line.text}</p></div>`;
     box.hidden = false;
@@ -698,10 +699,17 @@
       const group = (label, sign, events) => events.length ? `<h4>${icon(sign)}${label}</h4><ul>${events.map(event => `<li${mark(event)}>${eventText(event)}</li>`).join('')}</ul>` : '';
       const counted = record.lanes.map((lane, index) => lane.totals.some(Boolean) || lane.winner ? `<li data-side="${lane.winner === 1 ? 'you' : lane.winner === -1 ? 'bot' : ''}">${t('logLane', { lane: lanes[index], you: lane.totals[0], bot: lane.totals[1] })} · <b>${
         lane.winner === 1 ? t('logLaneYou', { value: lane.value }) : lane.winner === -1 ? t('logLaneBot', { value: lane.value, name: foe }) : t('logLaneTie')}</b></li>` : '').join('');
+      const bridges = record.lanes.map((lane, i) => {
+        const locked = state.openLanes?.includes(i) === false;
+        const mark = locked ? '×' : lane.winner === 1 ? '▲' : lane.winner === -1 ? '▼' : '–';
+        return `<span data-winner="${lane.winner}">${mark} ${locked ? 'Closed' : lane.totals.join(' / ')}</span>`;
+      }).join('');
       return `<section class="log-round"><h3><span>${t('round', { round: record.round, count: state.rounds ?? battle.energyByRound.length })}</span><b>+${record.scored[0]} / +${record.scored[1]}</b></h3>
+        <div class="log-bridges" aria-hidden="true">${bridges}</div>
         ${group(t('logPlays'), 'stack', of('play')) || `<p class="log-none">${t('logNone')}</p>`}${group(t('logWakes'), 'awaken', of('wake'))}${group(t('logCalls'), 'spark', of('call'))}${group(t('logAbilities'), 'spark', of('ability'))}${group(t('logFights'), 'sword', of('hit'))}
         <h4>${icon('crown')}${t('logLanes')}</h4><ul>${counted}</ul><p class="log-total">${t('logTotal', { you: total[0], bot: total[1] })}</p></section>`;
     });
+    $('logDialog').toggleAttribute('data-empty', !rounds.length);
     $('logBody').innerHTML = rounds.length ? rounds.toReversed().join('') : `<p class="log-none">${t('logEmpty')}</p>`;
   }
 
@@ -722,7 +730,7 @@
     const player = view.sides[0];
     const bot = view.sides[1];
     const count = view.rounds ?? battle.energyByRound.length;
-    $rounds.innerHTML = `<strong>${t('round', { round: view.round, count })}</strong><span class="round-worth">${t('laneWorth', { value: battle.laneValues[view.round - 1] })}</span><div class="round-marks" aria-hidden="true">${battle.energyByRound.slice(0, count).map((_, index) =>
+    $rounds.innerHTML = `<strong>${t('round', { round: view.round, count })}</strong><span class="round-worth">${t('laneWorth', { value: battle.roundStakes(view).worth })}</span><div class="round-marks" aria-hidden="true">${battle.energyByRound.slice(0, count).map((_, index) =>
       `<i class="${index + 1 < view.round ? 'past' : index + 1 === view.round ? 'current' : ''}"></i>`).join('')}</div>`;
     $('playerScore').textContent = player.points;
     $('botScore').textContent = bot.points;
@@ -816,7 +824,7 @@
       const rarity = rarities[card.rarity];
       const stamp = owned.edition === 'founder' ? `${editions.founder.name} · ${String(owned.serial ?? 0).padStart(4, '0')}/${editions.founder.limit}` : owned.edition ? editions[owned.edition].name : '';
       const tag = (kind, body, extra = '') => `<span class="sheet-tag sheet-${kind}"${extra}>${body}</span>`;
-      $('archiveInspect').innerHTML = `<div class="atlas-figure atlas-figure-game">${gameCard(archiveId, owned)}</div>
+      $('archiveInspect').innerHTML = `<div class="atlas-figure atlas-figure-game">${gameCard(archiveId, { ...owned, labels: false })}</div>
         <section class="atlas-detail card-sheet" aria-label="${card.name}" data-rarity="${card.rarity}" style="${factionStyle(card)};--rarity:${rarity.color}">
           <header class="sheet-head">
             <h3 style="--len:${card.name.length}">${card.name}</h3>
@@ -828,12 +836,12 @@
             <div class="sheet-life"><dt>${t('health')}</dt><dd>${icon('heart')}${card.life}</dd></div>
           </dl>
           ${about.ability ? `<div class="sheet-ability"><strong>${icon(factions[card.faction].mark)}${about.ability.name}</strong><p>${Animyth.book.gloss(`${about.ability.timing}\u2060: ${about.ability.text}`)}</p></div>` : ''}
-          ${about.lore ? `<p class="sheet-lore">“${about.lore}”</p>` : ''}
           <div class="sheet-action">
             <small>Deck ${progress.slot+1} · ${progress.deck.length}/12</small>
-            <button type="button" class="primary kalyra-primary" data-action="deck-toggle"${!inDeck && full ? ' disabled' : ''}>${t(inDeck ? 'removeFromDeck' : full ? 'deckFull' : 'addToDeck')}</button>
+            <button type="button" class="primary kalyra-primary" data-action="deck-toggle" aria-label="${t(inDeck ? 'removeFromDeck' : full ? 'deckFull' : 'addToDeck')}"${!inDeck && full ? ' disabled' : ''}>${inDeck ? 'Remove' : t(full ? 'deckFull' : 'addToDeck')}</button>
             <small>${inDeck ? t('sheetInDeck') : full ? t('sheetDeckFull') : t('sheetDeckRoom', { count: 12 - progress.deck.length })}</small>
           </div>
+          ${about.lore ? `<p class="sheet-lore">“${about.lore}”</p>` : ''}
           ${Animyth.book.detail(archiveId)}
         </section>`;
     }
@@ -1082,7 +1090,10 @@
     if (spark) parts.push('<p class="spark-memory">Ombi gave ' + nameOf(spark.target) + ' +1 Power on a neighbouring bridge.</p>');
     if (recap.wins.length) parts.push(`<p class="recap-wins">${recap.wins.map(text => `<span>${icon('spark')}${text}</span>`).join('')}</p>`);
     if (recap.star) parts.push(`<p class="recap-star" style="${factionStyle(cards[recap.star.id])}"><img alt="" src="assets/${cards[recap.star.id].art}"><span><small>${t('recapStar')}</small><b>${nameOf(recap.star.id)}</b><em>${t('recapDealt', { damage: recap.star.damage })}</em></span></p>`);
-    if (!spark && recap.turn) parts.push(`<p class="recap-turn">${icon('crown')}${t(recap.turn.swing > 0 ? 'recapBest' : 'recapTurn', { round: recap.turn.round })}</p>`);
+    if (!spark && recap.turn) {
+      const round = state.history.find(record => record.round === recap.turn.round);
+      parts.unshift(`<p class="recap-turn">${icon('crown')}${t(recap.turn.swing > 0 ? 'recapBest' : 'recapTurn', { round: recap.turn.round })}<b>+${round.scored[0]} / +${round.scored[1]}</b></p>`);
+    }
     if (recap.tip) parts.push(`<p class="recap-tip">${icon('awaken')}<span><small>${t('recapTry')}</small>${recap.tip}</span></p>`);
     box.innerHTML = parts.join('');
     box.hidden = !parts.length;
@@ -1114,6 +1125,7 @@
     const [you, opponent] = state.sides;
     // A loss is named by how it went: a close one is "So close!", never a bare "Defeat".
     const result = state.outcome === -1 ? t(opponent.points - you.points <= 3 ? 'resultClose' : 'resultLoss') : t(resultNames[state.outcome]);
+    $('resultDialog').style.setProperty('--realm-light', factions[state.place]?.color ?? '#e9c27c');
     $('resultHeading').textContent = result;
     $('resultDialog').dataset.outcome = state.outcome === 1 ? 'win' : state.outcome === 0 ? 'draw' : 'loss';
     $('resultScore').textContent = t('finalScore', { you: you.points, bot: opponent.points, keeper: opponent.deckName });
@@ -1410,7 +1422,7 @@
       announce(t('roundComplete', { round: round.round, score: roundSummary(round), next: state.round }));
       // The next round is called: what a lane is worth now, and in the last round what it will take.
       const rounds = state.rounds ?? battle.energyByRound.length;
-      if (!state.lesson || state.round >= rounds) Animyth.arena?.roundCall?.({ round: state.round, rounds, worth: battle.laneValues[state.round - 1], lead: state.sides[0].points - state.sides[1].points });
+      if (!state.lesson || state.round >= rounds) Animyth.arena?.roundCall?.({ round: state.round, rounds, ...battle.roundStakes(state), lead: state.sides[0].points - state.sides[1].points });
       if (step && !state.lesson && round.round % 2 === 1 && round.scored[0] !== round.scored[1]) {
         say('pal', campaign.pick(round.scored[0] > round.scored[1] ? campaign.lines.roundWon : campaign.lines.roundLost), 3200);
       }

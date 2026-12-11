@@ -108,7 +108,9 @@ diffuseColor.rgb = mix(diffuseColor.rgb*.34, hollowDeep + vec3(hollowLuma)*.26, 
 float hollowPulse = .62 + .38*sin(hollowTime*1.15 + vHollowAt.y*hollowGrain*3.0);
 float hollowVeins = hollowCracks(vHollowAt);
 float hollowRim = pow(1.0 - clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.), 3.6);
-totalEmissiveRadiance = totalEmissiveRadiance*.12 + hollowVein*(hollowVeins*(1.0+.9*hollowPulse) + hollowRim*(.3+.2*hollowPulse));`);
+// Keep the realm colour in the veins. Lift the silhouette toward pearl on dark or similarly coloured terrain.
+vec3 hollowEdge = mix(hollowVein,vec3(1.,.94,.83),.37);
+totalEmissiveRadiance = totalEmissiveRadiance*.12 + hollowVein*hollowVeins*(1.0+.9*hollowPulse) + hollowEdge*hollowRim*(.56+.16*hollowPulse);`);
   };
   material.customProgramCacheKey = () => key + '-hollowed-' + id;
   material.roughness = Math.min(1, (material.roughness ?? .8) + .06);
@@ -237,7 +239,7 @@ export function hollowWarden(scene, piece, { lite = false, still = false } = {})
       seal.rotation.z = moving * .11; seal.material.opacity = (.34 + breath * .3) * arrive; seal.scale.setScalar(.6 + .4 * arrive);
       stain.material.opacity = .62 * arrive;
       light.intensity = (7 + breath * 5) * arrive * breathing;
-      halo.material.opacity = (look.sign === 'eclipse' ? .06 : .1 + breath * .08) * arrive; pall.material.opacity = .72 * arrive;
+      halo.material.opacity = (look.sign === 'eclipse' ? .06 : .1 + breath * .08) * arrive; pall.material.opacity = .82 * arrive;
       for (const puff of puffs) {
         const { seed, turn, reach } = puff.userData, p = (moving * .16 + seed) % 1, a = turn + moving * .2;
         puff.position.set(Math.cos(a) * reach * (1 + p * .8), .15 + p * 2.9, Math.sin(a) * reach * (1 + p * .8));

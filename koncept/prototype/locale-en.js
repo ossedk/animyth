@@ -284,7 +284,7 @@ AnimythLocale.register('en', {
     finalNeedOne: 'You need 1 point',
     finalHold: 'Hold on!',
     finalEven: 'All square. Every lane counts!',
-    finalBrave: 'Make every lane count!',
+    finalBrave: 'Try to win every open lane',
     laneTaken: 'Taken!',
     laneTiedPop: 'Tied',
     foeLane1: 'Hey! That lane was mine.',

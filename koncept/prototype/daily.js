@@ -123,6 +123,7 @@
   // The Today panel: quests, the week's expedition and the rest point.
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const meter = (have, goal) => `<span class="today-bar"><i style="width:${Math.round(have / goal * 100)}%"></i></span>`;
+  const questIcons = { battles:'sword', win:'crown', lanes:'shield', wake:'awaken', realm:'spark', wide:'globe' };
   function render() {
     const dialog = document.getElementById('todayDialog'); if (!dialog) return;
     const state = read(), list = quests().sort((a,b)=>Number(b.picked)-Number(a.picked)), chosen = list.filter(quest => quest.picked).length, journey = expedition();
@@ -139,7 +140,7 @@
         </ul></section>` : ''}
       <section><h3>Today's quests <small>${chosen < QUESTS ? `Choose ${QUESTS - chosen} more` : 'Three chosen'} · each gives 1 mark · three marks make a pack</small></h3>
         <div class="today-quests">${list.map(quest => `<button type="button" class="today-quest" data-quest="${quest.id}" aria-pressed="${quest.picked}" ${quest.done || (!quest.picked && chosen >= QUESTS) ? 'disabled' : ''} data-done="${quest.done}">
-          <span class="today-tick">${icon('check')}</span><span class="today-text">${quest.text}</span>${quest.picked ? `${meter(quest.have, quest.goal)}<b>${quest.done ? 'Done' : `${quest.have}/${quest.goal}`}</b>` : '<b>Pick</b>'}</button>`).join('')}</div>
+          <span class="today-tick">${icon(quest.done ? 'check' : questIcons[quest.id] ?? 'spark')}</span><span class="today-text">${quest.text}</span>${quest.picked ? `${meter(quest.have, quest.goal)}<b>${quest.done ? 'Done' : `${quest.have}/${quest.goal}`}</b>` : '<b>Pick</b>'}</button>`).join('')}</div>
       </section>
       <section class="today-journey" style="--faction:${factions[journey.realm].color}"><h3>This week: ${factions[journey.realm].name} expedition <small>Play together. Every ${factions[journey.realm].name} legend anyone plays on this device counts.</small></h3>
         <p>${meter(journey.have, journey.goal)}<b>${journey.done ? 'Complete' : `${journey.have}/${journey.goal}`}</b></p>

@@ -259,7 +259,7 @@
       </section>
       <aside class="deck-side" aria-label="Deck overview">
         ${tideSwap ? `<button type="button" class="quiet" data-veil="${tideSwap.join(',')}">Try Veil · ${cards[tideSwap[0]].name} → ${cards[tideSwap[1]].name} · same cost</button>` : ''}
-        <div class="deck-quick"><button type="button" class="quiet" data-deck="tray">My deck · ${progress.deck.length}/12</button><button type="button" class="quiet" data-deck="more">More</button></div>
+        <div class="deck-quick"><button type="button" class="quiet" data-deck="tray" aria-controls="deckTray" aria-expanded="${view.hasAttribute('data-tray')}">My deck · ${progress.deck.length}/12</button><button type="button" class="quiet" data-deck="more">More</button></div>
         ${swapFrom ? '<p class="swap-note">Replacing '+cards[swapFrom].name+' · choose a new card <button class="quiet" data-deck="cancel">Cancel</button></p>':''}
         <div class="slot-tabs">${progress.decks.map(slotTab).join('')}</div>
         <label class="deck-title"><span class="sr-only">Deck name</span><input id="deckName" maxlength="18" placeholder="Deck ${progress.slot + 1}" value="${(progress.decks[progress.slot].name ?? '').replace(/"/g, '&quot;')}"></label>
@@ -356,6 +356,10 @@
     if (action === 'finish') setDeck(deckTools.finish(progress.deck, Object.keys(progress.cards), [cards[pal()].faction]), 'Ani filled the empty slots. Your own picks stayed.');
     if (action === 'more') { $('deckView').toggleAttribute('data-more'); $('deckView').removeAttribute('data-tray'); }
     if (action === 'tray') { $('deckView').toggleAttribute('data-tray'); $('deckView').removeAttribute('data-more'); }
+    if (action === 'more' || action === 'tray') {
+      const view = $('deckView');
+      view.querySelector('[data-deck=tray]').setAttribute('aria-expanded', String(view.hasAttribute('data-tray')));
+    }
     if (action === 'cancel') {swapFrom=null;renderDeck();}
     if (action === 'undo' && undoDeck?.slot===progress.slot) {
       collection.setDeck(undoDeck.cards);undoDeck=null;swapFrom=null;refreshCollection();renderDeck();

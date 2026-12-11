@@ -35,7 +35,7 @@
       ? `<span class="card-seal founder" aria-hidden="true"><b>${serialText(serial)}</b><i>/${editions.founder.limit}</i></span>`
       : edition ? '<span class="card-seal" aria-hidden="true"><b>1</b><i>st</i></span>' : '';
     const stamp = edition === 'founder' ? `${editions.founder.name} · ${serialText(serial)}/${editions.founder.limit}` : edition ? editions[edition].name : '';
-    return `<div class="grand-card${living ? ' is-alive' : ''}${labels ? ' has-labels' : ''}"${tilt ? ' data-depth-host' : ''} data-rarity="${card.rarity}" data-finish="${finish}"${edition ? ` data-edition="${edition}"` : ''} style="${colours}" role="img" aria-label="${label(id, { finish, edition, serial })}">
+    return `<div data-legend="${id}" class="grand-card${living ? ' is-alive' : ''}${labels ? ' has-labels' : ''}"${tilt ? ' data-depth-host' : ''} data-rarity="${card.rarity}" data-finish="${finish}"${edition ? ` data-edition="${edition}"` : ''} style="${colours}" role="img" aria-label="${label(id, { finish, edition, serial })}">
       <span class="grand-aura" aria-hidden="true"></span>
       <div class="mini-card framed game-card kc" data-rarity="${card.rarity}" data-finish="${finish}" style="${colours}">
         <span class="artwork"${living ? ` data-depth="${id}"` : ''} style="--portrait-anchor:${card.portrait.x * 100}% ${card.portrait.y * 100}%;--portrait-zoom:${card.portrait.zoom ?? 1}" aria-hidden="true"><img alt=""${lazy ? ' loading="lazy"' : ''} src="assets/${card.art}"></span>

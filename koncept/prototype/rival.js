@@ -149,7 +149,7 @@
       ${me.defended ? `<p class="rival-note">Your deck defended itself ${me.defended === 1 ? 'once' : `${me.defended} times`} while you were away.</p>` : ''}
       ${note ? `<p class="rival-note">${note}</p>` : ''}
       <footer class="arena-foot">
-        <div class="rival-actions"><button type="button" class="primary" data-find>Rival deck<small>League · computer plays a rival’s deck</small></button></div>
+        <div class="rival-actions"><button type="button" class="primary" data-find><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Rival deck<small>League · computer plays a rival’s deck</small></button></div>
         <p class="rival-how">You meet another Awakener's deck, played by the computer. You never talk to anyone, and you can never fall out of a league you reached${league < 2 ? '. In this league a loss costs nothing' : ''}.</p>
         <details class="arena-record"><summary>Privacy and my record</summary>
           <label class="rival-hide"><input type="checkbox" data-hide ${me.hidden ? 'checked' : ''}> Hide my name and look from other players</label>

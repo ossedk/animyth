@@ -8,9 +8,9 @@ import { mergeGeometries } from '../showcase/vendor/three/addons/utils/BufferGeo
 
 // Deck endpoints are surveyed against the approved 1672 × 941 overview.
 const bridges = [
-  { far:[-5.03,-5.14], near:[-4.62,3.74], width:3.52, elevation:.03, seats:[[2.03,3.13],[-3.94,-4.76]], offset:[[-.18,.39],[-.11,.12]] },
-  { far:[-.43,-6.18], near:[-.11,3.30], width:4.24, elevation:.15, seats:[[.88,2.58],[-4.67,-5.61]], offset:[[-.35,-.07],[-.07,.21]] },
-  { far:[4.00,-7.51], near:[4.76,2.31], width:3.44, elevation:-.14, seats:[[.52,1.66],[-4.96,-6.52]], offset:[[.29,-.25],[.12,.14]] },
+  { far:[-5.03,-5.14], near:[-4.62,3.74], width:3.52, elevation:.03, seats:[[2.03,3.13],[-3.94,-4.76]], offset:[[-.31,.61],[-.38,.49]] },
+  { far:[-.43,-6.18], near:[-.11,3.30], width:4.24, elevation:.15, seats:[[.88,2.58],[-4.67,-5.61]], offset:[[-.49,.57],[-.39,.59]] },
+  { far:[4.00,-7.51], near:[4.76,2.31], width:3.44, elevation:-.14, seats:[[.52,1.66],[-4.96,-6.52]], offset:[[.36,-.58],[.39,-.52]] },
 ];
 
 export const v = (x, y, z) => new T.Vector3(x, y, z);
@@ -829,22 +829,22 @@ function bakeStatic(scene) {
 // Pale stone throws far more light back than the Ash Chamber's basalt, so a bright place turns its lamps down (lamps).
 export const places = {
   ember:   { id:'ember', name:'The Ash Chamber', horizon:'assets/askekammeret-skyline.webp', gain:1.07, back:0x1a324e, fog:[0x405e7a,.023],
-    sky:[0x0b141f,0x030913], mist:0xffffff, water:0xffffff, ambient:[0xb8cdef,0x8c6347,1.51], sun:[0xffd5a4,3.45], rim:[0x82baff,2.05],
+    sky:[0x0b141f,0x030913], mist:0xffffff, water:0xffffff, ambient:[0xb8cdef,0x8c6347,1.51], sun:[0xffd5a4,3.45], rim:[0x90caff,2.18],
     gate:[0x37a6ff,0x011b52,0x064fe6], seam:[0xff9a27,0xff3920], motes:[0xf6c48c,1,.075] },
   grove:   { id:'grove', name:'The Rootway', horizon:'assets/skyline-grove.webp?v=1', gain:.92, back:0x15301f, fog:[0x47604f,.021],
-    sky:[0x0d2016,0x04110b], mist:0xb9f0b4, water:0x9fe6a2, ambient:[0xd6e6c8,0x7a6238,1.5], sun:[0xffe3a0,3.5], rim:[0x9fe88a,2.0],
+    sky:[0x0d2016,0x04110b], mist:0xb9f0b4, water:0x9fe6a2, ambient:[0xd6e6c8,0x7a6238,1.5], sun:[0xffe3a0,3.5], rim:[0xffdfa0,2.48],
     gate:[0x4fe08a,0x03381a,0x1fd65c], seam:[0xd8ff7a,0x58e03a], motes:[0xd8ff9a,.45,.09], lamp:0xe9ff8a },
   bastion: { id:'bastion', name:'The High Wall', horizon:'assets/skyline-bastion.webp?v=1', gain:.62, back:0x2a3a4c, fog:[0x6f8498,.024],
-    sky:[0x1b2836,0x0a121d], mist:0xe6f0ff, water:0xd8e6f6, ambient:[0xd6e6f8,0x6c6f78,1.42], sun:[0xf2f5ff,2.8], rim:[0xbfe3ff,1.9],
+    sky:[0x1b2836,0x0a121d], mist:0xe6f0ff, water:0xd8e6f6, ambient:[0xd6e6f8,0x6c6f78,1.42], sun:[0xf2f5ff,2.8], rim:[0xffe6c0,2.22],
     gate:[0x8fd0ff,0x0a2c52,0x5fb4ff], seam:[0xd6f0ff,0x4aa8ff], motes:[0xffffff,-1.6,.07], lamp:0xa8d8ff, lamps:.3, expose:.9 },
   lumen:   { id:'lumen', name:'The Sun Stair', horizon:'assets/skyline-lumen.webp?v=1', gain:.6, back:0x1d2148, fog:[0x6b6470,.021],
-    sky:[0x1a1b3c,0x080a22], mist:0xffe9b8, water:0xe8ecc8, ambient:[0xf8e8d0,0x745342,1.16], sun:[0xffdfa0,3.15], rim:[0xffecbb,1.82],
-    gate:[0xffd86a,0x4a2c04,0xffb83a], seam:[0xfff3b0,0xffc23a], motes:[0xfff6c9,.7,.085], lamp:0xffd878, lamps:.16, expose:.86 },
+    sky:[0x1a1b3c,0x080a22], mist:0xffe9b8, water:0xe8ecc8, ambient:[0xf8e8d0,0x745342,1.16], sun:[0xffdfa0,3.15], rim:[0xd3eaff,2.1],
+    gate:[0xffd86a,0x4a2c04,0xffb83a], seam:[0xfff3b0,0xffc23a], motes:[0xfff6c9,.7,.085], lamp:0xffd878, lamps:.11, expose:.82 },
   veil:    { id:'veil', name:'The Moon Court', horizon:'assets/skyline-veil.webp?v=1', gain:.85, back:0x1d1736, fog:[0x4f4278,.025],
-    sky:[0x151029,0x070414], mist:0xd9c4ff, water:0xc9a8ff, ambient:[0xcbbcf2,0x5c4160,1.5], sun:[0xead6ff,3.15], rim:[0xff9ad5,2.2],
+    sky:[0x151029,0x070414], mist:0xd9c4ff, water:0xc9a8ff, ambient:[0xcbbcf2,0x5c4160,1.5], sun:[0xead6ff,3.15], rim:[0xa7ddff,2.68],
     gate:[0xb06aff,0x22064e,0x9a3cf0], seam:[0xf0b4ff,0xa03cff], motes:[0xff9ad5,.3,.085], lamp:0xd8a8ff },
   tide:    { id:'tide', name:'The Reef Gate', horizon:'assets/skyline-tide.webp?v=1', gain:.9, back:0x0f3942, fog:[0x377780,.023],
-    sky:[0x0a2a31,0x03131a], mist:0xb4f4ee, water:0x9ff2e6, ambient:[0xb8f4ec,0x556e62,1.52], sun:[0xfff0d2,3.4], rim:[0x9fe6e8,2.1],
+    sky:[0x0a2a31,0x03131a], mist:0xb4f4ee, water:0x9ff2e6, ambient:[0xb8f4ec,0x556e62,1.52], sun:[0xfff0d2,3.03], rim:[0xffdfae,2.56],
     gate:[0x2fd8dc,0x013a40,0x14d6dc], seam:[0xb5fff4,0x1fc7c0], motes:[0xc8fff6,-.9,.07], lamp:0x8ff2e6 },
 };
 

@@ -114,7 +114,7 @@
       picker.className = 'intro-wake';
       picker.innerHTML = `
         <p class="intro-kicker">You are an Awakener</p>
-        <h2>Tap twice or hold to wake your first legend</h2>
+        <h2>${matchMedia('(pointer: coarse)').matches ? 'Tap twice or hold to wake your first legend' : 'Choose your first legend · Click twice or press Enter'}</h2>
         <div class="intro-cards">${starters.map(([id, words]) => `
           <button type="button" data-id="${id}" style="--faction:${factions[cards[id].faction].color}" aria-label="Wake ${cards[id].name}. ${words}">
             <span class="wake-card">${A.cardFace(id, { alive: false })}${holdRing()}</span>
@@ -165,7 +165,7 @@
         choice = button;
         button.dataset.choice = '';
         chip(button,'Wake me');
-        picker.querySelector('.intro-note').textContent = 'Tap again to choose ' + cards[button.dataset.id].name + '.';
+        picker.querySelector('.intro-note').textContent = (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click') + ' again to choose ' + cards[button.dataset.id].name + '.';
       });
 
       function wake(button) {

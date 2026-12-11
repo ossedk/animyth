@@ -350,8 +350,8 @@
     const wheel = (key, label, options) => `<fieldset class="forge-wheel"><legend>${label}</legend><div class="forge-row" data-key="${key}">${options.map(([id, text]) => `<button type="button" data-pick="${id}" aria-pressed="${draft[key] === id}" aria-label="${text}"><img alt="" loading="lazy" src="${artifactArt({ ...draft, [key]: id })}"><span>${text}</span></button>`).join('')}</div></fieldset>`;
     const words = index => `<div class="awk-wheel forge-words" data-wheel="${index}">${names[index].map((word, at) => `<button type="button" data-word="${index}" data-index="${at}" aria-pressed="${draft.name[index] === at}">${word}</button>`).join('')}</div>`;
     const draw = () => {
-      dialog.querySelector('.forge-wheels').innerHTML = wheel('material', 'What it is made of', Object.entries(A.forge.materials)) + wheel('shape', 'Its shape', Object.entries(A.forge.shapes))
-        + wheel('realm', 'The realm inside it', A.forge.realms.map(id => [id, A.factions[id].name])) + `<fieldset class="forge-wheel"><legend>Its name</legend><div class="awk-name">${words(0)}${words(1)}</div></fieldset>`;
+      dialog.querySelector('.forge-wheels').innerHTML = wheel('material', '1 · Material', Object.entries(A.forge.materials)) + wheel('shape', '2 · Shape', Object.entries(A.forge.shapes))
+        + wheel('realm', '3 · Realm', A.forge.realms.map(id => [id, A.factions[id].name])) + `<fieldset class="forge-wheel"><legend>4 · Name</legend><div class="awk-name">${words(0)}${words(1)}</div></fieldset>`;
       dialog.querySelector('.forge-art').src = artifactArt(draft);
       dialog.querySelector('.forge-title').textContent = artifactName(draft);
       dialog.querySelector('.forge-kind').textContent = `${A.forge.materials[draft.material]} ${A.forge.shapes[draft.shape].toLowerCase()} of ${A.factions[draft.realm].name}`;

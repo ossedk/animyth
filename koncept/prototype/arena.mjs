@@ -184,7 +184,7 @@ let terrain, wantedPlace;
 let overlay = [];
 let lastPhase;
 let planPreview;
-let latest;
+let latest, wardenFraming = 0;
 let width = 1, height = 1, dockTop = 1, hudBottom = 65;
 const overviewYaw = arenaOverview.yaw;
 let focus = 0, yaw = overviewYaw, aim = arenaOverview.lookDepth, shot = 0;
@@ -3744,7 +3744,8 @@ function drawPlan(view, plans) {
 }
 
 function sync(view, phase, score, planned = null) {
-  latest = { view, phase, score, planned };
+  const hasWarden = view.sides[1].board.some(row => row.some(unit => unit.boss));
+  latest = { view, phase, score, planned, hasWarden };
   lastRound = view.round >= (view.rounds ?? 6);
   // A new match: the pairs seen so far are forgotten and the ending's light goes out.
   if (view.round < seenRound) { meetings.clear(); for (const key of [...moonMarks.keys()]) liftMoonMark(key); }
@@ -4034,7 +4035,12 @@ function viewCamera() {
   // Wide enough for both of them on a wide screen, tall enough for both on an upright one.
   const duelWidth = duelTarget ? Math.max(tune('dw',upright ? 3.1 : 4.0),tune('dh',upright ? 2.6 : 3.9-.6*wideScreen)*aspect)*(.62+.38*bulk)*(1+.42*(1-walkedIn))*(1-.16*gladness) : 0;
   const cut = arrival ? (narrow ? 4.65 : 5.5) : duelTarget ? duelWidth : close ? combatWidth : (narrow ? 6.70 : 8.00);
-  const viewWidth = (overview - shot*(overview-cut))*(1-.055*punch*punch)*(1-.1*sweepK);
+  // Tall Wardens need room above their ears on wide screens. Fade the correction out for
+  // close-ups and as the Warden leaves, keeping the plates projected by the same camera.
+  wardenFraming += ((latest?.hasWarden ? 1 : 0) - wardenFraming) * response;
+  const room = narrow && !sideDock ? 0 : wardenFraming * (1-shot);
+  const extraWidth = sideDock ? .035 : Math.max(0, aspect * 9.35 / overview - 1);
+  const viewWidth = (overview - shot*(overview-cut))*(1-.055*punch*punch)*(1-.1*sweepK)*(1+room*extraWidth);
   const viewHeight = viewWidth/aspect;
   const sway = reduce.matches ? 0 : Math.sin((time-clockStart)*.29)*.09;
   const atX = focus;
@@ -4055,7 +4061,7 @@ function viewCamera() {
   const overviewShift = narrow ? 0 : 1-shot;
   // Upright phones: the hand covers the lower part of the screen, so the board is lifted into the open part above it.
   const lift = sideDock ? -.065*(1-shot) : narrow && aspect < .85 ? tune('lift',Math.max(.018,(height-dockTop-hudBottom)/height*.48))*(1-shot) : 0;
-  camera.setViewOffset(width,height,width*arenaOverview.shiftX*overviewShift,height*(arenaOverview.shiftY*overviewShift+lift),width,height);
+  camera.setViewOffset(width,height,width*arenaOverview.shiftX*overviewShift,height*(arenaOverview.shiftY*overviewShift+lift-room*(sideDock ? .012 : .031)),width,height);
   camera.updateMatrixWorld();
   const keyDirection = yaw+.4;
   const mark = center.x;
@@ -4349,7 +4355,7 @@ function scoreMoment({ lanes = [], before = [0,0], after = before, taken = [] } 
 }
 // A small banner at the start of each round says what a lane is worth now. The last round gets a big one,
 // a sweep of the camera and the music rising.
-function roundCall({ round = 1, rounds = 6, worth = 1, lead = 0 } = {}) {
+function roundCall({ round = 1, rounds = 6, worth = 1, ceiling = 0, lead = 0 } = {}) {
   document.querySelector('.round-call')?.remove();
   const final = round >= rounds;
   const call = document.createElement('div');
@@ -4357,7 +4363,7 @@ function roundCall({ round = 1, rounds = 6, worth = 1, lead = 0 } = {}) {
   call.setAttribute('role','status');
   if (final) call.dataset.final = '';
   call.innerHTML = final
-    ? `<small>${t('finalRoundKicker')}</small><strong>${t('finalRoundWorth',{ value: worth })}</strong><em>${lead < 0 ? (-lead+1 > worth*3 ? t('finalBrave') : t(-lead+1 === 1 ? 'finalNeedOne' : 'finalNeed',{ points: -lead+1 })) : lead > 0 ? t('finalHold') : t('finalEven')}</em>`
+    ? `<small>${t('finalRoundKicker')}</small><strong>${t('finalRoundWorth',{ value: worth })}</strong><em>${lead < 0 ? (-lead+1 > ceiling ? t('finalBrave') : t(-lead+1 === 1 ? 'finalNeedOne' : 'finalNeed',{ points: -lead+1 })) : lead > 0 ? t('finalHold') : t('finalEven')}</em>`
     : `<small>${t('roundCallKicker',{ round, count: rounds })}</small><strong>${t('roundCallWorth',{ value: worth })}</strong>`
       // Round five deals two cards to each side (never in a lesson: lessons do not call this before the last round).
       + (round === 5 ? `<em style="font:italic 600 15px/1.2 var(--display);color:#f3e6c8;letter-spacing:.03em;text-shadow:0 1px 3px #000">${t('roundCallTwoCards') === 'roundCallTwoCards' ? 'Two cards this round' : t('roundCallTwoCards')}</em>` : '');

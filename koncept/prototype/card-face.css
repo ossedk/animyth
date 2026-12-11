@@ -108,7 +108,7 @@
 .atlas-tile { aspect-ratio: 2 / 3; display: grid; place-items: center; }
 .atlas-tile > .grand-card { width: 94%; pointer-events: none; }
 .atlas-tile.atlas-locked { aspect-ratio: 2 / 3; }
-@media (min-width: 761px) {
+@media (min-width: 801px) and (aspect-ratio > 1/1) {
   .archive-dialog .archive-grid .atlas-tile { aspect-ratio: auto; }
   .archive-dialog .archive-grid .atlas-tile > .grand-card { height: 94%; width: auto; aspect-ratio: 2 / 3; }
 }

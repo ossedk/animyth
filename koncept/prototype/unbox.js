@@ -20,8 +20,8 @@
     const kind = `${rarity.name}${finish === 'standard' ? '' : ` · ${finishes[finish].name}`}`;
     // Pack reveals, the Legends atlas and the Guide all show the game card itself (card-face.js).
     return `<article class="collectible rarity-${card.rarity} finish-${finish}${compact ? ' compact' : ''}${bare ? ' bare' : ''}" style="--faction:${factions[card.faction].color};--rarity:${rarity.color}">
-      ${Animyth.cardFace(id, { finish, edition, serial, labels: !bare && !compact, alive: !compact && !bare })}
-      ${bare || compact ? '' : `<span class="card-caption"><span class="card-kind"><i></i>${kind}</span>${ability ? `<span class="card-ability">${ability.name}</span>` : ''}</span>`}
+      ${Animyth.cardFace(id, { finish, edition, serial, labels: false, alive: !compact && !bare })}
+      ${bare || compact ? '' : `<span class="card-caption"><span class="card-kind"><i></i>${kind}${edition && editions[edition] ? ' · ' + editions[edition].name : ''}</span>${ability ? `<span class="card-ability">${ability.name}</span>` : ''}</span>`}
       ${badge ? `<span class="card-badge">${badge}</span>` : ''}
     </article>`;
   }

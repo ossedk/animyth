@@ -298,6 +298,8 @@ function build(root) {
     });
   }
   const creatures = [];
+  // The six new portraits also have new miniature and full-size models.
+  const refreshedModels = new Set(['rillik','plumm','brontik','skifer','agerly','cindervale']);
   function clearFigures() {
     for (const entry of creatures) {
       entry.tag.remove();
@@ -339,7 +341,10 @@ function build(root) {
         tag.addEventListener('click', () => inspect(id));
         labels.append(tag); entry.tag = tag;
         creatures.push(entry);
-        loader.loadAsync(handheld ? folder + id + '.glb?v=1' : `assets/${id}-tripo.glb?v=${id === 'kazrith' ? 'roster-10' : 'roster-9'}`).then(({ scene: model }) => {
+        const refreshed = refreshedModels.has(id);
+        const modelUrl = handheld ? `${folder}${id}.glb?v=${refreshed ? 2 : 1}`
+          : `assets/${id}-tripo.glb?v=${refreshed ? 'roster-11' : id === 'kazrith' ? 'roster-10' : 'roster-9'}`;
+        loader.loadAsync(modelUrl).then(({ scene: model }) => {
           if (life.signal.aborted || !realm.populated || generation !== realm.generation) { disposeModel(model); return; }
           const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
           const body = new T.Group(), holder = new T.Group();
@@ -364,7 +369,8 @@ function build(root) {
   }
   function dress(entry) {
     entry.found = Boolean(owned()[entry.id]);
-    entry.tag.textContent = entry.found ? cards[entry.id].name : '???';
+    entry.tag.innerHTML = entry.found ? icon(factions[entry.realm.id].mark) + cards[entry.id].name : '?';
+    entry.tag.setAttribute('aria-label', entry.found ? cards[entry.id].name : 'Undiscovered legend ' + (entry.index + 1));
     entry.tag.toggleAttribute('data-unknown', !entry.found);
     for (const [node, material] of entry.skins ?? []) node.material = entry.found ? material : shadow;
   }
@@ -527,6 +533,7 @@ function build(root) {
     const actions = root.querySelector('.world-actions');
     let destination = actions.querySelector('.destination');
     if (!destination) { destination = document.createElement('span'); destination.className='destination'; actions.prepend(destination); }
+    for (const realm of realms) realm.label.toggleAttribute('data-route', realm.id === now?.realm);
     destination.textContent = now ? factions[now.realm].name + ' · ' + now.name : 'Free battle';
     const rival = now ? '' : window.Animyth.keepers?.[Math.min(wins, (window.Animyth.keepers?.length ?? 1) - 1)]?.name;
     const fresh = !(progress.matches > 0);
@@ -685,7 +692,17 @@ function build(root) {
     if (near[1] < .42) focus(near[0]); else if (state.focused) overview();
   }
 
+  // Measure only on resize, never while the globe rotates. The panel is pinned to the bottom
+  // on portrait phones and to the right in landscape.
+  const visibleTags = [];
+  const orderTags = (a,b) => a.tagX - b.tagX || a.index - b.index;
+  let realmBounds = null;
+  const panelWatcher = new ResizeObserver(() => {
+    realmBounds = panel.hidden ? null : panel.getBoundingClientRect();
+  });
+  panelWatcher.observe(panel);
   function resize() {
+    realmBounds = panel.hidden ? null : panel.getBoundingClientRect();
     const width = root.clientWidth, height = root.clientHeight;
     if (!renderer || !width || !height) return;
     renderer.setSize(width, height, false);
@@ -912,10 +929,17 @@ function build(root) {
       at.needsUpdate = true;
       sparks.material.opacity = .9 * rise;
     }
+    // Five labels have a stable order even if the models finish loading out of order.
+    visibleTags.length = 0;
+    const mapWidth = root.clientWidth, mapHeight = root.clientHeight;
+    const compact = mapWidth <= 760 || mapHeight <= 540;
+    const tagRight = realmBounds && realmBounds.left > mapWidth * .5 ? realmBounds.left : mapWidth;
+    const tagBottom = realmBounds && tagRight === mapWidth ? realmBounds.top : mapHeight;
     for (const entry of creatures) {
       const shown = state.focused === entry.realm;
       entry.grow += ((shown ? 1 : 0) - entry.grow) * (1 - Math.exp(-delta * 5));
-      entry.tag.hidden = !entry.holder || entry.grow < .5;
+      const hideTag = !shown || !entry.holder || entry.grow < .5;
+      if (entry.tag.hidden !== hideTag) entry.tag.hidden = hideTag;
       if (!entry.holder) continue;
       entry.holder.visible = entry.grow > .02;
       if (!entry.holder.visible) continue;
@@ -927,7 +951,29 @@ function build(root) {
       if (entry.head && entry.found) entry.head.rotation.y = entry.headTurn + Math.sin(beat * .53) * .22;
       entry.holder.updateMatrixWorld(true);
       entry.top.set(0, entry.tall * (entry.index % 2 ? 1.75 : 1.3), 0).applyMatrix4(entry.holder.matrixWorld).project(camera);
-      entry.tag.style.transform = `translate(-50%,-100%) translate(${((entry.top.x + 1) / 2 * root.clientWidth).toFixed(1)}px,${((1 - entry.top.y) / 2 * root.clientHeight).toFixed(1)}px)`;
+      const active = state.inspected === entry.id;
+      const half = compact && !active ? 19 : 64;
+      const fromLeft = (entry.top.x + 1) * .5 * mapWidth;
+      const x = T.MathUtils.clamp(fromLeft, half, tagRight - half);
+      const y = T.MathUtils.clamp((1 - entry.top.y) * .5 * mapHeight, 84, Math.max(84, tagBottom - 8));
+      entry.tagX = x; entry.tagY = y; entry.half = half;
+      if (compact && !hideTag) visibleTags.push(entry);
+      if (!compact) entry.tag.style.transform = `translate(-50%,-100%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    }
+    if (compact && state.focused) {
+      // Keep neighbouring markers distinct even at the edge of the viewport.
+      const tags = visibleTags.sort(orderTags);
+      let left = 0, right = tagRight;
+      for (const item of tags) {
+        item.tagX = Math.max(left + item.half, item.tagX);
+        left = item.tagX + item.half;
+      }
+      for (let i = tags.length - 1; i >= 0; i--) {
+        const item = tags[i];
+        item.tagX = Math.min(right - item.half, item.tagX);
+        right = item.tagX - item.half;
+        item.tag.style.transform = `translate(-50%,-100%) translate(${item.tagX.toFixed(1)}px,${item.tagY.toFixed(1)}px)`;
+      }
     }
     renderer.render(scene, camera);
   }
@@ -938,7 +984,7 @@ function build(root) {
     // Gives everything back to the graphics card: on a phone the globe and a battle do not fit in memory together.
     // The world is built again, from the browser's cache, the next time it is opened.
     destroy() {
-      running = false; cancelAnimationFrame(frame); life.abort(); watcher.disconnect();
+      running = false; cancelAnimationFrame(frame); life.abort(); watcher.disconnect(); panelWatcher.disconnect();
       // The hero's living card lets go of its own picture memory too.
       heroButton.replaceChildren(); heroFace = '';
       clearFigures();

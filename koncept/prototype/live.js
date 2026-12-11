@@ -77,8 +77,8 @@
       <h2 id="rivalTitle" class="live-title">${t('roomTitle')}</h2>
       <div class="room-cards">
         <section class="room-card" aria-labelledby="roomMakeHead"><h3 id="roomMakeHead">${t('roomMake')}</h3><p>${t('roomMakeHow')}</p>
-          <button type="button" class="primary room-choice" data-room-make="duel">${t('roomDuel')}<small>${t('roomDuelSmall')}</small></button>
-          <button type="button" class="primary room-choice room-coop" data-room-realms>${t('roomCoop')}<small>${t('roomCoopSmall')}</small></button></section>
+          <button type="button" class="primary room-choice" data-room-make="duel"><svg class="icon" aria-hidden="true"><use href="#i-sword"/></svg> ${t('roomDuel')}<small>${t('roomDuelSmall')}</small></button>
+          <button type="button" class="primary room-choice room-coop" data-room-realms><svg class="icon" aria-hidden="true"><use href="#i-stack"/></svg> ${t('roomCoop')}<small>${t('roomCoopSmall')}</small></button></section>
         <section class="room-card" aria-labelledby="roomJoinHead"><h3 id="roomJoinHead">${t('roomJoin')}</h3><p>${t('roomJoinHow')}</p>
           <div class="room-entry"><input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="${ROOM_LENGTH + 2}" placeholder="${t('roomCodeHint')}" aria-label="${t('roomCodeLabel')}" data-room-code value="${roomTidy(typed)}">
             <button type="button" class="primary" data-room-join>${t('roomJoinButton')}</button></div>
@@ -411,7 +411,7 @@
       const actions = foot.querySelector('.rival-actions');
       if (on.live && actions && !actions.querySelector('[data-live]')) actions.insertAdjacentHTML('beforeend', '<button type="button" class="quiet live-door" data-live><i aria-hidden="true"></i>Live match<small>Ranked · both players online</small></button>');
       if (!on.live) actions?.querySelector('[data-live]')?.remove();
-      if (on.rooms && actions && !actions.querySelector('[data-room]')) actions.insertAdjacentHTML('beforeend', `<button type="button" class="quiet live-door room-door" data-room><i aria-hidden="true"></i>${t('roomDoor')}<small>Room code · duel or face a Warden together</small></button>`);
+      if (on.rooms && actions && !actions.querySelector('[data-room]')) actions.insertAdjacentHTML('beforeend', `<button type="button" class="quiet live-door room-door" data-room><svg class="icon" aria-hidden="true"><use href="#i-stack"/></svg>${t('roomDoor')}<small>Room code · duel or face a Warden together</small></button>`);
       if (!on.rooms) actions?.querySelector('[data-room]')?.remove();
       const record = foot.querySelector('.arena-record');
       if (record && !record.querySelector('[data-live-set]')) record.querySelector('.rival-hide')?.insertAdjacentHTML('afterend', `

@@ -88,7 +88,7 @@
     dialog.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.matches('[data-typed]')) signin(dialog.querySelector('[data-signin]')); });
     return dialog;
   }
-  const shell = inner => `<button type="button" class="quiet rival-close" data-close aria-label="Close">✕</button><p class="rival-kicker">Save my game</p>${inner}`;
+  const shell = inner => `<button type="button" class="quiet rival-close" data-close aria-label="Close">✕</button><p class="rival-kicker"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> Save my game</p>${inner}`;
   function draw(note = '') {
     const on = flag()?.on;
     panel().innerHTML = shell(on ? `
