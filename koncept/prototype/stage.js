@@ -10,13 +10,22 @@
   });
   let arena = null;
   const loadArena = () => arena ??= load('arena.bundle.js').then(() => window.dispatchEvent(new Event('animyth:arena')), () => {});
-  const loadGlobe = () => load('globe.bundle.js').then(() => setTimeout(loadArena, 8000), loadArena);
-  window.Animyth.stage = { arena: loadArena };
-  window.addEventListener('animyth:world-ready', loadArena, { once: true });
-  // Pressing Play never waits for the timer.
-  document.addEventListener('click', event => { if (event.target.closest('.world-play, #skipOpening')) loadArena(); }, true);
+  // The actual hand is known only after packs, lessons and campaign choices.
+  // Never create a battle renderer behind the globe on a phone.
+  const mobile = (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 820)
+    || new URLSearchParams(location.search).has('handheld');
+  let globe;
+  const loadGlobe = () => globe ??= load('globe.bundle.js').then(() => {
+    if (!mobile) setTimeout(loadArena, 8000);
+  }, loadArena);
+  window.Animyth.stage = { arena: loadArena, globe: loadGlobe, mobile };
+  if (!mobile) window.addEventListener('animyth:world-ready', loadArena, { once: true });
   window.addEventListener('DOMContentLoaded', () => {
     // A first-time visitor sees the story at once; the globe starts loading a beat later so it does not compete with the first picture.
-    if (window.Animyth.intro?.seen?.()) loadGlobe(); else setTimeout(loadGlobe, 400);
+    if (!window.Animyth.intro?.seen?.() && !window.Animyth.collection.read().starterOpened && !window.Animyth.collection.read().matches && !window.Animyth.awakener?.get() && !new URLSearchParams(location.search).has('fullIntro')) {
+      // Load navigation code on demand. No hidden WebGL globe beneath the first arena.
+      window.addEventListener('animyth:arena',loadGlobe,{once:true});
+      if (window.Animyth.collection.read().firstJourney) loadGlobe();
+    } else if (window.Animyth.intro?.seen?.()) loadGlobe(); else setTimeout(loadGlobe, 400);
   });
 })();

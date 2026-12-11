@@ -1,38 +1,3 @@
-/* Phones held upright. The board is the game, so the hand and its buttons take as little of the screen as they can:
-   one slim row for energy and Awakening, the cards, and one row for the hint and the button. Loaded last. */
-@media (max-width: 700px) and (orientation: portrait) {
-  body.battle-live .player-panel {
-    display: grid; grid-template-columns: minmax(0,1fr); grid-template-areas: "resources" "hand" "actions";
-    gap: 4px; padding: 5px 7px 6px; width: calc(100vw - 10px); bottom: max(4px,env(safe-area-inset-bottom));
-    background: linear-gradient(180deg,#18161400,#181513c9 26px,#181513f2); border-top: 0;
-  }
-  body.battle-live .player-panel .deck-stack { display: none; }
-  body.battle-live .resources { display: flex; flex-flow: row nowrap; align-items: center; gap: 6px; }
-  body.battle-live .resources > span { min-height: 0; height: 24px; padding: 0 7px; font-size: 11px; }
-  body.battle-live .resources strong { font-size: 12px; }
-  /* The heading is kept for screen readers; the count of cards stays in the row with the resources. */
-  body.battle-live .hand-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  body.battle-live .hand-panel { display: block; min-width: 0; }
-  body.battle-live .turn-panel {
-    display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "say do" "queue queue";
-    align-items: center; gap: 4px 8px; padding: 0; margin: 0; min-height: 0;
-    border: 0; border-image: none; background: none; box-shadow: none; clip-path: none;
-  }
-  body.battle-live .turn-summary, body.battle-live .turn-summary.has-title { grid-area: say; display: block; min-height: 0; padding: 0 2px; }
-  body.battle-live #actionCrest { display: none; }
-  body.battle-live #actionTitle { font: 700 12px/1.15 var(--title); letter-spacing: .03em; color: #ffe6b0; }
-  body.battle-live .turn-prompt {
-    margin: 0; font: 500 12px/1.2 var(--display);
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  }
-  body.battle-live .turn-queue { grid-area: queue; }
-  body.battle-live .turn-buttons { grid-area: do; grid-row: auto; grid-column: auto; display: flex; align-items: stretch; gap: 5px; }
-  body.battle-live .turn-buttons .primary { grid-column: auto; min-height: 42px; min-width: 132px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
-  body.battle-live .turn-buttons .inspect-launch { min-height: 42px; width: 42px; padding: 0; display: grid; place-items: center; }
-  body.battle-live .turn-buttons .inspect-launch > span { display: none; }
-  body.battle-live .turn-buttons .clear-button { min-height: 42px; padding: 0 10px; font-size: 11px; }
-}
-
 /* Legends on a phone: the chosen card comes first, alone and centred, with its details under it. */
 @media (max-width: 540px) {
   .archive-dialog .archive-inspect { order: -1; grid-template-columns: minmax(0,1fr); justify-items: center; gap: 10px; height: auto; }
@@ -48,7 +13,7 @@
 
 /* Score plate on an upright phone: the Awakener is already in the top bar, so the plate holds only names and score,
    wide enough that both names sit inside the frame on one line. */
-@media (max-width: 700px) and (orientation: portrait) {
+@media (max-width:700px) and (orientation:portrait), (max-width:1024px) and (max-height:540px) and (orientation:landscape) {
   .battle-live .scoreboard { width: min(74vw,300px); grid-template-columns: minmax(0,1fr) 16px minmax(0,1fr); padding-inline: 12px; }
   body.battle-live .scoreboard .team .team-emblem.team-awakener { display: none !important; }
   .battle-live .scoreboard .team { min-width: 0; gap: 6px; }
@@ -62,30 +27,12 @@
    arena's rule stays a small chip the player can open (it is also said aloud at the start of the battle). */
 .battle-menu, .menu-give-up, .menu-give-up[hidden] { display: none !important; }
 .top-actions .menu-label { display: none; }
-@media (max-width: 700px) {
-  html body.battle-live .topbar-inner { height: 52px; }
-  html body.battle-live .top-actions > :is(button, span):not(.battle-menu) { display: none !important; }
-  html body.battle-live .top-actions > .battle-menu { display: inline-grid !important; place-items: center; width: 44px; min-width: 44px; height: 44px; padding: 0; }
-  html body.battle-live .battle-menu .icon { width: 20px; height: 20px; }
-  html body.battle-live .battle-menu[aria-expanded=true] { background: #352821; border-color: #dbb58c; }
-
-  /* The open menu: a framed sheet under the menu button, one full-width row per choice, its name beside its icon. */
-  html body.battle-live .top-actions[data-open] {
-    position: fixed; z-index: 90; top: 3px; right: 9px; display: grid; gap: 6px; width: min(240px, 72vw);
-    padding: 54px 10px 10px; border: 1px solid #d5ad8380; border-radius: 10px;
-    background: linear-gradient(180deg, #1d1712f7, #0e0c0bf7); box-shadow: 0 0 0 1px #000a, 0 22px 48px #000d;
-    animation: menu-drop .18s cubic-bezier(.2, .9, .3, 1);
-  }
-  html body.battle-live .top-actions[data-open] > .battle-menu { position: absolute; top: 0; right: 0; }
-  html body.battle-live .top-actions[data-open] > button.quiet:not(.battle-menu, .awk-chip, [hidden]) {
-    display: flex !important; align-items: center; justify-content: flex-start !important; gap: 12px; width: 100%; min-height: 46px; padding: 0 16px !important;
-    font-size: 15px; letter-spacing: .02em; white-space: nowrap;
-  }
-  html body.battle-live .top-actions[data-open] > button.quiet .icon { display: block !important; width: 18px; height: 18px; flex: none; }
-  html body.battle-live .top-actions[data-open] > button.quiet .menu-label { display: inline !important; position: static !important; width: auto !important; height: auto !important; margin: 0 !important; overflow: visible !important; clip-path: none !important; clip: auto !important; white-space: nowrap; }
-  html body.battle-live .top-actions[data-open] > button.quiet :is(span[data-text], .count) { display: none !important; }
-  html body.battle-live .top-actions[data-open] > button[aria-pressed=true] { border-color: #e9c48e; color: #ffe6b8; }
-  html body.battle-live .top-actions[data-open] > button:disabled { opacity: .45; }
+@media (max-width: 700px), (max-width:1024px) and (max-height:540px) {
+  html body:is(.battle-live,.world-open) .topbar-inner { height: 52px; }
+  html body:is(.battle-live,.world-open) .top-actions > :is(button, span):not(.battle-menu) { display: none !important; }
+  html body:is(.battle-live,.world-open) .top-actions > .battle-menu { display: inline-grid !important; place-items: center; width: 44px; min-width: 44px; height: 44px; padding: 0; }
+  html body:is(.battle-live,.world-open) .battle-menu .icon { width: 20px; height: 20px; }
+  html body:is(.battle-live,.world-open) .battle-menu[aria-expanded=true] { background: #352821; border-color: #dbb58c; }
 
   /* Score in the top row, between the emblem and the menu. */
   html body.battle-live .scoreboard {
@@ -110,12 +57,12 @@
 @keyframes menu-drop { from { opacity: 0; translate: 0 -8px; } }
 @media (prefers-reduced-motion: reduce) { html body.battle-live .top-actions[data-open] { animation: none; } }
 
-/* ── The phone battle, laid out after design/mobile-ux/reference-1.png ───────────────────────────────────
+/* ── The phone battle, three bridges and a single action row ───────────────────────────────────
    The camera looks straight up the three bridges (arena.mjs). On the board each creature carries only a small
    Power / Health badge; its name and details are one tap away. Each lane has one plaque at its foot: name and
    worth, then its trait mark and the score. The hand sits in a gentle arc between an energy orb and an
    awakening orb, with one wide Play button and an undo beside it. Giving up moved into the menu. */
-@media (max-width: 700px) and (orientation: portrait) {
+@media (max-width:700px) and (orientation:portrait), (max-width:1024px) and (max-height:540px) and (orientation:landscape) {
   /* The arena's rule: a round chip under the menu button, its name and text open on a tap. */
   html body.battle-live .place-rule { position: absolute !important; top: 50px !important; left: auto !important; right: -50px !important; translate: none !important; justify-items: end; z-index: 30; }
   html body.battle-live .place-rule summary { width: 40px; height: 40px; min-height: 0; padding: 0; justify-content: center; border-radius: 50%; }
@@ -134,7 +81,7 @@
   html body.battle-live .board-unit .mini-card .mini-stats { margin: 0 !important; gap: 7px !important; font-size: 14px !important; line-height: 1.1; }
   html body.battle-live .board-unit .mini-card .mini-stats .icon { width: 10px !important; height: 10px !important; }
   html body.battle-live .board-unit .mini-card .unit-mark { position: absolute; top: -9px; right: -9px; width: 16px; height: 16px; }
-  html body.battle-live .board-unit .wake-control { width: 34px !important; height: 34px !important; border-radius: 50% !important; clip-path: none !important; font-size: 13px !important; }
+  html body.battle-live .board-unit .wake-control { width: 36px !important; height: 36px !important;min-width:36px;min-height:36px; border-radius: 50% !important; clip-path: none !important; font-size: 13px !important; }
 
   /* Lane plaques: name and worth, then the trait as a mark and the lane's score. */
   html body.battle-live .lane-hud { display: grid; justify-items: center; gap: 3px; translate: -50% -14px !important; }
@@ -146,25 +93,14 @@
   html body.battle-live .lane-power em { display: none !important; }
   html body.battle-live .lane-power { padding-inline: 10px !important; }
 
-  /* The hand and its controls. */
-  html body.battle-live .resources { position: relative; height: 0; min-height: 0 !important; padding: 0 !important; margin: 0 !important; }
-  html body.battle-live .resources > :is(.energy-resource, .wake-resource) {
-    position: absolute; z-index: 3; top: 26px; display: grid; place-items: center; align-content: center; gap: 0; width: 54px; height: 54px; padding: 0 !important;
-    border-radius: 50%; clip-path: none !important; border: 2px solid #e2bd7d !important; box-shadow: 0 4px 12px #000c, inset 0 -6px 12px #0006 !important;
-  }
-  html body.battle-live .resources > .energy-resource { left: 2px; background: radial-gradient(circle at 40% 32%, #6fd7ff, #1c7fb0 55%, #0b3550) !important; }
-  html body.battle-live .resources > .wake-resource { right: 2px; background: radial-gradient(circle at 40% 32%, #ffe2a0, #c98a2c 55%, #5a3510) !important; }
-  html body.battle-live .resources > span strong { font: 800 17px/1 var(--title, var(--display)) !important; color: #fff; text-shadow: 0 1px 3px #000; }
-  html body.battle-live .resources > span > span { font-size: 6.5px !important; letter-spacing: .06em; text-transform: uppercase; color: #fff4dc; text-shadow: 0 1px 2px #000; }
-  html body.battle-live .resources > span .icon { display: none; }
-  html body.battle-live .resources .call-button { position: absolute; z-index: 3; right: 0; top: -40px; }
-  html body.battle-live .hand { justify-content: center !important; padding-inline: 50px !important; gap: 0 !important; overflow: visible !important; }
-  html body.battle-live .hand .mini-card { flex: 0 1 84px !important; width: 84px !important; height: auto !important; margin-inline: -5px !important; transition: transform .18s ease-out, translate .18s ease-out; transform-origin: 50% 120%; }
+}
+
+@media (max-width:700px) and (orientation:portrait), (max-width:1024px) and (max-height:540px) and (orientation:landscape) {
   html body.battle-live .hand .mini-card:first-child:not(:last-child) { rotate: -5deg; translate: 0 5px; }
   html body.battle-live .hand .mini-card:last-child:not(:first-child) { rotate: 5deg; translate: 0 5px; }
   html body.battle-live .hand .mini-card:nth-child(2):not(:nth-last-child(2)):not(:last-child) { rotate: -2deg; translate: 0 1px; }
   html body.battle-live .hand .mini-card:nth-last-child(2):not(:nth-child(2)):not(:first-child) { rotate: 2deg; translate: 0 1px; }
-  html body.battle-live .hand .mini-card[aria-pressed=true] { rotate: 0deg !important; translate: 0 -16px !important; z-index: 2; }
+  html body.battle-live .hand .mini-card[aria-pressed=true] { rotate: 0deg !important; translate: 0 -9px !important; z-index: 2; }
   html body.battle-live .turn-queue { display: none !important; }
   html body.battle-live .turn-prompt { font-size: 13px; text-align: center; }
   html body.battle-live .turn-buttons .give-up { display: none !important; }
@@ -178,4 +114,225 @@
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14 4 9l5-5'/%3E%3Cpath d='M4 9h10.5a5.5 5.5 0 0 1 0 11H11'/%3E%3C/svg%3E") center / contain no-repeat;
             mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14 4 9l5-5'/%3E%3Cpath d='M4 9h10.5a5.5 5.5 0 0 1 0 11H11'/%3E%3C/svg%3E") center / contain no-repeat;
   }
+}
+
+/* The player's console is a single grid. The call stays in the action row even
+   when a card is lifted, a trait opens or the phone's browser chrome moves. */
+@media (max-width:700px) and (orientation:portrait), (max-width:1024px) and (max-height:540px) and (orientation:landscape) {
+  html body.battle-live .player-panel {
+    --orb: clamp(42px,12vw,58px);
+    display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.26fr) auto;
+    grid-template-areas:"hand hand hand" "say say say" "call play undo";
+    align-items:center; gap:3px 7px; padding:10px 10px max(6px,env(safe-area-inset-bottom));
+    width:100%; bottom:0; border:0; border-image:none; box-shadow:none; overflow:visible;
+    background:radial-gradient(110% 88% at 50% 108%,#262127 2%,#0b1119 72%,#151821e6 94%,transparent 95%);
+  }
+  html body.battle-live .player-panel :is(.resources,.turn-panel,.turn-buttons) {display:contents}
+  html body.battle-live .player-panel :is(.deck-stack,.hand-heading,.give-up,.turn-queue,#actionCrest) {display:none!important}
+  html body.battle-live .player-panel .hand-panel {grid-area:hand; margin-inline:calc(var(--orb) + 3px); min-width:0; overflow:visible}
+  html body.battle-live .player-panel .hand {
+    display:flex; align-items:center; justify-content:center; padding:0 3px;
+    mask-image:none; overflow:visible; gap:0; height:clamp(78px,min(25vw,15dvh),124px); min-height:0;
+  }
+  html body.battle-live .hand .mini-card {
+    flex:0 1 min(23vw,13dvh); width:min(23vw,13dvh); margin-inline:-1.25vw; min-width:0;
+    height:auto; max-height:100%; transform-origin:50% 110%; transition:translate .16s ease,rotate .16s ease;
+  }
+  html body.battle-live .hand .mini-card .mini-top-name {font-size:clamp(6.5px,calc(11cqw * min(1,6.6 / var(--len,6))),13px)}
+  html body.battle-live .hand .mini-card[aria-pressed=true] {filter:drop-shadow(0 0 2px #fff3bd) drop-shadow(0 0 7px #ffae3277)}
+  html body.battle-live .hand.is-full-hand .mini-card {margin-inline:-1.2vw;flex:0 1 24%;max-width:24%}
+  html body.battle-live .hand:has(> :nth-child(6)) {justify-content:safe center; overflow-x:auto; height:auto; padding-block:10px 5px}
+  html body.battle-live .hand:has(> :nth-child(6)) .mini-card {flex:0 0 68px; rotate:none; translate:none; margin-inline:-2px}
+  html body.battle-live .resources > :is(.energy-resource,.wake-resource) {
+    grid-area:hand; display:grid; justify-items:center; align-self:center;
+    position:relative; margin:0 0 10px; height:var(--orb); width:var(--orb);
+    padding:0; clip-path:none; border:2px solid #d6aa6a; border-radius:50%;
+    background:radial-gradient(ellipse at 29% 15%,#fffd 1%,transparent 13%),
+      radial-gradient(circle at 54% 76%,var(--spark),var(--core) 53%,#090c19 85%);
+    box-shadow:inset 0 0 4px 1px var(--spark),0 0 0 2px #392414,0 4px 7px #000b;
+    pointer-events:none; text-shadow:0 1px 3px #000,0 1px 7px #000;
+  }
+  html body.battle-live .energy-resource {justify-self:start; --spark:#69e8ff; --core:#0a5987}
+  html body.battle-live .wake-resource {justify-self:end; --spark:#ffd685; --core:#9b520d}
+  html body.battle-live .resources > span strong {font:800 clamp(16px,4.6vw,23px)/1 var(--title);color:#fff7e2}
+  html body.battle-live .resources > span > span {position:absolute;top:calc(100% + 5px); font:700 clamp(8px,2.1vw,11px)/1 var(--display); color:#fff1cd}
+  html body.battle-live .resources > span .icon {display:none}
+  html body.battle-live #turnSummary {grid-area:say; display:block; min-height:16px; text-align:center; margin:3px 0 0; padding:0; color:#ffeacf; text-shadow:0 1px 3px #000}
+  html body.battle-live #turnSummary > div:last-child {display:block}
+  html body.battle-live #actionTitle, html body.battle-live #prompt {display:inline; margin:0; font:600 13px/1.18 var(--display)}
+  html body.battle-live #actionTitle:not(:empty)::after {content:" · "}
+  html body.battle-live #callButton {grid-area:call; position:static; width:100%; min-height:44px; padding:3px; justify-content:center; gap:4px; border-color:#cca66b}
+  html body.battle-live #callButton img {width:24px; height:24px}
+  html body.battle-live #callButton b {font-size:clamp(9px,2.65vw,12px); letter-spacing:0; white-space:normal}
+  html body.battle-live #callButton small {font-size:10px}
+  html body.battle-live #commit {grid-area:play; max-width:260px; justify-self:stretch; min-height:48px!important; min-width:0; padding-inline:8px; font-size:clamp(14px,4vw,18px)!important; white-space:normal}
+  html body.battle-live #commit.pass:not(:disabled) {background:linear-gradient(#493420,#231c18); color:#ffe6bb; text-shadow:0 2px 2px #000; filter:none; box-shadow:none}
+  html body.battle-live .player-panel:not(:has(#callButton:not([hidden]))) #commit {grid-column:1/3; justify-self:center; width:80%}
+  html body.battle-live #clear {grid-area:undo; width:46px; min-height:46px!important; align-self:center}
+  html body.battle-live .player-panel:not(:has(#clear:not([hidden]))) #commit {grid-column-end:-1}
+  html body.battle-live .lane-hud {display:grid; justify-items:center; width:32%; gap:1px; translate:-50% -14px!important}
+  html body.battle-live #arenaStage .lane-divider {display:flex; width:100%; min-width:0; max-width:100%; min-height:28px; justify-content:center; padding:4px 7px; gap:3px}
+  html body.battle-live #arenaStage .lane-divider h3 {white-space:normal; font-size:clamp(9px,2.65vw,13px);line-height:1.04; text-align:center;letter-spacing:0}
+  html body.battle-live #arenaStage .lane-divider .lane-points {flex:none;font-size:12px;width:17px;height:17px}
+  html body.battle-live .lane-meta {flex-flow:row nowrap; align-items:center; justify-content:center; gap:3px}
+  html body.battle-live .lane-trait summary {position:relative; width:26px; min-height:26px!important; justify-content:center}
+  html body.battle-live .lane-trait summary::after {content:"";position:absolute;inset:-9px;display:block}
+  html body.battle-live .lane-trait summary > span, html body.battle-live .lane-power em {display:none!important}
+  html body.battle-live .lane-power {font-size:12px!important; padding:4px 8px!important}
+  html body.battle-live .lane-closed {font-size:9px;white-space:normal;text-align:center;padding:2px 5px}
+  html body.battle-live .lane:first-child .lane-trait[open] .trait-description {translate:0;left:-18px}
+  html body.battle-live .lane:last-child .lane-trait[open] .trait-description {translate:0;left:auto;right:-18px}
+  html body.battle-live .scoreboard .team {opacity:1;color:#ffedc8}
+  html body.battle-live .scoreboard .team strong {color:#ffebbe}
+  html body.battle-live .arena-stage::after {background:linear-gradient(#090c1099,transparent 23%,transparent 62%,#09101bea 89%)}
+  html body.battle-live .topbar {background:linear-gradient(#101219ba,transparent)}
+  html body.battle-live .topbar:has(.top-actions[data-open]) {z-index:90}
+  html body.battle-live:has(.top-actions[data-open],.round-call) .bark {visibility:hidden}
+  html body.battle-live .lane-hud:has(details[open]) {z-index:22}
+  html body.battle-live .board-unit.is-planned .mini-card {border-color:#ffdc81!important}
+  html body.battle-live .board-unit.is-planned .planned-tag {color:#ffe7b0}
+}
+
+/* The globe may be open before a battle renderer exists. */
+body.world-open .topbar {position:fixed;inset:0 0 auto;z-index:31;background:linear-gradient(#0c101ab0,transparent);box-shadow:none}
+body.world-open .topbar-inner {max-width:none;padding-inline:12px}
+html body.world-open .top-actions[data-open] > button:is(#openWorld,#menuGiveUp,#orbitCamera,#fast) {display:none!important}
+@media (max-width:1024px) and (max-height:540px), (max-width:700px) {
+  html body:is(.battle-live,.world-open) .brand :is(.masthead-label,.brand-word), html body.battle-live .page-head {display:none}
+  html body.battle-live .topbar {pointer-events:none}
+  html body.battle-live .topbar :is(.brand,.top-actions) {pointer-events:auto}
+  html body.battle-live .scoreboard {z-index:21}
+  html body.battle-live #turnSummary {border:0; background:none}
+  html body.battle-live .hand .mini-card .mini-stats {font-size:clamp(10px,16cqw,15px)}
+  html body.battle-live .lane-hud {pointer-events:none}
+  html body.battle-live .lane-hud :is(button,details) {pointer-events:auto}
+  .arena-body[data-view=league] .arena-foot {display:contents}
+  .arena-body[data-view=league] .arena-hero {order:-2}
+  .arena-body[data-view=league] .arena-foot .rival-actions {order:-1}
+  #resultDialog .dialog-top h2 {font-size:clamp(21px,6.6vw,31px);outline:none}
+  #resultDialog .result-score {padding:8px;margin-block:8px;font-size:19px}
+  #resultDialog .result-actions {padding-block:6px 12px}
+}
+
+/* Short landscape screens keep the full height of the table beside the hand. */
+@media (max-width:1024px) and (max-height:540px) and (orientation:landscape) {
+  body.battle-live {--rail:clamp(200px,30vw,288px)}
+  html body.battle-live #arenaStage {width:calc(100% - var(--rail)); right:auto}
+  html body.battle-live .scoreboard {left:calc((100% - var(--rail))/2)!important; width:min(320px,100% - var(--rail) - 114px)!important}
+  html body.battle-live .player-panel {
+    --orb:38px; position:fixed;inset:0 0 0 auto;transform:none;translate:none;
+    padding:4px 7px max(5px,env(safe-area-inset-bottom)); width:var(--rail);height:100dvh;
+    grid-template-rows:55px minmax(0,1fr) auto auto;gap:3px;
+    grid-template-areas:"power power power" "hand hand hand" "say say say" "call play undo";
+    background:linear-gradient(130deg,#171b21,#090e17);border-left:1px solid #ca9357;
+  }
+  html body.battle-live .resources > :is(.energy-resource,.wake-resource) {grid-area:power;justify-self:start;margin-left:10%}
+  html body.battle-live .resources > .wake-resource {margin-left:42%}
+  html body.battle-live .resources > span strong {font-size:15px}
+  html body.battle-live .resources > span > span {font-size:9px}
+  html body.battle-live .player-panel .hand-panel {height:100%;margin:0;min-height:0}
+  html body.battle-live .player-panel #hand {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:calc(50% - 3px);
+    place-items:center;height:100%;gap:4px;overflow:auto;padding:3px;touch-action:pan-y;
+  }
+  html body.battle-live .player-panel #hand .mini-card {margin:0;rotate:none;translate:none!important;width:auto;height:100%;max-width:100%}
+  html body.battle-live .player-panel #hand .mini-card[aria-pressed=true] {outline:2px solid #ffc562;outline-offset:-2px}
+  html body.battle-live #actionTitle, html body.battle-live #prompt {font-size:12px}
+  html body.battle-live #commit {font-size:13px!important; padding-inline:4px}
+  html body.battle-live #callButton {flex-direction:column;gap:0;min-width:0}
+  html body.battle-live #callButton img {display:none}
+  html body.battle-live #callButton b {font-size:10px}
+  html body.battle-live #arenaStage .lane-divider h3 {font-size:11px}
+}
+
+/* When WebGL is unavailable the same live controls form a playable board.
+   They keep the same DOM identity, focus and handlers across context restore. */
+html body.arena-offline #arenaCanvas {visibility:hidden}
+html body.arena-offline #arenaStage {background:linear-gradient(#090c14cc,#111920bf),url(assets/legends-atlas-chamber-2k.webp) center/cover}
+html body.arena-offline #lanes {inset:clamp(82px,13vh,124px) 2% var(--hand-top,31%);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+html body.arena-offline #lanes .lane {display:grid;grid-template-rows:1fr auto 1fr;min-width:0;padding:2px;background:#100e0abd;border:1px solid #cda56c80;border-radius:12px}
+html body.arena-offline #lanes .battle-side {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+html body.arena-offline #lanes .bot-side {flex-direction:column-reverse}
+html body.arena-offline #lanes [data-anchor] {position:relative;inset:auto!important;translate:none!important;transform:none!important;opacity:1;visibility:visible;width:100%;height:auto;display:grid;justify-items:center}
+html body.arena-offline #lanes .empty {display:none}
+html body.arena-offline #lanes .board-unit .mini-card .mini-name {display:block!important;position:static;font:700 11px/1.2 var(--title);color:#ffe7bd}
+html body.arena-offline #lanes .placement-target {position:static;transform:none;translate:none;display:grid;place-items:center;min-height:44px;background:#124942;border:1px solid #86ffdc}
+html body.arena-offline #lanes .placement-label {position:static;translate:none;transform:none}
+html body.arena-offline #lanes .placement-mark {display:none}
+@media (orientation:landscape) and (max-height:540px) and (max-width:1024px) {
+  html body.arena-offline #lanes {bottom:2px;top:76px}
+}
+
+/* A complete unit, including its tap target, must fit on the outer bridges. */
+@media (max-width:700px), (max-width:1024px) and (max-height:540px) {
+  html body.battle-live #lanes .board-unit:has(.wake-control) {display:flex;align-items:center;justify-content:center;gap:3px;width:max-content;max-width:33%;height:auto}
+  html body.battle-live #lanes .board-unit .wake-control {position:relative;inset:auto;translate:none;flex:none}
+  html body.battle-live #lanes .wake-control::after {content:"";position:absolute;inset:-4px}
+  html body.battle-live #lanes .lane:last-child .wake-control {order:-1}
+  html body.battle-live #lanes .board-unit .planned-tag {left:50%;translate:-50% 0;top:-12px}
+  html body.battle-live #lanes .board-unit .forecast-flag {right:0;font-size:10px}
+  html body.arena-offline #lanes .board-unit:has(.wake-control) {max-width:100%;flex-direction:column}
+  html body.arena-offline #lanes .board-unit .forecast-flag {top:-18px}
+  html body.battle-live #lanes .board-unit .mini-card {padding-inline:6px!important}
+  html body.battle-live .scoreboard .team strong[data-gain]:not([data-gain=""])::after {bottom:90%;font-size:9px}
+  html body.battle-live .scoreboard .place-rule[hidden] {display:none!important}
+  html body.battle-live .scoreboard .place-rule summary {min-width:40px}
+  html body.battle-live .scoreboard .place-rule summary::after {content:"";position:absolute;inset:-2px;pointer-events:none}
+  html body.battle-live .player-panel #hand:not(:has(> :nth-child(5))) {overflow:visible}
+  html body.battle-live .player-panel .hand .mini-card.insufficient:not([aria-pressed=true]) {filter:saturate(.6) brightness(.8)}
+}
+@media (max-width:1024px) and (max-height:540px) and (orientation:landscape) {
+  html body.battle-live .player-panel #hand:has(> :nth-child(5)) {grid-template-columns:repeat(3,minmax(0,1fr));overflow:auto}
+  html body.battle-live .player-panel #hand.is-full-hand .mini-card {width:100%;max-width:100%;height:auto;max-height:100%}
+}
+@media (max-width:700px) {
+  .archive-dialog .atlas-figure-locked .artwork img {filter:brightness(.26) saturate(.55) blur(2px);scale:1.04}
+  .archive-dialog .guide-rail,.archive-dialog .deck-filters,.archive-dialog .deck-tray {scrollbar-width:thin;scrollbar-color:#b99760 #151a22}
+  .archive-dialog .guide-rail::-webkit-scrollbar {display:block;height:3px}
+  .archive-dialog .guide-rail::-webkit-scrollbar-thumb {background:#b99760}
+  .unbox-card .card-caption {font-size:11px;gap:2px}
+  .unbox-card .card-caption .card-kind {letter-spacing:.04em}
+  .unbox-card .collectible .card-badge {font-size:10px}
+  .unbox-card[data-state=flipped]:not(:disabled):hover {transform:none}
+  .dialog.rules-dialog .rules-body {padding-bottom:22px;scrollbar-width:thin;scrollbar-color:#bb995e #191c24}
+  .dialog.rules-dialog .rules-art img {max-height:23dvh}
+}
+@media (orientation:landscape) and (max-height:540px) {
+  .dialog.rules-dialog[open] {display:block;overflow-y:auto;overscroll-behavior:contain}
+  .dialog.rules-dialog .rules-body {grid-template-columns:40% 1fr;grid-template-areas:"art copy" "ribbon ribbon" "fine fine";overflow:visible}
+}
+
+/* The first lesson can now precede the arena. Keep the hidden game and its
+   desktop toolbar from widening Safari's layout viewport during that handoff. */
+html:has(body.opening), body.opening {width:100%;height:100dvh;overflow:hidden}
+body.opening .shell {max-width:100%;overflow:clip}
+body.opening:not(.world-open) .topbar {visibility:hidden}
+@media (max-width:700px) {
+  .card-lesson {grid-template-columns:minmax(0,1fr)}
+  .cl-nav {width:100%;gap:8px}
+  .cl-nav :is(.cl-prev,.cl-next) {min-height:44px;padding-inline:10px}
+  .cl-dots {gap:4px;min-width:0}
+  .cl-dots i {width:min(5vw,24px)}
+  .cl-skip {min-height:44px;z-index:2}
+  .live-hud {width:min(310px,100% - 14px);justify-content:space-between}
+  .live-hud[data-offline] .live-status span {display:block!important;max-width:100%;white-space:normal;color:#ffdc95}
+  .live-hud:has(.live-team:not([hidden])) {width:calc(100% - 14px);gap:5px}
+  .live-hud:has(.live-team:not([hidden])) .live-status {flex:1}
+  .live-hud .live-status strong {white-space:normal;overflow-wrap:anywhere;letter-spacing:.03em;font-size:12px}
+  .live-hud .live-team {max-width:36%;padding-left:6px;gap:4px}
+  .live-hud .live-team :is(b,em) {max-width:100%;font-size:11.5px}
+  .live-hud .live-team em {white-space:normal}
+  .live-hud .live-team img {display:none}
+  .live-hud:has(.live-team:not([hidden])) .live-status span {display:none}
+  .battle-live:has(#liveHud:not([hidden])) .round-call:not([data-final]) {top:148px}
+  html body.battle-live #arenaStage .lane[data-coop] .lane-divider {padding-block:2px}
+  html body.battle-live #arenaStage .lane[data-coop] .lane-divider h3::after {display:block;width:max-content;margin:2px auto 0;font-size:10px}
+}
+@media (orientation:landscape) and (max-height:540px) and (max-width:1024px) {
+  html body.battle-live .spectator {right:calc(var(--rail) + 6px);bottom:6px;top:56px;width:min(340px,100vw - var(--rail) - 12px);overflow:auto}
+  .battle-live #liveHud {max-width:calc(100vw - var(--rail) - 8px);padding-block:2px}
+  .battle-live #liveHud .live-status strong {white-space:normal;font-size:11px}
+  .battle-live:has(#liveHud:not([hidden])) .round-call:not([data-final]) {left:calc((100vw - var(--rail))/2);top:46dvh}
+  .card-lesson {overflow-y:auto;grid-template-rows:auto;align-content:start}
+  .card-lesson .cl-skip {z-index:2}
 }

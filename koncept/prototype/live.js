@@ -113,6 +113,7 @@
         <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>${t(mode === 'coop' ? 'coopKicker' : 'roomKicker')}</p>
         <h2 id="rivalTitle" class="live-title">${t('roomWaitTitle')}</h2>
         <div class="room-code"><span>${t('roomYourCode')}</span><b aria-label="${code.split('').join(' ')}">${code.split('').map(letter => `<i>${letter}</i>`).join('')}</b></div>
+        <button type="button" class="quiet" data-room-copy>Copy room code</button>
         <p class="rival-how">${mode === 'coop' ? t('roomWaitCoop', { warden }) : t('roomWaitDuel')}</p>
         <p class="live-count" role="status">${ring(ROOM_SECONDS, ROOM_SECONDS).replace(/<b>.*?<\/b>/, '<b></b>')}<span>${t('roomWaiting')}</span></p>
         <p class="rival-small room-closes">${t('roomCloses')}</p>
@@ -248,6 +249,8 @@
   function take(answer) {
     const mine = session;
     if (!mine || answer.match !== mine.match) return;
+    // Keep the reconnect notice through timer ticks until the server answers.
+    mine.offline = false;
     mine.left = answer.left; mine.at = performance.now(); mine.locked = answer.locked; mine.rivalAway = answer.rivalAway; mine.rivalGone = answer.rivalGone;
     if (answer.coop) mine.coop = answer.coop;
     if (answer.decided && answer.decided.round === mine.have && !mine.showing && !mine.over) mine.decided = answer.decided;
@@ -338,6 +341,7 @@
     const team = mine.coop, friend = team ? nameOf(team.mate) : '';
     const who = mine.rival.name ? ui.title(mine.rival) : 'Your rival';
     head.textContent = mine.showing ? 'The round plays out' : mine.sent || mine.locked[0] ? 'Your round is locked' : left === null ? 'Getting ready…' : left <= 10 ? 'Time is almost up' : 'Choose your round';
+    strip.toggleAttribute('data-offline', Boolean(mine.offline));
     line.textContent = mine.offline ? 'Finding the arena again…'
       : team ? (mine.rivalGone ? t('coopFriendGone') : mine.rivalAway ? t('coopFriendAway') : mine.showing ? mine.note : mine.locked[1] ? t('coopFriendReady', { friend }) : left === null ? t('coopFriendWaiting', { friend }) : t('coopFriendChoosing', { friend }))
       : mine.rivalGone ? 'The computer plays on' : mine.rivalAway ? 'Connection lost. Waiting…' : mine.showing ? '' : mine.locked[1] ? `${who} is ready` : left === null ? `Waiting for ${who}` : `${who} is choosing`;
@@ -352,7 +356,6 @@
       mark(mine);
     }
     strip.dataset.foe = mine.rivalGone ? 'gone' : mine.rivalAway ? 'away' : mine.locked[1] ? 'ready' : 'choosing';
-    mine.offline = false;
     const emotes = settings().emotes;
     strip.querySelector('.live-emote-open').hidden = !emotes;
     if (!emotes) strip.querySelector('.live-emotes').hidden = true;
@@ -406,9 +409,9 @@
     const foot = dialog.querySelector('.arena-body[data-view="league"] .arena-foot');
     if (foot) {
       const actions = foot.querySelector('.rival-actions');
-      if (on.live && actions && !actions.querySelector('[data-live]')) actions.insertAdjacentHTML('beforeend', '<button type="button" class="quiet live-door" data-live><i aria-hidden="true"></i>Live match<small>Play someone who is here now</small></button>');
+      if (on.live && actions && !actions.querySelector('[data-live]')) actions.insertAdjacentHTML('beforeend', '<button type="button" class="quiet live-door" data-live><i aria-hidden="true"></i>Live match<small>Ranked · both players online</small></button>');
       if (!on.live) actions?.querySelector('[data-live]')?.remove();
-      if (on.rooms && actions && !actions.querySelector('[data-room]')) actions.insertAdjacentHTML('beforeend', `<button type="button" class="quiet live-door room-door" data-room><i aria-hidden="true"></i>${t('roomDoor')}<small>${t('roomDoorSmall')}</small></button>`);
+      if (on.rooms && actions && !actions.querySelector('[data-room]')) actions.insertAdjacentHTML('beforeend', `<button type="button" class="quiet live-door room-door" data-room><i aria-hidden="true"></i>${t('roomDoor')}<small>Room code · duel or face a Warden together</small></button>`);
       if (!on.rooms) actions?.querySelector('[data-room]')?.remove();
       const record = foot.querySelector('.arena-record');
       if (record && !record.querySelector('[data-live-set]')) record.querySelector('.rival-hide')?.insertAdjacentHTML('afterend', `
@@ -443,6 +446,13 @@
   setInterval(() => { if (dialog.open && !session && dialog.querySelector('.arena-body[data-view="friends"] [data-live-friend]')) invites(); }, 4000);
   new MutationObserver(decorate).observe(dialog, { childList: true });
   dialog.addEventListener('click', event => {
+    const copy = event.target.closest('[data-room-copy]');
+    if (copy) {
+      const code=dialog.querySelector('.room-code b').textContent.trim();
+      Promise.resolve().then(()=>navigator.clipboard.writeText(code))
+        .then(()=>{copy.textContent='Copied';},()=>{copy.textContent='Read the code above to your friend';});
+      return;
+    }
     const friend = event.target.closest('[data-live-friend]');
     if (friend) look(friend.dataset.liveFriend, friend.closest('li').querySelector('strong')?.textContent ?? '');
     else if (event.target.closest('[data-live-cancel]')) cancel();

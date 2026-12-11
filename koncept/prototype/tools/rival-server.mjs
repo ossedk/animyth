@@ -705,7 +705,7 @@ export function trail(body, request) {
 // portal). No account, no device id and no address is stored: one row per day, place and step, and a number.
 db.exec('create table if not exists counts (day text not null, source text not null, step text not null, n integer not null default 0, primary key (day, source, step))');
 const countSteps = new Set(['visit', 'returned', 'story_seen', 'companion_picked', 'awakener_made', 'first_pack', 'first_card', 'first_win', 'second_battle',
-  'battle_start', 'battle_won', 'battle_lost', 'minute_1', 'minute_3', 'minute_5', 'minute_10', 'minute_20', 'minute_30']);
+  'battle_loaded', 'battle_resume', 'first_commit', 'battle_draw', 'battle_start', 'battle_won', 'battle_lost', 'minute_1', 'minute_3', 'minute_5', 'minute_10', 'minute_20', 'minute_30']);
 const countDay = (at = now()) => new Date(at).toISOString().slice(0, 10);
 export function count(body, request) {
   if (!allowed('count:' + (request?.headers?.['x-forwarded-for'] ?? request?.socket?.remoteAddress), 90, 60e3)) return [429, { error: 'slow' }];

@@ -22,14 +22,14 @@
   };
 
   // The six starter packs are fixed: together they hold each of the thirty starter cards once.
-  function starterPacks() {
+  function starterPacks(companion) {
     const byRank = [...starters].sort((a, b) => rank(b) - rank(a) || starterDeck.includes(b) - starterDeck.includes(a) || cards[a].cost - cards[b].cost);
     const hits = byRank.slice(0, starterPackCount).reverse();
     const rest = byRank.slice(starterPackCount);
     const ombi = rest.indexOf('ombi');
     // Ombi, the mascot, is always in the very first pack.
     [rest[ombi], rest[starterPackCount]] = [rest[starterPackCount], rest[ombi]];
-    return hits.map((hit, pack) => {
+    const packs = hits.map((hit, pack) => {
       const filler = [0, 1, 2, 3].map(step => rest[pack + step * starterPackCount]).reverse();
       return [...filler, hit].map(id => ({
         id,
@@ -37,6 +37,14 @@
         edition: id === 'ombi' ? 'founder' : 'first',
       }));
     });
+    // Preserve all 30 pulls and editions, also when the story is replayed later.
+    const from = packs.findIndex(pack => pack.some(card => card.id === companion));
+    if (from > 0) {
+      const i = packs[from].findIndex(card => card.id === companion);
+      const j = packs[0].findIndex(card => card.finish === 'standard');
+      if (j >= 0) [packs[from][i], packs[0][j]] = [packs[0][j], packs[from][i]];
+    }
+    return packs;
   }
 
   function clean(value) {
@@ -63,8 +71,19 @@
     const deck = decks[slot].cards;
     const lastDeck = deck.length === 12 ? deck : list(value?.lastDeck).length === 12 ? list(value.lastDeck) : [];
     const tally = source => Object.fromEntries(playable.filter(id => Number.isSafeInteger(source?.[id]) && source[id] > 0).map(id => [id, source[id]]));
+    const moments = {};
+    for (const id of Object.keys(owned)) {
+      const m = value?.moments?.[id];
+      if (Number.isInteger(m?.round) && m.round>0 && m.round<=6 && [0,1,2].includes(m.lane))
+        moments[id]={round:m.round,lane:m.lane,helped:Object.hasOwn(cards,m.helped)?m.helped:null};
+    }
     return {
+      moments,
       cards: owned,
+      favorite: Object.hasOwn(owned,value?.favorite) ? value.favorite : null,
+      firstJourney: ['reserved','creator'].includes(value?.firstJourney) ? value.firstJourney : null,
+      starterPal: ['ombi','mossum','rillik'].includes(value?.starterPal) ? value.starterPal : 'ombi',
+      lastBattle: typeof value?.lastBattle === 'string' ? value.lastBattle.slice(0,80) : '',
       starterOpened: number('starterOpened', starterPackCount),
       deck, decks, slot, lastDeck,
       // Battles fought beside each creature, and cards pulled but not yet looked at.
@@ -190,14 +209,36 @@
       bondLevel: id => bondLevel(read().bond[id] ?? 0),
       bondNext(id) { const have = read().bond[id] ?? 0, next = bondSteps.find(step => step > have); return next ? { have, next, left: next - have } : null; },
       keeper: () => Math.min(read().wins, keepers.length - 1),
-      openStarter(random = Math.random) {
+      captureMoment(history, fielded) {
+        const profile = read(), id = profile.favorite ?? profile.starterPal;
+        if (!fielded.includes(id) || !profile.cards[id]) return;
+        for (const round of [...history].reverse()) {
+          const played = round.events.find(e=>e.side===0 && e.type==='play' && e.id===id && round.lanes[e.lane].winner===1);
+          const spark = round.events.find(e=>e.side===0 && e.kind==='gnist' && e.id===id && cards[e.target]);
+          if (spark || played) {
+            const moment={round:round.round,lane:(spark??played).lane,helped:spark?.target};
+            save({...profile,moments:{...profile.moments,[id]:moment}}); return;
+          }
+        }
+      },
+      favorite(id) {
+        const progress = read();
+        if (progress.cards[id]) save({...progress,favorite:progress.favorite===id?null:id});
+      },
+      firstStage(stage) { save({...read(), firstJourney:stage}); },
+      firstPulls() {
+        const profile = read();
+        return starterPacks(profile.starterPal)[0].map(({id})=>({...profile.cards[id],id,isNew:true,upgraded:false}));
+      },
+      openStarter(random = Math.random, reserve = false) {
         const progress = read();
         if (progress.starterOpened >= starterPackCount) return null;
-        const pulls = starterPacks()[progress.starterOpened].map(pull =>
+        const starterPal = progress.starterOpened ? progress.starterPal : Animyth.intro?.companion?.() ?? 'ombi';
+        const pulls = starterPacks(starterPal)[progress.starterOpened].map(pull =>
           pull.edition === 'founder' ? { ...pull, serial: 1 + Math.floor(random() * editions.founder.limit) } : pull);
         const { owned, results, fresh } = grant(progress, pulls);
         const starterOpened = progress.starterOpened + 1;
-        save({ ...progress, cards: owned, fresh, starterOpened, deck: starterOpened === starterPackCount ? starterDeck : progress.deck });
+        save({ ...progress, cards: owned, fresh, starterPal, starterOpened, firstJourney: reserve ? 'reserved' : progress.firstJourney, deck: starterOpened === starterPackCount ? starterDeck : progress.deck });
         return results;
       },
       // Marks from quests. Three marks always make a pack.
@@ -206,13 +247,13 @@
         return save({ ...progress, packs: progress.packs + Math.floor(total / marksPerPack), earned: progress.earned + Math.floor(total / marksPerPack), marks: total % marksPerPack });
       },
       // `soft` is the daily rest point: a win after today's packs are earned still pays one mark.
-      recordMatch(outcome, soft = false) {
+      recordMatch(outcome, soft = false, battleId = '') {
         const progress = read();
-        if (![1, 0, -1].includes(outcome)) return progress;
+        if ((battleId && progress.lastBattle === battleId) || ![1, 0, -1].includes(outcome)) return progress;
         const total = progress.marks + (progress.matches === 0 || (outcome === 1 && !soft) ? marksPerPack : 1);
         return save({
           ...progress,
-          matches: progress.matches + 1,
+          matches: progress.matches + 1, lastBattle: battleId,
           wins: progress.wins + Number(outcome === 1),
           packs: progress.packs + Math.floor(total / marksPerPack),
           earned: progress.earned + Math.floor(total / marksPerPack),

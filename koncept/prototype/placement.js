@@ -24,9 +24,9 @@
   // On an upright phone the whole column of a lane, from the score down to the hand, takes a card: a thumb
   // need not find the small mark, and a lane that already holds a creature is as easy to hit as an empty one.
   const columnTarget = (x, y) => {
-    if (!document.body.classList.contains('battle-live') || !matchMedia('(max-width: 700px) and (orientation: portrait)').matches) return null;
-    const dock = document.querySelector('.player-panel')?.getBoundingClientRect().top ?? innerHeight;
-    if (y < 96 || y > dock - 4) return null;
+    if (!document.body.classList.contains('battle-live') || !matchMedia('(max-width:700px), (max-width:1024px) and (max-height:540px)').matches) return null;
+    const dock = document.querySelector('.player-panel').getBoundingClientRect();
+    if (y < 76 || (x >= dock.left && y >= dock.top)) return null;
     const signs = [0, 1, 2].map(lane => board.querySelector(`.lane-hud[data-anchor="lane-${lane}"]`));
     if (signs.some(sign => !sign || !sign.getClientRects().length)) return null;
     const xs = signs.map(sign => center(sign).x);
@@ -142,8 +142,9 @@
           trails.toggleAttribute('data-aiming', aim !== null);
           for (const [lane, group] of paths.entries()) {
             const button = target(lane);
-            group.toggleAttribute('data-available', Boolean(button));
-            if (!button) continue;
+            const visible = button && (!Animyth.stage?.mobile || aim === lane);
+            group.toggleAttribute('data-available', Boolean(visible));
+            if (!visible) continue;
             const { x, y } = center(button.querySelector('.placement-mark'));
             const narrow = window.innerWidth < 750;
             const endY = y + (narrow ? 11 : 27);
@@ -396,7 +397,7 @@
     }, true);
     // With a card chosen, a tap anywhere in a lane's column on a phone places it there.
     document.addEventListener('click', event => {
-      if (!hand.querySelector('[aria-pressed="true"]') || event.target.closest('button, summary, a, input, details, dialog, nav, header')) return;
+      if (!hand.querySelector('[aria-pressed="true"]') || event.target.closest('button, [role=button], summary, a, input, details, dialog, nav, header')) return;
       const chosen = columnTarget(event.clientX, event.clientY);
       if (chosen) chosen.click();
     });

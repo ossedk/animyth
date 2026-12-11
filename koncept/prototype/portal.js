@@ -11,7 +11,7 @@
   if (!globalThis.CrazyGames && !(local && query.get('useLocalSdk') === 'true')) { Animyth.portal = inert; return; }
 
   document.documentElement.classList.add('on-portal');
-  const SAVE = 'animyth.save', device = new Set(['animyth.funnel.v1', 'animyth.rig']);
+  const SAVE = 'animyth.save', device = new Set(['animyth.solo.v1','animyth.funnel.v1', 'animyth.rig']);
   const ours = key => typeof key === 'string' && key.startsWith('animyth.') && !device.has(key);
   // The save exactly as this device had it before the game touched anything this visit.
   const snapshot = () => {
@@ -86,6 +86,7 @@
     mirror = false;
     try {
       sessionStorage.setItem('animyth.portal.adopted', '1');
+      localStorage.removeItem('animyth.solo.v1');
       for (let i = localStorage.length - 1; i >= 0; i -= 1) { const key = localStorage.key(i); if (ours(key)) removeItem.call(localStorage, key); }
       for (const [key, value] of Object.entries(save)) if (ours(key) && typeof value === 'string') setItem.call(localStorage, key, value);
       location.reload();

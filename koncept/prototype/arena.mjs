@@ -65,7 +65,7 @@ const sharpest = Math.min(window.devicePixelRatio || 1,handheld ? 1.5 : 2), soft
 let sharpness = lite ? Math.min(sharpest,1.5) : sharpest, ceiling = sharpest, frameCost = 16, settledAt = 0, retries = 2, trial = null, steady = false;
 function sharpen(next) {
   sharpness = next; settledAt = lastFrame;
-  renderer.setPixelRatio(sharpness); composer.setPixelRatio(sharpness);
+  renderer.setPixelRatio(sharpness); composer?.setPixelRatio(sharpness);
   resize();
   stage.dataset.sharpness = sharpness.toFixed(2);
 }
@@ -185,7 +185,7 @@ let overlay = [];
 let lastPhase;
 let planPreview;
 let latest;
-let width = 1, height = 1, dockTop = 1;
+let width = 1, height = 1, dockTop = 1, hudBottom = 65;
 const overviewYaw = arenaOverview.yaw;
 let focus = 0, yaw = overviewYaw, aim = arenaOverview.lookDepth, shot = 0;
 let cinematic = null, featuredSide = null;
@@ -2189,6 +2189,12 @@ function glint(rig, amount) {
   }
 }
 
+function overviewStature() {
+  const boost = width < 900 && width/height < .85 ? tune('stature',1.22)
+    : height <= 540 && innerWidth <= 1024 ? .62 : .16;
+  return 1 + boost * (1-shot);
+}
+
 function applyRig(piece, point, mode, at, size = 1, direction = baseDirection(piece), leap = 0, lean = 0, bank = 0) {
   const rig = piece.rig;
   if (!rig) return;
@@ -2228,7 +2234,7 @@ function applyRig(piece, point, mode, at, size = 1, direction = baseDirection(pi
   glint(rig,glare);
   // On an upright phone the whole board is as wide as a thumb is long, so in the overview creatures stand taller
   // than life, like pieces on a travel board. Close-ups bring them back to their true size.
-  const stature = width < 900 && width/height < .85 ? 1+tune('stature',.5)*(1-shot) : 1;
+  const stature = overviewStature();
   // A Warden is the Hollow's own: it gets its own rig (never shared with the same creature in the player's hand), stands half again as tall, and carries its darkness with it.
   if (piece.unit?.boss && !piece.warden) piece.warden = hollowWarden(scene,piece,{ lite, still: reduce.matches });
   rig.root.scale.set(sx,sy,sz).multiplyScalar(rig.scale * .82 * size * stature * (piece.warden ? wardenStature : 1));
@@ -2255,7 +2261,7 @@ function applyRig(piece, point, mode, at, size = 1, direction = baseDirection(pi
   rig.pose({ t: reduce.matches ? 0 : time-clockStart, action: mode, progress: at, recoil, charged: piece.unit.awake, facing: piece.side ? -1 : 1, look: piece.look, tilt,
     style: style.kind+(style.combo ? '+' : ''), hand: style.side, power: piece.hit?.power ?? .4 });
   piece.contact.position.copy(point).add(v(0,.016,0));
-  piece.contact.scale.setScalar(size);
+  piece.contact.scale.setScalar(size * stature);
   piece.contact.material.opacity = .75 * (1 - Math.min(.60,leap*1.58));
   piece.contact.visible = true;
 }
@@ -3667,52 +3673,27 @@ function sealedCardTexture(id) {
   return texture;
 }
 
-function drawPlan(view, planned) {
-  if (planPreview) {
-    planPreview.removeFromParent();
-    planPreview.traverse(object => {
-      object.geometry?.dispose();
-      if (object.material?.map !== glow && !object.userData.sharedMap) object.material?.map?.dispose();
-      object.material?.dispose();
-    });
-    planPreview = null;
+// Borrow the actual rig and keep its materials. The shared floor seal marks
+// uncommitted units without compiling a second character shader.
+const ghosts = new Map();
+const ghostGlow = new T.MeshBasicMaterial({ map:ringTexture, color:0xffbb33, transparent:true,
+  opacity:1, depthWrite:false, toneMapped:false });
+const ghostFloor = new T.PlaneGeometry(2.5,2.5);
+function clearGhosts() {
+  for (const { rig, floor } of ghosts.values()) {
+    rig.root.visible = false;
+    floor.removeFromParent();
   }
-  if (!planned || !entryProfiles[planned.id] && planned.id !== 'bulo') return;
-  const { id,lane } = planned;
-  const local = placementPoint(lane,view.sides[0].board[lane].length);
+  ghosts.clear();
+}
+
+function previewWave(view, lane) {
   const cyan = 0x27f1fd;
-  planPreview = new T.Group();
-  scene.add(planPreview);
   const paint = (color, opacity) => new T.MeshBasicMaterial({
     color, opacity, transparent:true, side:T.DoubleSide, depthWrite:false, toneMapped:false,
   });
-  if (entryProfiles[id]) {
-    const seal = mesh(planPreview, new T.MeshBasicMaterial({ map:sealedCardTexture(id), toneMapped:false }),
-      new T.PlaneGeometry(.69,1.04),local.x,local.y+.011,local.z,false);
-    seal.rotation.set(-Math.PI/2,0,portalYaw(lane,0));
-    seal.userData.sharedMap = true;
-  }
-  if (id !== 'bulo') return;
-  const seal = document.createElement('canvas');
-  seal.width = seal.height = 96;
-  const ink = seal.getContext('2d');
-  ink.strokeStyle = '#9ffff4';
-  ink.lineWidth = 6;
-  ink.lineCap = 'round';
-  ink.beginPath();
-  ink.moveTo(10,55);
-  ink.bezierCurveTo(32,61,24,24,50,24);
-  ink.bezierCurveTo(70,24,62,54,86,52);
-  ink.moveTo(10,71);
-  ink.bezierCurveTo(30,77,30,58,47,63);
-  ink.bezierCurveTo(63,68,70,78,87,68);
-  ink.stroke();
-  const map = new T.CanvasTexture(seal);
-  map.colorSpace = T.SRGBColorSpace;
-  const glyph = mesh(planPreview,new T.MeshBasicMaterial({
-    map, transparent:true, depthWrite:false, toneMapped:false,
-  }), new T.PlaneGeometry(.79,.71),local.x,local.y+.057,local.z,false);
-  glyph.rotation.x = -Math.PI/2;
+  planPreview ??= new T.Group();
+  scene.add(planPreview);
   const destination = Animyth.battle.waveDestination(view.sides[1].board,lane,view.sides[0].board);
   if (destination === undefined) return;
   const start = terrainSeat(1,lane,0).add(v(0,.62,0));
@@ -3724,6 +3705,44 @@ function drawPlan(view, planned) {
   arrow.quaternion.setFromUnitVectors(v(0,1,0),curve.getTangent(1));
 }
 
+function drawPlan(view, plans) {
+  if (planPreview) {
+    planPreview.removeFromParent();
+    planPreview.traverse(object => {
+      object.geometry?.dispose();
+      object.material?.dispose();
+    });
+    planPreview = null;
+  }
+  if (!plans?.length) return;
+  const rows = view.sides[0].board.map(units => units.length);
+  for (const {id,lane} of plans) {
+    if (id === 'bulo') previewWave(view,lane);
+    const row = rows[lane]++, point = terrainSeat(0,lane,row);
+    if (!hasRig(id)) {
+      // A slow connection still gets an immediate, undoable marker.
+      planPreview ??= new T.Group();
+      scene.add(planPreview);
+      const seal = mesh(planPreview, new T.MeshBasicMaterial({map:sealedCardTexture(id),toneMapped:false}),
+        new T.PlaneGeometry(.82,1.18),point.x,point.y+.024,point.z,false);
+      seal.rotation.set(-Math.PI/2,0,portalYaw(lane,0));
+      const request = latest;
+      if (Object.hasOwn(fighters,id)) void loadLegendModels([id]).then(() => {
+        if (latest === request && !restored && hasRig(id)) sync(view,undefined,request.score,plans);
+      }).catch(() => {});
+      continue;
+    }
+    const rig = acquireRig(id,0);
+    const floor = mesh(scene,ghostGlow,ghostFloor,point.x,point.y+.035,point.z,false);
+    floor.rotation.x = -Math.PI/2;
+    rig.root.visible = true;
+    rig.root.position.copy(point);
+    rig.root.rotation.set(0,[.48,.29,-.48][lane],0);
+    rig.pose({t:0,recoil:0,action:'idle',progress:0,charged:false,facing:1,look:0,tilt:0,hand:1,power:.4,style:fightStyle(id).kind});
+    ghosts.set(id,{rig,floor});
+  }
+}
+
 function sync(view, phase, score, planned = null) {
   latest = { view, phase, score, planned };
   lastRound = view.round >= (view.rounds ?? 6);
@@ -3731,7 +3750,8 @@ function sync(view, phase, score, planned = null) {
   if (view.round < seenRound) { meetings.clear(); for (const key of [...moonMarks.keys()]) liftMoonMark(key); }
   seenRound = view.round;
   if (view.outcome === null && !phase) ending = null;
-  if (!renderer) return;
+  if (!renderer || restored) return;
+  clearGhosts();
   time = now();
   const keys = new Set();
   for (const [side,team] of view.sides.entries()) for (const [lane,list] of team.board.entries()) for (const [row,unit] of list.entries()) {
@@ -3791,7 +3811,7 @@ function sync(view, phase, score, planned = null) {
   stage.dataset.legends = [...pieces.values()].filter(piece => piece.rig).map(piece => piece.side + '-' + piece.id).join(' ');
   orbitButton.disabled = Boolean(phase) || view.outcome !== null || !currentPair();
   if (orbitButton.disabled) resetOrbit();
-  stage.toggleAttribute('data-plan',Boolean(planned));
+  stage.toggleAttribute('data-plan',Boolean(planned?.length));
   if (!phase || phase.name === 'score') {
     phaseLabel('');
     delete stage.dataset.shot;
@@ -3808,13 +3828,16 @@ function resize() {
   width = dims.width;
   height = dims.height;
   renderer.setSize(width,height,false);
-  composer.setSize(width,height);
+  composer?.setSize(width,height);
   measureDock();
   projectOverlay();
 }
 
 function measureDock() {
-  dockTop = handPanel.getBoundingClientRect().top;
+  const panel = handPanel.getBoundingClientRect();
+  const top = document.getElementById('rounds')?.getBoundingClientRect().bottom || 65;
+  hudBottom = Math.max(50,Math.min(top, height*.22));
+  dockTop = panel.left > width * .7 ? height : panel.top;
 }
 
 function focusedLane() {
@@ -3852,18 +3875,24 @@ function projectOverlay(lane = focusedLane()) {
     // An upright phone looks almost straight down, so a plate pinned at a creature's feet would lie on top of it.
     // There the lane names and plates move down the screen into the open strip above the hand.
     const upright = lane === undefined && width < 900 && width/height < .85;
-    const drop = !upright ? 0 : entry.kind === 'lane' ? tune('label',70) : entry.kind === 'seat' ? (entry.far ? tune('farplate',24) : tune('plate',30)) : 0;
-    const projected = (1-helper.y)*height*.5+drop;
+    const drop = !upright ? (lane === undefined && entry.kind === 'seat' ? Math.min(20,height*.034) : 0) : entry.kind === 'lane' ? tune('label',70) : entry.kind === 'seat' ? (entry.far ? tune('farplate',24) : tune('plate',30)) : 0;
+    // Leave the rear legend visible below the front plate when two
+    // friendly creatures share a bridge on the portrait board.
+    const paired = upright && entry.rank === 0 && entry.own !== null &&
+      overlay.some(other => other.own === entry.own && other.rank === 1 && other.half);
+    const projected = (1-helper.y)*height*.5+drop-(paired ? 16 : 0);
     const y = clearance && lane===undefined ? Math.min(projected,dockTop-clearance) : projected;
     placed.push({ entry, x, y });
   }
   // An upright phone shows the three lane plaques on one line at the foot of the bridges (design/mobile-ux).
-  if (lane === undefined && width <= 700 && width/height < .85) {
+  if (lane === undefined && ((width <= 700 && width < height) || (height <= 540 && innerWidth <= 1024))) {
     const signs = placed.filter(item => item.entry.kind === 'lane');
     // The whole plaque (name, trait and score) stays above the hand on a short screen.
-    const tallest = Math.max(...signs.map(item => item.entry.element.offsetHeight));
-    const floor = Math.min(Math.max(...signs.map(item => item.y)),dockTop-tallest+8);
-    for (const item of signs) item.y = floor;
+    const floor = dockTop - 43;
+    for (const item of signs) {
+      item.y = floor;
+      item.x = width * (item.entry.own + .5) / 3;
+    }
   }
   // In the overview your own plates in one lane are stacked from the lane's name upward, so none lies on top of another.
   if (lane === undefined) for (const index of [0,1,2]) {
@@ -3977,18 +4006,19 @@ function viewCamera() {
     : duelTarget ? duelYaw*duelSide(duel,duelYaw,duelReach,duelRise)
     : close ? (bridgeDuel ? -1.39-.16*sweep : lane===2 ? -1.01-.32*sweep : .80+.69*sweep)
     : focusNow && cinematic.phase==='clash' ? (lane === 2 ? -.53 : .58)
-    : focusNow ? .56 : (upright && width <= 700 ? tune('oyaw',0) : overviewYaw)+endK*(.24+.028*Math.min(14,endAge))+sweepK*.42;
+    : focusNow ? .56 : (upright && width <= 700 ? tune('oyaw',.028) : overviewYaw)+endK*(.24+.028*Math.min(14,endAge))+sweepK*.42;
   yaw += Math.atan2(Math.sin(shotYaw-yaw),Math.cos(shotYaw-yaw))*response;
   const realT = realNow(), shakeStep = Math.min(.1,realT-lastShake);
   lastShake = realT;
   trauma = Math.max(0,trauma-shakeStep*1.7);
   punch = Math.max(0,punch-shakeStep*3.4);
   const tremor = reduce.matches ? 0 : trauma*trauma;
-  aim += ((observed ? .02 : entranceTarget?.z ?? duelTarget?.z ?? (focusNow ? cinematic.depth : (narrow ? (aspect < .85 ? (width <= 700 ? tune('z',.2) : .6) : .60) : arenaOverview.lookDepth)*(1-.4*endK)+seat(0,1,0).z*.4*endK))-aim)*response;
+  aim += ((observed ? .02 : entranceTarget?.z ?? duelTarget?.z ?? (focusNow ? cinematic.depth : (narrow ? (aspect < .85 ? (width <= 700 ? tune('z',-.45) : .6) : .60) : arenaOverview.lookDepth)*(1-.4*endK)+seat(0,1,0).z*.4*endK))-aim)*response;
   // On tablet-shaped screens the hand covers more of the lower board, so the overview steps back until the whole field sits between the scoreboard and the hand.
   const squarish = narrow ? 0 : clamp((1.72-aspect)/.36);
   // An upright phone looks straight up the three bridges, close enough that they fill the width (see design/mobile-ux).
-  const overview = (narrow ? (aspect < .85 ? (width <= 700 ? tune('w',11.5) : 15.1) : 13.45) : aspect > 2.05 ? 16.3 : arenaOverview.fieldWidth)*(1+.30*squarish);
+  const sideDock = innerWidth > innerHeight && height <= 540 && innerWidth <= 1024;
+  const overview = sideDock ? Math.max(15.8,aspect*11.8) : (narrow ? (aspect < .85 ? (width <= 700 ? tune('w',13.68) : 15.1) : 13.45) : aspect > 2.05 ? 16.3 : arenaOverview.fieldWidth)*(1+.30*squarish);
   const push = 0;
   const separation = duelTarget && !victor ? duelists[0].current.clone().sub(duelists[1].current) : null;
   const projectedSpan = separation ? Math.abs(separation.x*Math.cos(yaw)-separation.z*Math.sin(yaw)) : 0;
@@ -4010,7 +4040,7 @@ function viewCamera() {
   const atX = focus;
   const atZ = aim;
   // Upright phones look down on the board more steeply so it fills the open part of the screen; close-ups come back down to eye level.
-  const overviewHeight = narrow ? (aspect < .85 ? tune('h',15.5) : 9.75) : arenaOverview.elevation;
+  const overviewHeight = narrow ? (aspect < .85 ? tune('h',14.2) : 9.75) : arenaOverview.elevation;
   const closeHeight = (narrow ? 9.75 : arenaOverview.elevation)-(arrival ? (narrow ? 6.0 : 2.74)
     : close ? (narrow ? 5.15+push*.48 : 2.08+push*1.0) : (narrow ? 3.45 : 1.98));
   const cameraHeight = overviewHeight+shot*((duelTarget ? duelTarget.y+duelRise : closeHeight)-overviewHeight);
@@ -4024,7 +4054,7 @@ function viewCamera() {
   // A mild lens shift uses the reference's composition at the overview angle.
   const overviewShift = narrow ? 0 : 1-shot;
   // Upright phones: the hand covers the lower part of the screen, so the board is lifted into the open part above it.
-  const lift = narrow && aspect < .85 ? tune('lift',.035)*(1-shot) : 0;
+  const lift = sideDock ? -.065*(1-shot) : narrow && aspect < .85 ? tune('lift',Math.max(.018,(height-dockTop-hudBottom)/height*.48))*(1-shot) : 0;
   camera.setViewOffset(width,height,width*arenaOverview.shiftX*overviewShift,height*(arenaOverview.shiftY*overviewShift+lift),width,height);
   camera.updateMatrixWorld();
   const keyDirection = yaw+.4;
@@ -4058,6 +4088,7 @@ function animate(timestamp) {
 function draw(timestamp) {
   // The world globe covers the whole screen while it is open; drawing the arena under it would only cost frames.
   if (!renderer || restored || (document.hidden && !driven) || document.body.classList.contains('world-open')) return;
+  if (handheld && !driven && !latest?.phase && document.querySelector('dialog[open]')) return;
   pace(timestamp);
   lastFrame = timestamp;
   time = now();
@@ -4074,6 +4105,10 @@ function draw(timestamp) {
       piece.card.group.visible = false;
     }
   }
+  for (const {rig,floor} of ghosts.values()) {
+    rig.root.visible = floor.visible = lane === undefined;
+    rig.root.scale.setScalar(rig.scale * .96 * overviewStature());
+  }
   for (let index = visuals.length-1; index>=0; index--) {
     const item = visuals[index];
     const p = clamp((time-item.start)/item.duration);
@@ -4087,7 +4122,7 @@ function draw(timestamp) {
   terrain.update(time-clockStart,reduce.matches);
   projectOverlay(lane);
   renderer.info.reset();
-  if (width < 790 || reduce.matches) renderer.render(scene,camera);
+  if (!composer || width < 790 || reduce.matches) renderer.render(scene,camera);
   else composer.render();
   if (!stage.dataset.live) stage.dataset.live = '1';
 }
@@ -4107,33 +4142,41 @@ async function initializeArena() {
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     // The picture goes through the glow pass, where the canvas's own edge smoothing does not reach. The pass draws
     // into a multisampled target instead, so every edge of a creature is smoothed before the glow is added.
-    const samples = Math.min(handheld ? 2 : 4,renderer.capabilities.maxSamples ?? 0);
-    const size = renderer.getDrawingBufferSize(new T.Vector2());
-    composer = new EffectComposer(renderer,new T.WebGLRenderTarget(size.x,size.y,{ type: T.HalfFloatType, samples }));
-    composer.setPixelRatio(sharpness);
+    // Handhelds render directly, including after rotating to landscape.
+    // Avoid allocating multisampled HDR buffers or a bloom chain on those devices.
+    if (!handheld) {
+      const samples = Math.min(4,renderer.capabilities.maxSamples ?? 0);
+      composer = new EffectComposer(renderer,new T.WebGLRenderTarget(1,1,{ type: T.HalfFloatType, samples }));
+      composer.setPixelRatio(sharpness);
+      composer.addPass(new RenderPass(scene,camera));
+      composer.addPass(new UnrealBloomPass(new T.Vector2(320,180),.23,.46,.96));
+      composer.addPass(new OutputPass());
+    }
     stage.dataset.sharpness = sharpness.toFixed(2);
-    composer.addPass(new RenderPass(scene,camera));
-    composer.addPass(new UnrealBloomPass(new T.Vector2(320,180),.29,.50,.92));
-    composer.addPass(new OutputPass());
     terrain = buildMatchTerrain(scene,glow,source);
     terrain.setPlace(wantedPlace ?? window.Animyth.place ?? 'ember');
     boardUp();
     // The first battle was set up before this script arrived; fetch its hands now.
     if (window.Animyth.bodies) setTimeout(() => void window.Animyth.arena.warm(window.Animyth.bodies),0);
+    document.body.classList.remove('arena-offline');
     document.body.classList.add('battle-live');
     stage.dataset.renderer = 'ready';
     canvas.addEventListener('webglcontextlost',event=>{
       event.preventDefault();
       restored = true;
+      // Preserve the DOM board even if graphics disappear during a close-up.
+      for (const node of stage.querySelectorAll('[data-off-camera]')) node.removeAttribute('data-off-camera');
+      stage.classList.remove('cinematic');
       delete stage.dataset.renderer;
-      document.body.classList.remove('battle-live');
+      document.body.classList.add('arena-offline');
       orbitButton.disabled = true;
       resetOrbit();
       status.textContent = t('flatBoard');
     });
     canvas.addEventListener('webglcontextrestored',()=>{
       restored = false;
-      document.body.classList.add('battle-live');
+      renderer.shadowMap.enabled = true;
+      document.body.classList.remove('arena-offline');
       stage.dataset.renderer = 'ready';
       status.textContent = t('frontFight');
       if (latest) sync(latest.view,undefined,latest.score,latest.planned);
@@ -4153,7 +4196,10 @@ async function initializeArena() {
     } catch(error) { console.warn('Effects could not be prepared ahead.',error); }
     frame = requestAnimationFrame(animate);
   } catch(error) {
+    boardUp();
+    renderer?.dispose();
     renderer = undefined;
+    if (handheld) document.body.classList.add('battle-live','arena-offline');
     if (frame) cancelAnimationFrame(frame);
     status.textContent = t('flatBoard');
     console.warn('The 3D arena could not start.',error);
@@ -4419,6 +4465,8 @@ window.Animyth.arena = {
     flash(point.clone().add(v(0,.075,0)),0xffbd67,1.47,.38);
   },
   async prepare(ids) {
+    await boardReady;
+    if (!renderer || restored) return;
     const loads = await Promise.allSettled([...new Set(ids.filter(Boolean))].map(id=>loadLegendModels([id])));
     for (const load of loads) if (load.status==='rejected') console.warn('Could not load a combat model.',load.reason);
   },
@@ -4526,9 +4574,14 @@ window.Animyth.arena = {
   rest(keep) {
     // The figures that stood on the board in earlier battles go first: each holds its own skeleton and materials and
     // keeps its creature's pictures alive for as long as it is kept.
-    const staying = new Set(keep), standing = new Set([...pieces.values()].map(piece => piece.rig).filter(Boolean));
+    clearGhosts();
+    warming = null;
+    // At a match boundary no previous piece may keep a rig or a Warden effect.
+    for (const piece of pieces.values()) release(piece);
+    pieces.clear();
+    const staying = new Set(keep);
     for (const [key,rig] of sculptedActors) {
-      if (staying.has(key.split('-')[1]) || standing.has(rig)) continue;
+      if (staying.has(key.split('-')[1])) continue;
       rig.root.removeFromParent();
       rig.root.traverse(object => {
         object.skeleton?.dispose();
@@ -4540,9 +4593,8 @@ window.Animyth.arena = {
       sculptedActors.delete(key);
     }
     // Their painted cards too: one picture for each card that ever stood on the board, and one for each ever sealed.
-    const shown = new Set([...pieces.values()].map(piece => piece.id));
     for (const faces of [portraits,sealedCards]) for (const [id,face] of faces) {
-      if (staying.has(id) || shown.has(id)) continue;
+      if (staying.has(id)) continue;
       face.dispose();
       if (face.image?.getContext) face.image.width = face.image.height = 0;
       faces.delete(id);
@@ -4554,8 +4606,10 @@ window.Animyth.arena = {
   async warm(ids) {
     const round = warming = Symbol('warm');
     await boardReady;
+    if (!renderer || restored) return;
     for (const id of new Set(ids)) {
-      if (round !== warming) return;
+      if (round !== warming || restored || (handheld && document.body.classList.contains('world-open'))) return;
+      if (hasRig(id)) continue;
       try { await loadLegendModels([id]); window.Animyth.trail?.mark('model',id); } catch (error) { console.warn('Could not load a combat model.',error); window.Animyth.trail?.mark('model-failed',id); }
     }
   },

@@ -125,7 +125,7 @@
   const meter = (have, goal) => `<span class="today-bar"><i style="width:${Math.round(have / goal * 100)}%"></i></span>`;
   function render() {
     const dialog = document.getElementById('todayDialog'); if (!dialog) return;
-    const state = read(), list = quests(), chosen = list.filter(quest => quest.picked).length, journey = expedition();
+    const state = read(), list = quests().sort((a,b)=>Number(b.picked)-Number(a.picked)), chosen = list.filter(quest => quest.picked).length, journey = expedition();
     const back = dialog.dataset.back === 'true', gift = dialog.dataset.gift === 'true';
     const node = Animyth.campaign?.node(), progress = Animyth.collection.read();
     const near = nudge();
@@ -159,7 +159,12 @@
   }
   document.addEventListener('click', event => {
     const quest = event.target.closest('[data-quest]');
-    if (quest) { pick(quest.dataset.quest); render(); return; }
+    if (quest) {
+      const id=quest.dataset.quest;
+      pick(id); render();
+      document.querySelector('#todayDialog [data-quest="'+id+'"]')?.focus({preventScroll:true});
+      return;
+    }
     if (event.target.closest('[data-today]')) show();
   });
 

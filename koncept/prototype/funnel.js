@@ -35,7 +35,7 @@
     const reach = step => { if (step in saved.steps) return; saved.steps[step] = Math.round((now - saved.start) / 100) / 10; tell(step); };
     if (name === 'battle_end') {
       saved.battles += 1;
-      tell(data.outcome === 1 ? 'battle_won' : 'battle_lost');
+      tell(data.outcome === 1 ? 'battle_won' : data.outcome === 0 ? 'battle_draw' : 'battle_lost');
       if (data.outcome === 1) reach('first_win');
       // Wins and tries per campaign step, so a step that stops children cold shows up (Animyth.funnel.steps()).
       if (data.step) {
@@ -43,7 +43,10 @@
         const tally = saved.campaign[data.step] ??= { tries: 0, wins: 0 };
         tally.tries += 1; tally.wins += Number(data.outcome === 1);
       }
-    } else if (name === 'battle_start') { tell('battle_start'); if (saved.battles >= 1) reach('second_battle'); }
+    } else if (['battle_loaded','battle_resume','first_commit','battle_start'].includes(name)) {
+      tell(name);
+      if (name === 'first_commit' && saved.battles >= 1) reach('second_battle');
+    }
     else if (name === 'awakener_made') { if (!saved.made) { saved.made = 1; tell('awakener_made'); } }
     else if (steps.includes(name)) reach(name);
     write(saved);

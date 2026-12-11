@@ -65,11 +65,24 @@
   }, true);
 
   // ---------- Album ----------
-  const album = { realm: 'all', owned: false };
+  let swapFrom = null, undoDeck = null, savedScroll = 0;
+  function openDetail() {
+    if (!matchMedia('(max-width: 800px), (max-aspect-ratio: 1/1)').matches) return;
+    if (!dialog.hasAttribute('data-detail')) savedScroll = $('archiveGrid').scrollTop;
+    dialog.setAttribute('data-detail','');
+    dialog.scrollTop = 0;
+    $('backToGrid').focus({preventScroll:true});
+  }
+  function backToGrid() {
+    dialog.removeAttribute('data-detail');
+    $('archiveGrid').scrollTop = savedScroll;
+    $('archiveGrid').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+  }
+  const album = { realm: 'all', owned: false, filters:false, rarity:'' };
   function albumIds() {
     const have = collection.read().cards;
     const list = album.realm === 'all' ? byNumber.filter(id => cards[id].wave === 1) : byNumber.filter(id => cards[id].faction === album.realm);
-    return album.owned ? list.filter(id => have[id]) : list;
+    return list.filter(id => (!album.owned || have[id]) && (!album.rarity || cards[id].rarity === album.rarity));
   }
   function albumBar() {
     const have = collection.read().cards, fresh = collection.read().fresh;
@@ -86,20 +99,35 @@
         <span class="${got === first.length ? 'done' : ''}"><b>First Light</b> ${got}/${first.length}<i><u style="width:${got / first.length * 100}%"></u></i>${got === first.length ? `${icon('check')} Complete` : `${first.length - got} to go`}</span>
         <span class="${total === all.length ? 'done' : ''}"><b>Whole realm</b> ${total}/${all.length}<i><u style="width:${total / all.length * 100}%"></u></i>${total === all.length ? `${icon('check')} Complete` : `${all.length - total} to go`}</span></div>`;
     }
-    $('albumBar').innerHTML = `<div class="chips">${chip('all', 'Awake', 'stack', '#f6d08a')}${realmOrder.map(id => chip(id, factions[id].name, factions[id].mark, factions[id].color)).join('')}
+    $('albumBar').innerHTML = `<div class="chips">${chip('all', 'All', 'stack', '#f6d08a')}
+      <button type="button" data-filters class="chip" aria-expanded="${album.filters}">${album.realm==='all'?'Filter':factions[album.realm].name}${album.rarity?' · '+rarities[album.rarity].name:''} ${album.filters?'−':'+'}</button>${realmOrder.map(id => chip(id, factions[id].name, factions[id].mark, factions[id].color)).join('')}
+      <select aria-label="Rarity" id="albumRarity">
+        <option value="">All rarities</option>
+        ${Object.entries(rarities).map(([id,r])=>`<option value="${id}" ${album.rarity===id?'selected':''}>${r.name}</option>`).join('')}
+      </select>
       <button type="button" class="chip toggle" data-album-owned aria-pressed="${album.owned}">${icon('check')}<span>Owned</span></button></div>${sets}`;
   }
+  $('albumBar').addEventListener('change', event => {
+    if (event.target.id !== 'albumRarity') return;
+    album.rarity = event.target.value;
+    albumBar();
+    Animyth.ui.renderArchive();
+    $('albumRarity').focus({preventScroll:true});
+  });
   // Extra rows in a legend's detail panel: bond, memories, lore.
   function detail(id) {
     const progress = collection.read(), level = collection.bondLevel(id), next = collection.bondNext(id), have = progress.bond[id] ?? 0;
     const lines = memories[id] ?? [];
+    const moment = progress.moments[id];
     const memory = lines.map((line, index) => index < level
       ? `<li class="open">${line}</li>` : `<li class="shut">${icon('heart')} Fight ${collection.bondSteps[index] - have} more ${collection.bondSteps[index] - have === 1 ? 'battle' : 'battles'} together</li>`).join('');
     return `<div class="atlas-bond"><button type="button" class="term" data-term="bond">Bond</button>
         <span class="bond-pips">${collection.bondSteps.map((_, index) => `<i class="${index < level ? 'on' : ''}"></i>`).join('')}</span>
         <small>${next ? `${next.have}/${next.next} battles` : 'Deepest bond'}</small></div>
+      ${moment ? `<p class="saved-moment">Round ${moment.round} · ${cards[id].name} ${moment.helped?'helped '+cards[moment.helped].name+' gain 1 Power':'joined the '+['left','middle','right'][moment.lane]+' bridge in the round you took it'}.</p>` : ''}
       ${lines.length ? `<ol class="atlas-memories" aria-label="Memories">${memory}</ol>` : ''}
-      <button type="button" class="quiet atlas-picture" data-picture="${id}">${icon('camera')} Save a picture of ${cards[id].name}</button>`;
+      <button type="button" class="quiet favorite" data-favorite="${id}" aria-pressed="${progress.favorite===id}">${progress.favorite===id?'★ Favourite':'☆ Make favourite'}</button>
+      <button type="button" class="quiet atlas-picture"  data-picture="${id}">${icon('camera')} Save a picture of ${cards[id].name}</button>`;
   }
   // A picture of one legend to show a friend: the art, its name and number. No player name, nothing personal.
   async function picture(id) {
@@ -166,7 +194,7 @@
   function deckTile(id, progress) {
     const card = cards[id], owned = progress.cards[id], inDeck = progress.deck.includes(id), full = progress.deck.length >= deckTools.SIZE;
     return `<div class="deck-tile${inDeck ? ' picked' : ''}${owned ? '' : ' missing'}" style="--faction:${factions[card.faction].color}" draggable="${Boolean(owned)}" data-drag="${id}">
-      <button type="button" class="deck-add" data-rarity="${card.rarity}" data-finish="${owned?.finish ?? 'standard'}" data-deck-card="${id}"${!owned || (!inDeck && full) ? ' disabled' : ''} aria-pressed="${inDeck}"
+      <button type="button" class="deck-add" data-rarity="${card.rarity}" data-finish="${owned?.finish ?? 'standard'}" data-deck-card="${id}"${!owned || (!inDeck && full && !swapFrom) ? ' disabled' : ''} aria-pressed="${inDeck}"
         aria-label="${card.name}, costs ${card.cost}, ${card.power} Power, ${card.life} Health${inDeck ? ', in your deck' : ''}">
         ${Animyth.cardFace(id, { finish: owned?.finish ?? 'standard', edition: owned?.edition ?? null, serial: owned?.serial, alive: false, lazy: true })}
         ${inDeck ? `<span class="deck-check">${icon('check')}</span>` : ''}
@@ -205,6 +233,8 @@
     };
     const hints = deckTools.hints(deck, foeAhead());
     const playing = collection.deck();
+    const tideSwap = Animyth.campaign.node()?.realm==='tide' && Animyth.campaign.node()?.index===1 &&
+      [['skifer','plumm'],['cindrel','murkit'],['kazrith','lunessa']].find(([from,to])=>deck.includes(from)&&!deck.includes(to)&&progress.cards[to]);
     const note = deck.length === deckTools.SIZE ? `${icon('check')} Ready for battle`
       : `${deckTools.missing(deck)}${playing ? ' Battles use your last complete deck until then.' : ''}`;
     // Redrawing must not move the player: remember where every scrolling part was and put it back.
@@ -228,6 +258,9 @@
         <div class="deck-grid" id="deckGrid">${pool.map(id => deckTile(id, progress)).join('') || '<p class="deck-none">No legends match. Clear a filter.</p>'}</div>
       </section>
       <aside class="deck-side" aria-label="Deck overview">
+        ${tideSwap ? `<button type="button" class="quiet" data-veil="${tideSwap.join(',')}">Try Veil · ${cards[tideSwap[0]].name} → ${cards[tideSwap[1]].name} · same cost</button>` : ''}
+        <div class="deck-quick"><button type="button" class="quiet" data-deck="tray">My deck · ${progress.deck.length}/12</button><button type="button" class="quiet" data-deck="more">More</button></div>
+        ${swapFrom ? '<p class="swap-note">Replacing '+cards[swapFrom].name+' · choose a new card <button class="quiet" data-deck="cancel">Cancel</button></p>':''}
         <div class="slot-tabs">${progress.decks.map(slotTab).join('')}</div>
         <label class="deck-title"><span class="sr-only">Deck name</span><input id="deckName" maxlength="18" placeholder="Deck ${progress.slot + 1}" value="${(progress.decks[progress.slot].name ?? '').replace(/"/g, '&quot;')}"></label>
         <p class="deck-count ${deck.length === deckTools.SIZE ? 'full' : ''}"><b>${deck.length}</b> of ${deckTools.SIZE}</p>
@@ -239,6 +272,7 @@
         <p class="deck-note ${deck.length === deckTools.SIZE ? 'ok' : ''}" role="status">${note}</p>
         <div class="deck-actions">
           <button type="button" class="primary kalyra-primary" data-deck="finish"${deck.length === deckTools.SIZE ? ' disabled' : ''}>Finish my deck</button>
+          ${undoDeck && undoDeck.slot===progress.slot ? '<button class="quiet" data-deck="undo">Undo edit</button>':''}
           <button type="button" class="quiet" data-deck="clear"${deck.length ? '' : ' disabled'}>Empty</button>
           <button type="button" class="quiet" data-deck="borrow">Borrow a deck</button>
           <button type="button" class="quiet" data-deck="share"${deck.length ? '' : ' disabled'}>Share</button>
@@ -250,7 +284,7 @@
         ${Array.from({ length: deckTools.SIZE }, (_, index) => {
           const id = deck[index];
           const mine = progress.cards[id] ?? {};
-          return id ? `<button type="button" class="tray-card" data-deck-card="${id}" style="--faction:${factions[cards[id].faction].color}" aria-label="Remove ${cards[id].name} from the deck" title="${cards[id].name} · tap to remove">
+          return id ? `<button type="button" class="tray-card" data-deck-card="${id}" style="--faction:${factions[cards[id].faction].color}" aria-label="Replace ${cards[id].name} from the deck" title="${cards[id].name} · tap to remove">
             ${Animyth.cardFace(id, { finish: mine.finish ?? 'standard', edition: mine.edition ?? null, serial: mine.serial, alive: false })}</button>`
             : `<span class="tray-card empty" aria-hidden="true">${index + 1}</span>`;
         }).join('')}
@@ -259,17 +293,40 @@
     guideSwap();
   }
   function setDeck(list, message) {
+    const previous = collection.read();
+    undoDeck = {slot:previous.slot,cards:previous.deck};
+    swapFrom=null;
     collection.setDeck(list);
     refreshCollection();
     renderDeck();
     if (message) announce(message);
   }
-  function extra(html) { const box = $('deckExtra'); box.hidden = !html; box.innerHTML = html ?? ''; }
+  function extra(html) { if(html) $('deckView').setAttribute('data-more',''); const box = $('deckExtra'); box.hidden = !html; box.innerHTML = html ?? ''; }
   function deckClick(event) {
     const progress = collection.read();
+    const veil = event.target.closest('[data-veil]');
+    if (veil) {
+      const [from,to]=veil.dataset.veil.split(',');
+      if (progress.cards[to] && !progress.deck.includes(to))
+        setDeck(progress.deck.map(id=>id===from?to:id),'Veil has an advantage against Tide. You can undo this edit.');
+      return;
+    }
     const card = event.target.closest('[data-deck-card]');
     if (card) {
       const id = card.dataset.deckCard, was = progress.deck.includes(id);
+      if (card.classList.contains('tray-card') && !swapGuide) {
+        swapFrom = id;
+        $('deckView').removeAttribute('data-tray');
+        renderDeck();return;
+      }
+      if (swapFrom && !was) {
+        const delta = cards[id].cost - cards[swapFrom].cost;
+        if (confirm('Replace '+cards[swapFrom].name+' with '+cards[id].name+'? Energy change '+(delta>0?'+':'')+delta)) {
+          setDeck(progress.deck.map(old=>old===swapFrom?id:old),'Card replaced.');
+        }
+        return;
+      }
+      swapFrom=null;undoDeck={slot:progress.slot,cards:progress.deck};
       collection.toggleDeck(id);
       Animyth.soundscape?.placement?.(was ? 'lift' : 'land');
       refreshCollection();
@@ -288,7 +345,7 @@
       return;
     }
     const slot = event.target.closest('[data-slot]');
-    if (slot) { collection.chooseSlot(Number(slot.dataset.slot)); refreshCollection(); renderDeck(`[data-slot="${slot.dataset.slot}"]`); return; }
+    if (slot) { swapFrom=null; collection.chooseSlot(Number(slot.dataset.slot)); refreshCollection(); renderDeck(`[data-slot="${slot.dataset.slot}"]`); return; }
     const borrow = event.target.closest('[data-borrow]');
     if (borrow) {
       const starter = starterDecks.find(item => item.id === borrow.dataset.borrow), have = starter.cards.filter(id => progress.cards[id]);
@@ -297,7 +354,13 @@
     }
     const action = event.target.closest('[data-deck]')?.dataset.deck;
     if (action === 'finish') setDeck(deckTools.finish(progress.deck, Object.keys(progress.cards), [cards[pal()].faction]), 'Ani filled the empty slots. Your own picks stayed.');
-    if (action === 'clear') setDeck([], 'The deck is empty. Battles use your last complete deck.');
+    if (action === 'more') { $('deckView').toggleAttribute('data-more'); $('deckView').removeAttribute('data-tray'); }
+    if (action === 'tray') { $('deckView').toggleAttribute('data-tray'); $('deckView').removeAttribute('data-more'); }
+    if (action === 'cancel') {swapFrom=null;renderDeck();}
+    if (action === 'undo' && undoDeck?.slot===progress.slot) {
+      collection.setDeck(undoDeck.cards);undoDeck=null;swapFrom=null;refreshCollection();renderDeck();
+    }
+    if (action === 'clear' && confirm('Empty this deck? You can undo this edit.')) setDeck([], 'The deck is empty. Battles use your last complete deck.');
     if (action === 'borrow') extra(`<p class="extra-title">Three decks to borrow. Each one has a simple plan.</p>${starterDecks.map(starter => {
       const have = starter.cards.filter(id => progress.cards[id]).length;
       return `<button type="button" class="borrow" data-borrow="${starter.id}"><img alt="" src="assets/${cards[starter.pal].art}"><span><strong>${starter.name}</strong>${starter.idea}<small>${have === 12 ? 'You have every card' : `You have ${have} of 12. The rest is filled from your legends.`}</small></span></button>`;
@@ -510,6 +573,9 @@
     if (tab === 'deck' && !collection.read().builder) collection.openBuilder();
     const dialog = $('archiveDialog');
     dialog.dataset.view = tab;
+    dialog.removeAttribute('data-detail');
+    if (options.detail) { album.owned=false;album.realm='all';album.rarity=''; }
+    swapFrom=null;
     for (const button of dialog.querySelectorAll('[data-book]')) button.toggleAttribute('aria-current', button.dataset.book === tab);
     $('archiveHeading').textContent = titles[tab][0];
     dialog.querySelector('.atlas-heading p').textContent = titles[tab][1];
@@ -521,8 +587,11 @@
     if (tab === 'deck') { if (options.guide) swapGuide = true; renderDeck(); }
     if (tab === 'guide') { renderGuide(); if (options.section) chapter(options.section); }
     if (!dialog.open) dialog.showModal();
+    if (options.detail) openDetail();
   }
   const dialog = $('archiveDialog');
+  $('backToGrid').addEventListener('click',backToGrid);
+  dialog.addEventListener('cancel',e=>{ if(dialog.hasAttribute('data-detail')){e.preventDefault();backToGrid();} });
   dialog.addEventListener('click', event => {
     const next = event.target.closest('[data-book]');
     if (next) { show(next.dataset.book); return; }
@@ -534,10 +603,15 @@
       if (world && !world.hidden) world.querySelector('.world-play')?.click();
       return;
     }
+    const fav=event.target.closest('[data-favorite]');
+    if(fav){ collection.favorite(fav.dataset.favorite);Animyth.ui.renderArchive();if(document.body.classList.contains('world-open')) Animyth.world?.refresh();$('archiveInspect').querySelector('[data-favorite]')?.focus({preventScroll:true});return; }
     const shot = event.target.closest('[data-picture]');
     if (shot) { void savePicture(shot.dataset.picture); return; }
+    if(event.target.closest('[data-filters]')){
+      album.filters=!album.filters;albumBar();$('albumBar').querySelector('[data-filters]').focus();return;
+    }
     const realm = event.target.closest('[data-album]');
-    if (realm) { album.realm = realm.dataset.album; albumBar(); Animyth.ui.renderArchive(); return; }
+    if (realm) { album.filters=false; album.realm = realm.dataset.album; if(album.realm==='all'){album.rarity='';album.owned=false;} albumBar(); Animyth.ui.renderArchive(); return; }
     if (event.target.closest('[data-album-owned]')) { album.owned = !album.owned; albumBar(); Animyth.ui.renderArchive(); return; }
     if (event.target.closest('[data-guide-skip]')) { swapGuide = false; guideSwap(); return; }
     const replay = event.target.closest('[data-lesson]');
@@ -565,7 +639,7 @@
   // A deck from the Arena page (card ids joined by dots) is offered by rival.js instead.
   const shared = (deck => deck?.includes('.') ? null : deck)(new URLSearchParams(location.search).get('deck'));
 
-  Animyth.book = {
+  Animyth.book = { openDetail,
     show, gem, wheel, gloss, numberOf, picture, albumIds, detail, lockedDetail, importCode,
     shared: () => shared,
     openShared() { show('deck'); extra('<p class="extra-title">A friend shared a deck with you.</p><div class="deck-actions"><button type="button" class="primary kalyra-primary" data-deck="import-shared">Use this deck</button></div>'); $('deckExtra').querySelector('button').addEventListener('click', () => importCode(shared)); },

@@ -9,7 +9,7 @@ const { cards, factions, playable } = window.Animyth;
 const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
 // u,v are positions on assets/world/surface.webp (0..1 from the left, 0..1 from the top).
-const realms = [
+const realmSpecs = [
   { id: 'ember', u: .136, v: .543, mark: [.075, .47], size: .25, line: 'Forges that never cool, rivers that glow after dark.' },
   { id: 'tide', u: .325, v: .536, mark: [.282, .555], size: .2, line: 'A shallow sea of reefs, lanterns and one hungry whirlpool.' },
   { id: 'grove', u: .443, v: .514, mark: [.414, .53], size: .27, line: 'Trees older than the map, with villages in their branches.' },
@@ -185,19 +185,37 @@ function falls(texture, anchors) {
 }
 
 function build(root) {
+  // All runtime references belong to this particular WebGL scene.
+  const realms = realmSpecs.map(spec => ({ ...spec }));
+  const folder = handheld ? 'assets/world/mini/' : 'assets/world/';
   root.innerHTML = `
     <canvas class="world-canvas" aria-hidden="true"></canvas>
     <div class="world-shade" aria-hidden="true"></div>
-    <header class="world-title"><p>The World of</p><h1>Kalyra</h1></header>
+    <header class="world-title"><p>The World of</p><h1>Kalyra</h1><button class="world-index quiet" type="button" aria-expanded="false">Realms ▾</button></header>
     <div class="world-labels"></div>
     <aside class="world-realm" hidden></aside>
     <aside class="world-journey" aria-label="Your journey"></aside>
     <p class="world-hint">Drag to turn the world · Scroll to fly closer · Choose a realm</p>
     <div class="world-actions opening-actions"><button type="button" class="primary world-play">Play</button></div>`;
   const canvas = root.querySelector('canvas'), life = new AbortController();
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor(0x000000, 0);
+  let renderer;
+  try {
+    renderer = new T.WebGLRenderer({ canvas, antialias: !handheld, alpha: true, powerPreference: handheld ? 'default' : 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, handheld ? (window.Animyth.arena ? 1 : 1.5) : 2));
+    renderer.setClearColor(0x000000, 0);
+  } catch { root.dataset.still = 'true'; }
+  // The same realm buttons, collection and campaign remain usable without WebGL.
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    root.dataset.still = 'true';
+    cancelAnimationFrame(frame);
+  }, { signal: life.signal });
+  canvas.addEventListener('webglcontextrestored', () => {
+    delete root.dataset.still;
+    if (state.focused) populate(state.focused);
+    resize();
+    if (running) tick();
+  }, { signal: life.signal });
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(32, 1, .1, 60);
   const light = new T.Vector3(-.55, .62, .56).normalize();
@@ -208,12 +226,12 @@ function build(root) {
   const sun = new T.DirectionalLight(0xfff0d0, 2.6); sun.position.copy(light).multiplyScalar(6); scene.add(sun);
 
   const textures = new T.TextureLoader();
-  const map = textures.load('assets/world/surface.webp?v=1'); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; map.wrapS = T.RepeatWrapping;
-  const data = textures.load('assets/world/surface-data.png?v=1'); data.wrapS = T.RepeatWrapping;
+  const map = renderer ? textures.load(folder+'surface.webp?v=1') : new T.Texture(); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; map.wrapS = T.RepeatWrapping;
+  const data = renderer ? textures.load(folder+'surface-data.png?v=1') : new T.Texture(); data.wrapS = T.RepeatWrapping;
   const surface = surfaceMaterial(map, data, light);
-  globe.add(new T.Mesh(new T.SphereGeometry(1, 384, 192), surface));
+  globe.add(new T.Mesh(new T.SphereGeometry(1, handheld ? 192 : 384, handheld ? 96 : 192), surface));
   const clouds = new T.Mesh(new T.SphereGeometry(1.075, 96, 48), cloudMaterial(light)); pivot.add(clouds);
-  scene.add(new T.Mesh(new T.SphereGeometry(1.19, 64, 32), atmosphereMaterial()));
+  pivot.add(new T.Mesh(new T.SphereGeometry(1.19, 64, 32), atmosphereMaterial()));
   const halo = new T.Sprite(new T.SpriteMaterial({ map: haloTexture(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .9 }));
   halo.scale.setScalar(4.75); halo.position.z = -1.4; scene.add(halo);
   const dot = dotTexture();
@@ -227,7 +245,8 @@ function build(root) {
   for (const realm of realms) {
     realm.point = onSphere(realm.u, realm.v);
     realm.anchor = onSphere(realm.mark[0], realm.mark[1], 1 + DISPLACE * .55);
-    loader.loadAsync(`assets/world/${realm.id}.glb?v=4`).then(({ scene: model }) => {
+    if (renderer) loader.loadAsync(`assets/world/${realm.id}.glb?v=4`).then(({ scene: model }) => {
+      if (life.signal.aborted) { disposeModel(model); return; }
       const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
       const holder = new T.Group();
       model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y - size.y * .16, -(box.min.z + box.max.z) / 2);
@@ -243,27 +262,63 @@ function build(root) {
   }
 
   // Creatures live around their realm's landmark: the player's own in colour, the rest as shadows.
-  const terrain = new Promise(resolve => {
+  const terrain = () => new Promise(resolve => {
     const image = new Image();
     image.onload = () => {
-      const c = document.createElement('canvas'); c.width = image.width; c.height = image.height;
+      if (life.signal.aborted) return;
+      const c = document.createElement('canvas'), w = c.width = image.width, h = c.height = image.height;
       const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0);
-      const px = g.getImageData(0, 0, c.width, c.height).data;
+      const px = g.getImageData(0, 0, w, h).data;
+      c.width = c.height = 0;
       resolve(p => {
         const u = ((Math.atan2(p.z, -p.x) / (Math.PI * 2)) % 1 + 1) % 1, v = Math.acos(T.MathUtils.clamp(p.y, -1, 1)) / Math.PI;
-        const i = (Math.min(c.height - 1, Math.floor(v * c.height)) * c.width + Math.floor(u * c.width) % c.width) * 4;
+        const i = (Math.min(h - 1, Math.floor(v * h)) * w + Math.floor(u * w) % w) * 4;
         return { u, land: px[i + 2] > 128 && px[i] > 150, height: px[i] / 255 * (.3 + .7 * px[i + 1] / 255) };
       });
     };
-    image.src = 'assets/world/surface-data.png?v=1';
+    image.src = folder+'surface-data.png?v=1';
   });
+  let sampleTerrain;
+  function disposeModel(model) {
+    const seen = new Set();
+    function dispose(resource) {
+      if (!resource || seen.has(resource)) return;
+      seen.add(resource);
+      if (resource.isTexture) resource.image?.close?.();
+      resource.dispose();
+    }
+    model.traverse(object => {
+      dispose(object.skeleton);
+      dispose(object.geometry);
+      for (const material of [].concat(object.material ?? [])) {
+        for (const value of Object.values(material)) if (value?.isTexture) dispose(value);
+        for (const uniform of Object.values(material.uniforms ?? {})) if (uniform?.value?.isTexture) dispose(uniform.value);
+        dispose(material);
+      }
+    });
+  }
   const creatures = [];
+  function clearFigures() {
+    for (const entry of creatures) {
+      entry.tag.remove();
+      if (!entry.holder) continue;
+      entry.holder.removeFromParent();
+      for (const [node, material] of entry.skins) node.material = material;
+      disposeModel(entry.holder);
+    }
+    creatures.length = 0;
+    for (const realm of realms) realm.populated = false;
+  }
   const shadow = new T.MeshStandardMaterial({ color: 0x07090d, roughness: 1, metalness: 0 });
   const southOf = up => new T.Vector3(0, -1, 0).addScaledVector(up, up.y).normalize();
   function populate(realm) {
-    if (realm.populated) return; realm.populated = true;
+    if (!renderer || root.dataset.still || realm.populated) return;
+    if (handheld) clearFigures();
+    realm.populated = true;
+    const generation = realm.generation = Symbol();
     const ids = playable.filter(id => cards[id].faction === realm.id).slice(0, 5);
-    terrain.then(sample => {
+    (sampleTerrain ??= terrain()).then(sample => {
+      if (life.signal.aborted || !realm.populated || generation !== realm.generation) return;
       const up = realm.anchor.clone().normalize(), south = southOf(up), east = new T.Vector3().crossVectors(south, up);
       const spots = [];
       for (let s = -.03; s <= .27; s += .011) for (let e = -.3; e <= .3; e += .011) {
@@ -284,7 +339,8 @@ function build(root) {
         tag.addEventListener('click', () => inspect(id));
         labels.append(tag); entry.tag = tag;
         creatures.push(entry);
-        loader.loadAsync(`assets/${id}-tripo.glb?v=${id === 'kazrith' ? 'roster-10' : 'roster-9'}`).then(({ scene: model }) => {
+        loader.loadAsync(handheld ? folder + id + '.glb?v=1' : `assets/${id}-tripo.glb?v=${id === 'kazrith' ? 'roster-10' : 'roster-9'}`).then(({ scene: model }) => {
+          if (life.signal.aborted || !realm.populated || generation !== realm.generation) { disposeModel(model); return; }
           const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
           const body = new T.Group(), holder = new T.Group();
           model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
@@ -315,6 +371,12 @@ function build(root) {
   const dressRealm = realm => creatures.filter(entry => entry.realm === realm).forEach(dress);
 
   // Realm labels follow their continents.
+  const index = root.querySelector('.world-index');
+  function showRealms(show) {
+    root.toggleAttribute('data-map',show);
+    index.setAttribute('aria-expanded',String(show));
+  }
+  index.addEventListener('click', () => showRealms(!root.hasAttribute('data-map')));
   const labels = root.querySelector('.world-labels');
   let labelTick = 0, panelBox = null, heroBox = null;
   for (const realm of realms) {
@@ -337,7 +399,7 @@ function build(root) {
     if (!from) return;
     fresh.slice(0, 10).forEach((id, index) => setTimeout(() => {
       const realm = realms.find(item => item.id === cards[id].faction), to = realm?.label.getBoundingClientRect();
-      if (!to || !root.isConnected || root.hidden) return;
+      if (life.signal.aborted || !to || !root.isConnected || root.hidden) return;
       const card = document.createElement('img');
       card.className = 'world-homecoming'; card.alt = ''; card.src = `assets/${cards[id].art}`;
       card.style.setProperty('--faction', factions[realm.id].color);
@@ -381,7 +443,7 @@ function build(root) {
       mark.type = 'button'; mark.className = 'world-step'; mark.dataset.kind = node.kind;
       mark.style.setProperty('--faction', factions[realm.id].color);
       mark.innerHTML = `<i></i><span>${node.name}</span>`;
-      mark.addEventListener('click', () => { if (mark.dataset.state === 'now') root.querySelector('.world-play').click(); else focus(realm); });
+      mark.addEventListener('click', () => { if (mark.dataset.state === 'now') focus(realm); else focus(realm); });
       labels.append(mark);
       steps.push({ realm, index, mark, point: onSphere(u, v, 1.028) });
     });
@@ -395,7 +457,7 @@ function build(root) {
     const tint = new T.Color(factions[realm.id].color).lerp(new T.Color(0xffc35a), .55);
     const light = new T.Sprite(new T.SpriteMaterial({ map: dot, color: tint, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .55 }));
     light.scale.setScalar(realm.size * 2.1); light.position.y = realm.size * .45; holder.add(light);
-    const count = 150, seeds = new Float32Array(count * 4), spots = new Float32Array(count * 3);
+    const count = handheld ? 48 : 150, seeds = new Float32Array(count * 4), spots = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) { seeds[i * 4] = Math.random() * Math.PI * 2; seeds[i * 4 + 1] = .25 + Math.random() * .85; seeds[i * 4 + 2] = Math.random(); seeds[i * 4 + 3] = .5 + Math.random(); }
     const geometry = new T.BufferGeometry(); geometry.setAttribute('position', new T.BufferAttribute(spots, 3));
     const sparks = new T.Points(geometry, new T.PointsMaterial({ map: dot, color: tint.clone().lerp(new T.Color(0xffffff), .35), size: .026, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .95 }));
@@ -440,6 +502,7 @@ function build(root) {
   }
   const bar = (part, whole) => `<span class="world-bar"><i style="width:${Math.round(Math.min(1, part / whole) * 100)}%"></i></span>`;
   function refresh(first) {
+    labelTick = 0;
     const book = window.Animyth.collection; let progress = {};
     try { progress = book.read(); } catch {}
     const have = progress.cards ?? {}, wins = progress.wins ?? 0, total = Object.keys(cards).length, found = Object.keys(have).length;
@@ -448,7 +511,7 @@ function build(root) {
       realm.label.querySelector('small').textContent = `${list.filter(id => have[id]).length}/${list.length}`;
     }
     const at = ranks.findLast(([need]) => wins >= need), next = ranks.find(([need]) => need > wins);
-    const pal = window.Animyth.intro?.companion?.() ?? (have.ombi ? 'ombi' : Object.keys(have)[0]);
+    const pal = progress.favorite ?? window.Animyth.intro?.companion?.() ?? (have.ombi ? 'ombi' : Object.keys(have)[0]);
     const per = book?.marksPerPack ?? 3, marks = progress.marks ?? 0, packs = book?.waiting?.() ?? progress.packs ?? 0;
     const now = campaign?.node(), saved = campaign?.progress() ?? {};
     for (const step of steps) {
@@ -456,10 +519,15 @@ function build(root) {
       step.mark.dataset.state = step.index < done ? 'done' : now && now.realm === step.realm.id && step.index === done ? 'now' : 'locked';
       // Realms further along the road keep their paths hidden until the player gets there.
       step.mark.hidden = campaign.order.indexOf(step.realm.id) > campaign.order.indexOf(now?.realm ?? campaign.order.at(-1));
+      step.width = null;
       step.mark.title = step.mark.dataset.state === 'locked' ? 'Still ahead' : campaign.paths[step.realm.id][step.index].name;
     }
     for (const realm of realms) if (campaign?.healed(realm.id)) heal(realm);
-    root.dataset.next = now ? `${now.kind === 'story' ? 'Continue' : 'Play'} · ${now.name}` : '';
+    root.dataset.next = now?.kind === 'story' ? 'Continue' : 'Play';
+    const actions = root.querySelector('.world-actions');
+    let destination = actions.querySelector('.destination');
+    if (!destination) { destination = document.createElement('span'); destination.className='destination'; actions.prepend(destination); }
+    destination.textContent = now ? factions[now.realm].name + ' · ' + now.name : 'Free battle';
     const rival = now ? '' : window.Animyth.keepers?.[Math.min(wins, (window.Animyth.keepers?.length ?? 1) - 1)]?.name;
     const fresh = !(progress.matches > 0);
     let hero = null;
@@ -477,7 +545,9 @@ function build(root) {
           : `<p class="world-marks" role="img" aria-label="${marks} of ${per} marks">${Array.from({ length: per }, (_, i) => `<i${i < marks ? ' class="on"' : ''}></i>`).join('')}</p><span>Next pack</span><em>${fresh ? 'First battle earns one' : 'A win earns one'}</em>`}</li>
       </ul>
       ${now && !now.ending ? `<div class="world-next"><small>${factions[now.realm].name} path · ${now.index} of ${now.total}</small><strong>${now.name}</strong><span class="world-trail">${Array.from({ length: now.total }, (_, i) => `<i${i < now.index ? ' class="on"' : i === now.index ? ' class="now"' : ''}></i>`).join('')}</span></div>` : rival ? `<div class="world-next"><small>Next rival</small><strong>${rival}</strong></div>` : ''}
+      <button type="button" class="quiet journey-toggle" aria-expanded="${root.hasAttribute('data-profile')}">Profile</button>
       <nav class="world-dock" aria-label="More to do">
+        <button type="button" class="world-act" data-book-open>${icon('stack')}<span>Legends</span></button>
         <button type="button" class="world-act" data-today>${glyph.quests}<span>Quests</span></button>
         ${window.Animyth.rival?.ready?.() ? `<button type="button" class="world-act is-rival" data-rival>${icon('sword')}<span>Rivals</span></button>` : ''}
         <button type="button" class="world-act world-story">${icon('play')}<span>Story</span></button>
@@ -489,7 +559,15 @@ function build(root) {
     if (first) root.querySelector('.world-play')?.focus({ preventScroll: true });
   }
   journey.addEventListener('click', event => { if (event.target.closest('.world-story')) window.Animyth.intro?.play?.(() => refresh()); });
+  journey.addEventListener('click', event => {
+    const button = event.target.closest('.journey-toggle');
+    if (button) button.setAttribute('aria-expanded',String(root.toggleAttribute('data-profile')));
+    if (event.target.closest('[data-book-open]')) window.Animyth.book.show('album');
+  });
   function focus(realm) {
+    root.removeAttribute('data-profile');
+    showRealms(false);
+    window.Animyth.trail?.mark('realm',realm.id);
     state.focused = realm; state.inspected = null;
     window.Animyth.soundscape?.start?.(); window.Animyth.soundscape?.ambience?.(realm.id);
     populate(realm); dressRealm(realm);
@@ -548,6 +626,7 @@ function build(root) {
     if (found) window.Animyth.soundscape?.cry?.(id);
   }
   function overview() {
+    showRealms(false);
     state.focused = null; state.inspected = null; window.Animyth.soundscape?.ambience?.(null); state.target.yaw = null; state.target.pitch = .18; state.target.distance = 4.45;
     panel.hidden = true; root.removeAttribute('data-focused');
     for (const realm of realms) realm.label.removeAttribute('data-current');
@@ -563,6 +642,7 @@ function build(root) {
     const last = pointers.get(event.pointerId); if (!last) return;
     pointers.set(event.pointerId, event);
     if (pointers.size === 2) {
+      moved = 6;
       const [a, b] = [...pointers.values()], gap = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
       if (pinch) state.target.distance = T.MathUtils.clamp(state.target.distance * pinch / gap, 2.35, 5.4);
       pinch = gap; return;
@@ -575,7 +655,10 @@ function build(root) {
   });
   const release = event => {
     pointers.delete(event.pointerId); pinch = 0; state.dragging = pointers.size > 0;
-    if (event.type === 'pointerup' && moved < 6) pick(event);
+    if (event.type === 'pointerup' && moved < 6) {
+      if (root.hasAttribute('data-map')) showRealms(false);
+      else pick(event);
+    }
   };
   canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('wheel', event => {
@@ -584,6 +667,7 @@ function build(root) {
     root.toggleAttribute('data-touched', true);
   }, { passive: false });
   root.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && root.hasAttribute('data-map')) { showRealms(false); index.focus(); return; }
     if (event.key === 'Escape' && state.focused) { state.inspected ? focus(state.focused) : overview(); event.stopPropagation(); }
     if (event.key === 'ArrowLeft') state.spin = .03; if (event.key === 'ArrowRight') state.spin = -.03;
   }, { signal: life.signal });
@@ -603,7 +687,7 @@ function build(root) {
 
   function resize() {
     const width = root.clientWidth, height = root.clientHeight;
-    if (!width || !height) return;
+    if (!renderer || !width || !height) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height; camera.updateProjectionMatrix();
     const scale = renderer.getPixelRatio() * height / 330;
@@ -708,6 +792,10 @@ function build(root) {
     // Being nearer the eye would make it look bigger than it is, so everything is drawn that much smaller.
     const reach = camera.position.distanceTo(heroSpot), near = (reach - .3) / reach;
     heroCard.position.copy(heroSpot).addScaledVector(heroEye, .3).addScaledVector(camera.up, ((figure.rise + figure.lift) * pixel + bob) * near); heroCard.position.x += figure.side * pixel * near;
+    figure.x = across + figure.side;
+    figure.foot = ground - figure.lift - bob / pixel;
+    figure.half = half;
+    figure.high = high;
     heroCard.scale.set(tall * near * 2 / 3, tall * near, 1); heroCard.material.opacity = figure.shown;
     heroLight.position.copy(heroCard.position).addScaledVector(camera.up, tall * near * .5).addScaledVector(heroEye, -.02);
     heroLight.scale.setScalar(tall * (2.5 + fresh * 1.6)); heroLight.material.opacity = (.34 + (calm ? 0 : Math.sin(time * 1.25 + 1) * .05) + fresh * .4) * figure.shown;
@@ -717,11 +805,16 @@ function build(root) {
     ping.scale.setScalar(wide * (.35 + beat * 1.25)); ping.material.opacity = (calm ? .35 : (1 - beat) ** 1.6 * .85) * figure.shown;
   }
 
+  const eye = new T.Vector3();
   const clock = new T.Clock(), projected = new T.Vector3(), normal = new T.Vector3();
   let running = false, frame = 0;
-  function tick() {
-    if (!running) return;
+  let lastDraw = 0;
+  function tick(stamp = performance.now()) {
+    if (!running || root.dataset.still) return;
     frame = requestAnimationFrame(tick);
+    if (document.hidden || document.body.classList.contains('intro-open') || document.querySelector('dialog[open]')) return;
+    if (handheld && !state.dragging && state.dive === null && stamp - lastDraw < 32) return;
+    lastDraw = stamp;
     const delta = Math.min(clock.getDelta(), .05), time = clock.elapsedTime, ease = 1 - Math.exp(-delta * 3.2);
     if (state.dive !== null) {
       // The dive into battle: swing over the realm where the next battle lies, then fall through the clouds.
@@ -739,8 +832,10 @@ function build(root) {
     // On narrow screens the panel sits below the globe, so the realm rides higher to stay in view.
     state.lift += ((state.dive !== null ? 0 : state.focused ? (camera.aspect > 1.25 ? -.74 : -.42) : -.06) - state.lift) * ease;
     const wide = camera.aspect > 1.25;
-    state.shift += ((state.focused && wide ? -.34 : 0) - state.shift) * ease;
+    const sidePanel = wide && root.clientWidth <= 1024 && root.clientHeight <= 540;
+    state.shift += ((sidePanel && state.dive === null ? -.68 : state.focused && wide ? -.34 : 0) - state.shift) * ease;
     pivot.position.set(state.shift, state.lift, 0);
+    if (state.dragging && !state.focused) root.dataset.turned = String(state.yaw);
     globe.rotation.y = state.yaw; pivot.rotation.x = state.pitch;
     clouds.rotation.y = state.yaw * .96 + time * .006;
     camera.position.set(0, 0, state.distance); camera.lookAt(0, 0, 0);
@@ -753,7 +848,7 @@ function build(root) {
     for (const realm of realms) {
       projected.copy(realm.point).multiplyScalar(1.035).applyMatrix4(globe.matrixWorld);
       normal.copy(projected).sub(pivot.position).normalize();
-      const front = normal.dot(camera.position.clone().sub(projected).normalize());
+      const front = normal.dot(eye.copy(camera.position).sub(projected).normalize());
       projected.project(camera);
       const wide = root.clientWidth, x = (projected.x + 1) / 2 * wide, y = (1 - projected.y) / 2 * root.clientHeight;
       realm.label.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
@@ -768,25 +863,46 @@ function build(root) {
     }
     standHero(delta, time);
     for (const step of steps) {
+      if (step.mark.hidden) continue;
       projected.copy(step.point).applyMatrix4(globe.matrixWorld);
       normal.copy(projected).sub(pivot.position).normalize();
-      const front = normal.dot(camera.position.clone().sub(projected).normalize());
+      const front = normal.dot(eye.copy(camera.position).sub(projected).normalize());
       projected.project(camera);
-      step.mark.style.transform = `translate(-50%,-50%) translate(${((projected.x + 1) / 2 * root.clientWidth).toFixed(1)}px,${((1 - projected.y) / 2 * root.clientHeight).toFixed(1)}px)`;
-      step.mark.style.opacity = T.MathUtils.smoothstep(front, .12, .4).toFixed(2);
-      step.mark.style.pointerEvents = front > .25 ? 'auto' : 'none';
+      const x = (projected.x + 1) / 2 * root.clientWidth, y = (1 - projected.y) / 2 * root.clientHeight;
+      // Road markers are HTML overlays. Do not paint or hit-test through
+      // the Awakener when their projected positions overlap.
+      const behind = heroCard.visible && figure.shown > .45 &&
+        Math.abs(x - figure.x) < figure.half + 8 && y < figure.foot + 8 && y > figure.foot - figure.high - 8;
+      const name = step.realm.at;
+      const underLabel = name?.[2] > .45 && Math.abs(x - name[0]) < (step.realm.wide || 110)/2 + 8;
+      let labelY = y, labelX = x;
+      if (step.mark.dataset.state === 'now') {
+        const half = (step.width ??= step.mark.offsetWidth || 140) / 2 + 6;
+        labelX = T.MathUtils.clamp(x,half,root.clientWidth-half);
+        const limit = panelBox && panelBox.top>0 && labelX+half>panelBox.left && labelX-half<panelBox.right
+          ? panelBox.top - 28 : root.clientHeight - 28;
+        if (underLabel && Math.abs(y-name[1]) < 44)
+          labelY = name[1] + (name[1]+44 <= limit && y>=name[1] ? 44 : -44);
+        labelY = Math.min(labelY,limit);
+      }
+      step.mark.style.transform = `translate(-50%,-50%) translate(${labelX.toFixed(1)}px,${labelY.toFixed(1)}px)`;
+      step.mark.style.opacity = behind ? '0' : T.MathUtils.smoothstep(front, .12, .4).toFixed(2);
+      step.mark.style.pointerEvents = front > .25 && !behind ? 'auto' : 'none';
       step.mark.toggleAttribute('data-near', state.focused === step.realm);
-      step.at = `${((projected.x + 1) / 2 * root.clientWidth).toFixed(1)},${((1 - projected.y) / 2 * root.clientHeight).toFixed(1)}`;
+      step.at = `${x.toFixed(1)},${y.toFixed(1)}`;
       step.front = front;
     }
     for (const item of lines) {
       const own = steps.filter(step => step.realm === item.realm), done = own.filter(step => step.mark.dataset.state === 'done').length;
+      item.line.hidden = own[0].mark.hidden;
+      if (own[0].mark.hidden) { item.line.style.opacity = '0'; continue; }
       item.ahead.setAttribute('points', own.map(step => step.at).join(' '));
       item.walked.setAttribute('points', own.slice(0, done + 1).map(step => step.at).join(' '));
       item.line.style.opacity = own[0].mark.hidden || (state.focused && state.focused !== item.realm) ? '0' : T.MathUtils.smoothstep(Math.min(...own.map(step => step.front)), .1, .35).toFixed(2);
     }
     for (const realm of glows) {
-      const { light, sparks, seeds, born } = realm.glow, rise = Math.min(1, (time - born) / 2.2), at = sparks.geometry.attributes.position;
+      const { light, sparks, seeds, born } = realm.glow, rise = T.MathUtils.clamp((time - born) / 2.2,0,1), at = sparks.geometry.attributes.position;
+      if (calm) { sparks.visible = false; light.material.opacity = .6; continue; }
       light.material.opacity = (.6 + Math.sin(time * 1.3) * .1) * rise;
       light.scale.setScalar(realm.size * (1.9 + Math.sin(time * .9) * .15) * (.4 + rise * .6));
       for (let i = 0; i < at.count; i++) {
@@ -803,7 +919,7 @@ function build(root) {
       if (!entry.holder) continue;
       entry.holder.visible = entry.grow > .02;
       if (!entry.holder.visible) continue;
-      const hop = T.MathUtils.clamp((time - entry.hopAt) / .55, 0, 1), beat = time * 2.1 + entry.index * 1.7;
+      const hop = calm ? 1 : T.MathUtils.clamp((time - entry.hopAt) / .55, 0, 1), beat = calm ? 0 : time * 2.1 + entry.index * 1.7;
       entry.holder.scale.setScalar(entry.unit * entry.grow * (state.inspected === entry.id ? 1.22 : 1));
       entry.body.position.y = entry.tall * (Math.sin(hop * Math.PI) * .42 + (entry.found ? Math.max(0, Math.sin(beat)) ** 6 * .09 : 0));
       entry.body.rotation.y = Math.sin(beat * .37) * .28 + Math.sin(hop * Math.PI * 2) * .5;
@@ -825,16 +941,13 @@ function build(root) {
       running = false; cancelAnimationFrame(frame); life.abort(); watcher.disconnect();
       // The hero's living card lets go of its own picture memory too.
       heroButton.replaceChildren(); heroFace = '';
-      scene.traverse(object => {
-        object.geometry?.dispose();
-        for (const material of [].concat(object.material ?? [])) {
-          for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
-          for (const uniform of Object.values(material.uniforms ?? {})) if (uniform?.value?.isTexture) uniform.value.dispose();
-          material.dispose();
-        }
-      });
+      clearFigures();
+      disposeModel(scene);
+      shadow.dispose();
+      plate.width = plate.height = 0;
       canvas.dataset.freed = '1';
-      renderer.dispose(); renderer.forceContextLoss();
+      renderer?.dispose();
+      renderer?.forceContextLoss();
       canvas.width = canvas.height = 1;
     },
     overview, refresh,
@@ -846,7 +959,7 @@ function build(root) {
       const realm = realms.find(item => item.id === id), whole = id === 'kalyra';
       if (!realm && !whole) return;
       if (whole) { for (const each of realms) { heal(each); each.glow.born = clock.elapsedTime + .4; } overview(); state.spin = -.012; }
-      else { heal(realm); realm.glow.born = clock.elapsedTime + .6; setTimeout(() => focus(realm), 500); }
+      else { heal(realm); realm.glow.born = clock.elapsedTime + .6; setTimeout(() => { if (!life.signal.aborted && running) focus(realm); }, 500); }
       const left = realms.length - (campaign?.healedCount() ?? 0);
       const banner = document.createElement('div');
       banner.className = 'world-healed'; banner.setAttribute('role', 'status'); banner.style.setProperty('--faction', whole ? '#ffd98a' : factions[id].color);
@@ -857,15 +970,31 @@ function build(root) {
       setTimeout(() => banner.classList.add('leaving'), 5200);
       setTimeout(() => banner.remove(), 6200);
     },
-    arrive() { state.dive = null; root.removeAttribute('data-diving'); state.distance = 9; state.target.distance = 4.45; },
+    arrive() {
+      const current = realms.find(r=>r.id===campaign?.node()?.realm);
+      if (current && !root.dataset.turned) {
+        const to = Math.PI / 2 - (current.u * .2 + current.mark[0] * .8) * Math.PI * 2;
+        state.yaw = state.target.yaw = to;
+        // Centre the active island above the bottom sheet on portrait screens.
+        const tilt = root.clientWidth < root.clientHeight ? .15 : 0;
+        state.pitch = state.target.pitch = (.5 - current.v) * Math.PI - tilt;
+      } else if (root.dataset.turned) state.yaw = Number(root.dataset.turned);
+      state.dive = null; root.removeAttribute('data-diving'); state.distance = 9; state.target.distance = 4.45; },
     dive() { overview(); state.next = campaign?.node()?.realm ?? null; state.dive = clock.elapsedTime; state.spin = 0; root.toggleAttribute('data-diving', true); },
   };
 }
 
-let world = null;
+let world = null, resume = false, entering = 0, leaving = 0;
 const root = document.getElementById('world');
-function open() {
+function open(backToBattle = false) {
   if (!root) return;
+  if (!root.hidden && !leaving) return true;
+  root.removeAttribute('data-profile');
+  clearTimeout(leaving); leaving = 0;
+  root.classList.remove('leaving');
+  resume = Boolean(window.Animyth.ui.pending?.()) || (backToBattle && window.Animyth.ui.canResume());
+  window.Animyth.trail?.mark('world',resume ? 'return' : 'start');
+  root.toggleAttribute('data-resume', resume);
   if (!world && !root.dataset.still) {
     try { world = build(root); } catch (error) {
       // No WebGL: the same world as a painted still, with the same way in.
@@ -880,43 +1009,65 @@ function open() {
   }
   root.hidden = false; document.body.classList.add('world-open');
   world?.overview(); world?.arrive(); world?.refresh(); world?.start();
+  root.querySelector('.world-play').textContent = resume ? 'Back to battle' : root.dataset.next || document.getElementById('skipOpening')?.textContent || 'Play';
+  if (resume) { window.Animyth.soundscape?.scene?.('menu'); return true; }
   const healed = window.Animyth.campaign?.fresh(true);
   if (healed) world?.celebrate(healed);
   world?.homecoming();
   // The first visit of a new day brings a welcome-back gift and a short recap. There is no streak to lose.
   const back = window.Animyth.daily?.welcome();
-  if (back?.returning && !healed) setTimeout(() => { world?.refresh(); window.Animyth.daily.show({ back: true, gift: back.gift }); }, 1400);
+  if (back?.returning && !healed) setTimeout(() => {
+    if (root.hidden || leaving || entering || resume) return;
+    world?.refresh();
+    window.Animyth.daily.show({ back: true, gift: back.gift });
+  }, 1400);
   window.Animyth.soundscape?.scene?.('menu');
   return true;
 }
 function close() {
   if (!root || root.hidden) return;
   window.Animyth.soundscape?.ambience?.(null);
-  root.classList.add('leaving');
-  setTimeout(() => {
+  clearTimeout(entering); entering = 0;
+  if (leaving) return;
+  const finish = () => {
+    leaving = 0;
     root.hidden = true; root.classList.remove('leaving'); document.body.classList.remove('world-open'); world?.stop();
-    // A phone cannot hold the globe and a battle at once (the page is thrown away); a computer keeps it for a quick return.
-    if (handheld && world) { world.destroy(); world = null; window.Animyth.trail?.mark('globe-freed'); }
-  }, 650);
+    root.removeAttribute('data-diving'); root.removeAttribute('data-focused');
+    if (handheld && world) {
+      world.destroy(); world = null;
+      root.replaceChildren();
+      delete root.dataset.still;
+      window.Animyth.trail?.mark('globe-freed');
+    }
+  };
+  if (handheld) finish();
+  else { root.classList.add('leaving'); leaving = setTimeout(finish, 650); }
 }
 window.Animyth.world = { open, close, refresh: first => world?.refresh(first), hero: () => world?.hero() ?? null };
 
 // Opening: the globe is the first thing the player sees; Play hands over to the existing start button.
 root?.addEventListener('click', event => {
   if (!event.target.closest('.world-play') || root.hasAttribute('data-diving')) return;
-  const enter = () => { close(); document.getElementById('skipOpening')?.click(); };
-  if (!world || matchMedia('(prefers-reduced-motion: reduce)').matches) { enter(); return; }
+  const enter = () => {
+    close();
+    if (resume) {
+      window.Animyth.trail?.mark('battle-resume');
+      window.Animyth.ui.resume();
+    }
+    else document.getElementById('skipOpening')?.click();
+  };
+  if (resume || !world || root.dataset.still || matchMedia('(prefers-reduced-motion: reduce)').matches) { enter(); return; }
   window.Animyth.soundscape?.start?.(); window.Animyth.soundscape?.cue?.('world-dive', { volume: .9 });
   world.dive();
-  setTimeout(enter, 1350);
+  entering = setTimeout(enter, 1350);
 });
 document.getElementById('openWorld')?.addEventListener('click', () => {
-  if (open()) root.querySelector('.world-play').textContent = 'Back to battle';
+  open(true);
 });
 // The bundle is loaded after the first screens, so the page may already be parsed.
 const boot = () => {
   if (!document.body.classList.contains('opening')) return;
-  if (open()) root.querySelector('.world-play').textContent = root.dataset.next || document.getElementById('skipOpening')?.textContent || 'Play';
+  open();
   if (!(window.Animyth.collection?.read().matches > 0)) world?.refresh(true);
 };
 if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', boot); else boot();

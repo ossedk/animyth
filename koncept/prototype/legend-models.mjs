@@ -20,7 +20,7 @@ let packed = false;
 export function packedPictures(renderer) {
   // A portal's package has a size limit the packed copies do not fit under, so a portal build keeps the plain files.
   if (!handheld || packed || window.CrazyGames || window.Animyth?.portal?.active) return;
-  try { loader.setKTX2Loader(new KTX2Loader().setTranscoderPath('vendor/basis/').detectSupport(renderer)); packed = true; }
+  try { loader.setKTX2Loader(new KTX2Loader().setWorkerLimit(2).setTranscoderPath('vendor/basis/').detectSupport(renderer)); packed = true; }
   catch (error) { console.warn('Packed pictures are not available here.',error); }
 }
 const fetchModel = name => packed
@@ -120,7 +120,7 @@ eyeGlow += (eyeColor*(.34+.6*animythHeat)*(1.0-slit)+vec3(1.,.95,.84)*glint*1.5)
 };
 
 function shadeTripo(material,id,heat,breath) {
-  if (material.map) material.map.anisotropy = 16;
+  if (material.map) material.map.anisotropy = handheld ? 4 : 16;
   if (material.normalMap) material.normalScale.set(.82,.82);
   material.roughness = .86;
   material.metalness = .08;

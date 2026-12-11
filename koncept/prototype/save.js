@@ -5,7 +5,7 @@
   const A = window.Animyth, FLAG = 'animyth.save.v1', LIMIT = 1_750_000;
   if (A.portal?.active) { document.documentElement.dataset.portal = '1'; A.save = { open() {}, on: () => false }; return; }
   // What belongs to this device alone and is never part of the save.
-  const device = new Set([FLAG, 'animyth.rival.v1', 'animyth.rival.opened', 'animyth.funnel.v1', 'animyth.trail.v1', 'animyth.rig']);
+  const device = new Set([FLAG, 'animyth.solo.v1', 'animyth.rival.v1', 'animyth.rival.opened', 'animyth.funnel.v1', 'animyth.trail.v1', 'animyth.rig']);
   const ours = key => typeof key === 'string' && key.startsWith('animyth.') && !device.has(key);
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const flag = () => read(FLAG);
@@ -28,6 +28,7 @@
   function adopt(data, version) {
     const keep = Object.keys(data).filter(ours);
     for (let index = localStorage.length - 1; index >= 0; index -= 1) { const key = localStorage.key(index); if (ours(key)) removeItem.call(localStorage, key); }
+    removeItem.call(localStorage, 'animyth.solo.v1');
     for (const key of keep) if (typeof data[key] === 'string') setItem.call(localStorage, key, data[key]);
     mark({ on: true, version, dirty: false });
     location.reload();
@@ -97,7 +98,7 @@
       <div class="rival-actions"><button type="button" class="primary" data-make>Show a new save code</button></div>
       <p class="rival-small">A new code replaces the old one. <button type="button" class="rival-forget" data-stop>Stop saving and delete the saved game</button></p>` : `
       <h2 id="saveTitle" class="save-title">Play on any device</h2>
-      <p class="rival-how">You never need this to play. If you want your legends, decks and Awakener on another phone, tablet or computer too, make a save code. No name, no e-mail, no password.</p>
+      <p class="rival-how">A save code brings your legends, decks, Awakener and campaign to another device. A solo battle resumes in this browser only. Loading another save replaces this progress.</p>
       ${note ? `<p class="rival-note" role="status">${note}</p>` : ''}
       <div class="rival-actions"><button type="button" class="primary" data-make>Make a save code</button></div>
       <div class="rival-more"><button type="button" class="quiet" data-have>I have a save code</button></div>
@@ -128,7 +129,7 @@
   async function signin(button) {
     const typed = dialog.querySelector('[data-typed]').value.trim();
     if (!typed) return;
-    if (read('animyth.awakener.v1') && !button.dataset.sure) { button.dataset.sure = '1'; button.textContent = 'Open and replace'; return; }
+    if ((read('animyth.awakener.v1') || read('animyth.collection.v3') || read('animyth.solo.v1')) && !button.dataset.sure) { button.dataset.sure = '1'; button.textContent = 'Open and replace'; return; }
     button.disabled = true;
     try {
       const response = await fetch(api().base + '/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: typed }) });

@@ -10,7 +10,11 @@
   // is the surface that follows the pointer and receives the --tilt-x / --tilt-y custom properties.
   const Animyth = (globalThis.Animyth ??= {});
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const LIMIT = 6;
+  const compact = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) <= 820;
+  // Small thumbnails and hidden panels retain their still art. Give the
+  // inspected card the one extra drawing surface available on a phone.
+  const eligible = holder => !compact || (holder.closest('dialog[open]') && holder.clientWidth >= 120);
+  const LIMIT = compact ? 1 : 6;
   const live = new Map();
 
   const vertex = `attribute vec2 p; varying vec2 v; void main(){ v = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
@@ -68,7 +72,7 @@ void main() {
   async function mount(holder) {
     const id = holder.dataset.depth;
     const img = holder.querySelector('img');
-    if (!img || live.has(holder)) return;
+    if (!img || live.has(holder) || !eligible(holder) || holder.dataset.depthFailed) return;
     // Only a few drawing surfaces at once. A hidden one gives up its place; otherwise this card waits as a still picture.
     if (live.size >= LIMIT) {
       const spare = [...live.values()].find(other => other.gl && !visible(other));
@@ -78,7 +82,8 @@ void main() {
     const entry = { holder, id, img, lean: { x: 0, y: 0 }, aim: null, blink: 0, nextBlink: 1.5 + Math.random() * 2.5, born: performance.now() / 1000, seed: Math.random() * 9 };
     live.set(holder, entry);
     const [art, depth, closed] = await Promise.all([picture(img.currentSrc || img.src), picture(holder.dataset.depthMap || `assets/living/${id}-depth.webp`), picture(holder.dataset.depthBlink || `assets/living/${id}-blink.webp`)]);
-    if (!art || !holder.isConnected || live.get(holder) !== entry) { live.delete(holder); return; }
+    if (live.get(holder) !== entry) return;
+    if (!art || !holder.isConnected || !eligible(holder)) { live.delete(holder); return; }
     const canvas = document.createElement('canvas');
     canvas.className = 'living-face depth-face';
     const width = Math.min(art.naturalWidth, 720);
@@ -91,7 +96,16 @@ void main() {
     }
     gl.bindAttribLocation(program, 0, 'p');
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { live.delete(holder); return; }
+    canvas.addEventListener('webglcontextlost', () => {
+      if (live.get(holder) !== entry) return;
+      holder.dataset.depthFailed = '1';
+      unmount(holder);
+    });
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      live.delete(holder);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return;
+    }
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -122,6 +136,7 @@ void main() {
     entry.host?.removeEventListener('pointermove', entry.move);
     entry.host?.removeEventListener('pointerleave', entry.leave);
     entry.host?.style.removeProperty('--tilt-x'); entry.host?.style.removeProperty('--tilt-y');
+    if (entry.canvas) entry.canvas.dataset.freed = '1';
     entry.gl?.getExtension('WEBGL_lose_context')?.loseContext();
     entry.canvas?.remove();
     holder.classList.remove('has-depth');
@@ -159,15 +174,15 @@ void main() {
   function start() { if (!running) running = requestAnimationFrame(tick); }
 
   function scan(root = document) {
+    for (const holder of live.keys()) if (!holder.isConnected || !eligible(holder)) unmount(holder);
     for (const holder of root.querySelectorAll?.('.artwork[data-depth]') ?? []) if (!live.has(holder)) mount(holder);
-    for (const holder of [...live.keys()]) if (!holder.isConnected) unmount(holder);
   }
   let queued = false;
   new MutationObserver(() => {
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => { queued = false; scan(); });
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  }).observe(document.documentElement, { childList: true, subtree: true, attributeFilter: ['open'] });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => scan()); else scan();
 

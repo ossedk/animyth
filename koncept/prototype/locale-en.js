@@ -314,7 +314,7 @@ AnimythLocale.register('en', {
     roomMake: 'Make a room', roomMakeHow: 'You get a short code to read to your friend.',
     roomDuel: 'Play each other', roomDuelSmall: 'A friendly match, your cards against theirs',
     roomCoop: 'Face a Warden together', roomCoopSmall: 'You two on one side, the Warden on the other',
-    roomJoin: 'Join a room', roomJoinHow: 'Type the code your friend reads to you.',
+    roomJoin: 'Join a room', roomJoinHow: 'Enter the room code for this match. Friend codes go in Friends.',
     roomCodeLabel: 'Room code', roomCodeHint: 'ROOM CODE', roomJoinButton: 'Join',
     roomSafe: 'Only someone with the code can come in. Nobody can write to anybody, and nothing changes in your league.',
     roomYourCode: 'Your room code', roomWaitTitle: 'Read this code to your friend',

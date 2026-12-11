@@ -8,7 +8,7 @@
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
   const write = value => { try { localStorage.setItem(KEY, JSON.stringify(value)); } catch {} };
   const version = document.querySelector('script[src*="?v="]')?.src.split('?v=')[1] ?? '';
-  const gpu = () => { try { const gl = document.createElement('canvas').getContext('webgl'); const info = gl.getExtension('WEBGL_debug_renderer_info'); const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); return name; } catch { return ''; } };
+  const gpu = () => { try { if (matchMedia('(pointer: coarse)').matches) return ''; const gl = document.createElement('canvas').getContext('webgl'); const info = gl.getExtension('WEBGL_debug_renderer_info'); const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); return name; } catch { return ''; } };
   const device = () => ({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, mem: navigator.deviceMemory ?? '', cores: navigator.hardwareConcurrency ?? '', gpu: gpu() });
   const send = (kind, session) => {
     if (A.portal?.active || !session?.steps?.length) return;

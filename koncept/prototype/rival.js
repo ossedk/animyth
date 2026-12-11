@@ -149,7 +149,7 @@
       ${me.defended ? `<p class="rival-note">Your deck defended itself ${me.defended === 1 ? 'once' : `${me.defended} times`} while you were away.</p>` : ''}
       ${note ? `<p class="rival-note">${note}</p>` : ''}
       <footer class="arena-foot">
-        <div class="rival-actions"><button type="button" class="primary" data-find>Find a rival<small>A rival's deck, played by the computer</small></button></div>
+        <div class="rival-actions"><button type="button" class="primary" data-find>Rival deck<small>League · computer plays a rival’s deck</small></button></div>
         <p class="rival-how">You meet another Awakener's deck, played by the computer. You never talk to anyone, and you can never fall out of a league you reached${league < 2 ? '. In this league a loss costs nothing' : ''}.</p>
         <details class="arena-record"><summary>Privacy and my record</summary>
           <label class="rival-hide"><input type="checkbox" data-hide ${me.hidden ? 'checked' : ''}> Hide my name and look from other players</label>
@@ -237,7 +237,7 @@
         <div class="rival-code"><span>Your friend code</span><b aria-label="${answer.code.split('').join(' ')}">${answer.code}</b><button type="button" class="quiet arena-copy" data-copy="${answer.code}">Copy</button><small>Give it only to friends you know. It shows them your Awakener's name and league, nothing else.</small></div>
         <div class="arena-add"><p class="arena-label">Add a friend</p><div class="rival-add"><input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="7" placeholder="FRIEND CODE" aria-label="A friend's code" data-code value="${linked}"><button type="button" class="primary" data-add>Add</button></div>
           ${note ? `<p class="rival-note" role="status">${note}</p>` : linked ? '<p class="rival-note" role="status">A friend\'s code from a link is filled in. Press Add if you know who gave it to you.</p>' : ''}
-          <p class="rival-how">A friendly match is against your friend's deck, played by the computer. It never changes points or leagues.</p></div></div>
+          <p class="rival-how">A friend code adds someone to this list. To join a room now, choose Play a friend under League. Friendly matches never change your league.</p></div></div>
         <p class="arena-label arena-count">${answer.friends.length ? `${answer.friends.length} ${answer.friends.length === 1 ? 'friend' : 'friends'}` : 'Your friends'}</p>
         <ul class="rival-list">${answer.friends.map(friend => `<li>${row(friend, `<button type="button" class="primary" data-friendly="${friend.code}"${friend.ready ? '' : ' disabled'}>Play</button><button type="button" class="quiet" data-unfriend="${friend.code}" aria-label="Remove this friend">✕</button>`)}</li>`).join('') || '<li class="rival-empty"><i aria-hidden="true"></i><strong>No friends here yet</strong>Ask a friend for their code and type it in above.</li>'}</ul>`, 'friends');
     } catch (error) {

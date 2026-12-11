@@ -250,3 +250,17 @@ details.lane-trait:is([open],:hover) summary { border-color:#ffd27a; color:#fff1
 .atlas-rarity span { white-space:nowrap; font-size:.8em; letter-spacing:.05em; }
 .atlas-detail > button { white-space:nowrap; }
 .atlas-detail > .kalyra-primary { font-size:clamp(12px,1.2vw,21px); }
+
+/* The pack stays behind this dialog, including during the starter packs. */
+.pull-detail {width:min(92vw,410px);max-height:92dvh;overflow:auto;overscroll-behavior:contain;color:#fff4d6;text-align:center;padding:20px;border:1px solid var(--rarity);border-radius:16px;background:radial-gradient(ellipse at 50% 20%,#3b3023,#0b111a 72%);box-shadow:0 12px 48px #000b}
+.pull-detail::backdrop {background:#04080dd9}
+.pull-detail > div {width:min(53vw,30dvh,230px);margin:auto}
+.pull-detail h2 {margin:2px 0 12px;font:700 26px/1.1 var(--title)}
+.pull-detail p {margin:6px auto 16px;font:500 17px/1.3 var(--display)}
+.pull-detail .pull-kind {color:var(--rarity);font:700 14px/1.25 var(--title);margin:14px 0 4px;letter-spacing:.08em}
+.pull-detail strong {color:#ffd789;font:700 16px/1.2 var(--display)}
+.pull-detail button {min-height:48px;width:100%}
+@media (orientation:landscape) and (max-height:540px) {
+  .pull-detail[open] {width:min(94vw,610px);display:grid;grid-template-columns:34% 1fr;align-items:center;gap:18px;padding:12px}
+  .pull-detail > div {width:min(46dvh,100%)}
+}

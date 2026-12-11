@@ -114,7 +114,7 @@
       picker.className = 'intro-wake';
       picker.innerHTML = `
         <p class="intro-kicker">You are an Awakener</p>
-        <h2>Press and hold a card to wake your first legend</h2>
+        <h2>Tap twice or hold to wake your first legend</h2>
         <div class="intro-cards">${starters.map(([id, words]) => `
           <button type="button" data-id="${id}" style="--faction:${factions[cards[id].faction].color}" aria-label="Wake ${cards[id].name}. ${words}">
             <span class="wake-card">${A.cardFace(id, { alive: false })}${holdRing()}</span>
@@ -126,7 +126,7 @@
       setTimeout(() => say('wake'), 500);
       picker.querySelector('button').focus({ preventScroll: true });
 
-      let held = null, began = 0, frame = 0, hum = null, remind = 0;
+      let choice = null, held = null, began = 0, frame = 0, hum = null, remind = 0;
       const chip = (button, words) => { const label = button.querySelector('.hold-chip'); label.lastElementChild.textContent = words ?? label.dataset.idle; };
       const release = () => {
         if (!held) return;
@@ -134,11 +134,7 @@
         const button = held, note = picker.querySelector('.intro-note');
         held = null;
         button.classList.remove('charging'); button.style.removeProperty('--charge');
-        // Let go too soon: the card says so itself, right where the finger is.
-        note.classList.remove('nudge'); void note.offsetWidth; note.classList.add('nudge');
-        button.classList.remove('too-soon'); void button.offsetWidth; button.classList.add('too-soon');
-        chip(button, 'Hold longer!');
-        clearTimeout(remind); remind = setTimeout(() => { button.classList.remove('too-soon'); chip(button); }, 1400);
+        chip(button);
       };
       const charge = now => {
         if (!held) return;
@@ -161,7 +157,16 @@
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => picker.addEventListener(type, release));
       picker.addEventListener('contextmenu', event => event.preventDefault());
       // Keyboard and switch users wake with one press: holding a key is not something everyone can do.
-      picker.addEventListener('click', event => { const button = event.target.closest('button[data-id]'); if (button && event.detail === 0 && stage === 'wake') wake(button); });
+      picker.addEventListener('click', event => {
+        const button = event.target.closest('button[data-id]');
+        if (!button || stage !== 'wake') return;
+        if (event.detail === 0 || choice === button) { wake(button); return; }
+        if (choice) { choice.removeAttribute('data-choice'); chip(choice); }
+        choice = button;
+        button.dataset.choice = '';
+        chip(button,'Wake me');
+        picker.querySelector('.intro-note').textContent = 'Tap again to choose ' + cards[button.dataset.id].name + '.';
+      });
 
       function wake(button) {
         if (stage !== 'wake') return;
@@ -184,6 +189,14 @@
     // The creator, from its first step or (coming back from what follows it) from the finished card.
     function creator(at) {
       clearTimeout(timer);
+      if (!store.get(SEEN) && !A.collection.read().starterOpened && !A.collection.read().matches &&
+          !A.awakener?.get() && !new URLSearchParams(location.search).has('fullIntro')) {
+        A.collection.openStarter(Math.random,true);
+        stage = 'done'; finish();
+        A.world?.close?.();
+        document.getElementById('skipOpening').click();
+        return;
+      }
       if (!A.awakener?.create || (!making && A.awakener.get())) { stage = 'done'; finish(); return; }
       making = true;
       setStage('creator');
@@ -263,7 +276,14 @@
 
   A.intro = { play, companion, seen: () => Boolean(store.get(SEEN)) };
   window.addEventListener('DOMContentLoaded', () => {
-    if (!document.body.classList.contains('opening') || store.get(SEEN)) return;
+    if (!document.body.classList.contains('opening')) return;
+    if (A.collection.read().firstJourney) {
+      store.set(SEEN,'1');
+      if (A.collection.read().matches) setTimeout(()=>A.ui.firstPrize(),0);
+      else if (!A.ui.pending()) document.getElementById('skipOpening').click();
+      return;
+    }
+    if (store.get(SEEN)) return;
     play(() => { A.world?.refresh?.(true); });
   });
 })();

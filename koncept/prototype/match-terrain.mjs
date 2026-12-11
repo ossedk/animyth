@@ -838,7 +838,7 @@ export const places = {
     sky:[0x1b2836,0x0a121d], mist:0xe6f0ff, water:0xd8e6f6, ambient:[0xd6e6f8,0x6c6f78,1.42], sun:[0xf2f5ff,2.8], rim:[0xbfe3ff,1.9],
     gate:[0x8fd0ff,0x0a2c52,0x5fb4ff], seam:[0xd6f0ff,0x4aa8ff], motes:[0xffffff,-1.6,.07], lamp:0xa8d8ff, lamps:.3, expose:.9 },
   lumen:   { id:'lumen', name:'The Sun Stair', horizon:'assets/skyline-lumen.webp?v=1', gain:.6, back:0x1d2148, fog:[0x6b6470,.021],
-    sky:[0x1a1b3c,0x080a22], mist:0xffe9b8, water:0xe8ecc8, ambient:[0xfff0c8,0x7d6b48,1.38], sun:[0xffe7a6,3.05], rim:[0xfff3c2,1.6],
+    sky:[0x1a1b3c,0x080a22], mist:0xffe9b8, water:0xe8ecc8, ambient:[0xf8e8d0,0x745342,1.16], sun:[0xffdfa0,3.15], rim:[0xffecbb,1.82],
     gate:[0xffd86a,0x4a2c04,0xffb83a], seam:[0xfff3b0,0xffc23a], motes:[0xfff6c9,.7,.085], lamp:0xffd878, lamps:.16, expose:.86 },
   veil:    { id:'veil', name:'The Moon Court', horizon:'assets/skyline-veil.webp?v=1', gain:.85, back:0x1d1736, fog:[0x4f4278,.025],
     sky:[0x151029,0x070414], mist:0xd9c4ff, water:0xc9a8ff, ambient:[0xcbbcf2,0x5c4160,1.5], sun:[0xead6ff,3.15], rim:[0xff9ad5,2.2],
@@ -1081,6 +1081,7 @@ export function buildMatchTerrain(scene, glow, source) {
     rim.color.set(look.rim[0]); rim.intensity = look.rim[1];
     eastFill.color.set(look.gate[0]); eastFill.intensity = 52*(look.lamps ?? 1); lampGain = look.lamps ?? 1;
     portal.aperture.uniforms.deep.value.setHex(look.gate[1],T.LinearSRGBColorSpace); portal.aperture.uniforms.bright.value.setHex(look.gate[2],T.LinearSRGBColorSpace);
+    portal.veil.userData.sun = look.id === 'lumen';
     portal.veil.material.color.set(look.gate[0]); portal.light.color.set(look.gate[0]);
     seams.hot.color.set(look.seam[0]); seams.crust.emissive.set(look.seam[1]); seams.bounce.color.set(look.seam[1]);
     for (const streak of seams.streaks) streak.material.color.set(look.seam[1]);
@@ -1112,7 +1113,7 @@ export function buildMatchTerrain(scene, glow, source) {
       water.uniforms.time.value = time;
       fall.uniforms.time.value = time;
       mistTime.value = time;
-      veil.material.opacity = .36+Math.sin(time*1.6)*.056;
+      veil.material.opacity = (portal.veil.userData.sun ? .17 : .36)+Math.sin(time*1.6)*.04;
       for (const wave of cloth) wave(time);
       scatter.forEach((start,i)=>{
         const t = time*(.043+hash(i,2)*.24);

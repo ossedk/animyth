@@ -57,6 +57,7 @@
       const action = control.dataset.unbox;
       if (action === 'open') void tear();
       if (action === 'flip') void flip(Number(control.dataset.index));
+      if (action === 'inspect') inspectPull(session.pulls[Number(control.dataset.index)]);
       if (action === 'all') void flipAll();
       if (action === 'next') sealed();
       if (action === 'summary') summary();
@@ -168,10 +169,34 @@
     }
   }
 
+  // A second tap reads the actual card without changing the opened pack,
+  // advancing a lesson or marking a second copy as collected.
+  function inspectPull(pull) {
+    const { id } = pull, card = cards[id], { ability } = AnimythLocale.card(id);
+    const detail = document.createElement('dialog');
+    detail.className = 'pull-detail';
+    detail.setAttribute('aria-label',card.name);
+    detail.style.setProperty('--rarity',rarities[card.rarity].color);
+    detail.innerHTML = `<div>${collectible(id,{ ...pull, bare:true })}</div>
+      <section><p class="pull-kind">${pull.isNew ? text('newBadge') + ' · ' : ''}${rarities[card.rarity].name}${pull.finish === 'standard' ? '' : ' · ' + finishes[pull.finish].name}</p>
+      <h2>${card.name}</h2>
+      ${ability ? `<strong>${ability.name}</strong><p>${ability.timing} · ${ability.text}</p>` : ''}
+      <form method="dialog"><button class="primary kalyra-primary">Back to pack</button></form></section>`;
+    document.body.append(detail);
+    detail.addEventListener('close', () => detail.remove(), {once:true});
+    detail.showModal();
+  }
+
   function revealed() {
     const element = dialog();
     if (element.dataset.phase !== 'cards') return;
     element.dataset.phase = 'revealed';
+    for (const button of stage().querySelectorAll('.unbox-card')) {
+      const {id} = session.pulls[Number(button.dataset.index)];
+      button.disabled = false;
+      button.dataset.unbox = 'inspect';
+      button.setAttribute('aria-label','Inspect ' + cards[id].name);
+    }
     const left = session.remaining();
     const more = left > 0;
     actions().innerHTML = more
@@ -184,7 +209,7 @@
     // The first prize pack a trainer opens pauses once to show what rarity, the edition stamp and foil mean.
     const lesson = Animyth.cardLesson;
     if (lesson && !session.locked && !lesson.packsSeen()) {
-      setTimeout(() => { if (session && element.open) lesson.packs(Animyth.campaign?.companion?.() ?? 'ombi', () => actions().querySelector('button')?.focus({ preventScroll: true }), { host: element }); }, 900);
+      setTimeout(() => { if (session && element.open && element.dataset.phase === 'revealed' && !document.querySelector('.pull-detail[open]')) lesson.packs(Animyth.campaign?.companion?.() ?? 'ombi', () => actions().querySelector('button')?.focus({ preventScroll: true }), { host: element }); }, 900);
     }
   }
 
