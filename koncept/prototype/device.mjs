@@ -25,6 +25,13 @@ export function fitTextures(scene) {
       ink.drawImage(image,0,0,canvas.width,canvas.height);
       image.close?.();
       texture.image = canvas; texture.needsUpdate = true;
+      // The canvas was only the tool: the fitted picture is kept as a plain bitmap and the canvas gives its memory
+      // back at once. A phone browser allows a page only so much canvas, and every creature seen would hold three.
+      if (typeof createImageBitmap === 'function') createImageBitmap(canvas).then(bitmap => {
+        if (texture.image !== canvas) { bitmap.close(); return; }
+        texture.image = bitmap; texture.needsUpdate = true;
+        canvas.width = canvas.height = 0;
+      },() => {});
     }
   });
   return scene;

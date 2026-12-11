@@ -58,11 +58,51 @@ export function restLegends(keep) {
   const staying = new Set(keep);
   for (const [id,scene] of legends) if (!staying.has(id)) rest(scene);
   for (const [id,full] of fullLegends) if (!staying.has(id)) rest(full.scene);
+  // They are also forgotten: a long session meets every creature in the game, and each one kept is its pictures
+  // (sixteen megabytes apiece at full size) and meshes held in the page's memory. One that comes back is fetched
+  // again from the browser's own store.
+  for (const map of [legends,fullLegends]) for (const id of [...map.keys()]) if (!staying.has(id)) map.delete(id);
 }
 
 export function loadLegendModels(ids) {
   return Promise.all(ids.filter(id=>Object.hasOwn(fighters,id)).map(loadLegend));
 }
+
+// Kazrith's eyes are painted here, not in its picture: the sculpt has only a pale socket where each one sits.
+// An eye is given by its middle, its two corners and its upper lid, measured on the model at rest.
+const kazrithEyes = [
+  { mid:[.4479,.5142,.0133], inner:[.4508,.5074,-.0049], outer:[.4393,.5195,.029], lid:[.4518,.5264,.0138], tall:.0118 },
+  { mid:[.4194,.515,-.0757], inner:[.4323,.509,-.0635], outer:[.4057,.5189,-.0811], lid:[.4208,.5241,-.0774], tall:.0105 },
+];
+const kazrithEye = ({ mid, inner, outer, lid, tall }) => {
+  const sub = (a,b) => a.map((n,i) => n-b[i]), dot = (a,b) => a.reduce((sum,n,i) => sum+n*b[i],0), unit = a => a.map(n => n/Math.hypot(...a));
+  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const along = unit(sub(outer,inner)), wide = Math.hypot(...sub(outer,inner))/2;
+  const raw = sub(lid,mid), up = unit(raw.map((n,i) => n-along[i]*dot(raw,along))), out = cross(along,up);
+  const v = a => 'vec3('+a.map(n => n.toFixed(5)).join(',')+')';
+  return `{
+vec3 fromEye = vBindStone-${v(mid)};
+vec2 eye = vec2(dot(fromEye,${v(along)})/${wide.toFixed(5)},dot(fromEye,${v(up)})/${tall.toFixed(5)});
+float onEye = 1.0-smoothstep(.014,.024,abs(dot(fromEye,${v(out)})));
+float almond = length(vec2(eye.x,eye.y*(1.0+.75*eye.x*eye.x)));
+float open = (1.0-smoothstep(.86,1.0,almond))*onEye;
+float socket = (1.0-smoothstep(.95,1.75,almond))*onEye;
+vec2 round = vec2(eye.x*${(wide/tall).toFixed(4)},eye.y);
+float ring = length(round);
+float slit = 1.0-smoothstep(.72,1.0,length(round/vec2(.17+.05*animythHeat,.86)));
+float spokes = sin(atan(round.y,round.x)*26.0+sin(ring*13.0)*.8);
+vec3 fire = mix(vec3(1.,.66,.10),vec3(.96,.30,.02),smoothstep(.16,.70,ring));
+fire = mix(fire,vec3(.26,.03,.004),smoothstep(.66,1.08,ring))*(.9+.1*spokes);
+vec3 eyeColor = mix(fire,vec3(.006,.003,.002),slit);
+eyeColor *= mix(.3,1.,smoothstep(1.,.72,almond))*mix(.62,1.,smoothstep(1.05,.2,eye.y));
+float glint = (1.0-smoothstep(.09,.24,length(round-vec2(-.36,.40))))+.4*(1.0-smoothstep(.04,.13,length(round-vec2(.36,-.38))));
+diffuseColor.rgb = mix(diffuseColor.rgb*mix(1.,.2,socket),eyeColor,open);
+ember *= 1.0-socket;
+iris = max(iris,open);
+eyeGlow += (eyeColor*(.34+.6*animythHeat)*(1.0-slit)+vec3(1.,.95,.84)*glint*1.5)*open;
+}
+`;
+};
 
 function shadeTripo(material,id,heat,breath) {
   if (material.map) material.map.anisotropy = 16;
@@ -124,6 +164,7 @@ diffuseColor.rgb = mix(stone,eyeColor,iris*.88);
 float flame = smoothstep(.08,.27,pigments.r-pigments.g);
 diffuseColor.rgb = pigments*mix(vec3(.43,.39,.39),vec3(.95,.55,.31),flame);
 ember = flame*.78;
+${kazrithEyes.map(kazrithEye).join('')}
 ` : id==='skifer' || id==='mossum' ? `
 float green = smoothstep(.015,.14,pigments.g-pigments.b);
 vec3 coolTint = ${id==='skifer' ? 'vec3(.72,.79,.86)' : 'vec3(.92,.92,.75)'};
@@ -247,6 +288,25 @@ const moves = {
     y:[[.2,.03],[.42,.09],[.5,.1],[.59,-.16,'s'],[.8,-.14]], bx:[[.42,-.2],[.5,-.24],[.59,.3,'s'],[.8,.26]],
     hx:[[.42,-.2],[.59,.35,'s'],[.8,.3]], fa:[[.42,-.9],[.5,-1.05],[.59,.45,'s'],[.8,.4]], fb:[[.42,-.9],[.5,-1.05],[.59,.45,'s'],[.8,.4]],
     fs:[[.42,.5],[.59,.15,'s'],[.9,0]], mn:[[.42,.3],[.59,.6],[.8,.4]], shake:[[.59,0],[.61,1],[.76,.6],[.82,0]] }),
+};
+// Where a legend's breath leaves its jaws, measured from its last neck joint on the model at rest.
+const muzzles = { kazrith: [-.132, .045, .05] };
+// A legend with a move of its own uses it whatever style the match hands it.
+const signature = {
+  // Kazrith coils low, rears to its full height with its wings thrown wide and its head drawn back, then drives its
+  // whole body down and forward and holds there, jaws low, while the fire pours out. The tail lashes behind the blow.
+  kazrith: move({
+    y:[[.1,-.07],[.2,-.12],[.36,.1],[.5,.16],[.59,-.13,'s'],[.84,-.11],[.96,0]],
+    bx:[[.1,.1],[.2,.16],[.36,-.36],[.5,-.5],[.59,.34,'s'],[.66,.24],[.84,.22],[.96,0]],
+    by:[[.2,.18],[.5,.26],[.59,-.2,'s'],[.72,.08],[.84,-.06],[.96,0]],
+    hx:[[.1,.2],[.2,.3],[.36,-.4],[.5,-.62],[.59,.2,'s'],[.66,.02],[.84,-.02],[.96,0]],
+    hy:[[.36,-.16],[.5,-.2],[.59,.1,'s'],[.7,-.12],[.8,.12],[.96,0]],
+    fa:[[.2,.2],[.36,.75],[.5,.95],[.59,-.7,'s'],[.66,-.5],[.84,-.42],[.96,0]],
+    fb:[[.2,.2],[.36,.6],[.5,.8],[.59,-.55,'s'],[.66,-.4],[.84,-.34],[.96,0]],
+    fs:[[.1,-.2],[.2,-.3],[.36,.8],[.5,1.15],[.59,.5,'s'],[.66,.95],[.84,.8],[.96,0]],
+    hd:[[.2,-.3],[.36,.1],[.5,.2],[.59,-.25,'s'],[.84,-.2],[.96,0]],
+    ty:[[.2,-.3],[.5,-.6],[.59,.9,'s'],[.7,.4],[.8,.6],[.96,0]], tx:[[.36,.35],[.5,.5],[.59,-.3,'s'],[.84,-.2],[.96,0]],
+    shake:[[.59,0],[.62,1],[.82,1],[.88,0]] }),
 };
 // A blow lands in a tenth of the reaction and rings out over the rest.
 const struck = p => Math.min(1,p/.1)*Math.exp(-3.4*Math.max(0,p-.1))*(1-ease((p-.7)/.3));
@@ -551,13 +611,19 @@ function boneRig(id, model, heat, materials) {
 
   return {
     root, scale, full: true, bones: true,
+    // The open jaws and the way they point, in the world, for a breath to pour from. Read after the pose is set.
+    mouth: muzzles[id] && neck.length ? (at, toward) => {
+      const head = neck.at(-1); head.updateWorldMatrix(true, false);
+      head.localToWorld(at.fromArray(muzzles[id])); toward.setFromMatrixPosition(head.matrixWorld);
+      toward.subVectors(at, toward).normalize(); return at;
+    } : null,
     // How far the muzzle reaches ahead of where the creature stands, so an attacker stops before it runs its target through.
     nose: (now.max.z - now.min.z) * .5 * size,
     about: { forward: fwd.toArray().map(n => +n.toFixed(2)), legs: legs.map(leg => (leg.front ? 'F' : 'H')+(leg.side < 0 ? 'L' : 'R')+leg.chain.length+':'+leg.length.toFixed(2)), spine: spine.length, neck: neck.length, tail: tail.length, loose: loose.length, size: +size.toFixed(3) },
     pose({ t, action, progress: p = 0, charged, recoil = 0, look = 0, tilt = 0, style = null, hand = 1, power = .4, facing = 1 }) {
       for (const [bone, { q }] of rest) bone.quaternion.copy(q);
       pitched.clear();
-      const keyed = action === 'attack' ? moves[style] ?? moves.core : null;
+      const keyed = action === 'attack' ? signature[id] ?? moves[style] ?? moves.core : null;
       const k = (name, when = p) => keyed?.[name]?.(when) ?? 0;
       const strike = action === 'attack' ? strikeSnap(p) : 0;
       const flare = action === 'wake' ? pulse(p, .57, .45) : 0;

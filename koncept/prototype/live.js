@@ -228,7 +228,7 @@
         const hand = state.sides[1].hand, shared = session?.team;
         // Co-op: my friend's cards join my side, with the energy and Awakenings of the two of us, so the team's
         // one plan can be played out here exactly as the server played it.
-        if (shared) { const side = state.sides[0]; side.hand.push(...shared.cards); side.energy = shared.energy; side.wakes = shared.wakes; delete side.lanes; session.team = null; }
+        if (shared) { const side = state.sides[0]; side.own = { energy: side.energy, wakes: side.wakes }; side.hand.push(...shared.cards); side.energy = shared.energy; side.wakes = shared.wakes; delete side.lanes; session.team = null; }
         for (const play of bot.plays ?? []) { const at = hand.findIndex(card => card?.hidden); if (at >= 0) hand[at] = play.id; else hand.push(play.id); }
       },
       // After the round the server's copy of the match is the one that counts; this game keeps its own account of the rounds.

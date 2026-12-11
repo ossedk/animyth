@@ -66,7 +66,7 @@
   };
   const chooseMatch = () => {
     // ?warden=<id> puts that Warden on the tryout board, to look at it without playing a chapter up to it.
-    if (tryout.length) { const warden = new URLSearchParams(location.search).get('warden'); return { deck: twelve(tryout, 0), foe: twelve(tryout, 12), keeper: 0, ...(cards[warden] ? { boss: warden } : {}) }; }
+    if (tryout.length) { const warden = ['localhost','127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('warden') : null; return { deck: twelve(tryout, 0), foe: twelve(tryout, 12), keeper: 0, ...(cards[warden] ? { boss: warden } : {}) }; }
     const base = { deck: collection.deck() ?? starterDeck, keeper: collection.keeper() };
     step = campaign.node();
     if (!step?.match) return { ...base, gentle: collection.read().matches <= 1 };
@@ -470,9 +470,10 @@
   function renderTurn(view, phase) {
     const ended = state.outcome !== null;
     const selectedCard = cards[selected];
-    const energy = view.sides[0].energy;
+    // In co-op the round is played out with the team's energy and Awakenings; the counters keep showing my own.
+    const own = view.sides[0].own, energy = own?.energy ?? view.sides[0].energy;
     $('energy').textContent = `${energy}/${resolving || ended ? energy : state.sides[0].energy}`;
-    $('wakes').textContent = view.sides[0].wakes - (!resolving && wake !== null ? 1 : 0);
+    $('wakes').textContent = (own?.wakes ?? view.sides[0].wakes) - (!resolving && wake !== null ? 1 : 0);
     const commit = $('commit');
     const needsLane = !ended && selected !== null;
     commit.disabled = resolving || needsLane;

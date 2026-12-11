@@ -439,10 +439,12 @@ void main() {
     let asked = false;
     const begin = () => {
       if (asked) return; asked = true; wakeButton.hidden = true; wait.hidden = false; sound.one('pack-charge', .5);
-      const script = document.createElement('script'); script.src = `${root}site/stage.bundle.js?v=${version}`;
+      const script = document.createElement('script'); script.src = `${root}site/stage.bundle.js?v=${version}.2`;
       script.onload = () => window.KalyraStage.mount({ canvas: $('canvas', stage), id: stage.dataset.id, root, hue: getComputedStyle(body).getPropertyValue('--hue').trim(), calm })
         .then(show => { wait.hidden = true; moves.hidden = false; stage.classList.add('ready'); sound.one('awaken', .7);
-          moves.addEventListener('click', event => { const move = event.target.closest('button')?.dataset.move; if (!move) return; show.act(move); sound.one(move === 'attack' ? 'clash-light' : move === 'cheer' ? `cry-${pageRealm}-small` : 'card-land', .6); }); })
+          moves.addEventListener('click', event => { const move = event.target.closest('button')?.dataset.move; if (!move) return; show.act(move);
+            if (move === 'attack' && show.breathes) { sound.one(`cry-${pageRealm}-large`, .6); setTimeout(() => sound.one('clash-heavy', .7), show.blow * 1000); return; }
+            sound.one(move === 'attack' ? 'clash-light' : move === 'cheer' ? `cry-${pageRealm}-small` : 'card-land', .6); }); })
         .catch(() => { wait.textContent = 'This legend would not wake here. It will in the game.'; });
       script.onerror = () => { wait.textContent = 'This legend would not wake here. It will in the game.'; };
       document.head.append(script);

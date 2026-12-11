@@ -59,7 +59,9 @@ let lite = handheld || (navigator.deviceMemory ?? 8) <= 4 || (navigator.hardware
 let lastFrame = 0;
 // Sharpness follows the machine. The picture starts as sharp as the screen can show and steps down only while frames
 // really run long; when they run easily again it steps back up, but never to a level that already proved too much.
-const sharpest = Math.min(window.devicePixelRatio || 1,2), softest = Math.min(sharpest,1);
+// A phone stops at one and a half: every step up builds the whole picture's buffers anew, and on a phone browser
+// that is the memory the page is thrown away for in the middle of a battle.
+const sharpest = Math.min(window.devicePixelRatio || 1,handheld ? 1.5 : 2), softest = Math.min(sharpest,1);
 let sharpness = lite ? Math.min(sharpest,1.5) : sharpest, ceiling = sharpest, frameCost = 16, settledAt = 0, retries = 2, trial = null, steady = false;
 function sharpen(next) {
   sharpness = next; settledAt = lastFrame;
@@ -3321,7 +3323,7 @@ function abilityShow(event, wait = 0) {
         sigil('wave',lift(at,1.25),WATER,2.4*size,1.5,{ flat:false, spin:0, grow:.3, on:me });
         ripple(start,WATER,2.4,1);
         noise('charge',me.id);
-        after(.5,() => tidalWave(start,end,WATER,1.7,{ width:2.25, height:1.12*size, marks:struck.map(piece => clamp((start.distanceTo(piece.home)-.25)/run)),
+        after(.5,() => tidalWave(start,end,WATER,1.7,{ width:2.7, height:2.25*size, marks:struck.map(piece => clamp((start.distanceTo(piece.home)-.25)/run)),
           strike(index) {
             const piece = struck[index];
             if (pieces.get(piece.side + '-' + piece.id) !== piece) return;
@@ -3330,8 +3332,13 @@ function abilityShow(event, wait = 0) {
             motes(heart,0xeafcff,26,1.2,{ spread:.9, rise:2.5, gravity:4.6, size:.1 });
             streaks(heart,0xdff6ff,12,1.5,.4,.7);
             wetRing(piece.home,1.25*size);
-            if (index === 0) { slowMo(.3,.35); jolt(.34,.3); }
+            pillar(piece.home,WATER,.95*size);
+            burst(heart,0xdff6ff,2.1*size,.45);
+            if (index === 0) { slowMo(.36,.3); jolt(.6,.7); }
           } }));
+        // The sea does not come once: a second, lower swell follows the first and the backwash runs out behind it.
+        after(.95,() => tidalWave(start,end,0x3aa6dc,1.55,{ width:2.5, height:1.25*size }));
+        after(.2,() => tidalWave(pushed(ground,forward,-1.6),start,WATER,.75,{ width:2.9, height:1.5*size }));
         after(2.25,() => { wetRing(end,1.5*size); motes(lift(end,.3),0xeafcff,22,1.2,{ spread:1,rise:1.9,gravity:4.4,size:.09 }); });
         break;
       }
@@ -3777,7 +3784,7 @@ function sync(view, phase, score, planned = null) {
     const clearance = isDrop ? 61 : kind === 'lane' ? 27 : a === '0' ? 79 : 0;
     return { element, point, clearance, kind, far:kind === 'seat' && a !== '0', dropLane:isDrop ? Number(a) : null,
       piece:pieces.get(element.dataset.pawn), gutter:element.offsetWidth/2+8, half:element.offsetHeight/2,
-      own:kind === 'seat' && a === '0' ? Number(b) : kind === 'lane' ? Number(a) : null, rank:kind === 'lane' ? -1 : Number(c) };
+      own:kind === 'seat' && a === '0' ? Number(b) : kind === 'lane' ? Number(a) : null, foe:kind === 'seat' && a !== '0' ? Number(b) : null, rank:kind === 'lane' ? -1 : Number(c) };
   });
   dropFields.sync(overlay);
   stage.dataset.phase = phase?.name ?? 'idle';
@@ -3857,6 +3864,13 @@ function projectOverlay(lane = focusedLane()) {
     for (const item of column) {
       if (item.entry.rank >= 0) item.y = Math.min(item.y,ceiling-item.entry.half-3);
       ceiling = Math.min(ceiling,item.y-item.entry.half);
+    }
+    // The same for the other side: the plate of the one standing behind is lifted clear of the one in front.
+    const far = placed.filter(item => item.entry.foe === index && item.entry.half).sort((a,b) => a.entry.rank-b.entry.rank);
+    let roof = Infinity;
+    for (const item of far) {
+      item.y = Math.min(item.y,roof-item.entry.half-3);
+      roof = Math.min(roof,item.y-item.entry.half);
     }
   }
   for (const { entry,x,y } of placed) {
@@ -4079,7 +4093,7 @@ async function initializeArena() {
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     // The picture goes through the glow pass, where the canvas's own edge smoothing does not reach. The pass draws
     // into a multisampled target instead, so every edge of a creature is smoothed before the glow is added.
-    const samples = Math.min(4,renderer.capabilities.maxSamples ?? 0);
+    const samples = Math.min(handheld ? 2 : 4,renderer.capabilities.maxSamples ?? 0);
     const size = renderer.getDrawingBufferSize(new T.Vector2());
     composer = new EffectComposer(renderer,new T.WebGLRenderTarget(size.x,size.y,{ type: T.HalfFloatType, samples }));
     composer.setPixelRatio(sharpness);
@@ -4495,7 +4509,18 @@ window.Animyth.arena = {
   bloom(hue = 0xb9f08a) { if (renderer && !restored) for (const piece of pieces.values()) if (piece.home) { ripple(piece.home,hue,1.25,.9); ripple(piece.home,0xffffff,.7,.5); } },
   setPlace(id) { wantedPlace = id; terrain?.setPlace(id); return places[id]?.name ?? places.ember.name; },
   // Called when a battle is set up: every creature that is not in it gives its graphics memory back.
-  rest(keep) { restLegends(keep); },
+  rest(keep) {
+    // The figures that stood on the board in earlier battles go first: each holds its own skeleton and materials and
+    // keeps its creature's pictures alive for as long as it is kept.
+    const staying = new Set(keep), standing = new Set([...pieces.values()].map(piece => piece.rig).filter(Boolean));
+    for (const [key,rig] of sculptedActors) {
+      if (staying.has(key.split('-')[1]) || standing.has(rig)) continue;
+      rig.root.removeFromParent();
+      rig.root.traverse(object => { object.skeleton?.dispose(); for (const material of [].concat(object.material ?? [])) material.dispose(); });
+      sculptedActors.delete(key);
+    }
+    restLegends(keep);
+  },
   // Fetches a battle's creatures one after another, in the order given (the hand first), so the first card played
   // already has its body. One at a time keeps a phone's connection free for whatever the player does meanwhile.
   async warm(ids) {
@@ -4507,7 +4532,27 @@ window.Animyth.arena = {
     }
   },
   // For rehearsing one ability's effect on the legends standing on the board: { kind, side, id, target }.
-  ability(event, wait = 0) { if (event.kind === 'shade') { const piece = pieces.get(event.side + '-' + event.id); if (piece) shadeReturn(piece,null); } else if (event.kind === 'moonmark') { const piece = pieces.get(event.side + '-' + event.id); if (piece) leaveMoonMark('test-' + event.id,piece.home,latest?.view.round ?? 1); } else abilityShow(event,wait); return { pieces:[...pieces.keys()], visuals:visuals.length }; },
+  // A rehearsal hook for the workshop: it does nothing on the public site.
+  ability(event, wait = 0) { if (!['localhost','127.0.0.1'].includes(location.hostname)) return; if (event.kind === 'shade') { const piece = pieces.get(event.side + '-' + event.id); if (piece) shadeReturn(piece,null); } else if (event.kind === 'moonmark') { const piece = pieces.get(event.side + '-' + event.id); if (piece) leaveMoonMark('test-' + event.id,piece.home,latest?.view.round ?? 1); } else abilityShow(event,wait); return { pieces:[...pieces.keys()], visuals:visuals.length }; },
+  // What the board holds in graphics memory right now, in megabytes: pictures (with their smaller copies), meshes,
+  // and the largest pictures by name. A measure for the workshop; it changes nothing.
+  memory() {
+    const pictures = new Map(), meshes = new Map();
+    scene?.traverse(object => {
+      const geo = object.geometry;
+      if (geo && !meshes.has(geo.uuid)) meshes.set(geo.uuid,[...Object.values(geo.attributes),geo.index].reduce((sum,a) => sum+(a?.array?.byteLength ?? 0),0));
+      for (const material of [].concat(object.material ?? [])) for (const [key,value] of Object.entries(material)) {
+        const image = value?.isTexture ? value.image : null;
+        if (!image?.width || pictures.has(value.source.uuid)) continue;
+        let top = object; while (top.parent && top.parent !== scene) top = top.parent;
+        pictures.set(value.source.uuid,{ name:(top.name || top.type)+'/'+key, size:image.width+'x'+image.height, mb:image.width*image.height*4*(value.generateMipmaps ? 4/3 : 1)/1048576 });
+      }
+    });
+    const size = renderer?.getDrawingBufferSize(new T.Vector2());
+    const sum = list => Math.round([...list].reduce((a,b) => a+b,0)*10)/10;
+    return { figures: sculptedActors.size, pictures: pictures.size, pictureMb: sum([...pictures.values()].map(p => p.mb)), meshMb: sum([...meshes.values()].map(b => b/1048576)), buffer: size ? size.x+'x'+size.y : null,
+      largest: [...pictures.values()].sort((a,b) => b.mb-a.mb).slice(0,14).map(p => p.name+' '+p.size) };
+  },
   census() {
     const groups = {};
     scene?.traverseVisible(object => {
