@@ -1,6 +1,7 @@
 #!/bin/sh
-# Rebuilds the two script bundles the pages load. Run from anywhere: sh koncept/prototype/tools/build.sh
+# Rebuilds the two script bundles the pages load, and the fingerprints of the card pictures. Run from anywhere: sh koncept/prototype/tools/build.sh
 cd "$(dirname "$0")/../../.." || exit 1
+node koncept/prototype/tools/art-stamps.mjs || exit 1
 for name in arena:arena globe:globe; do
   npx --yes esbuild "koncept/prototype/${name%%:*}.mjs" --bundle --minify --format=iife \
     --alias:three=./koncept/showcase/vendor/three/build/three.module.min.js --legal-comments=inline \

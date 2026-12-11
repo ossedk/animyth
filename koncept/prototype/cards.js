@@ -235,6 +235,9 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     }
   }
 
+  // In the browser each painting's address carries its fingerprint (art-stamps.js), so a repainted card shows at once.
+  if (globalThis.AnimythStamp) for (const card of Object.values(cards)) card.art = globalThis.AnimythStamp(card.art);
+
   const playable = Object.keys(cards).filter(id => cards[id].wave === 1);
   const starters = playable.filter(id => cards[id].starter);
   const starterDeck = ['ombi', 'askefroe', 'cindrel', 'pipple', 'skifer', 'mossum', 'rillik', 'halowl', 'tuffel', 'bulo', 'agerly', 'kazrith'];

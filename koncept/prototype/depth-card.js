@@ -16,6 +16,7 @@
   const eligible = holder => !compact || (holder.closest('dialog[open]') && holder.clientWidth >= 120);
   const LIMIT = compact ? 1 : 6;
   const live = new Map();
+  const stamp = path => globalThis.AnimythStamp?.(path) ?? path;
 
   const vertex = `attribute vec2 p; varying vec2 v; void main(){ v = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
   const fragment = `precision mediump float;
@@ -81,7 +82,7 @@ void main() {
     }
     const entry = { holder, id, img, lean: { x: 0, y: 0 }, aim: null, blink: 0, nextBlink: 1.5 + Math.random() * 2.5, born: performance.now() / 1000, seed: Math.random() * 9 };
     live.set(holder, entry);
-    const [art, depth, closed] = await Promise.all([picture(img.currentSrc || img.src), picture(holder.dataset.depthMap || `assets/living/${id}-depth.webp`), picture(holder.dataset.depthBlink || `assets/living/${id}-blink.webp`)]);
+    const [art, depth, closed] = await Promise.all([picture(img.currentSrc || img.src), picture(holder.dataset.depthMap || `assets/${stamp(`living/${id}-depth.webp`)}`), picture(holder.dataset.depthBlink || `assets/${stamp(`living/${id}-blink.webp`)}`)]);
     if (live.get(holder) !== entry) return;
     if (!art || !holder.isConnected || !eligible(holder)) { live.delete(holder); return; }
     const canvas = document.createElement('canvas');

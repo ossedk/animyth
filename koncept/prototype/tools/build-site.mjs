@@ -2,6 +2,7 @@
 //   node tools/build-site.mjs        (run from the prototype folder; then sh tools/build.sh for the 3D stage)
 // The stories live in site/stories/<realm>.json; the cards come from cards.js, so the site never disagrees with the game.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,13 +12,22 @@ globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
 const { cards, factions, placeRules, outfits, calls, forge, leagues } = globalThis.Animyth;
 const growHeroes = ['tan-braids-brown-ember-rillik', 'olive-scarf-black-veil-ombi', 'beige-curly-chestnut-lumen-mossum', 'ebony-braids-black-grove-mossum'];
-const V = 24;  // bump when living.css, living.js or the stage change
+const V = 25;  // bump when living.css, living.js or the stage change
 // Link previews need whole addresses, so shared pictures point at the live site.
 const SITE = 'https://animyth.gg/';
 // The website is the top of its own domain (the site folder is what the web server serves there), and the game lives beside it.
 // `root` is the way from a page up to the game's folder, for its pictures; `at(root)` is the way to the top of the website.
 const PLAY = 'https://play.animyth.gg/';
 const at = root => root.slice(3) || './';
+// A picture's fingerprint goes into its address (rillik.webp?v=1a2b3c4d): the web cache keeps a picture for hours under
+// one address, so a repainted legend gets a new one and shows at once. `pic` takes a path inside assets/.
+const prints = new Map();
+const print = path => {
+  if (!prints.has(path)) prints.set(path, existsSync(join(here, 'assets', path)) ? createHash('sha1').update(readFileSync(join(here, 'assets', path))).digest('hex').slice(0, 8) : '');
+  return prints.get(path);
+};
+const pic = path => print(path) ? `${path}?v=${print(path)}` : path;
+const thumb = id => pic(`thumbs/${id}.webp`);
 // The pages in the top bar: the world, the legends, your hero, the arena and the page for grown-ups.
 const pages = [['world', 'World', ''], ['legends', 'Legends', 'legends/'], ['awakener', 'Awakener', 'awakener/'], ['arena', 'Arena', 'arena/'], ['parents', 'Parents', 'parents/']];
 
@@ -70,7 +80,7 @@ const ofRealm = realm => all.filter(item => item.realm === realm).sort((a, b) =>
 // link previews, structured data, the sitemap) is ready either way, so opening it is one change here.
 const INDEX = false;
 const head = ({ root, title, about, path, share, ld, extra = '' }) => {
-  const url = `${SITE}${path}`, picture = `${SITE}assets/share/${share}.jpg`;
+  const url = `${SITE}${path}`, picture = `${SITE}assets/${pic(`share/${share}.jpg`)}`;
   return `<!doctype html>
 <html lang="en" class="no-js">
 <head>
@@ -115,9 +125,9 @@ const foot = root => `<footer>
 </html>`;
 const gem = item => `<i class="gem" style="--rarity:${rarities[item.rarity][1]}" aria-hidden="true"></i>`;
 const tile = (root, item, lazy = true) => `<a class="tile" href="${at(root)}legends/${item.id}/" data-id="${item.id}" data-realm="${item.realm}" data-rarity="${item.rarity}" data-name="${esc(item.name.toLowerCase())}" style="--hue:${factions[item.realm].color};--rarity:${rarities[item.rarity][1]}">
-  <img src="${root}assets/thumbs/${item.id}.webp" alt="" width="420" height="525"${lazy ? ' loading="lazy" decoding="async"' : ''}>${gem(item)}<span class="tile-name">${esc(item.name)}</span>${item.title ? `<span class="tile-title">${esc(item.title)}</span>` : ''}</a>`;
+  <img src="${root}assets/${thumb(item.id)}" alt="" width="420" height="525"${lazy ? ' loading="lazy" decoding="async"' : ''}>${gem(item)}<span class="tile-name">${esc(item.name)}</span>${item.title ? `<span class="tile-title">${esc(item.title)}</span>` : ''}</a>`;
 // A living portrait: a canvas that gives the painting depth and lets it blink; the picture itself is what shows without scripts.
-const portrait = (root, item, cls = '', lazy = false) => `<div class="alive ${cls}" data-art="${root}assets/${item.art}"${item.living ? ` data-depth="${root}assets/living/${item.id}-depth.webp" data-blink="${root}assets/living/${item.id}-blink.webp"` : ''}><img src="${root}assets/${item.art}" alt="${esc(item.name)}, a legend of ${factions[item.realm].name}" width="660" height="990"${lazy ? ' loading="lazy" decoding="async"' : ''}><i class="sheen" aria-hidden="true"></i></div>`;
+const portrait = (root, item, cls = '', lazy = false) => `<div class="alive ${cls}" data-art="${root}assets/${pic(item.art)}"${item.living ? ` data-depth="${root}assets/${pic(`living/${item.id}-depth.webp`)}" data-blink="${root}assets/${pic(`living/${item.id}-blink.webp`)}"` : ''}><img src="${root}assets/${pic(item.art)}" alt="${esc(item.name)}, a legend of ${factions[item.realm].name}" width="660" height="990"${lazy ? ' loading="lazy" decoding="async"' : ''}><i class="sheen" aria-hidden="true"></i></div>`;
 
 // ---- The home page ------------------------------------------------------------------------------------------------
 const awakeners = ['beige-short-copper-ember-ombi', 'ebony-braids-black-grove-mossum', 'beige-long-silver-veil-rillik', 'brown-puffs-black-ember-ombi', 'brown-scarf-black-lumen-rillik', 'ebony-bun-silver-bastion-rillik']
@@ -135,7 +145,7 @@ function home() {
       <h2 class="rise">${factions[realm].name}</h2>
       <p class="rise">${esc(data.about)}</p>
       <blockquote class="hollow rise"><span>${esc(data.hollow[0])}</span><span>${esc(data.hollow[1])}</span></blockquote>
-      <div class="realm-row rise">${list.filter(item => item.id !== warden.id).slice(0, 6).map(item => `<a href="legends/${item.id}/" title="${esc(item.name)}" style="--rarity:${rarities[item.rarity][1]}"><img src="${root}assets/thumbs/${item.id}.webp" alt="${esc(item.name)}" width="84" height="105" loading="lazy" decoding="async"></a>`).join('')}</div>
+      <div class="realm-row rise">${list.filter(item => item.id !== warden.id).slice(0, 6).map(item => `<a href="legends/${item.id}/" title="${esc(item.name)}" style="--rarity:${rarities[item.rarity][1]}"><img src="${root}assets/${thumb(item.id)}" alt="${esc(item.name)}" width="84" height="105" loading="lazy" decoding="async"></a>`).join('')}</div>
       <a class="ghost rise" href="legends/?realm=${realm}">Meet all ${list.length} legends of ${factions[realm].name}</a>
     </div>
   </div>
@@ -155,7 +165,7 @@ function home() {
     <p class="lede">Collect 150 legends. Play a card, and watch your legend leap out of it to battle.</p>
     <div class="actions"><a class="play big needs-play" href="${PLAY}">Play free</a><a class="ghost watch" href="#film" data-watch><i aria-hidden="true"></i>Watch the story</a></div>
     <p class="note">A card battle game in your browser. Phone, tablet or computer. Nothing to install, nothing to buy.</p>
-    <div class="hero-hand" aria-hidden="true">${handIds.map((id, index) => `<a class="hand-card" href="legends/${id}/" tabindex="-1" style="--i:${index - 1};--rarity:${rarities[by[id].rarity][1]}"><img src="${root}assets/thumbs/${id}.webp" alt="" width="420" height="525" decoding="async"></a>`).join('')}</div>
+    <div class="hero-hand" aria-hidden="true">${handIds.map((id, index) => `<a class="hand-card" href="legends/${id}/" tabindex="-1" style="--i:${index - 1};--rarity:${rarities[by[id].rarity][1]}"><img src="${root}assets/${thumb(id)}" alt="" width="420" height="525" decoding="async"></a>`).join('')}</div>
   </div>
 </section>
 
@@ -189,7 +199,7 @@ function home() {
   <div class="wrap wake-in">
     <div class="head rise"><p class="eyebrow">You are the Awakener</p><h2>Hold a card. Believe in it.</h2><p>Every card holds a sleeping legend. Press and hold the card, and see who has been waiting for you.</p></div>
     <div class="wake-table">
-      <button type="button" class="sleeper" aria-label="Press and hold to wake a legend" data-ids="${sleepers.join(',')}">
+      <button type="button" class="sleeper" aria-label="Press and hold to wake a legend" data-ids="${sleepers.join(',')}" data-stamps='${JSON.stringify(Object.fromEntries(sleepers.map(id => [id, print(`thumbs/${id}.webp`)])))}'>
         <span class="sleeper-turn">
           <span class="sleeper-back"><img src="${root}assets/brand/emblem.webp" alt="" width="120" height="120"><i class="ring"></i></span>
           <span class="sleeper-face"><img alt="" width="420" height="525"></span>
@@ -408,7 +418,7 @@ function legend(item) {
 <body class="page-legend" data-id="${item.id}" data-realm="${realm}" data-big="${item.rarity === 'epic' || item.rarity === 'legendary'}" style="--hue:${hue};--rarity:${tone}">${bar(root, 'legends')}
 <main id="main">
 <section class="lg-hero">
-  <div class="lg-back" style="background-image:url(${root}assets/thumbs/${item.id}.webp)"></div>
+  <div class="lg-back" style="background-image:url(${root}assets/${thumb(item.id)})"></div>
   <div class="wrap lg-hero-in">
     <div class="lg-art">${portrait(root, item, 'lg-portrait')}</div>
     <div class="lg-words">
@@ -438,7 +448,7 @@ function legend(item) {
 ${item.story.length ? `<section class="lg-story" id="story">
   <div class="wrap"><div class="head rise"><p class="eyebrow">The story of ${esc(item.name)}</p><h2>${esc(item.title || item.name)}</h2>${existsSync(join(here, 'assets', 'audio', 'tales', `${taleFile(item)}.mp3`)) ? `<button type="button" class="ghost listen" data-tale="${root}assets/audio/tales/${taleFile(item)}.mp3" aria-pressed="false"><i aria-hidden="true"></i><span>Listen to the story</span></button>` : ''}</div></div>
   <div class="wrap tale">
-    <aside class="keepsake" data-part="0" aria-hidden="true"><div class="keepsake-card"><img src="${root}assets/thumbs/${item.id}.webp" alt="" width="420" height="525" loading="lazy"><i></i></div><p><span>Awake in Kalyra</span><span>Asleep in a card</span><span>Awake again</span></p></aside>
+    <aside class="keepsake" data-part="0" aria-hidden="true"><div class="keepsake-card"><img src="${root}assets/${thumb(item.id)}" alt="" width="420" height="525" loading="lazy"><i></i></div><p><span>Awake in Kalyra</span><span>Asleep in a card</span><span>Awake again</span></p></aside>
     <div class="chapters">
     ${item.story.map((part, index) => `<article class="chapter rise" data-part="${index}"><p class="numeral" aria-hidden="true">${numerals[index] ?? ''}</p><h3>${esc(part.h)}</h3><p class="prose">${esc(part.p)}</p></article>`).join('\n    ')}
     </div>
@@ -454,7 +464,7 @@ ${facts.length || item.ability ? `<section class="lg-facts">
 
 <section class="lg-kin">
   <div class="wrap">
-    ${friend ? `<a class="friend rise" href="../${friend.id}/" style="--hue:${factions[friend.realm].color}"><img src="${root}assets/thumbs/${friend.id}.webp" alt="" width="420" height="525" loading="lazy"><span><em>${esc(item.name)}'s best friend</em><b>${esc(friend.name)}</b>${friend.title ? `<i>${esc(friend.title)}</i>` : ''}<u>Read ${esc(friend.name)}'s story</u></span></a>` : ''}
+    ${friend ? `<a class="friend rise" href="../${friend.id}/" style="--hue:${factions[friend.realm].color}"><img src="${root}assets/${thumb(friend.id)}" alt="" width="420" height="525" loading="lazy"><span><em>${esc(item.name)}'s best friend</em><b>${esc(friend.name)}</b>${friend.title ? `<i>${esc(friend.title)}</i>` : ''}<u>Read ${esc(friend.name)}'s story</u></span></a>` : ''}
     <div class="head rise"><p class="eyebrow">Also from ${factions[realm].name}</p><h2>Who sleeps nearby</h2></div>
     <div class="grid small">${kin.filter(entry => entry.id !== item.id).slice(0, 12).map(entry => tile(root, entry)).join('\n')}</div>
     <nav class="pager rise" aria-label="More legends"><a href="../${before.id}/"><span>Before</span>${esc(before.name)}</a><a href="../?realm=${realm}">All of ${factions[realm].name}</a><a href="../${after.id}/"><span>Next</span>${esc(after.name)}</a></nav>
@@ -473,7 +483,7 @@ put(join(site, 'arena', 'index.html'), arenaPage());
 rmSync(join(site, 'legends'), { recursive: true, force: true });
 put(join(site, 'legends', 'index.html'), codex());
 for (const item of all) put(join(site, 'legends', item.id, 'index.html'), legend(item));
-put(join(site, 'legends.json'), JSON.stringify(all.map(({ id, name, realm, rarity, title, line, sound }) => ({ id, name, realm, rarity, title, line, sound }))));
+put(join(site, 'legends.json'), JSON.stringify(all.map(({ id, name, realm, rarity, title, line, sound }) => ({ id, name, realm, rarity, title, line, sound, t: print(`thumbs/${id}.webp`) }))));
 // The sitemap and robots file live at the top of the domain, next to the game.
 const pagesForMap = ['', 'legends/', 'awakener/', 'arena/', 'parents/', 'privacy/', ...all.map(item => `legends/${item.id}/`)];
 put(join(site, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pagesForMap.map(path => `<url><loc>${SITE}${path}</loc></url>`).join('\n')}\n</urlset>\n`);

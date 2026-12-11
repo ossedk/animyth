@@ -298,9 +298,11 @@ void main() {
   if (sleeper) {
     const ids = sleeper.dataset.ids.split(','), face = $('.sleeper-face img', sleeper), ring = $('.ring', sleeper), told = $('.woken'), hint = $('.wake-hint');
     let legends = null, queue = [], held = null, charge = null;
-    fetch(top + 'legends.json').then(reply => reply.json()).then(list => { legends = Object.fromEntries(list.map(item => [item.id, item])); }).catch(() => {});
+    fetch(`${top}legends.json?v=${version}`).then(reply => reply.json()).then(list => { legends = Object.fromEntries(list.map(item => [item.id, item])); }).catch(() => {});
     const next = () => { if (!queue.length) queue = [...ids].sort(() => Math.random() - .5); return queue.pop(); };
-    let waiting = next(); face.src = `${assets}thumbs/${waiting}.webp`;
+    // Each thumbnail's address carries its fingerprint (written by the site builder), so a repainted legend shows at once.
+    const stamps = JSON.parse(sleeper.dataset.stamps || '{}'), thumb = id => `${assets}thumbs/${id}.webp${stamps[id] ? `?v=${stamps[id]}` : ''}`;
+    let waiting = next(); face.src = thumb(waiting);
     const wake = () => {
       const item = legends?.[waiting] ?? { id: waiting, name: waiting, realm: 'ember', rarity: 'rare', title: '', line: '' };
       sleeper.classList.remove('held'); sleeper.classList.add('awake'); hint.hidden = true;
@@ -324,7 +326,7 @@ void main() {
     sleeper.addEventListener('contextmenu', event => event.preventDefault());
     $('.again', told).addEventListener('click', () => {
       sleeper.classList.remove('awake'); ring.style.setProperty('--held', 0); told.hidden = true; hint.hidden = false; sound.one('pack-turn', .6);
-      waiting = next(); setTimeout(() => { face.src = `${assets}thumbs/${waiting}.webp`; }, 500);
+      waiting = next(); setTimeout(() => { face.src = thumb(waiting); }, 500);
     });
   }
 
@@ -528,7 +530,7 @@ void main() {
       deckList.innerHTML = answer.decks.map(deck => {
         const link = `${play}?deck=${deck.cards.map(encodeURIComponent).join('.')}${deck.call ? `&call=${encodeURIComponent(deck.call)}` : ''}`;
         return `<article class="deck rise seen"><div class="deck-top"><b>${esc(deck.leagueName ?? '')} league deck</b><span>${deck.wins ?? 0} wins${deck.call && calls[deck.call] ? ` · ${esc(calls[deck.call])}` : ''}</span></div>
-          <div class="deck-cards">${deck.cards.map(id => `<a href="${top}legends/${encodeURIComponent(id)}/" title="${esc(cards[id]?.name ?? id)}" style="--rarity:${tones[cards[id]?.rarity] ?? '#fff3'}"><img src="${assets}thumbs/${encodeURIComponent(id)}.webp" alt="${esc(cards[id]?.name ?? id)}" loading="lazy" decoding="async"></a>`).join('')}</div>
+          <div class="deck-cards">${deck.cards.map(id => `<a href="${top}legends/${encodeURIComponent(id)}/" title="${esc(cards[id]?.name ?? id)}" style="--rarity:${tones[cards[id]?.rarity] ?? '#fff3'}"><img src="${assets}thumbs/${encodeURIComponent(id)}.webp${cards[id]?.t ? `?v=${cards[id].t}` : ''}" alt="${esc(cards[id]?.name ?? id)}" loading="lazy" decoding="async"></a>`).join('')}</div>
           <a class="play needs-play" href="${link}">Play this deck</a></article>`;
       }).join('');
     }).catch(() => quiet(deckList, 'The top decks are resting right now. Try again a little later.'));
