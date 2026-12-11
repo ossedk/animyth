@@ -227,7 +227,8 @@
     homeLanes ??= [...lanes];
     lanes.splice(0, lanes.length, ...(Animyth.placeRules[place]?.lanes ?? homeLanes));
     const bend = typeof state !== 'undefined' && state?.place ? Animyth.placeRules[state.place] : null, plate = $('placeRule');
-    plate.hidden = !bend; plate.open = Boolean(bend);
+    // On a phone the rule starts folded to its chip: it is said aloud in round 1, and the board needs the room.
+    plate.hidden = !bend; plate.open = Boolean(bend) && !matchMedia('(max-width: 700px)').matches;
     if (bend) plate.innerHTML = `<summary>${icon(bend.icon)}<span>${bend.name}</span></summary><p><b>${t('placeRuleLabel')}</b> ${bend.text}</p>`;
   }
   let state = battle.createMatch(matchIndex, matchOptions());
@@ -849,7 +850,7 @@
   function toggleSound() {
     const enabled = soundscape.muteToggle();
     $('sound').setAttribute('aria-pressed', String(enabled));
-    $('sound').innerHTML = icon(enabled ? 'volume' : 'muted');
+    $('sound').querySelector('svg').outerHTML = icon(enabled ? 'volume' : 'muted');
   }
 
   function chooseCard(id, keyboard, fromDrag = false) {
@@ -1384,6 +1385,27 @@
     try { localStorage.setItem('animyth.fast', fast ? '1' : ''); } catch {}
   });
   try { if (localStorage.getItem('animyth.fast')) queueMicrotask(() => $('fast').click()); } catch {}
+
+  // On a phone the top buttons fold into one menu (phone.css), so the board keeps the top of the screen.
+  // Each button gets its name written beside its icon for the open menu.
+  {
+    const nav = $('topActions'), menu = $('battleMenu');
+    for (const button of nav.querySelectorAll(':scope > button.quiet:not(.battle-menu,.awk-chip)')) {
+      const label = document.createElement('span');
+      label.className = 'menu-label'; label.textContent = button.getAttribute('aria-label') || button.title;
+      button.append(label);
+    }
+    const shut = () => { delete nav.dataset.open; menu.setAttribute('aria-expanded', 'false'); };
+    menu.addEventListener('click', event => {
+      event.stopPropagation();
+      if (nav.dataset.open) return shut();
+      nav.dataset.open = 'true'; menu.setAttribute('aria-expanded', 'true');
+    });
+    // A choice is made, or the player taps elsewhere: the menu closes. Sound and speed stay open so their state shows.
+    nav.addEventListener('click', event => { const button = event.target.closest('button'); if (button && button !== menu && !['sound', 'fast'].includes(button.id)) shut(); });
+    document.addEventListener('pointerdown', event => { if (nav.dataset.open && !nav.contains(event.target)) shut(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && nav.dataset.open) { shut(); menu.focus(); } });
+  }
 
   document.addEventListener('click', event => {
     const button = event.target.closest('button[data-action]');

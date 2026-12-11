@@ -55,3 +55,57 @@
   .battle-live .scoreboard .team > div:not(.team-emblem) { min-width: 0; }
   .battle-live .scoreboard .team h2 { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* ── The top of the battle on a phone ─────────────────────────────────────────────────────────────────────
+   The board needs the screen. The seven top buttons fold into one menu at the right, the score plate moves up
+   into the same row as the emblem, the round and what a lane is worth share one slim line under it, and the
+   arena's rule stays a small chip the player can open (it is also said aloud at the start of the battle). */
+.battle-menu { display: none !important; }
+.top-actions .menu-label { display: none; }
+@media (max-width: 700px) {
+  html body.battle-live .topbar-inner { height: 52px; }
+  html body.battle-live .top-actions > :is(button, span):not(.battle-menu) { display: none !important; }
+  html body.battle-live .top-actions > .battle-menu { display: inline-grid !important; place-items: center; width: 44px; min-width: 44px; height: 44px; padding: 0; }
+  html body.battle-live .battle-menu .icon { width: 20px; height: 20px; }
+  html body.battle-live .battle-menu[aria-expanded=true] { background: #352821; border-color: #dbb58c; }
+
+  /* The open menu: a framed sheet under the menu button, one full-width row per choice, its name beside its icon. */
+  html body.battle-live .top-actions[data-open] {
+    position: fixed; z-index: 90; top: 3px; right: 9px; display: grid; gap: 6px; width: min(240px, 72vw);
+    padding: 54px 10px 10px; border: 1px solid #d5ad8380; border-radius: 10px;
+    background: linear-gradient(180deg, #1d1712f7, #0e0c0bf7); box-shadow: 0 0 0 1px #000a, 0 22px 48px #000d;
+    animation: menu-drop .18s cubic-bezier(.2, .9, .3, 1);
+  }
+  html body.battle-live .top-actions[data-open] > .battle-menu { position: absolute; top: 0; right: 0; }
+  html body.battle-live .top-actions[data-open] > button.quiet:not(.battle-menu, .awk-chip) {
+    display: flex !important; align-items: center; justify-content: flex-start !important; gap: 12px; width: 100%; min-height: 46px; padding: 0 16px !important;
+    font-size: 15px; letter-spacing: .02em; white-space: nowrap;
+  }
+  html body.battle-live .top-actions[data-open] > button.quiet .icon { display: block !important; width: 18px; height: 18px; flex: none; }
+  html body.battle-live .top-actions[data-open] > button.quiet .menu-label { display: inline !important; position: static !important; width: auto !important; height: auto !important; margin: 0 !important; overflow: visible !important; clip-path: none !important; clip: auto !important; white-space: nowrap; }
+  html body.battle-live .top-actions[data-open] > button.quiet :is(span[data-text], .count) { display: none !important; }
+  html body.battle-live .top-actions[data-open] > button[aria-pressed=true] { border-color: #e9c48e; color: #ffe6b8; }
+  html body.battle-live .top-actions[data-open] > button:disabled { opacity: .45; }
+
+  /* Score in the top row, between the emblem and the menu. */
+  html body.battle-live .scoreboard {
+    top: 5px !important; left: 50% !important; right: auto !important; translate: -50% 0 !important;
+    width: calc(100vw - 124px) !important; max-width: 330px; min-height: 42px !important;
+  }
+  /* Round and lane worth on one line under the score; the little energy marks stay out of the way. */
+  html body.battle-live .scoreboard .rounds {
+    inset: calc(100% + 2px) auto auto 50% !important; translate: -50% 0 !important; display: flex !important; align-items: center; gap: 8px;
+    width: max-content !important; min-width: 0 !important; min-height: 0; padding: 3px 16px 4px !important; white-space: nowrap;
+  }
+  html body.battle-live .scoreboard .rounds strong { font-size: 13px !important; }
+  html body.battle-live .scoreboard .rounds .round-worth { font-size: 11px !important; }
+  html body.battle-live .scoreboard .rounds .round-worth::before { content: '·'; margin-right: 8px; opacity: .6; }
+  html body.battle-live .scoreboard .rounds .round-marks { display: none !important; }
+
+  /* The arena's rule: a chip under the round line; tapping it shows the rule. */
+  html body.battle-live .place-rule { top: calc(100% + 34px) !important; width: max-content !important; max-width: 92vw !important; display: grid; justify-items: center; gap: 4px; pointer-events: auto; }
+  html body.battle-live .place-rule summary { min-height: 26px; padding: 0 12px; font-size: 11px; }
+  html body.battle-live .place-rule p { max-width: 86vw !important; }
+}
+@keyframes menu-drop { from { opacity: 0; translate: 0 -8px; } }
+@media (prefers-reduced-motion: reduce) { html body.battle-live .top-actions[data-open] { animation: none; } }
