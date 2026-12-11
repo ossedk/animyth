@@ -103,7 +103,7 @@ function jolt(amount, zoom = amount * .6) {
 const clockStart = now();
 const phaseFallback = { reveal: 580, awaken: 820, call: 2300, clash: 820, score: 510 };
 const callHues = { guard: '#ffd76a', twin: '#ff9a4d', restore: '#7dffa8', gale: '#9fd8ff', crest: '#5fe6e0' };
-const phaseHero = { reveal: 1850, awaken: 1480, call: 2300, clash: 1340, score: 510 };
+const phaseHero = { awaken: 1480, call: 2300, clash: 1340, score: 510 };
 let lastRound = false;
 // Pacing & drama: taps on the clash, pairs already seen this match, the final round's sweep and the match's ending.
 let hurried = 0, sweepAt = 0, ending = null, meetingRound = 0, seenRound = 0, lastNoise = 0;
@@ -112,37 +112,20 @@ const endingTint = new T.Color();
 const signaturePairs = [['ombi','tuffel'],['skifer','mossum']];
 const signaturePair = hit => hit && signaturePairs.find(pair => pair.every(id => hit.ids.includes(id)));
 
-function cardArrivals(phase) {
-  let offset = 0;
-  const entering = phase.events.filter(event => event.type === 'play' && Object.hasOwn(entryProfiles,event.id) && hasRig(event.id));
-  return entering.map(event => {
-    const current = offset;
-    // With several cards in one round the entrances overlap, so the reveal stays short.
-    offset += entering.length > 2 ? 1.15 : entryProfiles[event.id].seconds - .15;
-    return { event, offset:current };
-  });
-}
-
-// When each ability of a reveal is shown. The camera follows each legend as it steps out and leaves for the next one
-// before the first has finished, so only the last to arrive can show its ability as it lands. The others wait for the
-// last entrance and are then shown one after another over the whole board (`wide` is when the camera pulls back).
+// Both teams land together. Only ability effects need time before combat.
 const abilityLength = { crash:3.2, storm:1.8, hush:1.7, fortify:1.6, bloom:1.6, emberdust:1.7, drain:1.5 };
 function abilitySchedule(phase) {
-  const arrivals = cardArrivals(phase), last = arrivals.at(-1);
   const shows = [
     ...phase.events.filter(event => event.type === 'play' && stanceAbilities.has(cards[event.id].ability?.id)).map(play => ({ kind:cards[play.id].ability.id, side:play.side, id:play.id, lane:play.lane })),
     ...phase.events.filter(event => event.type === 'ability'),
   ];
-  const landed = last ? last.offset + entryProfiles[last.event.id].seconds : 0;
-  let queued = 0, end = 0;
-  const list = shows.map(event => {
-    const arrival = arrivals.find(item => item.event.id === event.id && item.event.side === event.side);
-    const late = arrivals.length > 1 && arrival !== last;
-    const wait = late ? landed + .3 + .5*queued++ : arrival ? arrival.offset + entryProfiles[event.id].seconds*.8 : .7;
+  let end = 0;
+  const list = shows.map((event,index) => {
+    const wait = .12 + index*.18;
     end = Math.max(end,wait + (abilityLength[event.kind] ?? 1.15));
     return { event, wait };
   });
-  return { list, end, wide: queued ? landed : null };
+  return { list, end };
 }
 
 const angles = [
@@ -212,11 +195,7 @@ function duration(phase) {
 function baseDuration(phase) {
   const duels = pairedClashes(phase);
   if (duels.length) return (duels.reduce((sum,hit) => sum+duelPlan(hit).length,0) + .55*authored)*1000;
-  if (phase.name === 'reveal') {
-    const last = cardArrivals(phase).at(-1);
-    // A round in which an ability fires lasts until its effect has been seen.
-    if (last) return Math.max(last.offset + entryProfiles[last.event.id].seconds + .23,reduce.matches ? 0 : abilitySchedule(phase).end) * 1000;
-  }
+  if (phase.name === 'reveal') return Math.max(phaseFallback.reveal,abilitySchedule(phase).end*1000);
   return (featured(phase) ? phaseHero : phaseFallback)[phase.name];
 }
 
@@ -308,7 +287,7 @@ function phaseLabel(message) {
 }
 
 function playPhaseAudio(phase) {
-  if (!renderer || restored || !featured(phase) || phase.name === 'score') return false;
+  if (!renderer || restored || !featured(phase) || phase.name === 'reveal' || phase.name === 'score') return false;
   const events = phase.events.filter(event => !hasRig(event.id) && !event.ids?.some(hasRig));
   window.Animyth.soundscape?.play({ name: phase.name, events });
   return true;
@@ -422,110 +401,12 @@ function cardTexture(id) {
 const frontGeometry = new T.PlaneGeometry(1.37,2.06);
 const rearGeometry = new T.BoxGeometry(1.38,2.08,.12);
 const thinTrim = new T.BoxGeometry(1.405,2.102,.045);
-function gateMaterial(material, hue, pattern) {
-  const opening = { value:0 };
-  const flow = { value:0 };
-  material.onBeforeCompile = shader => {
-    shader.uniforms.gateOpening = opening;
-    shader.uniforms.gateFlow = flow;
-    shader.uniforms.gateColor = { value:new T.Color(hue) };
-    shader.uniforms.gatePattern = { value:pattern };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>','#include <common>\nvarying vec2 gateUV;')
-      .replace('#include <uv_vertex>','#include <uv_vertex>\ngateUV = uv;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>',`#include <common>
-varying vec2 gateUV;
-uniform float gateOpening;
-uniform float gateFlow;
-uniform vec3 gateColor;
-uniform int gatePattern;`)
-      .replace('#include <map_fragment>',`#include <map_fragment>
-vec2 well = (gateUV - vec2(.50,.579)) / vec2(.42,.266);
-float shape = length(well / vec2(1.0,1.19));
-float windowMask = (1.0-smoothstep(.88,1.0,abs(well.x))) * (1.0-smoothstep(.87,1.0,abs(well.y)));
-float time = gateFlow;
-float rip = abs(well.x + .028 * sin(well.y*17.0 + time*18.0) + .018 * sin(well.y*31.0 - time*11.0));
-float radius = gateOpening * .89;
-float voidMask = (1.0-smoothstep(radius*.75,radius+.06,shape)) * windowMask * smoothstep(.10,.43,gateOpening);
-float seam = exp(-24.0*rip) * exp(-pow(abs(well.y)*1.2,4.0)) * (1.0-smoothstep(.24,.69,gateOpening));
-float edge = exp(-22.0*abs(shape-radius+.022*sin(atan(well.y,well.x)*8.0-time*8.0))) * smoothstep(.16,.42,gateOpening);
-float filament = .5+.5*sin(shape*52.0-time*13.0 + atan(well.y,well.x)*4.0);
-if (gatePattern == 1) {
-  vec2 stone = well + vec2(.036*sin(well.y*22.0),.026*sin(well.x*19.0));
-  float fracture = min(abs(stone.x+.39*stone.y),min(abs(stone.y-.19-.80*stone.x),abs(stone.y+.32+.41*stone.x)));
-  float edges = exp(-48.0*fracture);
-  seam = max(seam*.37, edges * smoothstep(.10,.31,gateOpening));
-  filament = max(edges*.82, filament*.36);
-}
-if (gatePattern == 2) {
-  vec2 stem = well;
-  float branches = abs(stem.x + .26*sin(stem.y*3.4+time*2.7)) - .19 - .10*sin(stem.y*13.5);
-  float exposed = smoothstep(-1.0, -.26 + gateOpening, -stem.y);
-  float vein = exp(-32.0*abs(branches))*exposed;
-  seam = max(seam*.29,vein*.86);
-  filament = max(filament*.42,vein);
-}
-float ray = atan(well.y,well.x);
-if (gatePattern == 3) {
-  float cinder = .5+.5*sin(well.y*32.0+time*19.0+4.0*sin(well.x*7.0));
-  seam = max(seam*.38,pow(cinder,13.0)*exp(-9.0*abs(well.x))*.89);
-  filament = max(filament*.42,pow(cinder,10.0));
-}
-if (gatePattern == 4) {
-  float surf = abs(well.y + .27*sin(well.x*4.6-time*6.0) + .24*cos(well.x*3.3+time*5.2));
-  seam = max(seam*.16,exp(-22.0*surf)*.83);
-  filament = .5+.5*sin(well.y*38.0+sin(well.x*7.0+time*9.0)*3.2);
-}
-if (gatePattern == 5) {
-  float shard = abs(abs(well.x)-.27-.13*sin(well.y*9.0+time*2.7));
-  seam = max(seam*.18,exp(-36.0*shard));
-  filament = max(filament*.37,pow(.5+.5*sin(ray*4.0+shape*29.0-time*8.0),11.0));
-}
-if (gatePattern == 6) {
-  float swell = abs(sin(log(max(.10,shape))*6.2 + ray*1.9 - time*12.0));
-  seam *= .13;
-  filament = 1.0-smoothstep(.03,.24,swell);
-  edge += exp(-42.0*abs(shape-radius*.66))*.45;
-}
-if (gatePattern == 7) {
-  float starlight = pow(max(0.0,cos(ray*5.0+time*.55)),13.0)*smoothstep(.17,.48,gateOpening);
-  seam = max(seam*.2,starlight*.97*(1.0-smoothstep(.48,1.10,shape)));
-  filament = max(filament*.21,starlight);
-}
-if (gatePattern == 8) {
-  float wood = abs(well.x + .21*sin(well.y*3.15 + time*.7) + .028*sin(well.y*23.0));
-  float root = exp(-37.0*abs(wood - .32 * (1.0-smoothstep(-.35,.5,well.y))));
-  seam = max(seam*.08,root*.94);
-  filament = root;
-}
-if (gatePattern == 9) {
-  float crossing = min(abs(well.x-well.y*.78+.11*sin(well.y*13.0+time*4.2)),
-    abs(well.x+well.y*.61+.09*cos(well.y*15.0-time*5.1)));
-  seam = max(seam*.19,exp(-34.0*crossing)*.94);
-  filament = max(filament*.27,pow(.5+.5*sin(ray*5.0+shape*13.0-time*8.0),15.0));
-}
-if (gatePattern == 10) {
-  float crown = abs(well.y - .16 - .44*abs(well.x) + .08*sin(well.x*28.0+time*19.0));
-  float crack = exp(-28.0*crown);
-  seam = max(seam*.45,crack);
-  filament = max(pow(.5+.5*sin(well.y*38.0+well.x*12.0-time*21.0),11.0)*.71,crack*.82);
-}
-vec3 depth = gateColor*(.058+pow(filament,8.0)*.20)+vec3(.014,.019,.027);
-diffuseColor.rgb = mix(diffuseColor.rgb,depth,voidMask*.94);
-diffuseColor.rgb += (gateColor*(seam*1.6+edge*.69) + vec3(1.,.79,.52)*seam*.38) * windowMask * gateOpening;`);
-  };
-  material.customProgramCacheKey = () => 'animyth-solid-card-threshold';
-  return { opening, flow };
-}
-
 function makePortal(id) {
   const group = new T.Group();
   scene.add(group);
   const trim = mesh(group, brass, thinTrim,0,1.076,.023);
   const rear = mesh(group, backdrop, rearGeometry,0,1.072,-.02);
   const frontMat = new T.MeshBasicMaterial({ map: cardTexture(id), toneMapped: false, transparent: true });
-  const gate = entryProfiles[id] ? gateMaterial(frontMat,unitColor(id),entryProfiles[id].pattern) : null;
   const front = mesh(group, frontMat, frontGeometry,0,1.075,.061,false);
   front.receiveShadow = false;
   const base = mesh(group, backdrop, portalBack,0,.033,.02);
@@ -533,7 +414,7 @@ function makePortal(id) {
   glowFace.position.set(0,1.08,.111);
   glowFace.scale.y = 2.34;
   group.add(glowFace);
-  return { group, front, glowFace, rear, trim, base, gate };
+  return { group, front, glowFace, rear, trim, base };
 }
 
 function acquireRig(id, side, warden = false) {
@@ -768,49 +649,6 @@ function energyRibbon(start,end,hue,rise,width,seconds,bend=0) {
   scene.add(tube);
   progress({ duration:seconds, render(p) { material.uniforms.travel.value = p; },
     clear() { tube.removeFromParent(); tube.geometry.dispose(); material.dispose(); } });
-}
-
-function crossingEffect(piece, position, across, forward) {
-  const { motion,accent,echo } = entryProfiles[piece.id];
-  const lateral = offset => position.clone().addScaledVector(across,offset);
-  const ahead = offset => position.clone().addScaledVector(forward,offset);
-  switch (motion) {
-    case 'hop':
-      sparks(position,accent,37,1.13,.61);
-      energyRibbon(lateral(-.35),ahead(.77),echo,.65,.025,.62);
-      break;
-    case 'swim':
-      energyRibbon(lateral(-.66),ahead(1.06),accent,.16,.054,.77,-.32);
-      energyRibbon(lateral(.72),ahead(.84),echo,-.20,.039,.86,.27);
-      break;
-    case 'unfurl':
-      energyRibbon(lateral(-.58),lateral(.59),echo,.75,.052,.74,.36);
-      sparks(position,accent,18,.64,.90);
-      break;
-    case 'roll':
-      energyRibbon(lateral(-.61),lateral(.66),accent,-.56,.079,.81,.21);
-      ripple(piece.home,echo,1.17,.73);
-      break;
-    case 'glide':
-      energyRibbon(lateral(-.86),ahead(.88),accent,.49,.032,.87);
-      energyRibbon(lateral(.84),ahead(.88),echo,.49,.032,.86);
-      sparks(position,accent,42,1.03,.82);
-      break;
-    case 'root':
-      energyRibbon(piece.home.clone(),position,echo,.32,.034,.79,-.56);
-      energyRibbon(ahead(.37).setY(piece.home.y+.045),position,accent,.19,.027,.91,.41);
-      leafBurst(position,.72);
-      break;
-    case 'veil':
-      energyRibbon(lateral(-.82),lateral(.75),echo,.28,.039,.82,.39);
-      energyRibbon(ahead(.53),lateral(-.57),accent,-.34,.027,.71,-.25);
-      break;
-    case 'stomp':
-      energyRibbon(lateral(-.98),lateral(.91),accent,.92,.075,.68);
-      sparks(position,echo,48,1.53,.81);
-      scatterStone(piece.home);
-      break;
-  }
 }
 
 function trace(start, end, hue) {
@@ -2031,130 +1869,8 @@ function worldPoint(piece) {
   return piece.current.clone().add(v(0,.67,0));
 }
 
-function entry(piece, motion, p) {
-  const edge = piece.side === 0 ? 1 : -1;
-  const origin = piece.home.clone().add(v(-.53,0,edge*.94));
-  origin.y = terrain.heightAt(origin.x,origin.z)+.025;
-  const release = smooth((p-.16)/.65);
-  const position = origin.clone().lerp(piece.home,release);
-  position.x += Math.sin(release*Math.PI)*.23;
-  position.z += (1-release)*.14;
-  position.y = terrain.heightAt(position.x,position.z)+.023;
-  piece.card.group.position.copy(origin);
-  piece.card.group.rotation.y = yaw*.72+.18;
-  piece.card.group.scale.setScalar(1.10-.25*release);
-  piece.card.glowFace.material.opacity = .24 + .48 * Math.sin(Math.PI*p);
-  piece.card.front.material.color.setScalar(1 - release*.40);
-  piece.card.group.visible = p < .935;
-  if (p > .16) {
-    const size = .35 + .65 * smooth((p-.16)/.55);
-    const strideHeight = .105;
-    const stride = reduce.matches ? 0 : Math.max(0,Math.sin(release*Math.PI*4))*strideHeight;
-    applyRig(piece,position,'enter',clamp((p-.16)/.76),size, .72+edge*.20,stride+(1-size)*.24);
-  }
-  trigger(motion,'portal',p>.11,()=>{
-    flash(origin.clone().add(v(0,.84,.18)),unitColor(piece.id),1.25,.47);
-    noise('portal',piece.id);
-  });
-  trigger(motion,'steps',p>.52,()=>noise('land',piece.id));
-  trigger(motion,'land',p>.79,()=>{
-    ripple(piece.home,unitColor(piece.id),.95,.58);
-    sparks(piece.home,unitColor(piece.id),19,.89,.64);
-    noise('land',piece.id);
-    arrival(piece);
-  });
-}
-
 function portalYaw(lane, side) {
   return (lane === 2 ? -.43 : .56) + (side ? -.19 : .06);
-}
-
-function prepareEntrance(piece) {
-  const angle = portalYaw(piece.lane,piece.side);
-  const forward = v(Math.sin(angle),0,Math.cos(angle));
-  const across = v(forward.z,0,-forward.x);
-  const origin = piece.home.clone().addScaledVector(forward,-.97).addScaledVector(across,piece.side ? .46 : -.36);
-  origin.y = terrain.heightAt(origin.x,origin.z)+.037;
-  return { angle, forward, across, origin, profile:entryProfiles[piece.id] };
-}
-
-function signatureEntry(piece,motion,p) {
-  const { angle,forward,across,origin,profile } = motion.entrance;
-  const { card,rig,home } = piece;
-  const slate = piece.id === 'skifer';
-  const grove = piece.id === 'mossum';
-  const heavy = piece.id === 'tuffel' || slate || profile.motion==='stomp';
-  const shaped = profile.motion;
-  if (reduce.matches) {
-    card.group.visible = false;
-    applyRig(piece,home,'idle',0);
-    return;
-  }
-  const stand = smooth(p/(slate ? .33 : .30));
-  const emerge = smooth((p-profile.crossing)/(slate ? .58 : .54));
-  const vanish = smooth((p-.76)/.22);
-  const aperture = smooth((p-.16)/.27)*(1-smooth((p-.71)/.27));
-  card.group.position.copy(home).lerp(origin,stand);
-  card.group.rotation.set(-1.43*(1-stand) + Math.sin(p*(grove ? 13 : 19))*.025*(1-stand),
-    angle+(grove ? -.35 : .24)*vanish,(grove ? .085 : -.04)*Math.sin(stand*Math.PI)-.17*vanish);
-  card.group.scale.setScalar(.85+.26*stand-.91*vanish);
-  card.group.visible = p<.975;
-  card.base.visible = false;
-  card.gate.opening.value = aperture;
-  card.gate.flow.value = time-motion.start;
-  card.glowFace.material.opacity = .08 + aperture*.30;
-  const glowPoint = origin.clone().add(v(0,.92,0)).addScaledVector(forward,.14);
-  const hue = unitColor(piece.id);
-
-  if (p>=profile.crossing) {
-    const walk = origin.clone().addScaledVector(forward,-profile.reach).lerp(home,emerge);
-    const arc = Math.sin(emerge*Math.PI);
-    walk.addScaledVector(across,arc*profile.sway);
-    if (shaped === 'swim') walk.addScaledVector(across,Math.sin(emerge*Math.PI*2)*arc*.31);
-    if (shaped === 'veil') walk.addScaledVector(across,-Math.sin(emerge*Math.PI*2)*arc*.32);
-    walk.y = terrain.heightAt(walk.x,walk.z)+.023;
-    // The clipping threshold lies in the card face until the shoulders have passed through.
-    const edge = origin.clone().addScaledVector(forward,.105-2.0*smooth((p-.59)/.22));
-    rig.threshold.setFromNormalAndCoplanarPoint(forward,edge);
-    const turn = smooth((p-.70)/.27);
-    const rest = baseDirection(piece);
-    const direction = angle+Math.atan2(Math.sin(rest-angle),Math.cos(rest-angle))*turn;
-    const stride = Math.max(0,Math.sin(emerge*Math.PI*(profile.beats ?? (heavy ? 2 : 3))))*profile.stride;
-    const bank = shaped ? arc*profile.bank : 0;
-    const lean = shaped === 'roll' ? arc*.65 : shaped === 'glide' ? -arc*.29 : arc*.11*Number(Boolean(shaped));
-    applyRig(piece,walk,'enter',clamp((p-profile.crossing)/.63),1,direction,stride+arc*(profile.trail ?? 0),lean,bank);
-  }
-
-  trigger(motion,'inscription',p>.11,()=>{
-    ripple(home,hue,.76,.55);
-    noise(slate || grove || shaped ? 'entrance-charge' : 'charge',piece.id);
-  });
-  trigger(motion,'split',p>.32,()=>{
-    flash(glowPoint,hue,slate ? .86 : .98,.44);
-    if (shaped) crossingEffect(piece,glowPoint,across,forward);
-    else if (grove) leafBurst(glowPoint,1.12);
-    else sparks(glowPoint,hue,heavy ? 23 : 36,.91,.72);
-    noise(slate || grove || shaped ? 'entrance-open' : 'portal',piece.id);
-  });
-  trigger(motion,'first-foot',p>(slate ? .66 : .60),()=>{
-    const plant = piece.current.clone().addScaledVector(forward,.46);
-    plant.y = terrain.heightAt(plant.x,plant.z)+.028;
-    ripple(plant,hue,heavy ? .90 : .63,.48);
-    if (slate || shaped==='stomp') scatterStone(plant);
-    else if (grove || shaped==='root' || shaped==='glide') leafBurst(plant,.68,Boolean(shaped==='glide'));
-    else sparks(plant,hue,heavy ? 11 : 17,.73,.59);
-    if (shaped==='hop' || shaped==='swim') ripple(plant,profile.echo,.59,.55);
-    noise(slate || grove || shaped ? 'entrance-step' : 'land',piece.id);
-  });
-  trigger(motion,'settled',p>.84,()=>{
-    ripple(home,hue,heavy ? 1.15 : .88,.58);
-    if (grove || shaped==='root') leafBurst(home.clone().add(v(0,.35,0)),1.02);
-    else if (heavy) scatterStone(home);
-    else sparks(home,profile.accent ?? hue,25,shaped==='unfurl' || shaped==='veil' ? .74 : 1.15,.70);
-    noise(slate || grove || shaped ? 'entrance-settle' : 'land',piece.id);
-    arrival(piece);
-  });
-  if (p>=1) rig.threshold.constant = 1000;
 }
 
 function baseDirection(piece) {
@@ -2664,19 +2380,6 @@ function finisherScene(piece, enemy, hue, lead) {
   const dir = v(enemy.home.x-piece.home.x,0,enemy.home.z-piece.home.z).normalize();
   return { me: piece, foe: enemy, hue, lead, at: worldPoint(piece), to: worldPoint(enemy), home: piece.home.clone(), ground: enemy.home.clone(), dir, across: v(dir.z,0,-dir.x) };
 }
-// Rarer legends arrive with more ceremony. Commons simply step out of the card.
-function arrival(piece) {
-  const rarity = cards[piece.id].rarity, hue = unitColor(piece.id);
-  if (rarity === 'legendary') {
-    if (!reduce.matches) { stage.dataset.awakening = ''; dimUntil = realNow()+1.1; }
-    slowMo(.3,.35); jolt(.5,.6);
-    pillar(piece.home,hue,1.2); burst(worldPoint(piece),hue,2.3,.5); streaks(worldPoint(piece),hue,few(24),2.2,.55);
-    ripple(piece.home,0xffffff,2.2,.55); elementImpact(cards[piece.id].faction,worldPoint(piece),piece.home,1,hue);
-  } else if (rarity === 'epic') {
-    jolt(.25,.3); pillar(piece.home,hue,.9); ripple(piece.home,hue,1.7,.6); streaks(worldPoint(piece),hue,few(12),1.5,.45);
-  } else if (rarity === 'rare') ripple(piece.home,hue,1.35,.55);
-}
-
 function attack(piece,motion,p) {
   const enemy = motion.target;
   const id = piece.id;
@@ -3111,7 +2814,7 @@ function abilityShow(event, wait = 0) {
       case 'mur': {
         // Wall: a slab of stone and a shield of light stand up in front of it.
         const wall = pushed(ground,forward,.78);
-        if (event.id !== 'tuffel') raiseStone(wall,me.side,.72);
+        raiseStone(wall,me.side,.72);
         sigil('shield',lift(wall,.95),hue,1.55*size,1.35,{ flat:false, spin:0, grow:.2 });
         shockRing(lift(wall,.6),hue,1.9*size,.4);
         noise('guard',me.id);
@@ -3415,12 +3118,7 @@ function updatePiece(piece) {
   card.glowFace.material.opacity = unit.awake ? .22 : .057;
   card.front.material.color.setScalar(1);
   card.group.visible = !rig;
-  if (rig?.threshold && !motion?.entrance) rig.threshold.constant = 1000;
-  if (rig && motion?.type === 'enter') {
-    card.group.visible = time >= motion.start;
-    rig.root.visible = false;
-    contact.visible = false;
-  } else if (rig) {
+  if (rig) {
     const seen = piece.hit ? clamp((time-piece.hit.start)/.48) : 0;
     const down = piece.hit?.fallen ? smooth((time-piece.hit.start)/(piece.stance ? 1.05 : .47)) : 0;
     // Whoever has just felled its opponent gets a moment to be pleased about it.
@@ -3456,11 +3154,9 @@ function updatePiece(piece) {
   }
   if (!motion || time < motion.start) return;
   const age = time - motion.start;
-  const d = motion.type==='enter' ? (motion.entrance ? motion.entrance.profile.seconds : 1.63) : motion.type==='attack' ? (rig ? motion.seconds ?? (motion.close ? 1.50 : 1.14) : .73) : rig ? 1.28 : .70;
+  const d = motion.type==='attack' ? (rig ? motion.seconds ?? (motion.close ? 1.50 : 1.14) : .73) : rig ? 1.28 : .70;
   const linear = reduce.matches ? 1 : clamp(age/d);
   const p = motion.warp && linear < 1 ? motion.warp.at(linear) : linear;
-  if (motion.entrance) signatureEntry(piece,motion,p);
-  else if (motion.type==='enter') entry(piece,motion,p);
   if (motion.type==='attack') attack(piece,motion,p);
   if (motion.type==='wake') awake(piece,motion,p);
   if (p>=1) {
@@ -3479,46 +3175,27 @@ function processPhase(phase,score) {
   let actor = null;
   let featuredLane = null;
   let duels = [];
-  let arrivals = [], revealWide = null;
   phaseLabel('');
   if (phase.name === 'reveal') {
-    const arrivalsInOrder = cardArrivals(phase);
-    for (const event of phase.events.filter(item => item.type === 'play')) {
+    // The local rig is already standing here in the plan. Light the stone, never move the fighter.
+    for (const event of phase.events) {
+      if (event.type !== 'play' || reduce.matches) continue;
       const piece = pieces.get(event.side + '-' + event.id);
       if (!piece) continue;
-      if (piece.rig) {
-        const arrival = arrivalsInOrder.find(item => item.event === event);
-        begin(piece,'enter',reduce.matches ? 0 : arrival?.offset ?? event.side*.09);
-        if (arrival) {
-          piece.motion.entrance = prepareEntrance(piece);
-          arrivals.push({ piece, entrance:piece.motion.entrance, start:piece.motion.start });
-        }
-        if (!actor || piece.lane===preferredLane) actor = piece;
-      } else {
-        ripple(piece.home,unitColor(piece.id),.68,.54);
-        sparks(worldPoint(piece),unitColor(piece.id),12,.59,.55);
+      const hue = unitColor(piece.id), rare = ['epic','legendary'].includes(cards[piece.id].rarity);
+      ripple(piece.home,hue,event.side ? 1.45 : .95,.48);
+      if (event.side || rare) {
+        sigil('rune',piece.home,hue,rare ? 2.45 : 1.85,.64,{ spin:.38 });
+        motes(piece.home,hue,rare ? 22 : 12,.59,{ spread:.58,rise:1.55,gravity:.2,size:.06 });
       }
     }
-    if (actor) phaseLabel(t('stepsOut', { card: cards[arrivals[0]?.piece.id ?? actor.id].name }));
-    // Each ability shows as its legend finishes stepping out. An ability that only ever works quietly (a ward, an
-    // aura, roots) has no event of its own, so it shows its stance once, here.
     const schedule = abilitySchedule(phase);
-    revealWide = schedule.wide;
     for (const { event, wait } of schedule.list) abilityShow(event,wait);
     // Whatever was kept standing for a blow and never met it leaves when the abilities are done.
     after(schedule.end+.2,() => { for (const [key,piece] of pieces) if (piece.swept === phase && !piece.hit?.fallen) depart(key,piece); });
     for (const ability of phase.events.filter(event => event.type === 'ability')) {
       const piece = pieces.get(ability.side + '-' + ability.id);
       if (!piece) continue;
-      if (ability.id === 'tuffel') {
-        const entrance = piece.motion?.entrance;
-        const delay = entrance ? piece.motion.start-time+2.10 : .89;
-        progress({ duration:delay, render() {}, clear() {
-          const wall = entrance ? piece.home.clone().addScaledVector(entrance.across,1.04) : piece.home;
-          raiseStone(wall,piece.side,.72);
-          noise('guard',piece.id);
-        } });
-      }
       if (ability.id === 'bulo') ripple(piece.home,unitColor(piece.id),1.22,.72);
       if (ability.id === 'brontik') ripple(piece.home,unitColor(piece.id),1.25,.78);
       if (ability.id === 'rillik' || ability.id === 'cindervale') {
@@ -3612,21 +3289,17 @@ function processPhase(phase,score) {
     // Last Light is the one ability that fires after the fight.
     for (const ability of phase.events.filter(event => event.type === 'ability')) abilityShow(ability,.15);
   }
-  arrivals = arrivals.sort((a,b)=>a.start-b.start);
   const meeting = featuredLane === null ? 0 : (seat(0,featuredLane,0).z+seat(1,featuredLane,0).z)*.5;
   if (duels.length && !reduce.matches) announceClash(duels[0].hit);
-  else if (!arrivals.length) delete stage.dataset.shot;
+  else delete stage.dataset.shot;
   cinematic = actor || featuredLane !== null ? {
     lane: actor?.lane ?? featuredLane,
-    depth: actor ? actor.home.z + (phase.name==='reveal' ? (actor.side ? -.31 : .31) : 0) : meeting,
+    depth: actor ? actor.home.z : meeting,
     phase: phase.name,
     duels,
-    arrivals,
     began: time,
     until: duels.length ? duels.at(-1).start+duels.at(-1).length+.25 : time + duration(phase)/1000*speed - .20,
   } : null;
-  // Abilities that waited for a crowded reveal are shown over the whole board: the camera lets go as they begin.
-  if (cinematic && revealWide !== null && !reduce.matches) cinematic.until = Math.min(cinematic.until,time+revealWide+.1);
 }
 
 function sealedCardTexture(id) {
@@ -3763,19 +3436,14 @@ function sync(view, phase, score, planned = null) {
       piece.home.copy(terrainSeat(side,lane,row));
       if (piece.rig) piece.rig.root.visible = false;
       pieces.set(key,piece);
-      // A legend that is on the board before its model has arrived (a Warden at the start of a match)
-      // stands as its card first, then steps out of it as soon as the model is here.
+      // A late model replaces the temporary card in its seat, even during the reveal.
       if (!piece.rig && Object.hasOwn(fighters,unit.id)) void loadLegendModels([unit.id]).then(function upgrade() {
         const old = pieces.get(key);
-        if (!old || old.rig || old !== piece) return;
-        if (old.motion || latest.phase) { setTimeout(upgrade,900); return; }
+        if (old !== piece || old.rig || !hasRig(unit.id)) return;
+        if (old.motion || (latest.phase && latest.phase.name !== 'reveal')) { setTimeout(upgrade,900); return; }
         release(old);
         pieces.delete(key);
         sync(latest.view,latest.phase,latest.score,latest.planned);
-        const fresh = pieces.get(key);
-        if (!fresh?.rig) return;
-        begin(fresh,'enter',.1);
-        if (entryProfiles[fresh.id]) fresh.motion.entrance = prepareEntrance(fresh);
       }).catch(()=>{});
     }
     const piece = pieces.get(key);
@@ -3845,8 +3513,7 @@ function focusedLane() {
   if (orbit>=0) return currentPair()?.[0].lane;
   if (!cinematic || time>=cinematic.until || reduce.matches) return;
   const duel = currentDuel();
-  if (duel) return duel.hit.lane;
-  return cinematic.arrivals.findLast(item => time>=item.start)?.piece.lane;
+  return duel?.hit.lane;
 }
 
 function projectOverlay(lane = focusedLane()) {
@@ -3955,36 +3622,24 @@ function viewCamera() {
   const narrow = width < 900 || aspect < .85;
   const observed = orbit<0 ? null : currentPair();
   const focusNow = !reduce.matches && cinematic && cinematic.until>time;
-  const arrival = focusNow && cinematic.arrivals.findLast(item => time >= item.start);
   const duel = currentDuel();
   const close = observed || duel;
   const duelists = !observed && duel ? duel.pieces : [];
   const bridgeDuel = duel?.hit.lane===1;
-  const tallArrival = arrival && (arrival.piece.lane===1 || arrival.piece.id==='kazrith');
   const age = focusNow ? time-(duel?.start ?? cinematic.began) : 0;
-  const lane = observed ? observed[0].lane : arrival ? arrival.piece.lane : duel?.hit.lane ?? cinematic?.lane;
+  const lane = observed ? observed[0].lane : duel?.hit.lane ?? cinematic?.lane;
   const target = focusNow ? 1 : 0;
   // Easing is written per 60th of a second and scaled by real frame time, so a slow device keeps up with the action.
   const cameraNow = realNow(), frames = T.MathUtils.clamp((cameraNow-lastCamera)*60,.25,12);
   lastCamera = cameraNow;
-  const perFrame = reduce.matches ? 1 : arrival ? .15 : narrow ? .13 : .092;
+  const perFrame = reduce.matches ? 1 : narrow ? .13 : .092;
   const response = 1-Math.pow(1-perFrame,frames);
   // The match is over: the camera leans in on the board and drifts slowly round it. The last round opens with a sweep.
   const endAge = ending ? realNow()-ending.real : 0;
-  const endK = ending && !reduce.matches && !observed && !duel && !arrival ? smooth(endAge/1.8) : 0;
-  const sweepK = sweepAt && !reduce.matches && !observed && !duel && !arrival ? Math.sin(Math.PI*clamp((realNow()-sweepAt)/2.4)) : 0;
+  const endK = ending && !reduce.matches && !observed && !duel ? smooth(endAge/1.8) : 0;
+  const sweepK = sweepAt && !reduce.matches && !observed && !duel ? Math.sin(Math.PI*clamp((realNow()-sweepAt)/2.4)) : 0;
   shot += ((observed ? 1 : Math.max(target,.5*endK))-shot)*response;
-  if (arrival) {
-    const key = 'entry-'+arrival.piece.id;
-    if (stage.dataset.shot !== key) {
-      stage.dataset.shot = key;
-      phaseLabel(t('stepsOut', { card:cards[arrival.piece.id].name }));
-    }
-  }
   if (duel) announceClash(duel.hit);
-  const entranceTarget = arrival
-    ? arrival.entrance.origin.clone().lerp(arrival.piece.home,.52+.29*smooth((time-arrival.start-.97)/.69))
-    : null;
   // When one of them is left standing, the camera goes to it for its moment.
   const victor = null;
   const gladOne = duelists.find(piece => piece.cheer && !piece.hit?.fallen && !piece.doomed && time >= piece.cheer-.2) ?? null;
@@ -3993,7 +3648,7 @@ function viewCamera() {
   const duelTarget = duelists.length === 2 && duel.middle ? duel.middle.clone() : null;
   if (duelTarget && gladOne) duelTarget.lerp(gladOne.current,.45*gladness).setY(duel.middle.y);
   const walkedIn = duelTarget ? smooth((time-duel.start)/((duel.plan.walk ?? stepIn)*1.15)) : 1;
-  const focusX = entranceTarget?.x ?? duelTarget?.x ?? (observed || focusNow ? laneCenters[lane]*(narrow ? .99 : .94) : 0);
+  const focusX = duelTarget?.x ?? (observed || focusNow ? laneCenters[lane]*(narrow ? .99 : .94) : 0);
   focus += (focusX-focus)*response;
   const upright = narrow && aspect < .85;
   // A wide screen sees the two more from the side, an upright one more from behind: either way both fit, as large as they can.
@@ -4003,7 +3658,7 @@ function viewCamera() {
   const bulk = duelTarget ? Math.max(1,...duelists.map(piece => piece.rig?.bulk ?? 1)) : 1;
   const duelRise = tune('drise',upright ? 6.6 : 5.0-.75*wideScreen)*(.75+.25*bulk), duelReach = tune('dreach',upright ? 8.4 : 9.0)*(.75+.25*bulk);
   const sweep = close && !observed ? smooth(age/(duel?.length ?? 2.62)) : 0;
-  const shotYaw = observed ? orbitYaw : arrival ? arrival.entrance.angle-.25+.30*smooth((time-arrival.start)/1.9)
+  const shotYaw = observed ? orbitYaw
     : duelTarget ? duelYaw*duelSide(duel,duelYaw,duelReach,duelRise)
     : close ? (bridgeDuel ? -1.39-.16*sweep : lane===2 ? -1.01-.32*sweep : .80+.69*sweep)
     : focusNow && cinematic.phase==='clash' ? (lane === 2 ? -.53 : .58)
@@ -4014,7 +3669,7 @@ function viewCamera() {
   trauma = Math.max(0,trauma-shakeStep*1.7);
   punch = Math.max(0,punch-shakeStep*3.4);
   const tremor = reduce.matches ? 0 : trauma*trauma;
-  aim += ((observed ? .02 : entranceTarget?.z ?? duelTarget?.z ?? (focusNow ? cinematic.depth : (narrow ? (aspect < .85 ? (width <= 700 ? tune('z',-.45) : .6) : .60) : arenaOverview.lookDepth)*(1-.4*endK)+seat(0,1,0).z*.4*endK))-aim)*response;
+  aim += ((observed ? .02 : duelTarget?.z ?? (focusNow ? cinematic.depth : (narrow ? (aspect < .85 ? (width <= 700 ? tune('z',-.45) : .6) : .60) : arenaOverview.lookDepth)*(1-.4*endK)+seat(0,1,0).z*.4*endK))-aim)*response;
   // On tablet-shaped screens the hand covers more of the lower board, so the overview steps back until the whole field sits between the scoreboard and the hand.
   const squarish = narrow ? 0 : clamp((1.72-aspect)/.36);
   // An upright phone looks straight up the three bridges, close enough that they fill the width (see design/mobile-ux).
@@ -4034,7 +3689,7 @@ function viewCamera() {
     (1-push)*(laneSpan*2+(narrow ? 1.5 : 1.9)));
   // Wide enough for both of them on a wide screen, tall enough for both on an upright one.
   const duelWidth = duelTarget ? Math.max(tune('dw',upright ? 3.1 : 4.0),tune('dh',upright ? 2.6 : 3.9-.6*wideScreen)*aspect)*(.62+.38*bulk)*(1+.42*(1-walkedIn))*(1-.16*gladness) : 0;
-  const cut = arrival ? (narrow ? 4.65 : 5.5) : duelTarget ? duelWidth : close ? combatWidth : (narrow ? 6.70 : 8.00);
+  const cut = duelTarget ? duelWidth : close ? combatWidth : (narrow ? 6.70 : 8.00);
   // Tall Wardens need room above their ears on wide screens. Fade the correction out for
   // close-ups and as the Warden leaves, keeping the plates projected by the same camera.
   wardenFraming += ((latest?.hasWarden ? 1 : 0) - wardenFraming) * response;
@@ -4047,13 +3702,12 @@ function viewCamera() {
   const atZ = aim;
   // Upright phones look down on the board more steeply so it fills the open part of the screen; close-ups come back down to eye level.
   const overviewHeight = narrow ? (aspect < .85 ? tune('h',14.2) : 9.75) : arenaOverview.elevation;
-  const closeHeight = (narrow ? 9.75 : arenaOverview.elevation)-(arrival ? (narrow ? 6.0 : 2.74)
-    : close ? (narrow ? 5.15+push*.48 : 2.08+push*1.0) : (narrow ? 3.45 : 1.98));
+  const closeHeight = (narrow ? 9.75 : arenaOverview.elevation)-(close ? (narrow ? 5.15+push*.48 : 2.08+push*1.0) : (narrow ? 3.45 : 1.98));
   const cameraHeight = overviewHeight+shot*((duelTarget ? duelTarget.y+duelRise : closeHeight)-overviewHeight);
   const cameraDistance = duelTarget ? duelReach+(1-shot)*(arenaOverview.distance-duelReach) : bridgeDuel ? 6.12+(1-shot)*5.68 : arenaOverview.distance;
   camera.position.set(atX + Math.sin(yaw)*cameraDistance + sway+(Math.sin(realT*61)+Math.sin(realT*97.3+1.3))*.05*tremor,
     cameraHeight+(bridgeDuel && !duelTarget ? .35*shot : 0)+(Math.sin(realT*73+2.1)+Math.sin(realT*113.7))*.055*tremor,atZ + Math.cos(yaw)*cameraDistance);
-  center.set(atX,duelTarget ? (narrow ? .58 : arenaOverview.lookHeight)*(1-shot)+shot*(duelTarget.y+tune('dlook',.9)) : (narrow ? .58 : arenaOverview.lookHeight)+shot*(tallArrival ? .90 : arrival ? .61 : .48),atZ);
+  center.set(atX,duelTarget ? (narrow ? .58 : arenaOverview.lookHeight)*(1-shot)+shot*(duelTarget.y+tune('dlook',.9)) : (narrow ? .58 : arenaOverview.lookHeight)+shot*.48,atZ);
   camera.aspect = aspect;
   camera.fov = T.MathUtils.radToDeg(2*Math.atan(viewHeight/(2*camera.position.distanceTo(center))));
   camera.lookAt(center);
@@ -4094,7 +3748,7 @@ function animate(timestamp) {
 function draw(timestamp) {
   // The world globe covers the whole screen while it is open; drawing the arena under it would only cost frames.
   if (!renderer || restored || (document.hidden && !driven) || document.body.classList.contains('world-open')) return;
-  if (handheld && !driven && !latest?.phase && document.querySelector('dialog[open]')) return;
+  if (!driven && !latest?.phase && document.querySelector(handheld ? 'dialog[open]' : '.rival-portrait[open]')) return;
   pace(timestamp);
   lastFrame = timestamp;
   time = now();

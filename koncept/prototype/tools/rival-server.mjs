@@ -20,7 +20,7 @@ require('../battle.js');
 // The pack odds are the game's own published ones: collection.js is loaded once, with nowhere to save, to read them.
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };
 require('../collection.js');
-const { cards, battle, gifts, calls, keepers, factions, outfits, playable, starters, finishes, collection } = globalThis.Animyth;
+const { cards, battle, gifts, calls, keepers, factions, outfits, playable, starters, finishes, editions, forge, collection } = globalThis.Animyth;
 const { odds, packSize } = collection;
 
 const PORT = Number(process.env.RIVAL_PORT ?? 8767);
@@ -121,16 +121,41 @@ function cleanDeck(body) {
 }
 // The look is one of the ready-made portraits, or the realm alone. A child's own painted picture never leaves the device.
 function cleanLook(body) {
-  const realm = factions[body?.realm] ? body.realm : null, name = body?.name;
+  const realm = typeof body?.realm === 'string' && Object.hasOwn(factions, body.realm) ? body.realm : null, name = body?.name;
   if (!realm || !Array.isArray(name) || name.length !== 2 || name.some(n => !Number.isInteger(n) || n < 0 || n > 23)) return null;
   const portrait = typeof body.portrait === 'string' && /^[a-z]+-[a-z]+-[a-z]+-[a-z]+-[a-z]+(-o-[a-z]+)?$/.test(body.portrait) ? body.portrait : null;
   const outfit = portrait?.includes('-o-') ? portrait.split('-o-')[1] : null;
-  if (outfit && !outfits[outfit]) return null;
+  if (outfit && !Object.hasOwn(outfits, outfit)) return null;
   return { realm, name, look: portrait };
 }
 
+// Cosmetic snapshot at deck submission. Gear and bond are local unlocks, never battle inputs.
+// Accept only preset choices. Finishes come from the server collection, editions from starter packs.
+function deckDisplay(body, deck, owned) {
+  const item = body.artifact;
+  const artifact = item && typeof item.material === 'string' && Object.hasOwn(forge.materials, item.material)
+    && typeof item.shape === 'string' && Object.hasOwn(forge.shapes, item.shape) && forge.realms.includes(item.realm)
+    && Array.isArray(item.name) && item.name.length === 2 && item.name.every((n,i) => Number.isInteger(n) && n >= 0 && n < forge.names[i].length)
+    ? { material: item.material, shape: item.shape, realm: item.realm, name: item.name } : null;
+  const copies = {};
+  for (const id of deck) {
+    const { bond, edition, serial } = body.copies?.[id] ?? {};
+    const finish = owned[id]?.finish;
+    const copy = { finish: typeof finish === 'string' && Object.hasOwn(finishes, finish) ? finish : 'standard' };
+    if (Number.isSafeInteger(bond) && bond > 0) copy.bond = Math.min(99999, bond);
+    if (edition === 'first' && starters.includes(id)) copy.edition = edition;
+    if (edition === 'founder' && id === 'ombi' && Number.isInteger(serial) && serial > 0 && serial <= editions.founder.limit) {
+      copy.edition = edition; copy.serial = serial;
+    }
+    copies[id] = copy;
+  }
+  const sigil = ['star','moon','leaf','wave','flame','peak','eye','wing'].includes(body.sigil) ? body.sigil : 'star';
+  return { artifact, copies, sigil };
+}
+
 // Later additions to the first tables.
-for (const sql of ['alter table owned add column packs integer not null default 0', 'alter table owned add column counted integer not null default 0', 'alter table owned add column claimed_at integer not null default 0',
+for (const sql of ['alter table decks add column display text', 'alter table matches add column display text',
+  'alter table owned add column packs integer not null default 0', 'alter table owned add column counted integer not null default 0', 'alter table owned add column claimed_at integer not null default 0',
   'alter table players add column chapter_no integer not null default 0', 'alter table players add column chapter_matches integer not null default 0',
   'alter table players add column code text', 'alter table players add column login text', 'alter table matches add column friendly integer not null default 0', 'alter table players add column public_name integer not null default 0']) { try { db.exec(sql); } catch {} }
 db.exec(`
@@ -296,8 +321,9 @@ function start(player, mine, found, friendly) {
   const foe = found ? JSON.parse(found.deck) : keeper.deck, foeCall = found ? found.call : null;
   // Against another player both builds are evened out; a training rival has none, and the player keeps theirs.
   const [myBuild, foeBuild] = found ? evenBuilds(JSON.parse(mine.build), JSON.parse(found.build)) : [JSON.parse(mine.build), []];
+  const display = found?.display && !found.hidden ? JSON.parse(found.display) : {};
   const rival = found
-    ? { training: false, friendly, name: found.hidden ? null : [found.name0, found.name1], look: found.hidden ? null : found.look, realm: found.realm, faction: leadFaction(foe), ...standing(found.points) }
+    ? { training: false, friendly, name: found.hidden ? null : [found.name0, found.name1], look: found.hidden ? null : found.look, artifact: display.artifact, sigil: display.sigil, realm: found.realm, faction: leadFaction(foe), ...standing(found.points) }
     : { training: true, keeper: keeper.name, faction: leadFaction(foe), ...standing(league * 300) };
   const state = battle.createMatch(player.matches, {
     deck: JSON.parse(mine.deck), foe, random: seeded(seed), gifts: [myBuild, foeBuild], calls: [mine.call, foeCall],
@@ -306,7 +332,7 @@ function start(player, mine, found, friendly) {
   const id = randomBytes(12).toString('base64url');
   // One open match at a time: an abandoned one is closed without a result.
   db.prepare('update matches set done = 1 where player = ? and done = 0').run(player.id);
-  db.prepare('insert into matches (id, player, rival, training, state, started, friendly) values (?, ?, ?, ?, ?, ?, ?)').run(id, player.id, found?.player ?? null, found ? 0 : 1, JSON.stringify(state), now(), friendly ? 1 : 0);
+  db.prepare('insert into matches (id, player, rival, training, state, started, friendly, display) values (?, ?, ?, ?, ?, ?, ?, ?)').run(id, player.id, found?.player ?? null, found ? 0 : 1, JSON.stringify(state), now(), friendly ? 1 : 0, JSON.stringify(display.copies ?? {}));
   db.prepare('update players set seen = ? where id = ?').run(now(), player.id);
   return [200, { match: id, state, rival }];
 }
@@ -422,8 +448,8 @@ const routes = {
     // A chapter's Call only once it is open for this player; until then the deck is stored with Guard.
     if (deck.call && calls[deck.call].chapter && !callsOf(player).calls.includes(deck.call)) deck.call = 'guard';
     db.prepare('update players set name0 = ?, name1 = ?, look = ?, realm = ?, hidden = ?, seen = ? where id = ?').run(look.name[0], look.name[1], look.look, look.realm, body.hidden ? 1 : 0, now(), player.id);
-    db.prepare('insert into decks (player, deck, build, call, strength, updated) values (?, ?, ?, ?, ?, ?) on conflict(player) do update set deck = excluded.deck, build = excluded.build, call = excluded.call, strength = excluded.strength, updated = excluded.updated')
-      .run(player.id, JSON.stringify(deck.deck), JSON.stringify(deck.build), deck.call, strength(deck.deck), now());
+    db.prepare('insert into decks (player, deck, build, call, strength, updated, display) values (?, ?, ?, ?, ?, ?, ?) on conflict(player) do update set deck = excluded.deck, build = excluded.build, call = excluded.call, strength = excluded.strength, updated = excluded.updated, display = excluded.display')
+      .run(player.id, JSON.stringify(deck.deck), JSON.stringify(deck.build), deck.call, strength(deck.deck), now(), JSON.stringify(deckDisplay(body, deck.deck, mine.cards)));
     return [200, { me: publicPlayer(db.prepare('select * from players where id = ?').get(player.id)) }];
   },
   'POST /me': (body, request, player) => routes['GET /me'](body, request, player),
@@ -457,16 +483,18 @@ const routes = {
     if (mine.call === null) delete mine.call;
     let bot, next;
     try { bot = battle.choosePlan(state, 1); next = battle.resolveRound(state, [mine, bot], false); } catch { return [400, { error: 'plan' }]; }
+    const display = JSON.parse(row.display ?? '{}');
+    const copies = Object.fromEntries(bot.plays.filter(play => display[play.id]).map(({ id }) => [id, display[id]]));
     const outcome = next.state.outcome;
     if (outcome === null) {
       db.prepare('update matches set state = ? where id = ?').run(JSON.stringify(next.state), row.id);
-      return [200, { bot, round: next.state.round }];
+      return [200, { bot, copies, round: next.state.round }];
     }
     db.prepare('update matches set state = ?, done = 1 where id = ?').run(JSON.stringify(next.state), row.id);
-    if (row.friendly) return [200, { bot, outcome, result: { friendly: true, change: 0, me: publicPlayer(player) } }];
+    if (row.friendly) return [200, { bot, copies, outcome, result: { friendly: true, change: 0, me: publicPlayer(player) } }];
     // The rival is told their deck defended itself; it never costs them anything.
     if (row.rival && outcome === -1) db.prepare('update players set defended = defended + 1 where id = ?').run(row.rival);
-    return [200, { bot, outcome, result: settle(player, outcome, row.rival) }];
+    return [200, { bot, copies, outcome, result: settle(player, outcome, row.rival) }];
   },
   // What the game on this device owns, sent the first time whole, and later only as a small top-up for packs opened offline.
   'POST /collection': (body, request, player) => {

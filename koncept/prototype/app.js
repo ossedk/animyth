@@ -31,6 +31,9 @@
   let wardenHinted = false;
   // A rival match: the server holds the match and sends the rival's plan for each round (see rival.js).
   let rivalRun = null;
+  const showcase = Animyth.showcase;
+  const opponent = () => showcase.opponent(state, step, rivalRun?.rival);
+  const foeCopy = id => rivalRun?.copies?.[id] ?? {};
   const freshMatch = () => {
     rivalRun = Animyth.rivalRun ?? null;
     activeSolo = !rivalRun && !tryout.length;
@@ -319,8 +322,7 @@
     const description = `${card.name}${row === undefined ? '' : row === 0 ? `, ${t('front')}` : `, ${t('rear')}`} · ${t('cost')} ${card.cost} · ${t('power')} ${strength} · ${t('health')} ${life}${active ? ` · ${t('awakened')}` : ''}${edge ? ` · ${t('edgeUp')}` : ''}${told ? ` · ${told.name}: ${told.text}` : ''}${foretold}${hint}`;
     const classes = ['mini-card', 'framed', action === 'hand' && 'kc', card.signature && 'signature', active && 'awoken', insufficient && 'insufficient',
       arrived && 'arrive', hit?.fallen && 'fallen'].filter(Boolean).join(' ');
-    // The player's own cards carry their finish everywhere; the opponent's are plain.
-    const mine = side === 1 ? null : collection.read().cards[id];
+    const mine = side === 1 ? foeCopy(id) : collection.read().cards[id];
     const finish = mine?.finish ?? 'standard';
     const seal = mine?.edition === 'founder' ? `<span class="card-seal founder" aria-hidden="true"><b>${String(mine.serial ?? 0).padStart(4, '0')}</b><i>/${editions.founder.limit}</i></span>` : mine?.edition ? '<span class="card-seal" aria-hidden="true"><b>1</b><i>st</i></span>' : '';
     return `<button class="${classes}" style="${style};--rarity:${rarities[card.rarity].color};--len:${card.name.length}" data-rarity="${card.rarity}" data-finish="${finish}" aria-label="${description}"${attributes}>
@@ -351,17 +353,20 @@
     const { unit, positionText = faction.name, strength = card.power, health = card.life, animation = false, pickedWake = false, readyToWake = false } = status;
     const isPreview = !unit && preview[context] && card.signature;
     const glowing = isPreview || unit?.awake;
+    const opponentCard = inspection?.side === 1 && context === 'main';
+    const copy = opponentCard ? foeCopy(id) : collection.read().cards[id];
     const playButton = !unit && card.signature && context !== 'reward';
     const { ability, lore } = cardText(id);
     return `<div class="inspect-body">
       <div class="inspect-meta"><span>${icon(faction.mark)} ${faction.name}</span><span>${positionText}</span></div>
       <div class="card-stage">
         <div class="hero-face${glowing ? ' is-awake' : ''}${animation ? ' wake-animation' : ''}" style="${factionStyle(card)}">
-          ${Animyth.cardFace(id, { ...(inspection?.side === 1 && context === 'main' ? {} : collection.read().cards[id] ?? {}), labels: true, tilt: true, power: strength + (isPreview ? battle.awakenBonus : 0), life: health + (isPreview ? battle.awakenBonus : 0) })}
+          ${Animyth.cardFace(id, { ...copy, labels: true, tilt: true, power: strength + (isPreview ? battle.awakenBonus : 0), life: health + (isPreview ? battle.awakenBonus : 0) })}
         </div>
       </div>
       <div class="sheet-ability hero-rule" style="${factionStyle(card)}"><small>${ability?.timing ?? t('baseCard')}</small>${ability ? `<strong>${icon(faction.mark)}${ability.name}</strong>` : ''}<p>${ability?.text ?? t('noAbility')}</p></div>
-      <p class="sheet-tags hero-tags">${[rarities[card.rarity].name, ...(inspection?.side === 1 && context === 'main' ? [] : [collection.read().cards[id]].filter(Boolean).flatMap(own => [own.finish !== 'standard' && finishes[own.finish].name, own.edition && editions[own.edition].name]))].filter(Boolean).map((word, index) => `<span class="sheet-tag${index ? '' : ' sheet-rarity'}" style="--rarity:${rarities[card.rarity].color}">${word}</span>`).join('')}</p>
+      <p class="sheet-tags hero-tags">${[rarities[card.rarity].name, copy?.finish && copy.finish !== 'standard' && finishes[copy.finish].name, copy?.edition && editions[copy.edition].name].filter(Boolean).map((word, index) => `<span class="sheet-tag${index ? '' : ' sheet-rarity'}" style="--rarity:${rarities[card.rarity].color}">${word}</span>`).join('')}</p>
+      ${context === 'main' && unit && !unit.planned && !unit.mate && !resolving ? `<button class="quiet inspect-bond" type="button" data-profile-card="${id}" data-owner="${inspection.side}">${icon('spark')} ${opponentCard ? 'View opponent' : 'View bond'}</button>` : ''}
       <div class="hero-stats">
         <div>${icon('bolt')} ${t('cost')} <strong>${card.cost}</strong></div>
         <div>${icon('sword')} ${t('power')} <strong${isPreview ? ' class="preview-stat"' : ''}>${strength + (isPreview ? battle.awakenBonus : 0)}</strong></div>
@@ -379,7 +384,7 @@
     const found = battle.locate(view.sides[side], id);
     const played = view.history.some(round => round.events.some(event => event.type === 'play' && event.side === side && event.id === id));
     let positionText = t('inDeck');
-    if (found) positionText = `${side === 0 ? t('yourSide') : t('keeper')} · ${lanes[found.lane]}`;
+    if (found) positionText = `${side === 0 ? t('yourSide') : $('botName').textContent} · ${lanes[found.lane]}`;
     else if (side === 1) positionText = played ? t('fallen') : t('keeper');
     else if (view.sides[0].hand.includes(id)) positionText = t('inHand');
     else if (played) positionText = t('fallen');
@@ -434,7 +439,7 @@
       if (unit.planned) {
         return `<div class="slot board-unit is-planned" data-planned="${lane}" data-anchor="seat-${side}-${lane}-${row}">${miniCard(id, { action: 'unplan', side, row, strength, life: unit.life, outlook: omen(id), edge: unit.edge > 0 })}<span class="planned-tag">${t('planned')}</span></div>`;
       }
-      const arrived = visualEvents.some(event => event.side === side && event.id === id && (event.type === 'play' || event.type === 'wake'));
+      const arrived = visualEvents.some(event => event.side === side && event.id === id && event.type === 'wake');
       const hit = row === 0 && conflict ? { damage: conflict.damage[side], fallen: conflict.fallen[side] } : null;
       const shownLife = hit && isLiveBoard() ? conflict.lifeBefore[side] : unit.life;
       const woke = visualEvents.some(event => event.type === 'wake' && side === event.side && id === event.id);
@@ -617,12 +622,12 @@
   }
 
   function showCall(event) {
-    const info = Animyth.calls[event.kind], mine = event.side === 0, hero = mine ? Animyth.awakener?.get?.() : null;
+    const info = Animyth.calls[event.kind], mine = event.side === 0, hero = mine ? Animyth.awakener?.get?.() : opponent();
     const who = mine ? Animyth.awakener?.name?.() ?? t('you') : $('botName').textContent;
     const show = document.createElement('div');
     show.className = 'call-show' + (hero?.portrait ? ' has-hero' : ''); show.dataset.side = event.side; show.dataset.kind = event.kind; show.setAttribute('aria-hidden', 'true');
-    const relic = mine ? Animyth.awakener?.artifact?.() : null;
-    const risen = mine ? Animyth.awakener?.awakened?.()?.portrait ?? hero?.portrait : null;
+    const relic = mine ? Animyth.awakener?.artifact?.() : hero.relic;
+    const risen = mine ? Animyth.awakener?.awakened?.()?.portrait ?? hero?.portrait : hero.portrait;
     show.innerHTML = `${risen ? `<div class="call-hero"><img alt="" src="${risen}" onerror="this.onerror=null;this.src='${hero.portrait}'"></div>` : ''}
       ${relic ? `<div class="call-relic"><img alt="" src="${relic.art}"><span>${relic.title}</span></div>` : ''}<div class="call-core"><div class="call-flare"><i></i><i></i><img alt="" src="assets/awakener/calls/${event.kind}.webp"></div>
       <div class="call-banner"><small>${t('callsOut', { name: who })}</small><strong>${info.name}</strong><span>${lanes[event.lane]}</span></div></div>`;
@@ -746,6 +751,7 @@
     $('playerDeck').textContent = t('yourDeckName');
     $('botDeck').textContent = rivalRun ? rivalRun.rival.line : bot.deckName;
     $('botName').textContent = rivalRun ? rivalRun.rival.title : step?.kind === 'rival' && step.realm !== 'veil' ? campaign.rival.name : step?.kind === 'warden' ? step.name : step ? 'The Hollowed' : t('keeper');
+    showcase.badge(opponent(), resolving);
     $('opponentHud').textContent = t('botHud', { hand: bot.hand.length, wakes: bot.wakes });
     renderBoard(view, phase, score ?? (state.outcome !== null ? state.history.at(-1) : null));
     renderHand(view);
@@ -753,6 +759,8 @@
     renderCoach(view);
     if (!document.body.classList.contains('opening')) renderInspector(view, phase);
     Animyth.arena?.sync(live, phase, score, resolving ? [] : plans);
+    if (phase?.name === 'reveal') showcase.reveal(phase, opponent(), rivalRun);
+    if (!phase || phase.name === 'call' || phase.name === 'awaken') showcase.dismiss();
     Animyth.placement?.refresh(!resolving ? selected : null, null);
     if (!phase) renderHistory();
     if (!resolving && !phase && selected && !document.body.classList.contains('opening')) {
@@ -1272,12 +1280,26 @@
   // The Awakener's face on the scoreboard is the way to their card; the separate button in the menu is gone.
   document.querySelector('.scoreboard .team-you').addEventListener('click', () => $('openAwakener').click());
 
+  function viewProfile(side = 1, id) {
+    if (resolving) return;
+    showcase.open(state, side ? opponent() : showcase.mine(), side, rivalRun, id);
+  }
+  $('rivalProfile').addEventListener('click', () => viewProfile());
+  $('rivalProfile').addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); viewProfile(); }
+  });
+  $('inspector').addEventListener('click', event => {
+    const target = event.target.closest('[data-profile-card]');
+    if (target) viewProfile(Number(target.dataset.owner), target.dataset.profileCard);
+  });
+
   async function commit() {
     if (resolving) return;
     if (state.outcome !== null) {
       onward();
       return;
     }
+    showcase.close();
     // In a live match the clock can end the round: whatever is planned so far is played.
     if (callPick && !rivalRun?.forced) return;
     if (selected) { if (!rivalRun?.forced) return; selected = null; }
@@ -1290,6 +1312,7 @@
       $('hand').querySelector('button:not(.insufficient)')?.focus({ preventScroll: true });
       return;
     }
+    document.querySelector('.round-call')?.remove();
     soundscape.start();
     const myHand = new Set(state.sides[0].hand);
     let plan = { plays: plans, wake, call };
@@ -1304,6 +1327,7 @@
         if (answer?.gone) { Animyth.rivalRun = rivalRun = null; reset(true); Animyth.world?.open?.(); }
         return;
       }
+      rivalRun.copies = { ...rivalRun.copies, ...answer.copies };
       bot = answer.bot; rivalRun.result = answer.result ?? null;
       // Live: a plan that came after the clock is a pass, and the rival's cards are shown only now.
       if (answer.mine) plan = answer.mine;
@@ -1339,10 +1363,8 @@
     const focusCommit = document.activeElement === $('commit');
     resolving = true;
     const arriving = [...plan.plays, ...bot.plays].map(play => play.id);
-    if (arriving.length) {
-      render();
-      await Animyth.arena?.prepare(arriving);
-    }
+    // Keep the plan on screen until the reveal. Slow models upgrade in place as they load.
+    if (arriving.length) void Animyth.arena?.prepare(arriving);
     const duration = { reveal: 560, awaken: 1160, call: 2300, clash: 820, score: 490 };
     // pacing & drama: lanes that changed hands since last round, and the one thing the opponent answers this round.
     const taken = round.lanes.map((lane, index) => {

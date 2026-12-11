@@ -200,7 +200,7 @@
   function enter(answer) {
     const rival = answer.rival, match = answer.match, team = answer.coop ?? null;
     const run = {
-      live: true, state: answer.state, result: null, forced: false, ...(team ? { place: rival.realm } : {}),
+      live: true, state: answer.state, copies: answer.copies, result: null, forced: false, ...(team ? { place: rival.realm } : {}),
       rival: team ? { ...rival, title: A.cards[rival.warden].name, line: t('coopLine', { title: `${A.awakener.name()} & ${nameOf(team.mate)}` }) }
         : { ...rival, title: ui.title(rival), line: answer.friendly ? 'Live · friendly' : `Live · ${ui.place(rival)}` },
       // My plan goes up, and the answer comes when both have chosen or the time is up.
@@ -222,7 +222,7 @@
         mine.note = decided.team?.kept ? t('coopWakeKept') : decided.team?.woke === 'mate' ? t('coopWakeFriend', { friend: nameOf(mine.coop?.mate) }) : '';
         if (decided.next.outcome === null) mine.have = decided.next.round; else mine.over = true;
         paint();
-        return { bot: decided.bot, mine: decided.mine, result: decided.result ?? null };
+        return { bot: decided.bot, copies: decided.copies, mine: decided.mine, result: decided.result ?? null };
       },
       // The rival's cards are put in their hand only now, so the round can be played out here.
       reveal(state, bot) {
@@ -337,6 +337,8 @@
     const clock = strip.querySelector('.live-ring'), [head, line] = strip.querySelector('.live-status').children;
     clock.style.setProperty('--left', left === null ? 1 : left / 40);
     clock.querySelector('b').textContent = left === null ? '' : Math.ceil(left);
+    const profileClock = document.querySelector('.rival-portrait[open] [data-clock]');
+    if (profileClock) profileClock.textContent = left === null ? '' : Math.ceil(left) + 's left';
     strip.dataset.state = mine.showing ? 'showing' : mine.sent || mine.locked[0] ? 'locked' : left === null ? 'waiting' : left <= 10 ? 'late' : 'choosing';
     const team = mine.coop, friend = team ? nameOf(team.mate) : '';
     const who = mine.rival.name ? ui.title(mine.rival) : 'Your rival';

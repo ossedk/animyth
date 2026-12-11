@@ -65,6 +65,9 @@ for (const realm of order) {
   const file = join(site, 'stories', `${realm}.json`);
   if (existsSync(file)) Object.assign(stories, JSON.parse(readFileSync(file, 'utf8')));
 }
+// The in-game bond album reads just these short details, even when the site is hosted separately.
+const bonds = Object.fromEntries(Object.entries(stories).map(([id, { line, home, loves, secret }]) => [id, { line, home, loves, secret }]));
+writeFileSync(join(here, 'assets/story/bonds.json'), JSON.stringify(bonds, null, 2) + '\n');
 const living = id => existsSync(join(here, 'assets', 'living', `${id}-depth.webp`));
 const all = Object.entries(cards).map(([id, card], index) => {
   const story = stories[id] ?? {};

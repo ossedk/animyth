@@ -59,6 +59,8 @@
     card.style.top = `${above > 8 ? above : box.bottom - host.top + 8}px`;
   }
   document.addEventListener('click', event => {
+    const album = event.target.closest('[data-bond-album]');
+    if (album) { Animyth.showcase.album(album.dataset.bondAlbum); return; }
     const term = event.target.closest('[data-term]');
     if (term) { event.stopPropagation(); explain(term.dataset.term, term); return; }
     if (!event.target.closest('.term-card')) document.querySelector('.term-card')?.remove();
@@ -124,6 +126,7 @@
     return `<div class="atlas-bond"><button type="button" class="term" data-term="bond">Bond</button>
         <span class="bond-pips">${collection.bondSteps.map((_, index) => `<i class="${index < level ? 'on' : ''}"></i>`).join('')}</span>
         <small>${next ? `${next.have}/${next.next} battles` : 'Deepest bond'}</small></div>
+      ${have ? `<button type="button" class="quiet" data-bond-album="${id}">${icon('spark')} View bond</button>` : ''}
       ${moment ? `<p class="saved-moment">Round ${moment.round} · ${cards[id].name} ${moment.helped?'helped '+cards[moment.helped].name+' gain 1 Power':'joined the '+['left','middle','right'][moment.lane]+' bridge in the round you took it'}.</p>` : ''}
       ${lines.length ? `<ol class="atlas-memories" aria-label="Memories">${memory}</ol>` : ''}
       <button type="button" class="quiet favorite" data-favorite="${id}" aria-pressed="${progress.favorite===id}">${progress.favorite===id?'★ Favourite':'☆ Make favourite'}</button>

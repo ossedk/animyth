@@ -193,6 +193,19 @@ test('three matches in a week earn one piece of the chapter outfit, three pieces
 });
 
 // ---- Friends, the board and the save code ----
+test('a stored rival deck reveals the played copies and ignores invalid gear', () => {
+  const me = join(), copies = Object.fromEntries(starterDeck.map(id => [id, { bond:12 }]));
+  const pal = join(starterDeck, { copies, artifact:{ realm:'ember', material:'gold', shape:'owl', name:[-1,0] } });
+  const { code } = ask('POST', '/friends', {}, pal)[1];
+  ask('POST', '/friend/add', { code }, me);
+  const start = ask('POST', '/friend/match', { code }, me)[1];
+  assert.equal(start.rival.artifact, null);
+  assert.equal(start.copies, undefined);
+  const shown = ask('POST', '/round', { match:start.match, plan:{ plays:[], wake:null } }, me)[1];
+  assert.ok(shown.bot.plays.length);
+  assert.deepEqual(shown.copies, Object.fromEntries(shown.bot.plays.map(({id}) => [id, { bond:12, finish:'standard' }])));
+});
+
 test('a friend is added by a six-character code, and a friendly match changes nothing', () => {
   const me = join(starterDeck, {}, 'friend-1'), pal = join(starterDeck, { name: [4, 4], hidden: true }, 'friend-2');
   const mine = ask('POST', '/friends', {}, me)[1], theirs = ask('POST', '/friends', {}, pal)[1];

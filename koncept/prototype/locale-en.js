@@ -264,7 +264,6 @@ AnimythLocale.register('en', {
     backAngle: 'Rear view',
     otherAngle: 'Opposite side view',
     freeAngle: 'Free camera',
-    stepsOut: '{card} steps out of the card',
     flatBoard: 'Playing without 3D',
     coachSkip: 'Skip guide',
     coachStep: 'First round · {step}/3',

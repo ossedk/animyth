@@ -1,0 +1,902 @@
+{
+  "ombi": {
+    "line": "The first flame after the Shattering was small enough to hold in one hand.",
+    "home": "Kazrith's coal scuttle",
+    "loves": "Warm coals and nose bumps",
+    "secret": "Ombi still sleeps in a coal scuttle whenever it can find one."
+  },
+  "askefroe": {
+    "line": "Even under a heap of ash, it finds the light.",
+    "home": "The big ash heaps",
+    "loves": "Hide and seek, even losing",
+    "secret": "Ashfrog has never once noticed that its curl glows."
+  },
+  "kazrith": {
+    "line": "What once fit in one hand now holds up the sky.",
+    "home": "Under the great forge",
+    "loves": "Sunsets seen from the highest rock",
+    "secret": "Kazrith hums while it holds up the sky, very low, like a kettle."
+  },
+  "cindrel": {
+    "line": "Cindrel heard the world crack before anyone else, and it has been listening ever since.",
+    "home": "The forge windowsill",
+    "loves": "Hearing the kettle before anyone else",
+    "secret": "Cindrel can hear a smile from across the room."
+  },
+  "pyrrit": {
+    "line": "A fuzzy moth with six sparks in its fluff and no fear of anything hot.",
+    "home": "Above the old anvil",
+    "loves": "Sparks fresh off the anvil",
+    "secret": "Pyrrit gives its sparks names and remembers them all."
+  },
+  "sootling": {
+    "line": "It found a glowing stone in the ashes and has never once put it down.",
+    "home": "Beside the round oven",
+    "loves": "Warm things it can hug",
+    "secret": "Sootling sings to the stone when it thinks nobody is listening."
+  },
+  "flarrow": {
+    "line": "The fastest bird in Ember is still carrying one very late message.",
+    "home": "The forge rafters",
+    "loves": "Drawing loops in the air",
+    "secret": "Flarrow can write its own name in sparks, but it spells it wrong."
+  },
+  "brazik": {
+    "line": "The smell of roasting ash-nuts always arrives a little before Brazik does.",
+    "home": "The long forge road",
+    "loves": "The smell of roasting ash-nuts",
+    "secret": "Brazik eats the slightly burnt ones itself and likes them best."
+  },
+  "kindra": {
+    "line": "Kindra lights the way home for everyone, and a little bit for itself.",
+    "home": "The smoky back lanes",
+    "loves": "A lit lantern and a friend",
+    "secret": "Kindra's lantern has never once gone out, not even in its sleep."
+  },
+  "emberhorn": {
+    "line": "The Hollow took the sound of its bell, and Emberhorn means to knock it back.",
+    "home": "Under the forge bell",
+    "loves": "One good loud bong",
+    "secret": "Its wool is made of tiny coal scales, and it rattles when it runs."
+  },
+  "scoriax": {
+    "line": "The oldest storyteller in Ember lost the ending of its favorite story.",
+    "home": "The warm lava pool",
+    "loves": "A good story told slowly",
+    "secret": "Scoriax is ticklish at the very tip of its tail."
+  },
+  "tindertusk": {
+    "line": "Tindertusk charges first and wonders what it was charging at afterward.",
+    "home": "The cinder yard",
+    "loves": "A long straight run",
+    "secret": "Tindertusk practises stopping when nobody is watching."
+  },
+  "ashwing": {
+    "line": "The night watch of the forge slept straight through the Shattering.",
+    "home": "A beam above the anvils",
+    "loves": "Quiet nights and hourly hoots",
+    "secret": "Ashwing can sleep with one eye open, but it always picks the wrong eye."
+  },
+  "forgepup": {
+    "line": "Told to stay, Forgepup stayed, and nobody has ever stayed better.",
+    "home": "By the forge door",
+    "loves": "Hearing the words good dog",
+    "secret": "Forgepup buries its favorite bolts under the third flagstone."
+  },
+  "magmole": {
+    "line": "Magmole dug every tunnel under Ember and keeps the whole map in its head.",
+    "home": "The warm deep tunnels",
+    "loves": "Fresh earth and a good map",
+    "secret": "Magmole hides a snack at every tunnel corner."
+  },
+  "cairnflare": {
+    "line": "It frowns like a boulder, but the heart in its chest gives it away.",
+    "home": "The crossroads cairn",
+    "loves": "Friends who visit the crossroads",
+    "secret": "Cairnflare can swap its stones around, but it always keeps the heart in the middle."
+  },
+  "vulkit": {
+    "line": "When the fire mountain broke, an old fox caught the last piece on its back.",
+    "home": "The fire mountain's foot",
+    "loves": "Keeping its little mountain warm",
+    "secret": "The mountain on its back grows one pebble taller every year."
+  },
+  "slagmaw": {
+    "line": "Slagmaw eats what the forge throws away, and it has never left a crumb.",
+    "home": "The slag heap",
+    "loves": "Crunchy rocks with burnt edges",
+    "secret": "Slagmaw can tell where any stone came from by its taste."
+  },
+  "pyrelisk": {
+    "line": "One spin, one flick of the tail, and a hundred candles are lit.",
+    "home": "The Ash Chamber",
+    "loves": "Dancing until the candles are lit",
+    "secret": "Pyrelisk once lit all hundred candles with its eyes shut."
+  },
+  "furnax": {
+    "line": "Furnax can mend anything, and one night it tried to mend the world.",
+    "home": "The great bellows",
+    "loves": "A job done properly",
+    "secret": "Furnax made Forgepup's iron coat, one rivet at a time."
+  },
+  "coalossus": {
+    "line": "A gentle giant who carves a glowing swirl for every friend it makes.",
+    "home": "The Ash Chamber door",
+    "loves": "Carving swirls for new friends",
+    "secret": "Coalossus hums lullabies so low that the floor tickles."
+  },
+  "ignarok": {
+    "line": "The smallest captain in Ember has a mane that burns as high as its courage.",
+    "home": "The first forge bridge",
+    "loves": "Polished armor and raised chins",
+    "secret": "Ignarok stands on a brick when it gives speeches."
+  },
+  "embermane": {
+    "line": "The grandest mane in Ember is also the warmest bed.",
+    "home": "The high hearth rock",
+    "loves": "Being combed and admired",
+    "secret": "Embermane once found Ombi asleep in its mane three days after bedtime."
+  },
+  "solfurn": {
+    "line": "Ember never sees the sun, so a small golden bird does the job.",
+    "home": "The tallest chimney top",
+    "loves": "Being exactly on time",
+    "secret": "Solfurn has to be reminded to make it night."
+  },
+  "calderon": {
+    "line": "Everyone thought Calderon was a hill, until the day the hill stood up.",
+    "home": "The heart of Ember",
+    "loves": "Sitting still with friends nearby",
+    "secret": "Calderon has been saving up words and has nearly forty left over."
+  },
+  "mossum": {
+    "line": "It began with an acorn that stayed where it fell.",
+    "home": "A mossy rock, Rootway",
+    "loves": "Standing still in good moss",
+    "secret": "He has never once taken off his cap, and even he does not know what is under it."
+  },
+  "agerly": {
+    "line": "She knows the name of every seed she has planted.",
+    "home": "The waterfall gardens",
+    "loves": "Rain on new leaves",
+    "secret": "Every radish called Colin is named after a snail she once liked."
+  },
+  "cindervale": {
+    "line": "The warmest glow in the forest flies on silent wings.",
+    "home": "High in the oldest tree",
+    "loves": "Warming up cold, small things",
+    "secret": "Its wing dust smells faintly of toast."
+  },
+  "spriggle": {
+    "line": "Spriggle measures itself every morning, just in case it grew overnight.",
+    "home": "Under the mossy arches",
+    "loves": "Being measured every morning",
+    "secret": "It stands on tiptoe when it thinks nobody is looking."
+  },
+  "nubbin": {
+    "line": "Nubbin carries all the news of the Grove under one acorn hat.",
+    "home": "Between the Rootway roots",
+    "loves": "Being first with the news",
+    "secret": "It keeps one sunflower seed inside the cap for emergencies."
+  },
+  "mothlet": {
+    "line": "When Mothlet sneezes, somebody nearby gets a wish.",
+    "home": "The old ivy pillar",
+    "loves": "A breeze from behind",
+    "secret": "It practices flying upward at night, when nobody can see how far it gets."
+  },
+  "budlow": {
+    "line": "Budlow has one eye, and it has seen where everybody hides.",
+    "home": "Beside the overgrown wall",
+    "loves": "A good view of everything",
+    "secret": "It already knows what color its flower will be, and it is saving the surprise."
+  },
+  "thornip": {
+    "line": "Thornip wants a hug more than anything, and is working on the prickles.",
+    "home": "The bramble by the arch",
+    "loves": "Hugs, from any distance",
+    "secret": "His three rosebuds open only when he is asleep."
+  },
+  "loamy": {
+    "line": "Loamy is a happy lump of wet earth with two mushrooms on top.",
+    "home": "The puddle by the ruins",
+    "loves": "Rain, puddles, and more rain",
+    "secret": "The left mushroom on its head is ticklish and the right one is not."
+  },
+  "fernwick": {
+    "line": "Fernwick lights every lantern on the Rootway and trips over one root.",
+    "home": "Among the lantern trees",
+    "loves": "The creak of a lit lantern",
+    "secret": "She has named the root Gerald and says good evening to it."
+  },
+  "burrowl": {
+    "line": "Burrowl has won every game of hide and seek, and wishes it had not.",
+    "home": "The ferny old wall",
+    "loves": "Being found, at last",
+    "secret": "It hoots very quietly while hiding, hoping someone will hear."
+  },
+  "petalynx": {
+    "line": "Petalynx walks without a sound, but everyone smells her coming.",
+    "home": "The high stone ledge",
+    "loves": "A warm ledge in the sun",
+    "secret": "A petal falls out whenever she laughs, so she tries to look serious."
+  },
+  "barkbit": {
+    "line": "Barkbit has never met a stick he could not turn into a bridge.",
+    "home": "The lodge by the stream",
+    "loves": "The smell of fresh birch",
+    "secret": "He apologized to Grumroot's knee once, at night, when Grumroot was asleep."
+  },
+  "hollo": {
+    "line": "Hollo keeps the Grove's fireflies safe inside, and hums so they stay asleep.",
+    "home": "The firefly clearing",
+    "loves": "A full, glowing middle",
+    "secret": "It knows every firefly by the rhythm of its blink."
+  },
+  "mulchin": {
+    "line": "Mulchin slept through the end of the world and was a bit embarrassed.",
+    "home": "Under the autumn arch",
+    "loves": "Naps, long and short",
+    "secret": "The tallest seedling on its back is an oak, and Mulchin plans to let it stay."
+  },
+  "briarback": {
+    "line": "Briarback charges like thunder and leaves blossoms wherever he has been.",
+    "home": "The thorn thicket path",
+    "loves": "A path with something in the way",
+    "secret": "He goes back at night to water the flowers."
+  },
+  "willowisp": {
+    "line": "Willowisp floats wherever the air goes and is never lost for long.",
+    "home": "The air between branches",
+    "loves": "Not knowing where it is going",
+    "secret": "It is the only one in the Grove who saw all six realms from above."
+  },
+  "verdantler": {
+    "line": "Spring in the Grove does not start until Verdantler's antlers bloom.",
+    "home": "The quiet stone glade",
+    "loves": "The last cold morning of winter",
+    "secret": "He always knows which blossom will be first, because it itches."
+  },
+  "grumroot": {
+    "line": "Grumroot complains about everyone and saves crumbs for all of them.",
+    "home": "The middle of the path",
+    "loves": "A beard full of sleeping birds",
+    "secret": "He smiles in his sleep, and the birds have all seen it."
+  },
+  "mosshorn": {
+    "line": "Mosshorn has never needed to charge, because nobody can get round him.",
+    "home": "The rune arch",
+    "loves": "Good manners and clover",
+    "secret": "He hums along with his crystal, a little flat."
+  },
+  "thicketusk": {
+    "line": "Every morning in the Grove began when Thicketusk said so.",
+    "home": "The big tree crossing",
+    "loves": "Being the first one awake",
+    "secret": "He practiced the trumpet for a hundred years before he let anyone hear it."
+  },
+  "oldbough": {
+    "line": "A hundred small creatures live in Oldbough, and he knows every door.",
+    "home": "Wherever his lodgers liked",
+    "loves": "Lit windows at bedtime",
+    "secret": "He walks on tiptoe at night, which for a tree takes real effort."
+  },
+  "sylvara": {
+    "line": "Wherever Sylvara's hooves touch the ground, something green comes up.",
+    "home": "The length of the Rootway",
+    "loves": "Running before breakfast",
+    "secret": "Once in a while a clover with four leaves comes up, and she never says where."
+  },
+  "heartwood": {
+    "line": "Heartwood carries the Grove's first tree on its back, one step a day.",
+    "home": "The heart of the Grove",
+    "loves": "One good step a day",
+    "secret": "Its tree drops exactly one acorn a year, and Mossum grew from one of them."
+  },
+  "yggrum": {
+    "line": "Yggrum was a hill until the day he decided to stand up.",
+    "home": "The high green hill",
+    "loves": "Sitting where the view is long",
+    "secret": "The three trees on his shoulders have names, and he sings to them."
+  },
+  "skifer": {
+    "line": "He is quicker to get in the way than he looks.",
+    "home": "Under the flag gate",
+    "loves": "Doorways, cold wind, being stepped over",
+    "secret": "He does move when nobody looks, sideways, like a crab."
+  },
+  "tuffel": {
+    "line": "One stone is loose. Nobody knows which door it opens.",
+    "home": "Before the Great Door",
+    "loves": "Sitting still, moss, a good puzzle",
+    "secret": "Latchkin has tried every key in his keyhole, and none of them fit."
+  },
+  "pebblo": {
+    "line": "Pebblo is as tall as a bucket and is quite sure he is a wall.",
+    "home": "Foot of the High Wall",
+    "loves": "Being asked to guard something",
+    "secret": "He sleeps standing up so that nobody can call him a pebble."
+  },
+  "cobbit": {
+    "line": "One cobblestone in the lane has ears, and it is listening for footsteps.",
+    "home": "The Cobbled Lane",
+    "loves": "Bumpy lanes and surprised faces",
+    "secret": "Moss grows on its back because it naps in the rain."
+  },
+  "rivvet": {
+    "line": "Rivvet has one wrench and a whole realm of things that might be loose.",
+    "home": "The hinge workshop",
+    "loves": "A bolt that goes snug",
+    "secret": "Its hat unscrews, and it keeps a spare nut inside."
+  },
+  "tinkit": {
+    "line": "Wind the key twelve times and Tinkit will carry any message along the wall.",
+    "home": "Top of the wall",
+    "loves": "Being wound all the way up",
+    "secret": "It can hear a whisper from three towers away."
+  },
+  "gravlet": {
+    "line": "Gravlet pounces on everything, and small stones fly wherever it lands.",
+    "home": "The gravel yard",
+    "loves": "Stairs, tails, anything that rolls",
+    "secret": "It keeps its best pebble tucked under its left front paw."
+  },
+  "latchkin": {
+    "line": "Latchkin has a key for every door and no idea which is which.",
+    "home": "The gatehouse steps",
+    "loves": "The click of the right key",
+    "secret": "It counts its keys every night and always gets a different number."
+  },
+  "bulwink": {
+    "line": "Bulwink carries a whole castle on his back and hopes someone will move in.",
+    "home": "The outer courtyard",
+    "loves": "Visitors, battlements, slow sunny afternoons",
+    "secret": "There is one dried pea in the top room, and he calls it the treasure."
+  },
+  "slabbo": {
+    "line": "The paving stone with the biggest grin in Bastion is waiting to tell a joke.",
+    "home": "The gateway paving",
+    "loves": "Jokes, fresh bread, surprised guards",
+    "secret": "He practices his grin at night, which is why it glows."
+  },
+  "keystone": {
+    "line": "Keystone sat at the top of the oldest arch and never once let go.",
+    "home": "The oldest arch",
+    "loves": "High places and a good view",
+    "secret": "It is ticklish under the chin, and the gears spin when it giggles."
+  },
+  "ironhide": {
+    "line": "Every morning Ironhide leaned on the heavy gates until the sun came in.",
+    "home": "The east gate",
+    "loves": "Morning sun on warm iron",
+    "secret": "He polishes his horn on the gatepost when he thinks nobody is watching."
+  },
+  "mortarr": {
+    "line": "Mortarr drips golden mortar and cannot pass a crack without fixing it.",
+    "home": "The mason's yard",
+    "loves": "Cracks, chips and wobbly teacups",
+    "secret": "His mortar smells faintly of warm toast."
+  },
+  "gatelin": {
+    "line": "Behind the little gate in Gatelin's belly, every lost thing is kept safe.",
+    "home": "The middle tower",
+    "loves": "Finding the owner of a glove",
+    "secret": "It has kept one single boot for ages and still hopes to find the other."
+  },
+  "anvilon": {
+    "line": "Anvilon thinks by tapping his own head, and all of Bastion hears him.",
+    "home": "The wall forge",
+    "loves": "A good loud bong",
+    "secret": "Each mark on his hammer is the name of a gate he helped to hang."
+  },
+  "gearling": {
+    "line": "Gearling is a floating egg of wheels that keeps the time for the whole realm.",
+    "home": "The clock tower",
+    "loves": "Being exactly on time",
+    "secret": "One tiny wheel inside turns backwards, just for fun."
+  },
+  "turrum": {
+    "line": "Turrum carries a lit tower along the wall, and it takes all night.",
+    "home": "The night walk",
+    "loves": "Long walks and lit windows",
+    "secret": "It has never once reached the end of the wall before sunrise."
+  },
+  "cragmaw": {
+    "line": "Cragmaw once held up a drawbridge with his teeth, and his jaw still glows.",
+    "home": "The drawbridge kennel",
+    "loves": "Biscuits and something to hold",
+    "secret": "He snores so deeply that the drawbridge used to rattle."
+  },
+  "buttress": {
+    "line": "Whatever Buttress leans on stays standing, even when Buttress falls asleep.",
+    "home": "Beside the oldest arch",
+    "loves": "A wall with a wobble",
+    "secret": "He can sleep standing, sitting, or halfway up a staircase."
+  },
+  "wardstone": {
+    "line": "Wardstone wears the name of everyone who ever came through the gate.",
+    "home": "Beside the old road",
+    "loves": "Names, especially long ones",
+    "secret": "It knows the names of all the sparrows on the High Wall too."
+  },
+  "colossum": {
+    "line": "Colossum has the biggest fists in Bastion and walks on tiptoe.",
+    "home": "The quarry road",
+    "loves": "Carrying friends, very slowly",
+    "secret": "He can pick up a ladybird without waking it."
+  },
+  "rampor": {
+    "line": "Rampor is the youngest big thing in Bastion and still thinks he is small.",
+    "home": "The banner field",
+    "loves": "Running with banners flying",
+    "secret": "He is very hard to knock over, and he has never knocked over anyone else."
+  },
+  "bastior": {
+    "line": "Bastior's shield is the first stone of the first wall, and he stands before everyone.",
+    "home": "The first wall",
+    "loves": "Someone standing next to him",
+    "secret": "The carved castle on his shield has one tiny window that he added for luck."
+  },
+  "aegisaur": {
+    "line": "For a thousand years Aegisaur let nothing through, until something knocked politely.",
+    "home": "Across the Great Gate",
+    "loves": "Good manners and a shut gate",
+    "secret": "The keyhole in its frill has no key, because it opens only when Aegisaur wants it to."
+  },
+  "citadrel": {
+    "line": "Citadrel keeps a lit window for every legend in Bastion, and one for somebody new.",
+    "home": "Heart of Bastion",
+    "loves": "Every window lit at dusk",
+    "secret": "There is a small room behind its left eye where it keeps the realm's first lantern."
+  },
+  "olumo": {
+    "line": "Every speck of dust on its wings is a star without a home.",
+    "home": "The broken star dial",
+    "loves": "Putting things back where they belong",
+    "secret": "It has named every star on its wings, and three of them are called Pip."
+  },
+  "brontik": {
+    "line": "Even the smallest thunder starts with a spark.",
+    "home": "The low storm ledge",
+    "loves": "Someone to rumble back at",
+    "secret": "When it is happy, its horns curl one turn tighter."
+  },
+  "glimmo": {
+    "line": "Glimmo's paper belly glows brightest for whoever is last to bed.",
+    "home": "The mossy dome steps",
+    "loves": "Walking slow friends home",
+    "secret": "It dims its belly on purpose when someone nearby is trying to sleep."
+  },
+  "twinkit": {
+    "line": "Twinkit sneezed once, and that is how the smallest stars got up there.",
+    "home": "Under the big telescope",
+    "loves": "Warm floors and high shelves",
+    "secret": "It can see perfectly in the dark, but it likes being carried."
+  },
+  "lumlet": {
+    "line": "Lumlet is made of candle wax and has never once gone out.",
+    "home": "The highest dome window",
+    "loves": "Still air and being useful",
+    "secret": "It keeps a spare wick tied around its neck, just in case."
+  },
+  "zipzap": {
+    "line": "Zipzap flies so fast that its own shadow arrives a moment later.",
+    "home": "The old lightning tower",
+    "loves": "Racing anything that moves",
+    "secret": "It hiccups small sparks whenever it tries to whisper."
+  },
+  "dawnlet": {
+    "line": "Dawnlet sings the sun up every morning and has almost never slept in.",
+    "home": "The east-facing ledge",
+    "loves": "The hush just before sunrise",
+    "secret": "It practices its four notes in its sleep, as quietly as a kettle."
+  },
+  "beamish": {
+    "line": "Beamish chases sunbeams, and now and then it catches one.",
+    "home": "The warm rooftops",
+    "loves": "Fetching, especially light",
+    "secret": "Its paw prints stay warm on the floor for an hour."
+  },
+  "prismew": {
+    "line": "Prismew kept one stripe of every color safe in its tail.",
+    "home": "Beside Prismane's hooves",
+    "loves": "Napping in a warm mane",
+    "secret": "Its whiskers turn pink when it fibs."
+  },
+  "halowl": {
+    "line": "Halowl knows the name of every star, and nearly every answer.",
+    "home": "The reading dome",
+    "loves": "Questions with tricky answers",
+    "secret": "There is no glass in its eyeglass, it just likes how it looks."
+  },
+  "voltik": {
+    "line": "Voltik's lightning whiskers twitch whenever something lost is near.",
+    "home": "Under the telescope deck",
+    "loves": "Pockets, drawers and odd socks",
+    "secret": "It has found everything in Lumen except its own left mitten."
+  },
+  "solette": {
+    "line": "Solette carries the last noon of old Kalyra in a jar.",
+    "home": "The top stair landing",
+    "loves": "Midday, exactly on time",
+    "secret": "On cold nights it opens the lid a crack and warms its toes."
+  },
+  "raylynx": {
+    "line": "Raylynx has pounced on its own shadow a thousand times, and missed.",
+    "home": "The sundial court",
+    "loves": "Long shadows in the late afternoon",
+    "secret": "The gold marks in its fur drift around slowly, like a tiny sky."
+  },
+  "glintor": {
+    "line": "Glintor built its armor from a broken gate, and guards with all its heart.",
+    "home": "The crystal gate",
+    "loves": "Polishing until it can see itself",
+    "secret": "The password has always been please."
+  },
+  "stellit": {
+    "line": "Stellit lost the end of its best joke, and wants it back.",
+    "home": "The oldest dome's roof",
+    "loves": "A good trick, kindly meant",
+    "secret": "It glows brighter when it is trying not to giggle."
+  },
+  "auroram": {
+    "line": "When Auroram shakes its horns, the whole night sky turns green.",
+    "home": "The cold north peak",
+    "loves": "Cold clear nights and silence",
+    "secret": "Snowflakes that land on its back melt into six different colors."
+  },
+  "lanternaut": {
+    "line": "Lanternaut walks into the darkest places, carrying one small star.",
+    "home": "The deep crystal caves",
+    "loves": "Dark corners with something in them",
+    "secret": "Nobody has ever seen it without the helmet, not even Glimmo."
+  },
+  "thundrum": {
+    "line": "Thundrum's drum once called every storm in Lumen home for supper.",
+    "home": "The thunder terrace",
+    "loves": "A steady beat and second helpings",
+    "secret": "It hums lullabies to the little clouds on its drum."
+  },
+  "corusk": {
+    "line": "Corusk kept one crystal alight when all the others went dark.",
+    "home": "Among the sun crystals",
+    "loves": "Warm stones and long hugs",
+    "secret": "It rings like a tiny bell when it laughs."
+  },
+  "prismane": {
+    "line": "Prismane's mane held every color in Kalyra, until the Hollow came to look.",
+    "home": "Among the dark crystals",
+    "loves": "Galloping at noon, mane flying",
+    "secret": "It is ticklish behind the left ear and has told nobody."
+  },
+  "heliora": {
+    "line": "Heliora warms every cold step before small feet arrive.",
+    "home": "The sunrise terrace",
+    "loves": "Everyone warm and accounted for",
+    "secret": "Bread left beside it overnight is toast by morning."
+  },
+  "zenithar": {
+    "line": "Zenithar perched higher than anyone and went a thousand years without blinking.",
+    "home": "The highest perch",
+    "loves": "High perches and a clear view",
+    "secret": "It naps with one eye open and says it is thinking."
+  },
+  "astralon": {
+    "line": "Astralon carries a whole galaxy in its chest, and walks carefully.",
+    "home": "The roof of the sky",
+    "loves": "Slow walks under a full sky",
+    "secret": "It laughed at one of Stellit's jokes once, and a new star popped out."
+  },
+  "solarch": {
+    "line": "When Solarch roars, it is noon everywhere at once.",
+    "home": "Top of the Sun Stair",
+    "loves": "Lying in the highest warm spot",
+    "secret": "It purrs, but only when it thinks nobody can hear."
+  },
+  "novaryn": {
+    "line": "Novaryn is the very first light, and it has never run out.",
+    "home": "The first sunrise nest",
+    "loves": "Sharing light with anyone who asks",
+    "secret": "It is older than the sun crystals and still cannot whistle."
+  },
+  "plumm": {
+    "line": "Ask who the mask has borrowed this time.",
+    "home": "The lantern rooftops",
+    "loves": "Rainy rooftops and trying on voices",
+    "secret": "Under the mask, Plumm's face looks exactly the same as the mask."
+  },
+  "vexara": {
+    "line": "If its shadow stands still, Vexara has already left.",
+    "home": "The high bridges",
+    "loves": "Bridges, bows and perfect exits",
+    "secret": "Its shadow is ticklish, and Vexara is not."
+  },
+  "wispin": {
+    "line": "The smallest light on the wisteria path, and by far the brightest.",
+    "home": "The wisteria path",
+    "loves": "Dark corners that need a light",
+    "secret": "It has never sneezed fewer than three times in a row."
+  },
+  "murkit": {
+    "line": "It leaves smoky pawprints that fade before you can count them.",
+    "home": "The old cloister arches",
+    "loves": "Moths it will never catch",
+    "secret": "It can squeeze under any door by turning into smoke, but it prefers to be let in."
+  },
+  "noxlet": {
+    "line": "A very small bat inside a very large pair of wings.",
+    "home": "The Moon Court ceiling",
+    "loves": "Hanging upside down from kind fingers",
+    "secret": "It practices its evening note inside its wings, where it sounds enormous."
+  },
+  "lullamoth": {
+    "line": "Its crystal crown hums a lullaby that nobody has heard the end of.",
+    "home": "Under the rune arch",
+    "loves": "The hush right after a song",
+    "secret": "The fifth line of the lullaby is only three words long."
+  },
+  "duskit": {
+    "line": "Every evening it raced the dark across the stones, and nearly always won.",
+    "home": "The mossy stepping stones",
+    "loves": "Head starts, for other people",
+    "secret": "It lets the smallest legends win, then pretends it tripped."
+  },
+  "shadeling": {
+    "line": "A shadow that belongs to nobody, and is looking for somebody.",
+    "home": "Behind the Moon Court pillars",
+    "loves": "Copying you, half a second late",
+    "secret": "It keeps a list of everyone it has ever been the shadow of, and the list has four names."
+  },
+  "veilet": {
+    "line": "It floats in mist the way other jellies float in the sea.",
+    "home": "Above the still lake",
+    "loves": "Doorways, mist and fresh lace",
+    "secret": "It ties one knot in its own arm each night so it will remember something, then forgets what."
+  },
+  "hushwing": {
+    "line": "When its moon wing opens, even the loudest room starts to whisper.",
+    "home": "The tall court window",
+    "loves": "Snowfall and other silent things",
+    "secret": "It once hushed a waterfall for a whole afternoon so that Lunessa could finish counting."
+  },
+  "mirrow": {
+    "line": "Its face is a mirror that shows you on your very best day.",
+    "home": "The candle alcove",
+    "loves": "Showing people their best day",
+    "secret": "It once caught its own face in the still lake and thought it looked rather kind."
+  },
+  "gloamer": {
+    "line": "Its ears are so long they hear the rain before it falls.",
+    "home": "The hall of statues",
+    "loves": "The minute before the rain",
+    "secret": "It hears birthday surprises coming and always acts surprised anyway."
+  },
+  "inkmaw": {
+    "line": "Eight arms, one brush, and a map of every dream in Veil.",
+    "home": "The mushroom rock",
+    "loves": "Fresh parchment and big ideas",
+    "secret": "It signs every painting eight times, once with each arm."
+  },
+  "umbrette": {
+    "line": "It runs into every storm and holds itself over the smallest one there.",
+    "home": "By the candle stands",
+    "loves": "Heavy rain and small friends",
+    "secret": "Its newest patch is sewn from a corner of Somnol's starry blanket."
+  },
+  "nyxie": {
+    "line": "Each push of her crescent swing sends one dream out into the night.",
+    "home": "The crescent moon swing",
+    "loves": "The top of a low swing",
+    "secret": "She tests every dream herself first, which is why she naps so much."
+  },
+  "phantusk": {
+    "line": "He looks cross, he glows, and he has never let anyone get lost.",
+    "home": "The mushroom pillars",
+    "loves": "A straight path with tidy edges",
+    "secret": "He hums while he ploughs, and stops the second anyone looks."
+  },
+  "somnol": {
+    "line": "An old bear with a blanket of stars and room under it for everyone.",
+    "home": "Among the carved stones",
+    "loves": "Tucking in the very last one",
+    "secret": "The stars on its blanket are real, and it knows each one by name."
+  },
+  "creptile": {
+    "line": "It sat still for so long that moss grew on its back.",
+    "home": "The old arch ceiling",
+    "loves": "A good wall and nowhere to be",
+    "secret": "The purple swirls on its tail glow brighter when it thinks nobody is looking."
+  },
+  "eclipsa": {
+    "line": "It wears the moon on its head and the sun on its chest.",
+    "home": "The tallest standing stone",
+    "loves": "An audience, even of one",
+    "secret": "The sun on its chest feels warm if you put your hand near it."
+  },
+  "moonmask": {
+    "line": "It guards the Moon Court door and never remembers the password.",
+    "home": "The Moon Court door",
+    "loves": "Passwords, cloaks and clear nights",
+    "secret": "The password was \"moon\" all along."
+  },
+  "revenor": {
+    "line": "Whatever goes missing in Veil ends up safe in Revenor's coils.",
+    "home": "The wisteria vault",
+    "loves": "Odd gloves and forgotten tunes",
+    "secret": "It still has one silver button that nobody ever came back for, and it hopes nobody does."
+  },
+  "noctilus": {
+    "line": "It swims through the lake and the night sky at the same time.",
+    "home": "Deep in the still lake",
+    "loves": "Still water and slow turns",
+    "secret": "If you count the stars on its left wing, you get your own age every time."
+  },
+  "umbralisk": {
+    "line": "Three heads, three opinions, and one of them was always awake.",
+    "home": "Beneath the Moon Court",
+    "loves": "Winning an argument against itself",
+    "secret": "The three heads share one tail, and they argue about who gets to wag it."
+  },
+  "lunessa": {
+    "line": "Every night she counted every sleeping thing in Veil, and never missed one.",
+    "home": "By the still lake",
+    "loves": "A number that comes out right",
+    "secret": "She always counted herself last, and she always forgot to at first."
+  },
+  "nihilune": {
+    "line": "An old moon grew tired of hanging in the sky and walked down to see.",
+    "home": "The middle of the court",
+    "loves": "Standing in one good spot",
+    "secret": "Lunessa counts it twice, once as a legend and once as a moon."
+  },
+  "revling": {
+    "line": "It feels the wave before the sea does.",
+    "home": "The black splash rocks",
+    "loves": "The tingle before a big wave",
+    "secret": "Reefling's toes also tingle just before someone sneezes."
+  },
+  "bulo": {
+    "line": "The island on its back grows when someone remembers a place that vanished.",
+    "home": "Beside the great whirlpool",
+    "loves": "Hearing about places it has never seen",
+    "secret": "Bulo has never once gone under the water, because of the soup."
+  },
+  "rillik": {
+    "line": "Rillik can find the current beneath the quietest water.",
+    "home": "The quiet lagoon",
+    "loves": "Giving friends a head start",
+    "secret": "Rillik once found a current in a teacup and rode it around twice."
+  },
+  "glintfin": {
+    "line": "Glintfin follows the cracks that sing under the ice.",
+    "home": "The singing ice field",
+    "loves": "The long note of cracking ice",
+    "secret": "Glintfin can hum the exact note a puddle makes when it freezes."
+  },
+  "dribble": {
+    "line": "Dribble is a puddle that stood up and went looking for the sea.",
+    "home": "The old stone bridge",
+    "loves": "Looking at one thing for hours",
+    "secret": "If Dribble laughs too hard, it splashes into three small Dribbles for a moment."
+  },
+  "pipple": {
+    "line": "Pipple has carried one ball of swirling water all its life and never spilled a drop.",
+    "home": "Under the moonlit arches",
+    "loves": "Its one perfect little wave",
+    "secret": "Pipple sleeps on its back with the ball balanced on its tummy."
+  },
+  "murl": {
+    "line": "Murl set off for a party long ago and is still on the way.",
+    "home": "Halfway to the Reef Gate",
+    "loves": "Arriving, however late it is",
+    "secret": "Murl's shell has a tiny window, and Murl peeks through it."
+  },
+  "skimmit": {
+    "line": "Skimmit runs across the sea so lightly that it never gets its feet wet.",
+    "home": "The top of the water",
+    "loves": "Round, even, perfect ripples",
+    "secret": "Skimmit can write its own name in ripples, but only the first half."
+  },
+  "brinket": {
+    "line": "Brinket guards the smallest pool in Tide as if it were a castle.",
+    "home": "A very small tide pool",
+    "loves": "Marching sideways around its pool",
+    "secret": "The three shrimp have names that Brinket chose, and they are Bip, Bop and Gerald."
+  },
+  "lapwyn": {
+    "line": "When Lapwyn laughs, the crystal on its head lights up like a lamp.",
+    "home": "Where the waves break",
+    "loves": "Jumping out and saying boo",
+    "secret": "Lapwyn's crystal also glows a little when it is trying not to laugh."
+  },
+  "ondeel": {
+    "line": "Ondeel is a river that learned to lift its head and look around.",
+    "home": "Where river meets sea",
+    "loves": "The taste of rain from far away",
+    "secret": "Ondeel can tell where any glass of water came from by one sip."
+  },
+  "coralump": {
+    "line": "So many small things live on Coralump that it has to walk very carefully.",
+    "home": "The reef garden",
+    "loves": "Being a good place to live",
+    "secret": "One of Coralump's anemones is ticklish, and it will not say which."
+  },
+  "swashle": {
+    "line": "Swashle rides every wave on a leaf, right up until it gets too excited.",
+    "home": "The rolling green waves",
+    "loves": "The top of a tall wave",
+    "secret": "Swashle practices staying calm by thinking about plain porridge."
+  },
+  "mistrel": {
+    "line": "Mistrel is made of sea foam and has to keep fluffing itself up.",
+    "home": "The falling water",
+    "loves": "Being first with the news",
+    "secret": "Mistrel makes up a little of the news when there is not enough."
+  },
+  "tidewhisk": {
+    "line": "Whatever is lost in the sea, Tidewhisk's long whiskers will find it.",
+    "home": "The kelp beds",
+    "loves": "Rain, puddles and wet paws",
+    "secret": "Tidewhisk keeps one lost thing for itself, a blue bead, and nobody has asked for it back."
+  },
+  "pearlback": {
+    "line": "In Pearlback's shell turns a small piece of the great whirlpool.",
+    "home": "The pearl shallows",
+    "loves": "Things that happen on time",
+    "secret": "Pearlback is never late, but it has never once been early either."
+  },
+  "keluma": {
+    "line": "Keluma has never taken one step, and everyone knows where to find it.",
+    "home": "The deep kelp forest",
+    "loves": "Staying exactly where it is",
+    "secret": "Keluma wiggles its roots when it thinks nobody is looking."
+  },
+  "surgefin": {
+    "line": "Surgefin has won every race in Tide except one, and it still talks about it.",
+    "home": "The racing channel",
+    "loves": "A fair race and a close finish",
+    "secret": "Surgefin practices its winning grin in every puddle it passes."
+  },
+  "nautilux": {
+    "line": "Every star above Tide is drawn in gold on Nautilux's shell.",
+    "home": "The night shallows",
+    "loves": "Tidy lines and clear nights",
+    "secret": "Nautilux named one very small star after Murl and has not told it."
+  },
+  "harbrook": {
+    "line": "Harbrook lit the harbor lantern every night, and it never once went out.",
+    "home": "The old harbor wall",
+    "loves": "Counting everyone safely home",
+    "secret": "There is a small sleeping crab somewhere in Harbrook's beard, and he lets it stay."
+  },
+  "glacielle": {
+    "line": "Each winter, Glacielle carves one more swirl into its own icy scales.",
+    "home": "The frozen strait",
+    "loves": "Long, quiet, snowy winters",
+    "secret": "Glacielle made one carving it thinks is wobbly, and it keeps that scale hidden under its chin."
+  },
+  "marrowave": {
+    "line": "Marrowave is the one great wave that rose up and never fell.",
+    "home": "The long sea wall",
+    "loves": "Standing tall in a strong wind",
+    "secret": "Every shell on Marrowave's belt was a present, and it remembers who gave each one."
+  },
+  "abyssoth": {
+    "line": "Abyssoth carries a small moon into the dark, so nobody down there is afraid.",
+    "home": "The bottom of Tide",
+    "loves": "Tucking small things in at night",
+    "secret": "Abyssoth polishes its moon every night with the tip of one fin."
+  },
+  "thalmora": {
+    "line": "Where Thalmora walks, the rain follows her like a friend.",
+    "home": "The edge of the storm",
+    "loves": "The first drops before a storm",
+    "secret": "Thalmora likes to splash in puddles when she thinks the small ones are asleep."
+  },
+  "leviarch": {
+    "line": "On Leviarch's back hangs the great bell that tells the sea when to turn.",
+    "home": "The open deep sea",
+    "loves": "The hush after the bell",
+    "secret": "Leviarch hums the bell's note in its sleep so it will not forget it."
+  }
+}

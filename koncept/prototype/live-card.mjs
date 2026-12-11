@@ -44,6 +44,7 @@ function fit() {
   camera.position.set(0, view / 2, distance);
   camera.lookAt(0, view / 2, 0);
   camera.updateProjectionMatrix();
+  if (reduced.matches && current.drawn) renderer.render(scene, camera);
 }
 
 function draw(now) {
@@ -71,6 +72,10 @@ function clear() {
   cancelAnimationFrame(frame); frame = 0;
   if (!current) return;
   scene.remove(current.turn);
+  current.turn.traverse(node => {
+    if (node.isMesh) for (const material of [].concat(node.material)) material.dispose();
+    if (node.isSkinnedMesh) node.skeleton.dispose();
+  });
   current.host.classList.remove('is-alive');
   current.host.removeEventListener('pointermove', current.move);
   current.host.removeEventListener('pointerleave', current.leave);
@@ -81,13 +86,15 @@ function clear() {
 }
 
 async function mount(host, id) {
-  if (current?.host === host && current.id === id) return;
+  if ((current?.host === host && current.id === id) || mount.pending === host) return;
   clear();
-  if (!fighters[id]) return;
+  if (!Object.hasOwn(fighters,id)) return;
   const ticket = mount.ticket = Symbol();
+  mount.pending = host;
   try { await loadLegendModels([id]); } catch { return; }
+  finally { if (mount.pending === host) mount.pending = null; }
   if (mount.ticket !== ticket || !host.isConnected) return;
-  if (!renderer) setup();
+  if (!renderer) { try { setup(); } catch { return; } }
   const rig = buildLegendModel(id);
   if (rig.threshold) rig.threshold.constant = 1000;
   rig.pose({ t: 0, action: 'idle', progress: 0, charged: false, facing: 1, recoil: 0 });
@@ -104,7 +111,7 @@ async function mount(host, id) {
   const hue = new T.Color(fighters[id].hue ?? 0xffc98a);
   rim.color.copy(hue).lerp(new T.Color(0xffffff), .25);
   rim.userData.under.color.copy(hue); rim.userData.under.intensity = .7;
-  const live = current = { host, id, rig, turn, start: performance.now() / 1000, flourish: -9, next: 7, face: FACE[id] ?? 0, look: 0, lean: 0, aim: { x: 0, y: 0 }, drawn: false };
+  const live = current = { host, id, rig, turn, start: performance.now() / 1000, flourish: -9, next: 7, face: host.hasAttribute('data-figure') ? -.32 : FACE[id] ?? 0, look: 0, lean: 0, aim: { x: 0, y: 0 }, drawn: false };
   live.move = event => {
     const box = host.getBoundingClientRect();
     live.aim.x = Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width - .5) * 2));
@@ -125,10 +132,10 @@ async function mount(host, id) {
   frame = requestAnimationFrame(draw);
 }
 
-// Any element marked data-live="<card id>" becomes a living card while it is on the page.
+// A profile figure takes priority over an album underneath it. Other data-live attributes belong to PvP and the stage.
 function scan() {
-  const host = document.querySelector('[data-live]');
-  if (host) mount(host, host.dataset.live); else if (current && !current.host.isConnected) clear();
+  const host = document.querySelector('[data-figure]') ?? document.querySelector('.atlas-figure[data-live]');
+  if (host) mount(host, host.dataset.figure || host.dataset.live); else if (current && !current.host.isConnected) clear();
 }
 new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
 window.addEventListener('animyth:live-card', scan);

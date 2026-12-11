@@ -1201,8 +1201,7 @@ body[data-lift-glow] .hand .mini-card[aria-pressed="true"]::after {
 
 .battle-live .board-unit:has(.wake-control) { z-index: 3; pointer-events: none; }
 .battle-live .board-unit :is(.mini-card,.wake-control) { pointer-events: auto; }
-.battle-live .arena-stage[data-shot^="entry-"] .board-unit { visibility: hidden; }
-.battle-live .arena-stage:is([data-shot^="entry-"],[data-shot^="clash-"]) .cinema-label {
+.battle-live .arena-stage[data-shot^="clash-"] .cinema-label {
   left: 50%;
   top: auto;
   bottom: clamp(24px,6dvh,63px);

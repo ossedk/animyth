@@ -130,12 +130,15 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
 
   function begin(a, b, friendly) {
     const rows = [a, b].map(rowOf), decks = [a, b].map(deckOf), id = randomBytes(12).toString('base64url');
+    const displays = decks.map((deck, side) => deck.display && (!rows[side].hidden || friendly) ? JSON.parse(deck.display) : {});
     const state = battle.createMatch(randomBytes(1)[0] % 2, {
       deck: JSON.parse(decks[0].deck), foe: JSON.parse(decks[1].deck), random: seeded(randomBytes(4).readUInt32LE(0)), keeper: 1,
       gifts: evenBuilds(JSON.parse(decks[0].build), JSON.parse(decks[1].build)), calls: [decks[0].call, decks[1].call], realms: [rows[0].realm, rows[1].realm], foeName: 'Rival',
     });
     const match = { id, players: [a, b], friendly, state, created: now(), last: [now(), now()], ready: [0, 0], bot: [false, false], plans: [null, null], startAt: null, readyBy: now() + READY_MS,
-      shown: null, emotes: [null, null], faces: [face(rows[1], friendly, JSON.parse(decks[1].deck)), face(rows[0], friendly, JSON.parse(decks[0].deck))], results: null, done: false };
+      shown: null, emotes: [null, null], displays, faces: [1, 0].map(side => ({
+        ...face(rows[side], friendly, JSON.parse(decks[side].deck)), artifact: displays[side].artifact, sigil: displays[side].sigil,
+      })), results: null, done: false };
     matches.set(id, match); for (const player of [a, b]) { seat.set(player, id); queue.delete(player); }
     keep(match);
     return match;
@@ -210,6 +213,13 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       if (match.shown.passed[side]) answer.decided.mine = pass();
       if (match.done) answer.decided.result = match.results[side];
     } else if (body?.view) answer.state = view(match, side);
+    // Never return the deck snapshot. A reconnect also needs copies that have already fallen.
+    const copies = match.displays?.[other]?.copies;
+    if (copies && (answer.state || answer.decided)) {
+      const shown = match.state.history.flatMap(round => round.events.filter(e => e.type === 'play' && e.side === other));
+      const target = answer.decided ?? answer;
+      target.copies = Object.fromEntries(shown.map(({ id }) => [id, copies[id]]));
+    }
     if (match.done) answer.result = match.results[side];
     return [200, answer];
   }

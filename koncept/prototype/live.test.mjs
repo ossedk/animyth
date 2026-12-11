@@ -89,19 +89,27 @@ test('each player is "you", and the rival\'s hand and deck are never sent', () =
 });
 
 test('a plan stays hidden until both have chosen', () => {
-  const a = account(), b = account(otherDeck); befriend(a, b);
+  const artifact = { material:'crystal', shape:'compass', realm:'veil', name:[3,7] };
+  const copies = Object.fromEntries(starterDeck.map(id => [id, { bond:18, finish:'premium', serial:9000 }]));
+  const a = account(starterDeck, { artifact:{ ...artifact, art:'private' }, sigil:'moon', copies }), b = account(otherDeck); befriend(a, b);
   const seat = seated(a, b, true), plan = battle.choosePlan(seat.views[0], 0);
+  assert.equal(seat.rivals[1].sigil, 'moon');
+  assert.deepEqual(seat.rivals[1].artifact, artifact, 'only forge presets are shared');
   assert.ok(plan.plays.length, 'the first player has something to play');
   const locked = ok('/live/plan', { match: seat.id, round: 1, plan }, a);
   assert.deepEqual(locked.locked, [true, false]);
   const seen = ask('/live/poll', { match: seat.id, have: 1, view: true }, b)[1], text = JSON.stringify(seen);
   assert.deepEqual(seen.locked, [false, true], 'the rival is told only that I am ready');
   assert.equal(seen.decided, undefined);
+  assert.deepEqual(seen.copies, {}, 'even the keys of a cosmetic snapshot could give away the hand');
   for (const play of plan.plays) assert.ok(!text.includes(`"${play.id}"`), 'the card I chose is not shown yet');
   assert.equal(ask('/live/plan', { match: seat.id, round: 1, plan }, a)[0], 409, 'a plan cannot be changed once it is locked');
   const done = ok('/live/plan', { match: seat.id, round: 1, plan: { plays: [], wake: null } }, b);
   assert.deepEqual(done.decided.bot, JSON.parse(JSON.stringify(plan)), 'now the cards are shown');
   assert.equal(done.round, 2);
+  const known = Object.fromEntries(plan.plays.map(({id}) => [id, { finish:'standard', bond:18 }]));
+  assert.deepEqual(done.decided.copies, known, 'only played cards, with the finish in the server collection');
+  assert.deepEqual(ok('/live/poll', { view:true }, b).copies, known, 'rejoining restores the same visible cards');
 });
 
 test('a card that is not in my hand, or a plan for another round, is refused', () => {
@@ -202,13 +210,14 @@ test('eight fixed emotes, not many in a row, and never a word of a player\'s own
 
 test('an open live match pairs players of like strength, and a hidden player stays hidden', () => {
   const strong = playable.filter(id => cards[id].rarity === 'epic' || cards[id].rarity === 'legendary').slice(0, 12);
-  const a = account(), far = account(strong), b = account(starterDeck, { hidden: true });
+  const a = account(), far = account(strong), b = account(starterDeck, { hidden: true, artifact:{ material:'gold', shape:'owl', realm:'ember', name:[0,1] } });
   assert.equal(ok('/live/join', {}, a).waiting, true);
   assert.equal(ok('/live/join', {}, far).waiting, true, 'a much stronger collection is not seated with a starter deck');
   const joined = ok('/live/join', {}, b), mine = ok('/live/poll', { view: true }, a);
   assert.equal(joined.match, mine.match);
   assert.equal(joined.friendly, false);
   assert.equal(mine.rival.name, null, 'a hidden rival has no name and no look'); assert.equal(mine.rival.look, null);
+  assert.equal(mine.rival.artifact, undefined); assert.equal(mine.copies, undefined);
   assert.deepEqual(joined.rival.name, [3, 7]);
   assert.equal(ok('/live/poll', {}, far).waiting, true);
   wait(7000);
