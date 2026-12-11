@@ -4516,8 +4516,22 @@ window.Animyth.arena = {
     for (const [key,rig] of sculptedActors) {
       if (staying.has(key.split('-')[1]) || standing.has(rig)) continue;
       rig.root.removeFromParent();
-      rig.root.traverse(object => { object.skeleton?.dispose(); for (const material of [].concat(object.material ?? [])) material.dispose(); });
+      rig.root.traverse(object => {
+        object.skeleton?.dispose();
+        for (const material of [].concat(object.material ?? [])) {
+          for (const key of ['map','normalMap','emissiveMap','roughnessMap','metalnessMap','aoMap']) material[key]?.dispose();
+          material.dispose();
+        }
+      });
       sculptedActors.delete(key);
+    }
+    // Their painted cards too: one picture for each card that ever stood on the board, and one for each ever sealed.
+    const shown = new Set([...pieces.values()].map(piece => piece.id));
+    for (const faces of [portraits,sealedCards]) for (const [id,face] of faces) {
+      if (staying.has(id) || shown.has(id)) continue;
+      face.dispose();
+      if (face.image?.getContext) face.image.width = face.image.height = 0;
+      faces.delete(id);
     }
     restLegends(keep);
   },

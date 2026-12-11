@@ -59,10 +59,9 @@
         samples.set(cue, buffers);
       }
       // Music is fetched last so the short cues are ready first.
-      for (const [name, file] of Object.entries(manifest.music ?? {})) {
-        tracks.set(name, await context.decodeAudioData(await (await fetch('assets/audio/' + file)).arrayBuffer()));
-        playScene();
-      }
+      for (const [name, file] of Object.entries(manifest.music ?? {})) trackFiles.set(name, file);
+      // A phone holds only the theme it is playing: each one is some thirty megabytes once unpacked.
+      for (const name of trackFiles.keys()) if (!handheld || name === scene) await loadTrack(name);
     } catch {
       // No recorded audio yet: every cue falls back to its synthesised version.
     }
@@ -97,8 +96,20 @@
   }
 
   // Composed themes loop with a short crossfade, one per scene: "menu" for packs and the collection, "battle" in a match.
-  const tracks = new Map();
+  const tracks = new Map(), trackFiles = new Map(), trackLoads = new Map();
+  const handheld = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 820 || new URLSearchParams(location.search).has('handheld');
   let scene = 'menu';
+  function loadTrack(name) {
+    if (tracks.has(name) || !trackFiles.has(name) || !context) return Promise.resolve();
+    if (!trackLoads.has(name)) trackLoads.set(name, fetch('assets/audio/' + trackFiles.get(name))
+      .then(response => response.arrayBuffer()).then(data => context.decodeAudioData(data)).then(buffer => {
+        if (handheld && name !== scene) return;
+        if (handheld) tracks.clear();
+        tracks.set(name, buffer);
+        playScene();
+      }).catch(() => {}).finally(() => trackLoads.delete(name)));
+    return trackLoads.get(name);
+  }
   let playing;
   function loopTrack(state, buffer, when, first) {
     const overlap = 2.5;
@@ -155,6 +166,7 @@
     const state = bed = { name, gain: context.createGain() };
     state.gain.gain.value = 0;
     state.gain.connect(output);
+    if (handheld) for (const other of [...beds.keys()]) if (other !== name) beds.delete(other);
     if (!beds.has(name)) beds.set(name, fetch('assets/audio/realm-' + name + '.mp3')
       .then(response => response.arrayBuffer()).then(data => context.decodeAudioData(data)));
     beds.get(name).then(buffer => {
@@ -173,6 +185,7 @@
   function setScene(name) {
     scene = name;
     playScene();
+    if (handheld && !tracks.has(name)) { tracks.clear(); void loadTrack(name); }
   }
 
   // A quiet generated bed until a composed theme is dropped in as the "music" cue. It thickens as rounds pass.
