@@ -5,12 +5,27 @@ import { clone as cloneSkinned } from '../showcase/vendor/three/addons/utils/Ske
 import { fighters } from './roster-moves.mjs';
 import { entryProfiles, entrancePose } from './card-entrances.mjs';
 
-import { fitTextures, rest } from './device.mjs';
+import { KTX2Loader } from '../showcase/vendor/three/addons/loaders/KTX2Loader.js';
+import { fitTextures, handheld, rest } from './device.mjs';
 const legends = new Map();
 const pending = new Map();
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 export const legendReady = id => legends.has(id);
+
+// A phone reads each creature's pictures in the form its graphics card keeps them (the .k1.glb beside every model,
+// written by tools/compress-textures.mjs): a quarter of the graphics memory, and no unpacked copy held by the page.
+// The sizes are the ones a phone already showed. Other screens keep the full-size pictures.
+let packed = false;
+export function packedPictures(renderer) {
+  // A portal's package has a size limit the packed copies do not fit under, so a portal build keeps the plain files.
+  if (!handheld || packed || window.CrazyGames || window.Animyth?.portal?.active) return;
+  try { loader.setKTX2Loader(new KTX2Loader().setTranscoderPath('vendor/basis/').detectSupport(renderer)); packed = true; }
+  catch (error) { console.warn('Packed pictures are not available here.',error); }
+}
+const fetchModel = name => packed
+  ? loader.loadAsync(name.replace('.glb?v=','.k1.glb?v=k1-')).catch(() => loader.loadAsync(name))
+  : loader.loadAsync(name);
 
 // Full skeletons with recorded motions, per creature. Timings are in seconds of the recorded clip:
 // "contact" is where the blow lands, the windows say which part of a long clip a short game moment plays.
@@ -37,7 +52,7 @@ const wantFull = (() => {
 function loadLegend(id) {
   if (legendReady(id)) return Promise.resolve();
   if (!pending.has(id)) {
-    pending.set(id,loader.loadAsync('assets/' + id + '-tripo.glb?v=' + (id === 'kazrith' ? 'roster-10' : 'roster-9')).then(({scene})=>{
+    pending.set(id,fetchModel('assets/' + id + '-tripo.glb?v=' + (id === 'kazrith' ? 'roster-10' : 'roster-9')).then(({scene})=>{
       // A legend whose file carries a real skeleton needs nothing else.
       if (scene.userData.bones) { legends.set(id,fitTextures(scene)); return; }
       if (!scene.getObjectByName('head')?.isBone || !scene.getObjectByName('fore_L')?.isBone) {
@@ -45,7 +60,7 @@ function loadLegend(id) {
       }
       legends.set(id,fitTextures(scene));
       if (!wantFull || !fullRigs[id]) return;
-      return loader.loadAsync('assets/' + id + '-full.glb?v=full-6').then(full => {
+      return fetchModel('assets/' + id + '-full.glb?v=full-6').then(full => {
         if (full.animations.some(clip => clip.name === 'idle') && full.animations.some(clip => clip.name === 'attack')) { fitTextures(full.scene); fullLegends.set(id, full); }
       }, () => {});
     }).finally(()=>pending.delete(id)));

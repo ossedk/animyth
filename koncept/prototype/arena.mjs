@@ -4,7 +4,7 @@ import { RenderPass } from '../showcase/vendor/three/addons/postprocessing/Rende
 import { UnrealBloomPass } from '../showcase/vendor/three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../showcase/vendor/three/addons/postprocessing/OutputPass.js';
 import { overview as arenaOverview } from './arena-overview.mjs';
-import { buildLegendModel, legendReady, loadLegendModels, restLegends } from './legend-models.mjs';
+import { buildLegendModel, legendReady, loadLegendModels, packedPictures, restLegends } from './legend-models.mjs';
 import { hollowWarden, wardenStature } from './wardens.mjs';
 import { handheld } from './device.mjs';
 import { fighters } from './roster-moves.mjs';
@@ -4090,6 +4090,7 @@ async function initializeArena() {
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.28;
     renderer.shadowMap.enabled = true;
+    packedPictures(renderer);
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     // The picture goes through the glow pass, where the canvas's own edge smoothing does not reach. The pass draws
     // into a multisampled target instead, so every edge of a creature is smoothed before the glow is added.
@@ -4559,7 +4560,7 @@ window.Animyth.arena = {
         const image = value?.isTexture ? value.image : null;
         if (!image?.width || pictures.has(value.source.uuid)) continue;
         let top = object; while (top.parent && top.parent !== scene) top = top.parent;
-        pictures.set(value.source.uuid,{ name:(top.name || top.type)+'/'+key, size:image.width+'x'+image.height, mb:image.width*image.height*4*(value.generateMipmaps ? 4/3 : 1)/1048576 });
+        pictures.set(value.source.uuid,{ name:(top.name || top.type)+'/'+key, size:image.width+'x'+image.height, mb:image.width*image.height*(value.isCompressedTexture ? 4/3 : 4*(value.generateMipmaps ? 4/3 : 1))/1048576 });
       }
     });
     const size = renderer?.getDrawingBufferSize(new T.Vector2());
