@@ -3873,9 +3873,13 @@ function projectOverlay(lane = focusedLane()) {
       roof = Math.min(roof,item.y-item.entry.half);
     }
   }
+  // The plate is moved by its own left and top, and only when it has moved. Writing the place as an inherited
+  // custom property every frame made Safari restyle everything inside every plate and keep the old styles:
+  // a phone's page grew 15 MB a second through a battle until iOS closed it.
   for (const { entry,x,y } of placed) {
-    entry.element.style.setProperty('--pin-x', x.toFixed(1)+'px');
-    entry.element.style.setProperty('--pin-y', y.toFixed(1)+'px');
+    const left = x.toFixed(1)+'px', top = y.toFixed(1)+'px', style = entry.element.style;
+    if (style.left !== left) style.left = left;
+    if (style.top !== top) style.top = top;
   }
 }
 
