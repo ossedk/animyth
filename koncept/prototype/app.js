@@ -1231,6 +1231,12 @@
     const firstPrize = Boolean(collection.read().firstJourney);
     const details = $('resultDialog').querySelector('.result-details');
     details.open = firstPrize;
+    if(firstPrize && bonded.length){
+      const note=document.createElement('span');
+      note.className='first-bond-tip';
+      note.textContent='Your first memory! Pick a mark now or find it later in Legends → Memories.';
+      $('resultBond').prepend(note);
+    }
     details.hidden = $('resultToday').hidden && $('resultBond').hidden;
     if (firstPrize) {
       $('rematch').firstElementChild.textContent = 'Open my first pack';
@@ -1574,7 +1580,7 @@
     $('hand').querySelector('[aria-pressed=true], button')?.focus({ preventScroll: true });
   };
   $('openRules').addEventListener('click', () => $('rulesDialog').showModal());
-  $('rulesGuide').addEventListener('click', () => { $('rulesDialog').close(); Animyth.book.show('guide'); });
+  $('rulesGuide').addEventListener('click', () => { const section=$('rulesBody').dataset.step==='bond'?'bond':'read'; $('rulesDialog').close(); Animyth.book.show('guide',{section}); });
   // The logo is the way home: close whatever is open and show the world of Kalyra.
   function goHome() {
     if (collection.read().firstJourney && state.outcome !== null) { onward(); return; }

@@ -264,7 +264,7 @@ function awakenerPage() {
   const catalogue={cards:Object.fromEntries(all.map(({id,name,art,realm})=>[id,{name,art,faction:realm}])),forge,factions,outfits};
 
   const root = '../../';
-  return `${head({ root, title: 'Your Awakener · Animyth', extra:`<link rel="stylesheet" href="${at(root)}studio.css?v=2">`, about: 'Your hero in Animyth: choose your look and realm, win outfits, learn a Call and forge an artifact that is yours alone. Nothing can be bought.', path: 'awakener/', share: 'awakener', ld: crumbs(['Awakener', 'awakener/']) })}
+  return `${head({ root, title: 'Your Awakener · Animyth', extra:`<link rel="stylesheet" href="${at(root)}studio.css?v=3">`, about: 'Your hero in Animyth: choose your look and realm, win outfits, learn a Call and forge an artifact that is yours alone. Nothing can be bought.', path: 'awakener/', share: 'awakener', ld: crumbs(['Awakener', 'awakener/']) })}
 <body class="page-awakener">${bar(root, 'awakener')}
 <main id="main">
 <section class="page-head"><div class="wrap">
@@ -274,7 +274,7 @@ function awakenerPage() {
 <section id="studio">
   <div class="wrap ks-pitch">
     <div><p class="eyebrow">Wardrobe · 150 legends</p><h2>Wear a memory together</h2>
-      <p>Rotate Riverfinder in Dragonscale or Leaf Cloak, or meet Moonsong in Star Cloak. Look for the 3D mark. Every other outfit has a painted portrait.</p>
+      <p>Choose Riverfinder in Dragonscale and select Full figure. Try a cape, bracers, a belt and boots. Drag to turn, or tap Front to start over. Look for the 3D badge on Leaf Cloak and Moonsong’s Star Cloak. Other outfits use painted portraits.</p>
       <p>Picture Forgepup holding the bridge with one last point of Health. Pin a silver moon to its card and pick a matching brooch for your Awakener.</p>
       <p>Each legend remembers its first battle with you. Choose a greeting after three battles, uncover more designs at six and pin a favourite memory at ten. Wins and losses both count.</p>
       <button class="ks-open" type="button" data-try-studio>Try the wardrobe</button>
@@ -283,7 +283,7 @@ function awakenerPage() {
   </div>
 </section>
 <script type="application/json" id="studio-catalogue">${JSON.stringify(catalogue).replace(/</g,'\\u003c')}</script>
-<script defer src="${at(root)}studio.js?v=2"></script>
+<script defer src="${at(root)}studio.js?v=3"></script>
 <section class="you" id="you">
   <div class="wrap you-in">
     <div class="you-stage rise">
@@ -386,6 +386,7 @@ function arenaPage() {
     <div class="grow-rival rise">
       <img alt="A young Awakener in the sea-blue Wavecrest outfit" loading="lazy" src="${root}assets/awakener/ready/${growHeroes[0]}-o-wavecrest.webp">
       <div>
+        <p>When the cards turn, look for a matching mark on a legend and its Awakener. At ten battles with that legend, you can choose to share your mark, greeting, link and realm in live play. Your memory stays private. <a href="../awakener/?legend=forgepup#studio">Try a pair with Forgepup</a></p>
         <p class="eyebrow">Rival matches</p><h3>Meet another player's deck</h3>
         <p>When you have played three battles, the rival arena opens. You meet a deck another child built, and the computer plays it for them. Nobody talks to anybody, a lost match takes nothing from your collection, and you can never fall out of a league you reached.</p>
         <ul>

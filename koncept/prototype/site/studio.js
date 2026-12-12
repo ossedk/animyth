@@ -135,7 +135,9 @@
     let section=(start || (!demo&&!hero)) && id?'bond':'figure',look=demo?heroes[0]:heroLook(hero), outfit=worn??'dragonscale';
     let viewer,loading=false,failed=false,portrait=false,paired=demo?(start?id:null):saved.pair;
     const android=/Android/i.test(navigator.userAgent);
-    let light=android,modeGeneration=0;
+    let light=android,modeGeneration=0,full=false;
+    const clothingSlots={cape:'Cape',cuffs:'Bracers',belt:'Belt',boots:'Boots'};
+    for(const key in clothingSlots)gear[key]=saved?.wardrobe?.[key]==='silver'?'silver':'ruby';
     function switchViewer(){
       modeGeneration++;
       viewer?.dispose();viewer=null;loading=false;
@@ -162,11 +164,23 @@
     const artKey=()=>look && look+(currentOutfit()===base()?'':'-o-'+currentOutfit());
     const modelUrl=key=>asset('awakener/tripo/'+key+'.glb');
     const model=()=>!failed && figures.get(artKey());
+    const fullLook=()=>full && !light && model()==='riverfinder-dragonscale';
+    function outfitControls(){
+      if(model()!=='riverfinder-dragonscale'||portrait)return '';
+      return button('full','toggle',fullLook()?'Close-up':'Full figure',fullLook());
+    }
+    function garmentControls(){
+      if(!fullLook()||portrait)return '';
+      const item=compare?original:gear;
+      return `<fieldset class="ks-garments" ${compare?'disabled':''}><legend>Dragonscale · Try pieces</legend>
+        ${Object.entries(clothingSlots).map(([field,label])=>dropdown(field,label,options(null,{ruby:'Dragon',silver:'Steel'},item[field]))).join('')}
+        <p>Choose Dragon or Steel for each piece. Turn the figure to see your cape. Your card keeps its original art.</p></fieldset>`;
+    }
     function preview(){
       const url=model(),show=!!url && !portrait && section==='figure';
       canvas.hidden=!show;q('.ks-turn').hidden=!show;
       q('.ks-fallback').hidden=show||section!=='figure';
-      q('.ks-stage').dataset.figure=url??'';q('.ks-stage').dataset.mode=light?'light':'live';
+      q('.ks-stage').dataset.figure=fullLook()?'riverfinder-ruby':url??'';q('.ks-stage').dataset.mode=light?'light':'live';
       q('.ks-stage').dataset.realm=section==='bond'?cards[id]?.faction:base();
       q('.ks-stage').style.setProperty('--stage-tone',factions[q('.ks-stage').dataset.realm]?.color??'#84c8a9');
       const waiting=q('.ks-wait');
@@ -196,7 +210,10 @@
         const mark=compare?saved?.books[original.paired]?.motif:paired?book(paired).motif:null;
         seal.innerHTML=symbol(mark);
         const place={'riverfinder-dragonscale':[-.064,.068],'riverfinder-grove':[-.052,.011],'moonsong-veil':[-.045,.038]}[url];
-        viewer.update(light?asset('awakener/tripo/'+url+'-views.webp'):modelUrl(url),mark?{url:modelUrl('lumen-brooch'),place,label:seal}:null);
+        const body=fullLook();
+        const clothes=body?{...item,url:modelUrl('riverfinder-silver')}:null;
+        const figure=body?modelUrl('riverfinder-ruby'):light?asset('awakener/tripo/'+url+'-views.webp'):modelUrl(url);
+        viewer.update(figure,mark?{url:modelUrl('lumen-brooch'),place:body?[.17,.029]:place,label:seal}:null,clothes,url);
         return;
       }
       if(loading)return;
@@ -205,7 +222,7 @@
       function fallback(){
         if(!dialog.open||generation!==modeGeneration)return;
         switchViewer();
-        if(android&&!light)light=true;else failed=true;
+        if(android&&!light){light=true;full=false}else if(fullLook())full=false;else failed=true;
         draw();
       }
       if(light){
@@ -231,16 +248,18 @@
         (i===favourite?'★ ':'')+(entry?outfits[entry.outfit].name:'Look '+(i+1)),i===selectedSlot)).join('')}</div>
         <div class="ks-choices">${button('store',selectedSlot,'Store in '+(selectedSlot+1),false,!allowed.includes(outfit))}
         ${button('favourite',selectedSlot,'★ Favourite',favourite===selectedSlot,!presets[selectedSlot])}</div>
-        <p>Save look to keep your changes.</p>`;
+        <p>Select Save look to keep your choices.</p>`;
     }
     function drawFigure(){
       panel.innerHTML=`<p class="ks-kicker">${demo?'Sample collection':'Collector figure'}</p><h2>${demo?(look===heroes[0]?'Riverfinder':'Moonsong'):A.awakener.name()??'Awakener'}</h2>
       ${demo?dropdown('hero','Awakener',options(null,{[heroes[0]]:'Riverfinder',[heroes[1]]:'Moonsong'},look)):''}
       <div class="ks-choices ks-compare">
         ${model()?button('view','toggle',portrait?'Turn figure':'View portrait',portrait):''}
+        ${outfitControls()}
         ${android&&model()&&!portrait?button('mode','toggle',light?'Live 3D':'Light view',!light):''}
-        ${!demo && (outfit!==worn||paired!==original.paired)?button('compare','toggle',compare?'Return to preview':'View equipped',compare):''}
+        ${!demo && (outfit!==worn||paired!==original.paired||Object.keys(gear).some(k=>gear[k]!==original[k]))?button('compare','toggle',compare?'Return to preview':'View equipped',compare):''}
       </div>
+      ${garmentControls()}
       <div class="ks-mantles">${wardrobeGrid()}</div>
       <h3 class="ks-title">${outfits[currentOutfit()]?.name??'Awakener'}</h3>
       ${id?`<button class="ks-link" data-tab="bond">${paired?symbol(book(paired).motif)+' Linked to '+cards[paired].name:'Choose a matching brooch'} ›</button>`:'<p>Meet a legend to unlock memories.</p>'}
@@ -268,7 +287,7 @@
         ${dropdown('legend','Legend',options(null,Object.fromEntries(available.slice().sort((x,y)=>cards[x].name.localeCompare(cards[y].name)).map(key=>[key,cards[key].name])),id))}
         ${memory?`<p class="ks-memory"><b>${demo?'Sample':b.pinned?'Pinned':b.recent.length?'Latest':'First memory'} · ${cards[id].name}</b>${describe(memory)}</p>`:''}
         <h3>Shared keepsake</h3>
-        <p>${count===0?'Play this legend once to earn your first keepsake.':power===2?'Two new designs at 6 battles.':power===4?'Two new designs at 10 battles.':'Choose a mark for this legend and your Awakener.'}</p>
+        <p>${count===0?'Play this legend once to earn your first keepsake.':power===2?'Two new designs at 6 battles.':power===4?'Two new designs at 10 battles.':'Pick a mark, then tick the box to wear it on your Awakener.'}</p>
         <div class="ks-marks">${Object.entries(marks).map(([key,[name]],i)=>button('mark',key,symbol(key)+name,b.motif===key,i>=power)).join('')}</div>
         <label class="ks-check"><input type="checkbox" data-link ${paired===id?'checked':''} ${!b.motif?'disabled':''}>Wear the matching brooch</label>
         ${paired&&paired!==id?`<p>Worn now · ${cards[paired].name}</p>`:''}
@@ -312,7 +331,7 @@
       if(el.hasAttribute('data-link')){paired=el.checked?id:null;edit('[data-link]');return}
       if(el.hasAttribute('data-share')){book(id).share=el.checked;edit('[data-share]');return}
       if(field==='hero'){portrait=false;look=val;outfit=look===heroes[0]?'dragonscale':'veil'}
-      else if(Object.hasOwn(gear,field))gear[field]=val;
+      else if(Object.hasOwn(gear,field)){gear[field]=val;compare=false}
       else return;
       const y=panel.scrollTop;draw();panel.scrollTop=y;q(`[data-field="${field}"]`)?.focus({preventScroll:true});
     });
@@ -343,7 +362,12 @@
         compare=false;const y=panel.scrollTop;draw();panel.scrollTop=y;return;
       }
       if(d.tab){compare=false;section=d.tab;if(section==='bond'&&paired&&el.classList.contains('ks-link'))id=paired;draw();panel.scrollTop=0;return}
-      if(d.mode){light=!light;switchViewer();draw();q('[data-mode]')?.focus({preventScroll:true});return}
+      if(d.full){
+        full=!fullLook();
+        if(light){light=false;switchViewer()}
+        draw();q('[data-full]')?.focus({preventScroll:true});return;
+      }
+      if(d.mode){full=false;light=!light;switchViewer();draw();q('[data-mode]')?.focus({preventScroll:true});return}
       if(d.view){portrait=!portrait;draw();q('[data-view]')?.focus({preventScroll:true});return}
       if(d.turn){viewer?.turn(Number(d.turn)*.58);return}
       if('greet' in d){greet();return}

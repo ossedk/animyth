@@ -52,7 +52,7 @@
     front: { name: 'Front and back', icon: 'sword', text: 'The first card you place in a lane stands in front and fights. The second stands behind and still adds its Power.', example: ['Front fights', 'Back supports'] },
     trait: { name: 'Lane trait', icon: 'globe', text: 'A special rule for one lane. Tap the lane’s name in battle to read it.', example: ['High Ground', 'Front units +1 Power'] },
     marks: { name: 'Marks', icon: 'pack', text: 'Every battle gives marks. Three marks make a pack. A win gives a whole pack.', example: ['A loss · 1 mark', 'A win · 1 pack'] },
-    bond: { name: 'Bond', icon: 'heart', text: 'Grows each time a legend fights beside you. Bond unlocks its memories. It never makes it stronger.', example: ['1 battle together', 'First memory'] },
+    bond: { name: 'Bond', icon: 'heart', text: 'Play a legend to grow its Bond, win or lose. Choose a mark after one battle, a greeting after three, more marks at six and a pinned memory at ten. Power stays the same.', example: ['1 battle together', 'First memory'] },
   };
 
   // Three decks to borrow, one per companion, each built around one easy idea.

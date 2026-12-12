@@ -28,7 +28,7 @@
 .rules-head .close .icon { font-size: 18px; }
 .rules-head .close:hover { border-color: var(--gold); box-shadow: 0 0 18px #f6d08a66; }
 
-.rules-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(6px, .9vw, 14px); margin-bottom: clamp(10px, 1.4vw, 20px); }
+.rules-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(6px, .9vw, 14px); margin-bottom: clamp(10px, 1.4vw, 20px); }
 .rules-tabs button {
   all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: .55em; min-height: 54px; padding: 8px 10px;
   border: 2px solid #4b5a78; border-radius: 10px; background: linear-gradient(180deg, #1c2638, #111824);
@@ -393,3 +393,38 @@ body.battle-live .scoreboard .team h2 { white-space: nowrap; overflow: hidden; t
 body.battle-live .scoreboard .team-you h2 { text-align: right; } body.battle-live .scoreboard .team-bot h2 { text-align: left; }
 body.battle-live .scoreboard .team strong { flex: none; }
 @media (min-width: 1000px) { body.battle-live .scoreboard { width: clamp(320px,33vw,620px); min-width: 0; max-width: none; } }
+
+/* The practice pair is contained in the Guide and never changes the save. */
+.guide-rail{justify-content:safe center}
+.guide-pair{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,3vw,36px);align-items:center;padding:clamp(12px,2.4vw,36px);border:1px solid #bd9758;border-radius:16px;background:radial-gradient(ellipse at 24% 0%,#1d5351,#071722 75%);box-shadow:inset 0 0 0 4px #dca4530f}
+.guide-pair-art,.guide-marks,.guide-milestones{display:flex;gap:12px;justify-content:center;align-items:center}
+.guide-pair-art figure{margin:0;width:44%;max-width:185px;position:relative}
+.guide-pair-art figure:first-child{rotate:-4deg}
+.guide-pair-art figure+figure{rotate:4deg}
+.guide-pair-art img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border:2px solid #e8ba6e;border-radius:11px;box-shadow:0 6px 19px #000b}
+.guide-pair-art i{position:absolute;bottom:15%;right:5%}
+.guide-pair h4{font:700 clamp(17px,2vw,26px)/1.2 var(--display,Georgia);text-align:center;margin:0 0 12px;color:#ffe4a3}
+.guide-pair [data-pair-hint]{min-height:2.6em;line-height:1.28;text-align:center;margin:10px auto}
+.guide-marks button,.guide-pair button.ks-open{min-height:46px;display:flex;justify-content:center;align-items:center;gap:7px;padding:7px 10px;margin:auto;border-radius:16px;background:linear-gradient(#193538,#071c22);border:1px solid #bc9a5c;color:#ffefc7}
+.guide-marks button{flex:1}
+.guide-marks button[aria-pressed=true],.guide-pair button.ks-open:enabled{color:#241100;background:linear-gradient(#ffe9a7,#e5af56);box-shadow:0 0 12px #ecba5526}
+.guide-milestones{align-items:flex-start;list-style:none;padding:0;gap:8px;text-align:center}
+.guide-milestones li{flex:1;display:grid;justify-items:center;gap:6px;line-height:1.25}
+.guide-milestones b{border:1px solid #ddb568;background:#102732;color:#ffe3a2;width:38px;line-height:36px;border-radius:50%}
+.rules-body[data-step=bond] img{object-position:center 36%}
+.result-bond .first-bond-tip{font-size:15px;line-height:1.36;white-space:normal;color:#ffdf9a}
+@media(max-width:720px){
+ .guide-pair{grid-template-columns:1fr}
+ .guide-pair-art figure{width:31%;max-width:104px}
+ .guide-pair .ks-gem{font-size:18px;width:28px}
+ .guide-milestones{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ .rules-tabs{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:6px}
+ .rules-tabs button{min-height:44px;flex-direction:row;gap:5px;font-size:11px}
+ .rules-tabs b{display:none}
+ .rules-tabs button .icon{font-size:16px}
+}
+@media(max-width:720px) and (max-height:740px), (max-height:500px){
+ .rules-dialog .rules-body{grid-template-areas:"copy" "art" "ribbon" "fine";grid-template-columns:1fr}
+ .rules-tabs button{font-size:clamp(9px,2.9vw,11px);white-space:normal;letter-spacing:0}
+ .rules-copy h3{font-size:clamp(17px,5vw,22px)}
+}

@@ -7,6 +7,7 @@ import { overview as arenaOverview } from './arena-overview.mjs';
 import { buildLegendModel, legendReady, loadLegendModels, packedPictures, restLegends } from './legend-models.mjs';
 import { hollowWarden, wardenStature } from './wardens.mjs';
 import { handheld } from './device.mjs';
+import { score as combatScore, celebration } from './combat-score.mjs';
 import { fighters } from './roster-moves.mjs';
 let warming = null, boardUp;
 // Creatures wait for the board: on a slow connection the first picture must not share the line with them.
@@ -1702,7 +1703,17 @@ function updateDuelHud() {
     }
     // The same size on the screen for the near fighter and the far one.
     const reach = camera.position.distanceTo(board.sprite.position), wide = reach*Math.tan(T.MathUtils.degToRad(camera.fov)/2)*(width < 700 ? .5 : .56);
-    board.sprite.scale.set(wide*pop,wide*pop/4,1);
+    const portrait=width/height<.85;
+    const bar=portrait?Math.min(wide*pop,reach*Math.tan(T.MathUtils.degToRad(camera.fov)/2)*width/height*.94):wide*pop;
+    board.sprite.scale.set(bar,bar/4,1);
+    // Keep every heart inside the view even when a large defender lunges.
+    const screen=board.sprite.position.clone().project(camera);
+    const depth=-board.sprite.position.clone().applyMatrix4(camera.matrixWorldInverse).z;
+    const radius=bar*.5*camera.projectionMatrix.elements[0]/Math.max(depth,.01);
+    const bound=Math.max(.08,.942-radius*(board.full>6 ? .47 : .146*board.full));
+    screen.x=T.MathUtils.clamp(screen.x,-bound,bound);
+    screen.y=T.MathUtils.clamp(screen.y,portrait?-.61:-.8,portrait ? .68 : .79);
+    board.sprite.position.copy(screen.unproject(camera));
     board.sprite.material.opacity = seen*(1-gone);
     if (board.crackUntil && realNow() > board.crackUntil) { board.crackUntil = 0; drawLife(board,board.full,board.left); }
   }
@@ -1753,6 +1764,26 @@ function damageNumber(piece,dealt,heavy) {
   }, clear() { sprite.removeFromParent(); map.dispose(); sprite.material.dispose(); } });
 }
 // What the blow itself looks like where it lands.
+// Replace the generic mark during close shots. Each accent leaves room for
+// the damage number and the existing legendary finisher on the same beat.
+function accentMark(piece,enemy,style,s,weight) {
+  const spot=worldPoint(enemy).lerp(worldPoint(piece),style.ranged ? .06 : .16);
+  const size=(1.03+.49*weight)*s.span*(finishers[piece.id] ? .82 : 1);
+  const color=style.hue, glint=style.echo, angle=s.angle+style.roll*.16;
+  const cut=(tilt,length=1,hue=color)=>slash(spot,hue,size*length,tilt,.25,.69*s.side);
+  switch(s.mark){
+    case 'fork': cut(angle);cut(-angle,.76,glint);break;
+    case 'fan': for(const a of [-.40,0,.40])cut(angle+a,a ? .8 : 1,a?color:glint);break;
+    case 'corona': sigil('sun',spot,glint,size,.33,{flat:false,spin:s.side*.5});shockRing(spot,color,size,.31);break;
+    case 'cut': cut(angle,1.3);streaks(spot,glint,few(7),size,.25,.18);break;
+    case 'comet': cut(angle,1.15,glint);vortex(spot,color,few(11),.33,{radius:.46,height:.54,turns:.65});break;
+    case 'spray': ripple(enemy.home,color,size,.4);streaks(spot,glint,few(10),size,.39,.56);break;
+    case 'drum': shockRing(spot,color,size,.32);shockRing(spot,glint,.62*size,.19);break;
+    case 'quake': ripple(enemy.home,glint,size,.37);fissures(enemy.home,color,4,.65,1.12);break;
+    case 'bubbles': circling(spot,glint,few(7),.12,.48,{close:4,rise:.55,turns:.55,size:.15});shockRing(spot,color,size,.27);break;
+    case 'petals': sigil('rose',spot,glint,size,.36,{flat:false,spin:s.side*.6});motes(spot,color,few(8),.41,{spread:.57,rise:.93,gravity:1.9,size:.085});break;
+  }
+}
 function strikeMark(piece, enemy, style, weight) {
   const heart = worldPoint(enemy), size = (1.25+weight*.7)*style.grade;
   const point = heart.clone().lerp(worldPoint(piece),style.ranged ? .08 : .22);
@@ -1934,6 +1965,10 @@ function applyRig(piece, point, mode, at, size = 1, direction = baseDirection(pi
   const rig = piece.rig;
   if (!rig) return;
   rig.root.visible = true;
+  if(mode==='cheer' && !reduce.matches && combatScore[piece.id]){
+    const joy=celebration(combatScore[piece.id],at);
+    lean+=joy.pitch;bank+=joy.roll;direction+=joy.yaw;leap=joy.jump;
+  }
   rig.root.position.copy(point).add(v(0,leap,0));
   let [sx,sy,sz] = piece.stretch ?? [1,1,1];
   let glare = 0;
@@ -2485,6 +2520,17 @@ function attack(piece,motion,p) {
     point.x += Math.cos(bearing)*curve;
     point.z -= Math.sin(bearing)*curve;
   }
+  const phrase=!reduce.matches && piece.rig ? combatScore[id] : null;
+  // Travel in the fighter's local frame. Both feet return to the original
+  // attack line on contact, including the earlier release of a projectile.
+  const release=ranged ? .50 : hitAt;
+  const peak=phrase ? phrase.peak*release/.59 : 0;
+  const anticipation=phrase ? smooth((p-.025)/(peak-.025))*(1-smooth((p-peak)/(release-peak))) : 0;
+  const follow=phrase ? Math.sin(Math.PI*clamp((p-hitAt)/.39)) : 0;
+  if(phrase && style.kind!=='blink'){
+    const side=phrase.step*(anticipation-.46*follow)*(motion.together ? .6 : 1);
+    point.x+=Math.cos(bearing)*side;point.z-=Math.sin(bearing)*side;
+  }
   let size = 1, aim = bearing;
   if (style.kind === 'blink' && motion.close && !reduce.matches) {
     // Gone from where it stood, back at the enemy's shoulder, and gone again before the answer comes.
@@ -2515,7 +2561,9 @@ function attack(piece,motion,p) {
     piece.spin = reduce.matches || !move.spin || ranged ? 0 : Math.PI*2*turnOver*(style.staged ? (piece.side ? -1 : 1) : style.side);
     const lean = reduce.matches ? 0 : ranged ? -.16*smooth(p/.40)*(1-smooth((p-.47)/.06))+.2*Math.sin(clamp((p-.47)/.2)*Math.PI)
       : (move.pitch ?? 0)*flight - .10*pull*(1-launch) + (move.tumble ? Math.PI*2*turnOver : 0);
-    applyRig(piece,point,'attack',beat,size,orientation,leap,lean);
+    const arc=phrase ? phrase.lift*anticipation**2*(style.kind==='slam'||style.kind==='dive' ? .4 : 1) : 0;
+    const bank=phrase ? phrase.bank*(anticipation-.5*follow) : 0;
+    applyRig(piece,point,'attack',beat,size,orientation,leap+arc,lean,bank);
   } else {
     piece.card.group.position.copy(point);
     piece.card.group.rotation.x = .03 + approach*.46 * (piece.side ? 1 : -1);
@@ -2626,9 +2674,14 @@ function attack(piece,motion,p) {
     if (motion.close && falls && !motion.finale) slowMo(.25+.32,.3);
     jolt(falls ? .8 : .22 + dealt*.13, falls ? .9 : .25 + dealt*.12);
     impact(piece,enemy,dealt,falls,ranged ? .08 : .3);
-    if (piece.rig && !reduce.matches) strikeMark(piece,enemy,style,weight);
+    if (piece.rig && !reduce.matches) {
+      if(phrase && motion.close && rush===1 && !motion.brief) accentMark(piece,enemy,style,phrase,weight);
+      else strikeMark(piece,enemy,style,weight);
+    }
     window.Animyth.soundscape?.impactLayer?.(clamp((dealt+(falls ? 2 : 0))/5));
     if (move.lift > 2.5) { jolt(.35); scatterStone(enemy.home); }
+    if (piece.rig && combatScore[id] && rush===1 && !motion.brief)
+      window.Animyth.soundscape?.signature?.(combatScore[id],piece.lane,weight,false);
     if (piece.rig) noise(twin || style.heavy || style.kind === 'erupt' ? 'slam' : 'impact',id);
     if (enemy.rig && falls) noise('fall',enemy.id);
     if (motion.hit.fallen[enemy.side] && !motion.hit.fallen[piece.side]) piece.cheer = time+(motion.beats ? .55*authored : (1-hitAt)*(motion.seconds ?? 1.5)+.12);
@@ -3247,7 +3300,8 @@ function updatePiece(piece) {
       ripple(piece.home,hue,1.4,.6);
       motes(worldPoint(piece),fightStyle(piece.id).echo,26,1.1,{ spread:.7, rise:1.8, gravity:2.2, size:.09 });
       streaks(worldPoint(piece),hue,few(10),1.4,.4,.6);
-      noise('awake',piece.id);
+      if(combatScore[piece.id] && rush===1) window.Animyth.soundscape?.signature?.(combatScore[piece.id],piece.lane,.4,true);
+      else noise('awake',piece.id);
       if (piece.stance) { window.Animyth.soundscape?.cry?.(piece.id,{ volume:.7 }); woundHud(piece,0,true); }
     }
   } else {
@@ -3402,7 +3456,10 @@ function processPhase(phase,score) {
         duel.pieces.forEach((piece,side) => {
           if (piece.rig && !piece.rig.bulk) {
             const size = new T.Box3().setFromObject(piece.rig.root).getSize(v(0,0,0));
-            piece.rig.bulk = T.MathUtils.clamp(Math.max(size.x,size.y,size.z)/1.25,1,2.2) || 1;
+            // Phone overview enlarges pawns. Exclude that temporary magnification
+            // from the duel lens so a small fighter still fills its close-up.
+            const magnification=piece.rig.root.scale.y/(piece.rig.scale*.82*(piece.warden?wardenStature:1));
+            piece.rig.bulk = T.MathUtils.clamp(Math.max(size.x,size.y,size.z)/(1.25*Math.max(1,magnification)),1,2.2) || 1;
           }
           const mark = middle.clone().addScaledVector(along,(side ? 1 : -1)*apart);
           piece.stance = { mark, start:duel.start, walk:plan.walk ?? stepIn, out:duel.start+plan.length-.15*authored, back:plan.back ?? stepBack };
@@ -3807,17 +3864,32 @@ function viewCamera() {
   const gladness = gladOne ? smooth((time-gladOne.cheer+.2)/.5) : 0;
   // The duel is watched from one place: behind and beside your own legend, looking down the bridge at its opponent.
   const duelTarget = duelists.length === 2 && duel.middle ? duel.middle.clone() : null;
-  if (duelTarget && gladOne) duelTarget.lerp(gladOne.current,.45*gladness).setY(duel.middle.y);
+  // A single continuous camera move. Follow the midpoint of the fighters
+  // leading into contact, then give the defender space to recover.
+  let approach=0;
+  if(duelTarget && focusNow && !duel.plan.brief && rush===1){
+    for(const side of duel.plan.order){
+      const beat=duel.plan.beats[side];
+      const dt=age-duel.plan.starts[side]-(beat.windUp+beat.travel)*authored;
+      approach=Math.max(approach,smooth((dt+.65)/.64)*(1-smooth((dt-.075)/.6)));
+    }
+    const a=duelists[0].current,b=duelists[1].current;
+    if(a&&b){
+      duelTarget.x+=((a.x+b.x)*.5-duelTarget.x)*approach*.66;
+      duelTarget.z+=((a.z+b.z)*.5-duelTarget.z)*approach*.66;
+    }
+  }
+  if (duelTarget && gladOne) duelTarget.lerp(gladOne.current,.75*gladness).setY(duel.middle.y);
   const walkedIn = duelTarget ? smooth((time-duel.start)/((duel.plan.walk ?? stepIn)*1.15)) : 1;
   const focusX = duelTarget?.x ?? (observed || focusNow ? laneCenters[lane]*(narrow ? .99 : .94) : 0);
   focus += (focusX-focus)*response;
   const upright = narrow && aspect < .85;
   // A wide screen sees the two more from the side, an upright one more from behind: either way both fit, as large as they can.
   const wideScreen = clamp((aspect-1)/.8);
-  const duelYaw = tune('dyaw',upright ? .40 : .77+.32*wideScreen);
+  const duelYaw = tune('dyaw',upright ? .46 : .77+.32*wideScreen);
   // Big bodies need a wider frame and a camera that stands further back.
   const bulk = duelTarget ? Math.max(1,...duelists.map(piece => piece.rig?.bulk ?? 1)) : 1;
-  const duelRise = tune('drise',upright ? 5.65 : 3.65-.85*wideScreen)*(.75+.25*bulk), duelReach = tune('dreach',upright ? 7.7 : 7.6)*(.75+.25*bulk);
+  const duelRise = tune('drise',upright ? 5.12 : 3.65-.85*wideScreen)*(.75+.25*bulk), duelReach = tune('dreach',upright ? 7.7 : 7.6)*(.75+.25*bulk);
   const sweep = close && !observed ? smooth(age/(duel?.length ?? 2.62)) : 0;
   const shotYaw = observed ? orbitYaw
     : duelTarget ? duelYaw*duelSide(duel,duelYaw,duelReach,duelRise)
@@ -3849,7 +3921,7 @@ function viewCamera() {
   const combatWidth = Math.max(narrow ? 5.85-2.25*push : 6.75-2.3*push, projectedSpan+(narrow ? 2.3 : 3.0),
     (1-push)*(laneSpan*2+(narrow ? 1.5 : 1.9)));
   // Wide enough for both of them on a wide screen, tall enough for both on an upright one.
-  const duelWidth = duelTarget ? Math.max(tune('dw',upright ? 3.1 : 4.0),tune('dh',upright ? 2.6 : 3.72-.65*wideScreen)*aspect)*(.62+.38*bulk)*(1+.42*(1-walkedIn))*(1-.16*gladness) : 0;
+  const duelWidth = duelTarget ? Math.max(tune('dw',upright ? 2.95 : 4.0),tune('dh',upright ? 2.6 : 3.72-.65*wideScreen)*aspect)*(.62+.38*bulk)*(1+.42*(1-walkedIn))*(1-.19*gladness-(upright ? .105 : .088)*approach) : 0;
   const cut = duelTarget ? duelWidth : close ? combatWidth : (narrow ? 6.70 : 8.00);
   // Tall Wardens need room above their ears on wide screens. Fade the correction out for
   // close-ups and as the Warden leaves, keeping the plates projected by the same camera.

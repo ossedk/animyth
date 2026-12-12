@@ -531,6 +531,27 @@
     grit({ pitch: 520 * vary, end: 110, after: 0.04, duration: 0.3 + weight * 0.25, volume: 0.07 + weight * 0.08 });
   }
 
+  // A short, tuned response over the recorded impact. One motif follows a
+  // creature from contact to its victory call, through the same mute bus.
+  let lastAccent=-1;
+  function signature(s,lane,weight,cheer){
+    if(!sound||!context||!s||context.currentTime-lastAccent<.055)return;
+    lastAccent=context.currentTime;
+    const pan=((lane??1)-1)*.34, root=s.pitch, reply=root*s.ratio;
+    const gain=cheer ? .061 : .043+weight*.024;
+    const hard=['drum','quake','fork'].includes(s.mark);
+    const wave=hard?'triangle':'sine';
+    const beat=hard ? .058 : .094;
+    if(cheer){
+      tone({wave,pitch:root,end:root*1.03,duration:.19,volume:gain,pan});
+      tone({pitch:Math.max(root*1.25,reply),end:root*1.5,after:.11,duration:.31,volume:gain*.83,pan});
+      return;
+    }
+    const noise={fork:2420,fan:1250,corona:3320,cut:1930,comet:860,spray:3610,drum:420,quake:240,bubbles:1690,petals:2770}[s.mark];
+    grit({pitch:noise,end:noise*(hard ? .25 : .63),duration:hard ? .14 : .24,volume:gain*.79,pan});
+    tone({wave,pitch:root*(hard?1.7:1.04),end:root,duration:.17,volume:gain,attack:.006,pan});
+    tone({pitch:reply,end:reply*(hard ? .71 : 1.02),duration:hard ? .19 : .33,after:beat,volume:gain*.84,pan:pan+s.side*.08});
+  }
   function duelCue(kind, id) {
     if (!context || !sound) return;
     if (kind === 'impact' || kind === 'slam') duck(0.7);
@@ -723,5 +744,5 @@
     grit({ pitch: 3200, end: 9000, after: 0.92, duration: 0.6, volume: 0.05 });
   }
 
-  Animyth.soundscape = { on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue: (name, options) => sample([name], options), supported: Boolean(Audio), laneScore, tally, roundCue, finalRound };
+  Animyth.soundscape = { on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue: (name, options) => sample([name], options), supported: Boolean(Audio), laneScore, tally, roundCue, finalRound };
 })();

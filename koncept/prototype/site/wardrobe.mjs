@@ -1,4 +1,6 @@
 // Display only. Geometry and materials come from Tripo Studio exports.
+import {finishPortrait} from './wardrobe-finish.mjs';
+import {mergeGeometries} from '../../showcase/vendor/three/addons/utils/BufferGeometryUtils.js';
 import {Box3, Raycaster, Vector3, WebGLRenderer, HemisphereLight, DirectionalLight, Scene, OrthographicCamera} from 'three';
 import {GLTFLoader} from '../../showcase/vendor/three/addons/loaders/GLTFLoader.js';
 
@@ -14,6 +16,36 @@ function release(model) {
     }
   });
   for(const item of resources){item.image?.close?.();item.dispose()}
+}
+
+// The two Tripo exports have identical segment names and transforms. Only
+// batch existing buffers sharing one material. No new surfaces are authored.
+const slots={
+  cape:[1,2,6,9,10,63], cuffs:[14,15,64], belt:[22], boots:[16,19,20,25,29,32,39,43]
+};
+function batchOutfit(root,variant){
+  const groups=new Map();
+  root.updateMatrixWorld(true);
+  root.traverse(node=>{
+    if(!node.isMesh)return;
+    const id=Number(node.name.replace('tripo_part_',''));
+    const slot=Object.keys(slots).find(key=>slots[key].includes(id))??'fixed';
+    if(!groups.has(slot))groups.set(slot,[]);
+    groups.get(slot).push(node);
+  });
+  if(groups.size!==5)throw Error('Incomplete costume');
+  for(const [slot,nodes] of groups){
+    const first=nodes[0];
+    const buffers=nodes.map(node=>node.geometry.clone().applyMatrix4(node.matrixWorld));
+    const batch=mergeGeometries(buffers);
+    for(const geo of buffers)geo.dispose();
+    if(!batch)throw Error('Incompatible Tripo buffers');
+    for(const node of nodes){node.removeFromParent();node.geometry.dispose()}
+    first.geometry=batch;first.position.set(0,0,0);first.quaternion.identity();first.scale.setScalar(1);
+    first.userData={slot,variant};
+    root.add(first);
+  }
+  return root;
 }
 
 export function mount(canvas,fail){
@@ -32,7 +64,25 @@ export function mount(canvas,fail){
   let model,extent,source,request,disposed=false,angle=Math.PI/2,frame=0,drag=null;
   // The pendant is a separate Tripo export. Fit to the cloak surface once per
   // outfit, then project just the selected two-dimensional seal to its centre.
-  let clasp, pendant, pendantLoad, pin, badgePosition;
+  let clasp, pendant, pendantLoad, pin, badgePosition, wardrobe, alternate, extraLoad;
+  function showOutfit(){
+    if(!model || !wardrobe)return;
+    model.traverse(node=>{
+      const {slot,variant}=node.userData;
+      // Keep the complete Dragon outfit visible while the Steel export is in flight.
+      if(slot)node.visible=(alternate&&slot!=='fixed'?wardrobe[slot]??'ruby':'ruby')===variant;
+    });
+    if(!alternate && !extraLoad && Object.keys(slots).some(k=>wardrobe[k]==='silver')){
+      extraLoad=new AbortController();
+      const {signal}=extraLoad;
+      canvas.dataset.dressing='true';
+      load(wardrobe.url,signal).then(item=>{
+        if(!item||signal.aborted)return release(item);
+        alternate=batchOutfit(item,'silver');model.add(alternate);
+        delete canvas.dataset.dressing;showOutfit();draw();
+      }).catch(()=>{if(!signal.aborted)fail()});
+    }
+  }
   const front=new Vector3(-1,0,0);
   async function load(url,signal){
     const response=await fetch(url,{signal});
@@ -51,7 +101,7 @@ export function mount(canvas,fail){
     const hit=ray.intersectObject(model,true)[0];
     if(!hit)return;
     const bounds=new Box3().setFromObject(pendant);
-    const height=extent.y*.161;
+    const height=extent.y*(wardrobe ? .065 : .161);
     const scale=height/bounds.getSize(new Vector3()).y;
     const centre=bounds.getCenter(new Vector3());
     pendant.position.sub(centre).multiplyScalar(scale).add(hit.point);
@@ -130,11 +180,12 @@ export function mount(canvas,fail){
   buffer.addEventListener('webglcontextlost',()=>{if(!disposed)fail()},{signal:owner.signal});
   return {
     turn,
-    async update(url,attachment){
+    async update(url,attachment,clothes,portraitKey){
       if(disposed)return;
       if(pin)pin.label.hidden=true;
-      pin=attachment;
-      if(source===url){fasten();draw();return}
+      pin=attachment;wardrobe=clothes;
+      if(source===url){showOutfit();fasten();draw();return}
+      extraLoad?.abort();extraLoad=null;alternate=null;delete canvas.dataset.dressing;
       pendantLoad?.abort();clasp=false;badgePosition=null;
       if(pendant){scene.remove(pendant);release(pendant);pendant=null}
       source=url;angle=Math.PI/2;
@@ -146,17 +197,19 @@ export function mount(canvas,fail){
       try{
         const loaded=await load(url,signal);
         if(!loaded||signal.aborted)return release(loaded);
-        model=loaded;
+        model=wardrobe?batchOutfit(loaded,'ruby'):loaded;
+        showOutfit();
         const bounds=new Box3().setFromObject(model);
         extent=bounds.getSize(new Vector3());
         if(bounds.isEmpty()||!Number.isFinite(extent.length())||!extent.y)throw Error('Invalid bounds');
         model.position.sub(bounds.getCenter(new Vector3()));
+        if(!wardrobe)finishPortrait(model,portraitKey??url.split('/').pop().split('.')[0],Math.max(extent.y,Math.hypot(extent.x,extent.z)*650/500));
         scene.add(model);paint();if(!disposed)fasten();
       }catch{if(!signal.aborted)fail()}
     },
     dispose(){
       if(disposed)return;
-      disposed=true;pendantLoad?.abort();release(pendant);request?.abort();owner.abort();resize.disconnect();
+      disposed=true;extraLoad?.abort();pendantLoad?.abort();release(pendant);request?.abort();owner.abort();resize.disconnect();
       cancelAnimationFrame(frame);release(model);renderer.dispose();renderer.forceContextLoss();
     }
   };

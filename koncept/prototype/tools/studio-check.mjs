@@ -20,6 +20,11 @@ try {
   const checkFigure=async label=>{
     {
       await p.waitForSelector('.ks-stage canvas[data-ready]');
+      assert(await p.locator('.ks-stage canvas').evaluate(canvas=>{
+        const host=canvas.closest('.ks-stage').getBoundingClientRect();
+        const box=canvas.getBoundingClientRect();
+        return Math.abs(box.left-host.left)<2 && Math.abs(box.top-host.top)<2;
+      }),'Brooch and canvas must share their origin');
       await click('.ks-turn button:first-child');
       await click('.ks-turn button:nth-child(2)');
       await click('[data-view]');

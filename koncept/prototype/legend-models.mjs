@@ -2,6 +2,7 @@ import * as T from '../showcase/vendor/three/build/three.module.min.js';
 import { GLTFLoader } from '../showcase/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../showcase/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from '../showcase/vendor/three/addons/utils/SkeletonUtils.js';
+import { score, gestureAt, celebration } from './combat-score.mjs';
 import { fighters } from './roster-moves.mjs';
 import { entryProfiles, entrancePose } from './card-entrances.mjs';
 
@@ -212,6 +213,11 @@ const pulse = (p, at, width) => {
 };
 
 // Attack poses in three beats: a wind-up that is held, a strike that snaps past its mark, and a slow release.
+function cheerWeight(id,action,p) {
+  if (action!=='cheer') return 0;
+  const beat=Math.max(0,Math.sin(Math.PI*p))**.6;
+  return score[id] ? beat*.52+celebration(score[id],p).arms*.48 : beat;
+}
 const unit = x => Math.min(1,Math.max(0,x));
 const ease = x => { const t = unit(x); return t*t*(3-2*t); };
 const windUp = p => ease(p/.28)*(1-ease((p-.44)/.07));
@@ -499,7 +505,8 @@ function fullRig(id, classic, heat, breath, threshold) {
         else if (key === 'idle') clip.action.time = t % clip.length;
       }
       mixer.update(0);
-      if (head) { head.rotation.y += look; head.rotation.z += tilt; }
+      const phrase = action==='attack' && score[id] ? gestureAt(score[id],p) : null;
+      if (head) { head.rotation.y += look+(phrase?.hy??0); head.rotation.z += tilt; head.rotation.x+=phrase?.hx??0; }
       const strike = action === 'attack' ? strikeSnap(p) : 0, flare = action === 'wake' ? pulse(p, .57, .45) : 0;
       // The same glow, rise and collapse the hand-made rig gives, so nothing is lost in the change.
       const falls = action === 'fall' ? p : 0;
@@ -643,14 +650,15 @@ function boneRig(id, model, heat, materials) {
       for (const [bone, { q }] of rest) bone.quaternion.copy(q);
       pitched.clear();
       const keyed = action === 'attack' ? signature[id] ?? moves[style] ?? moves.core : null;
-      const k = (name, when = p) => keyed?.[name]?.(when) ?? 0;
+      const phrase = keyed && score[id] ? gestureAt(score[id],p) : null;
+      const k = (name, when = p) => (keyed?.[name]?.(when) ?? 0)+(phrase?.[name] ?? 0);
       const strike = action === 'attack' ? strikeSnap(p) : 0;
       const flare = action === 'wake' ? pulse(p, .57, .45) : 0;
       const step = action === 'enter' ? Math.sin(Math.PI * p) : 0;
       const fall = action === 'fall' ? p : 0;
       const stagger = fall ? Math.sin(Math.PI * Math.min(1, p * 1.7)) : 0;
       const hit = action === 'hit' ? struck(p) * (.75 + .9 * power) : recoil;
-      const cheer = action === 'cheer' ? Math.sin(Math.PI * p) ** .6 : 0;
+      const cheer = cheerWeight(id,action,p);
       const breathe = Math.sin(t * 2.7 * pace), shift = Math.sin(t * .83 + seed);
       const shake = k('shake') * Math.sin(p * 190);
       const run = k('run') + step, gait = action === 'attack' ? p * 58 : p * 24 * pace;
@@ -759,7 +767,7 @@ function stoneShellRig(root, threshold, shell, head, fore, paws, hind, heat) {
   return {
     root, threshold,
     scale: 1.15,
-    pose({t,action,progress:p,recoil}) {
+    pose({t,action,progress:p,recoil=0}) {
       const wind = action==='attack' ? windUp(p) : 0;
       const charge = action==='attack' ? strikeSnap(p) : 0;
       const glow = action==='wake' ? pulse(p,.55,.44) : 0;
@@ -770,7 +778,7 @@ function stoneShellRig(root, threshold, shell, head, fore, paws, hind, heat) {
       heat.value = .4+glow*.84+charge*.19;
       shell.position.y = restY+breath+step*.033-wind*.097+charge*.034+glow*.043-fall*.19;
       shell.rotation.set(wind*.122-charge*.185+hit*.115,Math.sin(t*1.1)*.025,breath*.40+hit*.12-fall*.67);
-      head.rotation.set(wind*.15-charge*.12-glow*.21,Math.sin(t*1.5)*.045,0);
+      head.rotation.set(wind*.15-charge*.12-glow*.21-cheerWeight('skifer',action,p)*.33,Math.sin(t*1.5)*.045,0);
       for (let i=0;i<2;i++) {
         const gait = step*Math.sin(p*27+i*Math.PI);
         fore[i].rotation.set(-gait*.20+wind*.20-charge*.39,0,(i ? .07 : -.07)*glow);
@@ -786,7 +794,7 @@ function branchRig(root, threshold, chest, head, arms, boots, mantle, heat) {
   return {
     root, threshold,
     scale: 1.07,
-    pose({t,action,progress:p,recoil,facing}) {
+    pose({t,action,progress:p,recoil=0,facing}) {
       const step = action==='enter' ? Math.sin(Math.PI*p) : 0;
       const partVines = action==='enter' ? pulse(p,.31,.28) : 0;
       const settle = action==='enter' ? pulse(p,.71,.22) : 0;
@@ -832,7 +840,8 @@ function rosterRig(id,root,threshold,model,body,head,fore,hind,materials,heat) {
     root, threshold, scale,
     pose({ t, action, progress:p, facing, recoil=0, charged, look=0, tilt=0, style=null, hand=facing, power=.4 }) {
       const keyed = action === 'attack' ? moves[style] ?? moves[profile] ?? moves.core : null;
-      const k = name => keyed?.[name]?.(p) ?? 0;
+      const phrase = keyed && score[id] ? gestureAt(score[id],p) : null;
+      const k = name => (keyed?.[name]?.(p) ?? 0)+(phrase?.[name] ?? 0);
       // The keyed move carries the whole attack; the old wind-up and snap only remain for the glow.
       const strike = action === 'attack' ? strikeSnap(p) : 0;
       const flare = action === 'wake' ? pulse(p,.57,.45) : 0;
@@ -841,7 +850,7 @@ function rosterRig(id,root,threshold,model,body,head,fore,hind,materials,heat) {
       const fall = action === 'fall' ? p : 0;
       const stagger = fall ? Math.sin(Math.PI*Math.min(1,p*1.7)) : 0;
       const hit = action === 'hit' ? struck(p)*(.75+.9*power) : recoil;
-      const cheer = action === 'cheer' ? Math.sin(Math.PI*p)**.6 : 0;
+      const cheer = cheerWeight(id,action,p);
       const breath = Math.sin(t*2.7*pace);
       const shake = k('shake')*Math.sin(p*190);
       const run = k('run');

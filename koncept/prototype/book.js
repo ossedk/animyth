@@ -439,6 +439,7 @@
     ['rarity', 'Rarity', 'gem', 'Rarity', 'Rarer is not stronger. Rarer does more unusual things.'],
     ['finish', 'Finishes', 'spark', 'Finishes and stamps', 'Same card, different look. A finish never changes Power or Health.'],
     ['packs', 'Packs', 'pack', 'What’s in a pack', 'Packs are only earned by playing. They are never sold.'],
+    ['bond', 'Bond', 'heart', 'A mark for two', 'Try a matching mark here. Your collection stays just as it is.'],
     ['words', 'Words', 'book', 'Words on cards', 'Every special word, with an example.'],
     ['parents', 'Parents', 'shield', 'For parents', 'What the game does, and what it never does.'],
   ];
@@ -462,7 +463,29 @@
     const onward = index => index < chapters.length - 1
       ? `<button type="button" class="guide-next" data-guide-jump="${chapters[index + 1][0]}"><small>Next chapter</small><strong>${chapters[index + 1][3]}</strong>${icon(chapters[index + 1][2])}${icon('arrow')}</button>`
       : `<button type="button" class="guide-next" data-guide-jump="read"><small>Back to the start</small><strong>${chapters[0][3]}</strong>${icon(chapters[0][2])}${icon('arrow')}</button>`;
+    const partner=progress.pair ?? Object.keys(progress.books).find(key=>progress.books[key]?.first) ?? id;
+    const buddy=cards[partner];
     const body = {
+      bond: `
+        <div class="guide-pair">
+          <div class="guide-pair-art" aria-label="Sample pair">
+            <figure><img alt="${buddy.name}" src="assets/${buddy.art}"><i data-example-mark></i></figure>
+            <figure><img alt="Riverfinder wearing Dragonscale" src="assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-dragonscale.webp"><i data-example-mark></i></figure>
+          </div>
+          <div>
+            <h4>Pick a mark for ${buddy.name}</h4>
+            <div class="guide-marks">${['moon','spark'].map(key=>`<button data-try-mark="${key}" aria-pressed="false">${Animyth.studio.symbol(key)}${Animyth.studio.marks[key][0]}</button>`).join('')}</div>
+            <p data-pair-hint aria-live="polite">Choose Moon or Spark, then match it to Riverfinder.</p>
+            <button type="button" class="ks-open" data-pair-test disabled>Match the brooch</button>
+          </div>
+        </div>
+        <h4 class="guide-sub"><span>Your battles together</span></h4>
+        <ol class="guide-milestones">${['Choose a mark','Pick a greeting','Find two more marks','Pin a memory'].map((label,i)=>`<li><b>${collection.bondSteps[i]}</b><span>${label}</span></li>`).join('')}</ol>
+        <p>Play a legend in a battle to grow its Bond, even if you lose. Open <strong>Legends → Memories</strong>, choose a mark and tick <strong>Wear the matching brooch</strong>. Select <strong>Save look</strong> to keep it.</p>
+        <p>In <strong>Profile → Wardrobe</strong>, drag a figure with a 3D badge to turn it. Choose Front to reset it. Riverfinder in Dragonscale also has a <strong>Full figure</strong> view. Try different pieces, then turn around to see the cape. Other outfits use painted portraits. Your look never changes Power or Health.</p>
+        <p>At ten battles, two more marks unlock. You can choose to share your mark, greeting, link and realm when your card is revealed in PvP. Sharing starts off. Your story stays private.</p>
+        ${progress.cards[partner]?`<button class="ks-open" data-keepsake="${partner}">Open ${buddy.name}’s memories</button>`:''}`,
+
       read: `
           <div class="guide-display">
             <svg class="guide-lines" aria-hidden="true"></svg>
@@ -478,6 +501,7 @@
             <ol class="guide-tiles right">${[3, 2, 5].map(index => tile(callouts[index], index)).join('')}</ol>
           </div>
           <h4 class="guide-sub"><span>Watch the lessons</span></h4>
+          <button type="button" class="guide-next" data-guide-jump="bond"><small>Try it together</small><strong>Match a legend’s mark</strong>${icon('heart')}${icon('arrow')}</button>
           <div class="guide-lessons">${lessons.map(([run, art, label]) => `<button type="button" data-lesson="${run}"><img src="assets/teach/lesson-${art}.webp" alt="" width="720" height="480" loading="lazy" decoding="async"><i>${icon('play')}</i><span>${label}</span></button>`).join('')}</div>`,
       elements: `
           <div class="guide-split">${wheel(card.faction)}
@@ -607,8 +631,9 @@
     $('guideView').hidden = tab !== 'guide';
     if (tab === 'album') { albumBar(); Animyth.ui.renderArchive(); }
     if (tab === 'deck') { if (options.guide) swapGuide = true; renderDeck(); }
-    if (tab === 'guide') { renderGuide(); if (options.section) chapter(options.section); }
+    if (tab === 'guide') renderGuide();
     if (!dialog.open) dialog.showModal();
+    if (tab === 'guide') chapter(options.section??guide.chapter);
     if (options.detail) openDetail();
   }
   const dialog = $('archiveDialog');
@@ -670,6 +695,22 @@
     if (realm) { album.filters=false; album.realm = realm.dataset.album; if(album.realm==='all'){album.rarity='';album.owned=false;} albumBar(); Animyth.ui.renderArchive(); return; }
     if (event.target.closest('[data-album-owned]')) { album.owned = !album.owned; albumBar(); Animyth.ui.renderArchive(); return; }
     if (event.target.closest('[data-guide-skip]')) { swapGuide = false; guideSwap(); return; }
+    const trial=event.target.closest('[data-try-mark],[data-pair-test]');
+    if(trial){
+      const host=trial.closest('.guide-pair'),key=trial.dataset.tryMark;
+      const [legend,hero]=host.querySelectorAll('[data-example-mark]');
+      const hint=host.querySelector('[data-pair-hint]'),match=host.querySelector('[data-pair-test]');
+      if(key){
+        for(const btn of host.querySelectorAll('[data-try-mark]'))btn.setAttribute('aria-pressed',String(btn===trial));
+        legend.innerHTML=Animyth.studio.symbol(key);hero.replaceChildren();
+        match.disabled=false;hint.textContent='Now put the same mark on Riverfinder.';
+      }else{
+        hero.innerHTML=legend.innerHTML;match.disabled=true;
+        hint.textContent='A match! Try the other mark, or open your own memories below.';
+        Animyth.soundscape?.cue?.('outfit-found');
+      }
+      return;
+    }
     const replay = event.target.closest('[data-lesson]');
     if (replay) { Animyth.cardLesson?.[replay.dataset.lesson]?.(Animyth.campaign?.companion?.() ?? 'ombi', () => replay.focus({ preventScroll: true }), { label: 'Back to the guide', host: dialog }); return; }
     const jump = event.target.closest('[data-guide-jump]');

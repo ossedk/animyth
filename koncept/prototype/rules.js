@@ -1,4 +1,4 @@
-// "How to play": five steps, one picture each. The picture carries the idea, three chips carry the facts a child
+// "How to play": six steps, one picture each. The picture carries the idea, three chips carry the facts a child
 // needs, and the complete wording of the rule stays one tap away for anyone who wants every detail.
 (() => {
   const Animyth = globalThis.Animyth ??= {};
@@ -23,7 +23,7 @@
         <small class="rules-same">The same for both sides</small></div>`,
       fine: 'rule2' },
     { key: 'fight', icon: 'sword', tab: 'Fight', title: 'Play the round',
-      text: 'Both sides show their cards. The legends in front hit each other at the same time.',
+      text: 'Both sides show their cards. Watch the two front legends strike. Both hits count, even if one legend falls first.',
       chips: [['spark', 'An element that beats another hits +1 harder'], ['moon', 'At 0 Health a legend goes back to sleep']],
       ribbon: () => `<strong>Each element beats the next</strong><div class="rules-row ring">${ring.map(id =>
         `<span class="rules-element" style="--faction:${factions[id].color}">${icon(factions[id].mark)}<small>${factions[id].name}</small></span>`).join(icon('arrow'))}${icon('arrow')}<span class="rules-element again" style="--faction:${factions.ember.color}">${icon(factions.ember.mark)}<small>${factions.ember.name}</small></span></div>`,
@@ -40,13 +40,19 @@
       ribbon: () => `<strong>Four rarities</strong><div class="rules-row">${Object.keys(rarities).map(key =>
         `<span class="rules-rarity" style="--rarity:${rarities[key].color}"><i></i><small>${rarities[key].name}</small></span>`).join('')}</div>`,
       fine: 'packRules' },
+    { key:'bond', icon:'heart', tab:'Bond', title:'Remember a battle',
+      text:'Play a legend, then open its Memories in Legends. Pick a mark and wear the matching brooch on your Awakener.',
+      chips:[['heart','Losses count too'],['check','Save look keeps your choice'],['shield','Your Power stays the same']],
+      ribbon:()=>'<strong>Battle together</strong><div class="rules-row"><small>1 · Mark</small><small>3 · Greeting</small><small>6 · Designs</small><small>10 · Pin</small></div>',
+      detail:'Look in Profile → Wardrobe to turn figures with a 3D badge. Tap Card guide below to try matching a mark. At ten battles you can share your mark, greeting, link and realm in PvP. Sharing is off until you choose it.' },
   ];
 
+  const art=step=>step.key==='bond'?'assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-dragonscale.webp':'assets/teach/'+step.key+'.webp';
   let at = 0;
   const tabs = $('rulesTabs'), body = $('rulesBody'), dots = $('rulesDots'), next = $('rulesNext');
   tabs.innerHTML = steps.map((step, index) => `<button type="button" role="tab" id="rulesTab${index}" data-step="${index}"><b>${index + 1}</b>${icon(step.icon)}<span>${step.tab}</span></button>`).join('');
   dots.innerHTML = steps.map(() => '<i></i>').join('');
-  for (const step of steps) { const picture = new Image(); picture.src = `assets/teach/${step.key}.webp`; }
+  for (const step of steps) { const picture = new Image(); picture.src = art(step); }
 
   function show(index, focus = false) {
     at = Math.max(0, Math.min(steps.length - 1, index));
@@ -55,8 +61,9 @@
     dots.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', i === at));
     body.setAttribute('aria-labelledby', `rulesTab${at}`);
     body.dataset.step = step.key;
+    body.scrollTop=0;
     body.innerHTML = `
-      <figure class="rules-art"><img src="assets/teach/${step.key}.webp" alt="" width="1280" height="714" decoding="async"></figure>
+      <figure class="rules-art"><img src="${art(step)}" alt="" width="1280" height="714" decoding="async"></figure>
       <div class="rules-copy">
         <p class="rules-number" aria-hidden="true"><span>Step</span><b>${at + 1}</b></p>
         <h3>${step.title}</h3>
@@ -64,7 +71,7 @@
         <ul class="rules-chips">${step.chips.map(([mark, label]) => `<li>${icon(mark)}<span>${label}</span></li>`).join('')}</ul>
       </div>
       <div class="rules-ribbon">${step.ribbon()}</div>
-      <details class="rules-fine"><summary>Every detail of this rule</summary><p>${t(step.fine)}</p></details>`;
+      <details class="rules-fine"><summary>Every detail of this rule</summary><p>${step.detail??t(step.fine)}</p></details>`;
     next.textContent = at === steps.length - 1 ? 'Got it' : 'Next';
     tabs.children[at].scrollIntoView({ block: 'nearest', inline: 'center' });
     if (focus) tabs.children[at].focus({ preventScroll: true });

@@ -1,4 +1,6 @@
 .ks-dialog,.ks-dialog *{box-sizing:border-box}
+/* The seal and the 3D canvas share the same origin, including on the public site. */
+.ks-dialog .ks-stage,.ks-dialog .ks-panel{padding:0}
 dialog.ks-dialog{
   --bronze:#94764a;--pale:#ffe5a7;--frost:#bdd9d4;
   color:#fff1cd;background:#0b1c21;max-width:none;max-height:none;
@@ -229,3 +231,10 @@ dialog.ks-dialog{
 .ks-window img{width:600%;height:400%;max-width:none;max-height:none;display:block;will-change:transform}
 .ks-stage:not(:has(canvas[data-ready]:not([hidden]))) .ks-window{visibility:hidden}
 .ks-stage[data-mode=light] canvas{position:relative;opacity:0}
+.ks-dialog [data-full]{border-color:#e4b464}
+.ks-dialog .ks-garments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;min-width:0;margin:10px 0 16px;padding:12px;border:1px solid #ac8b55;border-radius:12px;background:#051a1fc2}
+.ks-dialog .ks-garments legend{padding:0 10px;color:#ffe4a3;font:700 16px var(--display,Georgia)}
+.ks-dialog .ks-garments label{margin:0!important}
+.ks-dialog .ks-garments p{grid-column:1/-1;font-size:14px;line-height:1.28;margin:0}
+.ks-stage[data-figure=riverfinder-ruby] canvas{mask-image:none}
+.ks-stage[data-figure=riverfinder-ruby] .ks-seal{scale:.76;transform-origin:top left}
