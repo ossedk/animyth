@@ -134,18 +134,18 @@ html body.battle-live #commit.pass{background:linear-gradient(#29251f,#101219)!i
 
   /* The open menu: a framed sheet under the menu button, one full-width row per choice, its name beside its icon. */
   html body:is(.battle-live,.world-open) .top-actions[data-open] {
-    position: fixed; z-index: 90; top: 3px; right: 9px; display: grid; gap: 6px; width: min(240px, 72vw); max-height:calc(100dvh - 8px); overflow-y:auto;
+    position: fixed; z-index: 90; top: 3px; right: 9px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; width: min(300px, calc(100vw - 18px)); max-height:calc(100dvh - 8px); overflow-x: hidden; overflow-y:auto; box-sizing: border-box;
     padding: 54px 10px 10px; border: 1px solid #d5ad8380; border-radius: 10px;
     background: linear-gradient(180deg, #1d1712f7, #0e0c0bf7); box-shadow: 0 0 0 1px #000a, 0 22px 48px #000d;
     animation: menu-drop .18s cubic-bezier(.2, .9, .3, 1);
   }
   html body:is(.battle-live,.world-open) .top-actions[data-open] > .battle-menu { position: absolute; top: 0; right: 0; }
   html body:is(.battle-live,.world-open) .top-actions[data-open] > button.quiet:not(.battle-menu, .awk-chip, [hidden]) {
-    display: flex !important; align-items: center; justify-content: flex-start !important; gap: 12px; width: 100%; min-height: 46px; padding: 0 16px !important;
+    display: flex !important; align-items: center; justify-content: flex-start !important; gap: 12px; width: 100%; min-width: 0; box-sizing: border-box; min-height: 46px; padding: 0 16px !important;
     font-size: 15px; letter-spacing: .02em; white-space: nowrap;
   }
   html body:is(.battle-live,.world-open) .top-actions[data-open] > button.quiet .icon { display: block !important; width: 18px; height: 18px; flex: none; }
-  html body:is(.battle-live,.world-open) .top-actions[data-open] > button.quiet .menu-label { display: inline !important; position: static !important; width: auto !important; height: auto !important; margin: 0 !important; overflow: visible !important; clip-path: none !important; clip: auto !important; white-space: nowrap; }
+  html body:is(.battle-live,.world-open) .top-actions[data-open] > button.quiet .menu-label { display: inline !important; position: static !important; width: auto !important; height: auto !important; margin: 0 !important; overflow: visible !important; clip-path: none !important; clip: auto !important; white-space: nowrap; min-width: 0; text-overflow: ellipsis; }
   html body:is(.battle-live,.world-open) .top-actions[data-open] > button.quiet :is(span[data-text], .count) { display: none !important; }
   html body:is(.battle-live,.world-open) .top-actions[data-open] > button[aria-pressed=true] { border-color: #e9c48e; color: #ffe6b8; }
   html body:is(.battle-live,.world-open) .top-actions[data-open] > button:disabled { opacity: .45; }
