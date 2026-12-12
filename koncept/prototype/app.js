@@ -21,7 +21,7 @@
   Animyth.ui = {
     icon, cardText, announce: message => announce(message), refreshCollection: () => refreshCollection(), renderArchive: () => renderArchive(),
     portraitFrame: (id, options) => portraitFrame(id, options), say: (voice, text, hold) => say(voice, text, hold),
-    stepLegend,
+    stepLegend, openPacks,
     inspectLegend(id) { archiveId = id; collection.seen(id); Animyth.book.show('album',{detail:true}); },
   };
   // The campaign step this match belongs to, if any.
@@ -945,6 +945,11 @@
     if ($('resultDialog').open) renderResultReward();
   }
 
+  function packsClosed() {
+    refreshCollection();
+    if (document.body.classList.contains('world-open')) Animyth.world?.refresh();
+  }
+
   function openPacks() {
     if (!collection.waiting()) return;
     preloadPackArt();
@@ -953,7 +958,7 @@
         title: t('prizeTitle'), total: collection.starterLeft(), summary: true,
         remaining: collection.starterLeft,
         next: () => collection.openStarter(),
-        onDone: refreshCollection,
+        onDone: packsClosed,
       });
       return;
     }
@@ -961,7 +966,7 @@
       title: t('legendPack'), total: 1,
       remaining: () => collection.read().packs,
       next: () => { const pulls = collection.openPack(Math.random, Animyth.rival?.sealed?.() ?? null); Animyth.rival?.packs?.(); if (pulls?.outfit) foundOutfit = pulls.outfit; return pulls; },
-      onDone: () => { refreshCollection(); if (foundOutfit) { const id = foundOutfit; foundOutfit = null; Animyth.awakener?.gotOutfit?.(id); } },
+      onDone: () => { packsClosed(); if (foundOutfit) { const id = foundOutfit; foundOutfit = null; Animyth.awakener?.gotOutfit?.(id); } },
     });
   }
 

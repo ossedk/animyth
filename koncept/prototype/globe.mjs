@@ -544,6 +544,7 @@ function build(root) {
     const fresh = !(progress.matches > 0);
     let hero = null;
     try { hero = window.Animyth.awakener?.showing?.() ?? null; } catch {}
+    const activeTile = document.activeElement?.closest('.world-tile')?.dataset.journeyTile;
     journey.innerHTML = `
       <div class="world-rank${hero ? ' has-hero' : ''}">
         ${hero ? '<i class="world-hero-slot"></i>' : pal ? `<img alt="" src="assets/${cards[pal].art}">` : ''}
@@ -551,10 +552,18 @@ function build(root) {
         ${next ? `${bar(wins - at[0], next[0] - at[0])}<span>${next[0] - wins} ${next[0] - wins === 1 ? 'win' : 'wins'} to ${next[1]}</span>` : '<span>Highest rank reached</span>'}</div>
       </div>
       <ul class="world-tiles" aria-label="Your journey">
-        <li class="world-tile">${icon('stack')}<p><b>${found}</b><small>/${total}</small></p><span>Legends awake</span>${bar(found, total)}</li>
+        <li class="world-shortcut">
+          <button type="button" class="world-tile" data-journey-tile="legends" data-book-open aria-haspopup="dialog" aria-label="Legends awake, ${found} of ${total}. Open Legends">
+            ${icon('stack')}<span class="world-count"><b>${found}</b><small>/${total}</small></span><span>Legends awake</span>${bar(found, total)}
+          </button>
+        </li>
         ${campaign ? `<li class="world-tile">${icon('globe')}<p><b>${campaign.healedCount()}</b><small>/${realms.length}</small></p><span>Realms healed</span><span class="world-trail realms">${campaign.order.map(id => `<i class="${campaign.healed(id) ? 'on' : now?.realm === id ? 'now' : ''}" style="--faction:${factions[id].color}" title="${factions[id].name}"></i>`).join('')}</span></li>` : ''}
-        <li class="world-tile${packs ? ' is-ready' : ''}">${icon('pack')}${packs ? `<p><b>${packs}</b></p><span>${packs === 1 ? 'Pack waiting' : 'Packs waiting'}</span><em>Open in Legends</em>`
-          : `<p class="world-marks" role="img" aria-label="${marks} of ${per} marks">${Array.from({ length: per }, (_, i) => `<i${i < marks ? ' class="on"' : ''}></i>`).join('')}</p><span>Next pack</span><em>${fresh ? 'First battle earns one' : 'A win earns one'}</em>`}</li>
+        <li class="world-shortcut">
+          <button type="button" class="world-tile${packs ? ' is-ready' : ''}" data-journey-tile="packs" aria-haspopup="dialog">
+            ${icon('pack')}${packs ? `<span class="world-count"><b>${packs}</b></span><span>${packs === 1 ? 'Pack waiting' : 'Packs waiting'}</span><em>View packs</em>`
+              : `<span class="world-count world-marks" role="img" aria-label="${marks} of ${per} marks">${Array.from({ length: per }, (_, i) => `<i${i < marks ? ' class="on"' : ''}></i>`).join('')}</span><span>Next pack</span><em>${fresh ? 'First battle earns one' : 'A win earns one'}</em>`}
+          </button>
+        </li>
       </ul>
       ${now && !now.ending ? `<div class="world-next"><small>${factions[now.realm].name} path · ${now.index} of ${now.total}</small><strong>${now.name}</strong><span class="world-trail">${Array.from({ length: now.total }, (_, i) => `<i${i < now.index ? ' class="on"' : i === now.index ? ' class="now"' : ''}></i>`).join('')}</span></div>` : rival ? `<div class="world-next"><small>Next rival</small><strong>${rival}</strong></div>` : ''}
       <button type="button" class="quiet journey-toggle" aria-expanded="${root.hasAttribute('data-profile')}">Profile</button>
@@ -569,6 +578,7 @@ function build(root) {
     placeHero(hero, now);
     root.toggleAttribute('data-first', fresh);
     if (first) root.querySelector('.world-play')?.focus({ preventScroll: true });
+    else if (activeTile) journey.querySelector(`[data-journey-tile="${activeTile}"]`)?.focus({ preventScroll: true });
   }
   journey.addEventListener('click', event => {
     if (event.target.closest('.world-story')) {
@@ -586,6 +596,11 @@ function build(root) {
       journey.scrollTop = 0;
     }
     if (event.target.closest('[data-book-open]')) window.Animyth.book.show('album');
+    if (event.target.closest('[data-journey-tile="packs"]')) {
+      const { collection, ui, book } = window.Animyth;
+      if (collection.waiting()) ui.openPacks();
+      else book.show('guide', { section:'packs' });
+    }
   });
   function focus(realm) {
     root.removeAttribute('data-profile');
