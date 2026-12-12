@@ -37,7 +37,26 @@ try {
       window.loss.loseContext();
     });
   }
+  // Hold back the globe code, then one essential texture. Neither gap should show the match.
+  const checkCover = async () => {
+    assert(await page.locator('#worldLoading').isVisible());
+    for (const selector of ['.topbar', '#match', '#world']) assert(await page.locator(selector).isHidden(), selector);
+  };
+  const hold = async pattern => {
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await page.route(pattern, async route => { await gate; await route.continue(); }, { times: 1 });
+    return release;
+  };
+  const releaseBundle = await hold('**/globe.bundle.js*');
+  const releaseSurface = await hold('**/surface-data.png*');
   await page.goto(url.href, {waitUntil:'domcontentloaded'});
+  await checkCover();
+  releaseBundle();
+  await page.waitForSelector('#world:not([hidden]) .world-canvas', { state: 'attached' });
+  await checkCover();
+  releaseSurface();
+  await page.waitForSelector('#worldLoading', { state: 'hidden' });
   for (let realm=1; realm<=6; realm++) await visit(realm);
   assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
     .filter(r => /arena\.bundle|\.k1\.glb|tripo\.glb/.test(r.name)).length), 0);

@@ -205,9 +205,14 @@ function build(root) {
     renderer.setClearColor(0x000000, 0);
   } catch { root.dataset.still = 'true'; }
   // The same realm buttons, collection and campaign remain usable without WebGL.
+  function showStill() {
+    if (life.signal.aborted) return;
+    root.dataset.still = 'true';
+    window.Animyth.stage?.revealWorld();
+  }
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
-    root.dataset.still = 'true';
+    showStill();
     cancelAnimationFrame(frame);
   }, { signal: life.signal });
   canvas.addEventListener('webglcontextrestored', () => {
@@ -226,8 +231,8 @@ function build(root) {
   const sun = new T.DirectionalLight(0xfff0d0, 2.6); sun.position.copy(light).multiplyScalar(6); scene.add(sun);
 
   const textures = new T.TextureLoader();
-  const map = renderer ? textures.load(folder+'surface.webp?v=1') : new T.Texture(); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; map.wrapS = T.RepeatWrapping;
-  const data = renderer ? textures.load(folder+'surface-data.png?v=1') : new T.Texture(); data.wrapS = T.RepeatWrapping;
+  const map = renderer ? textures.load(folder+'surface.webp?v=1', undefined, undefined, showStill) : new T.Texture(); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; map.wrapS = T.RepeatWrapping;
+  const data = renderer ? textures.load(folder+'surface-data.png?v=1', undefined, undefined, showStill) : new T.Texture(); data.wrapS = T.RepeatWrapping;
   const surface = surfaceMaterial(map, data, light);
   globe.add(new T.Mesh(new T.SphereGeometry(1, handheld ? 192 : 384, handheld ? 96 : 192), surface));
   const clouds = new T.Mesh(new T.SphereGeometry(1.075, 96, 48), cloudMaterial(light)); pivot.add(clouds);
@@ -825,11 +830,11 @@ function build(root) {
   const eye = new T.Vector3();
   const clock = new T.Clock(), projected = new T.Vector3(), normal = new T.Vector3();
   let running = false, frame = 0;
-  let lastDraw = 0;
+  let lastDraw = 0, painted = false;
   function tick(stamp = performance.now()) {
     if (!running || root.dataset.still) return;
     frame = requestAnimationFrame(tick);
-    if (document.hidden || document.body.classList.contains('intro-open') || document.querySelector('dialog[open]')) return;
+    if (document.hidden || document.body.classList.contains('intro-open') || (painted && document.querySelector('dialog[open]'))) return;
     if (handheld && !state.dragging && state.dive === null && stamp - lastDraw < 32) return;
     lastDraw = stamp;
     const delta = Math.min(clock.getDelta(), .05), time = clock.elapsedTime, ease = 1 - Math.exp(-delta * 3.2);
@@ -976,6 +981,11 @@ function build(root) {
       }
     }
     renderer.render(scene, camera);
+    // Reveal the textured planet without waiting for every island model to download.
+    if (!painted && map.image && data.image) {
+      painted = true;
+      window.Animyth.stage?.revealWorld();
+    }
   }
 
   return {
@@ -1055,6 +1065,7 @@ function open(backToBattle = false) {
   }
   root.hidden = false; document.body.classList.add('world-open');
   world?.overview(); world?.arrive(); world?.refresh(); world?.start();
+  if (root.dataset.still) window.Animyth.stage?.revealWorld();
   root.querySelector('.world-play').textContent = resume ? 'Back to battle' : root.dataset.next || document.getElementById('skipOpening')?.textContent || 'Play';
   if (resume) { window.Animyth.soundscape?.scene?.('menu'); return true; }
   const healed = window.Animyth.campaign?.fresh(true);

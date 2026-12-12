@@ -1,3 +1,27 @@
+/* Keep the underlying match laid out but out of view and keyboard focus during startup. */
+#worldLoading {
+  position: fixed; inset: 0; z-index: 55;
+  display: grid; place-content: center; justify-items: center; gap: 12px;
+  background: radial-gradient(ellipse 52% 62% at 50% 46%, #17273a, #0b111c 54%, #06080e);
+  visibility: hidden; opacity: 0; pointer-events: none;
+  transition: opacity .28s ease-out, visibility 0s .28s;
+}
+.loading-world .opening:not(.intro-open) #worldLoading {
+  visibility: visible; opacity: 1; pointer-events: auto; transition: none;
+}
+.loading-world .opening:not(.intro-open) > :is(.skip, .topbar, #match, #world) { visibility: hidden; }
+#worldLoading img { display: block; width: min(60vw, 280px); height: auto; }
+#worldLoading img:first-child { width: min(18vw, 84px); filter: drop-shadow(0 0 24px #efb96640); }
+#worldLoading::after {
+  content: ""; width: min(42vw, 190px); height: 1px; margin-top: 10px;
+  background: linear-gradient(90deg, transparent, #ffdb96, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading-world #worldLoading::after { animation: world-glow 1.3s ease-in-out infinite alternate; }
+  @keyframes world-glow { from { opacity: .4; transform: scaleX(.55); } }
+}
+@media (prefers-reduced-motion: reduce) { #worldLoading { transition: none; } }
+
 /* The world globe that opens the game. */
 .world {
   position: fixed; inset: 0; z-index: 30; overflow: hidden;
@@ -8,6 +32,7 @@
   touch-action: none; user-select: none;
 }
 .world[hidden] { display: none; }
+.opening .world:not(.leaving) { animation: none; }
 .world.leaving { animation: world-out .65s ease-in both; pointer-events: none; }
 /* Fades up from black rather than from transparent, so the screen underneath never shows through. */
 @keyframes world-in { from { filter: brightness(0); } }

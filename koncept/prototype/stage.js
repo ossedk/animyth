@@ -14,13 +14,20 @@
   // Never create a battle renderer behind the globe on a phone.
   const mobile = (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 820)
     || new URLSearchParams(location.search).has('handheld');
+  // A stalled download must never lock players out of the existing menu.
+  const deadline = setTimeout(revealWorld, 12000);
+  function revealWorld() {
+    clearTimeout(deadline);
+    document.documentElement.classList.remove('loading-world');
+  }
   let globe;
   const loadGlobe = () => globe ??= load('globe.bundle.js').then(() => {
     if (!mobile) setTimeout(loadArena, 8000);
-  }, loadArena);
-  window.Animyth.stage = { arena: loadArena, globe: loadGlobe, mobile };
+  }, () => { revealWorld(); return loadArena(); });
+  window.Animyth.stage = { arena: loadArena, globe: loadGlobe, mobile, revealWorld };
   if (!mobile) window.addEventListener('animyth:world-ready', loadArena, { once: true });
   window.addEventListener('DOMContentLoaded', () => {
+    if (document.body.matches('.intro-open, :not(.opening)')) revealWorld();
     // A first-time visitor sees the story at once; the globe starts loading a beat later so it does not compete with the first picture.
     if (!window.Animyth.intro?.seen?.() && !window.Animyth.collection.read().starterOpened && !window.Animyth.collection.read().matches && !window.Animyth.awakener?.get() && !new URLSearchParams(location.search).has('fullIntro')) {
       // Load navigation code on demand. No hidden WebGL globe beneath the first arena.
