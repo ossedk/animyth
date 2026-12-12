@@ -971,6 +971,9 @@ export function buildMatchTerrain(scene, glow, source) {
   buildBridgeMasonry(scenery,rock);
   layEdgeRubble(scene,rock,foundations);
   chainAcrossCliff(scenery);
+  // Reserve the outermost stone for the west lamp, away from both enemy
+  // seats and the projected silhouette of a large legend on the bridge.
+  const westLamp = v(-7.85,0,-6.72);
   for (const side of [-1,1]) {
     const stack = cutStone(polygon(.49,.31,7),.23,.10);
     for (let i=0;i<11;i++) {
@@ -979,6 +982,11 @@ export function buildMatchTerrain(scene, glow, source) {
       const stone = mesh(scene,rock,stack,x,-.06,z);
       stone.rotation.y = hash(i,7)*6;
       stone.scale.setScalar(.52+hash(i,11)*.72);
+      if (side === -1 && i === 5) {
+        stone.position.set(westLamp.x,stone.position.y,westLamp.z);
+        stack.computeBoundingBox();
+        westLamp.y = stone.position.y + stack.boundingBox.max.y * stone.scale.y;
+      }
     }
   }
   for (const [side,x] of [-7.8,7.8].entries()) {
@@ -1046,7 +1054,7 @@ export function buildMatchTerrain(scene, glow, source) {
   const lanternGlass = new T.MeshStandardMaterial({ color:0x1b4e63,emissive:0x16b8ff,emissiveIntensity:1.10,roughness:.61 });
   const lanternIron = new T.MeshStandardMaterial({ color:0x162834,metalness:.61,roughness:.64 });
   const fixtures = [
-    [-8.05,.27,.12], [6.26,-.21,.66,true], [-5.56,-4.04,.24],
+    [-8.05,.27,.12], [6.26,-.21,.66,true], [westLamp.x,westLamp.z,westLamp.y],
     [5.66,-3.8,.12,true], [-3.32,-8.22,.13], [6.35,-8.2,.25],
   ];
   for (const [i,[x,z,floor,cold=false]] of fixtures.entries()) {
