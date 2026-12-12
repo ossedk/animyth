@@ -25,7 +25,8 @@ const finish=`
 // side is read from the position, not the normal. Only cape meshes receive it, so hair
 // and companions are never painted. It runs after the steel tint, so the gold
 // stays gold on a steel cape.
-export function heroCrest(material,fit){
+// gate is a GLSL vertex expression that is 1. on cape cloth and 0. elsewhere.
+export function heroCrest(material,fit,gate='1.'){
   const before=material.onBeforeCompile,key=material.customProgramCacheKey?.()??'';
   material.customProgramCacheKey=()=>key+'|crest';
   // Cloth below this height at rest is left out, e.g. under a Leaf Cloak on a hooded cape.
@@ -38,8 +39,8 @@ export function heroCrest(material,fit){
       #include <project_vertex>
       // crestRest is the cape at rest in world space, so the card stays printed on the cloth while it moves.
       backUV.xy=vec2((crestRest.z-crestFit.x)/crestFit.z,(crestRest.y-crestFit.y)/crestFit.w);
-      backUV.z=crestRest.x<crestBack?1.:0.;
-      restHeight=crestRest.y;
+      backUV.z=crestRest.x<crestBack?${gate}:0.;
+      restHeight=mix(1e3,crestRest.y,${gate});
     `);
     shader.fragmentShader='varying vec3 backUV; varying float restHeight; uniform float crestCut;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n  if(restHeight<crestCut)discard;').replace('#include <color_fragment>','#include <color_fragment>\n'+finish);
   };

@@ -283,7 +283,7 @@ function awakenerPage() {
   </div>
 </section>
 <script type="application/json" id="studio-catalogue">${JSON.stringify(catalogue).replace(/</g,'\\u003c')}</script>
-<script defer src="${at(root)}studio.js?v=7"></script>
+<script defer src="${at(root)}studio.js?v=8"></script>
 <section class="you" id="you">
   <div class="wrap you-in">
     <div class="you-stage rise">

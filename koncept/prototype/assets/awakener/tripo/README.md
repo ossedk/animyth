@@ -10,18 +10,23 @@ Hver helt er lavet sådan:
 
 1. En ren A-positur fra nano banana ud fra kortets portræt.
 2. Tripo HD v3.5 med detaljeret geometri og 4K-tekstur.
-3. Tripo-opdeling (balanced) af samme model. Den bruges kun som etiketter, fordi dens teksturer er for grove.
-4. I Blender får hver trekant i den skarpe original rollen fra den nærmeste del. Fladerne samles i fem net: slot_fixed, slot_cape, slot_cuffs, slot_belt og slot_boots. Hætter regnes med til kappen, og frakkens forside forbliver fast tøj.
-5. Tripo rigger originalen (biped) og lægger to forudindstillede bevægelser på skelettet: idle (løkke) og bow. Den riggede eksport har samme geometri som originalen, så opdelingen kører direkte på den, og animationerne følger med.
-6. Modellen skæres ned til omkring 90.000 trekanter og 2K-tekstur og pakkes med tools/compress-models.mjs.
+3. Tripo rigger originalen (biped) og lægger to forudindstillede bevægelser på skelettet: idle (løkke) og bow.
+4. tools/wardrobe-slots.mjs læser den riggede eksport og laver heltens fil. Figuren forbliver ét sammenhængende net med navnet hero. Intet skæres ud, så der kan ikke opstå revner mellem delene. Hvert punkt får i stedet attributten _SLOTS med sin andel af kappe, armbeskyttere, bælte og støvler. Grænserne findes med et snit, der følger farveskift i teksturen, med den forrige fil som udgangspunkt. Hætter regnes med til kappen, og frakkens forside forbliver fast tøj.
+5. Samme værktøj reparerer skelettets vægte: stof, der blot hang ved en hånd i hvilestillingen, slippes fra hånd og underarm, så det ikke rives med, når armene bevæger sig.
+6. Modellen forenkles én gang til omkring 100.000 trekanter med 2K-tekstur og pakkes med tools/compress-models.mjs.
 
-Kontrollér altid opdelingen forfra og bagfra, før en ny helt tages i brug. Hætte-kapper og frakker, der går ud over ærmerne, skal ofte have bælte- og håndhøjde eller delnumre angivet manuelt.
+    node tools/wardrobe-slots.mjs <mappe med Tripo-eksporter> --previous=<mappe med de forrige heltefiler>/ [del af et heltenavn…]
+    node tools/compress-models.mjs assets/awakener/tripo/hero-*.glb
+
+Særlige hensyn pr. helt står i tools/wardrobe-slots.json. De vigtigste: grow (hvilke knogler kappen må vokse hen over, "^$" slår det fra, når hår eller tørklæde ellers ryger med), outer (kun det yderste stof bag kroppen), wrap og wrapLow (hvor langt kappen må nå rundt om kroppen), trust (hvor meget snittet skal holde fast i udgangspunktet), cuffWidth (stof ved håndleddet tilbage til kappen), capeOff (kappen slippes helt fra de nævnte knogler) og pins (en kugle, der altid eller aldrig hører til en del).
+
+Kontrollér altid en ny eller ændret helt hele vejen rundt i tre tilstande: alt i Steel, Leaf Cloak med Shield i ro, og Leaf Cloak med Shield midt i bow. Steel viser præcis, hvad hver del omfatter. Se efter hår eller ansigt i Steel, stumper af egen kappe uden for Leaf Cloak og flader, der trækkes ud ved hænderne.
 
 ## Dele og finish
 
-Kappe, armbeskyttere, bælte og støvler kan hver skifte mellem dragtens egen finish og Steel, hvilket giver 16 kombinationer pr. helt. Steel er en metal-shader oven på Tripo-teksturen, så formen er den samme. Portrættet på det malede kort ændres ikke.
+Kappe, armbeskyttere, bælte og støvler kan hver skifte mellem dragtens egen finish og Steel, hvilket giver 16 kombinationer pr. helt. Steel er en metal-shader oven på Tripo-teksturen, så formen er den samme. Steel tegnes som et ekstra gennemløb af samme net, hvor shaderen vælger punkter ud fra _SLOTS. Portrættet på det malede kort ændres ikke.
 
-Alle helte kan også bære Leaf Cloak (leaf-cloak.glb) på kappens plads og Shield (shield-bracer.glb) på armbeskytternes plads. De er selvstændige Tripo-modeller. Viseren måler helten i hvilestilling og tilpasser dem: kappen fra nakke til kappens kant, og en armbeskytter fra håndled til albue på hver arm. Derefter hænges de på skelettet (Spine02 og hver Forearm-knogle), så de følger bevægelsen. Den tilsvarende egen del skjules. Det giver 3 × 3 × 2 × 2 = 36 kombinationer pr. helt.
+Alle helte kan også bære Leaf Cloak (leaf-cloak.glb) på kappens plads og Shield (shield-bracer.glb) på armbeskytternes plads. De er selvstændige Tripo-modeller, og viseren former dem efter helten. Kappen lægges præcis dér, hvor heltens egen kappe hænger: begge læses som en afstand fra rygsøjlen over højde og vinkel, kappens egne blade og folder bevares ovenpå, og den går uden om armene. Den låner skelettets vægte fra det nærmeste punkt på egen kappe, så den svajer og bukker som den. Armbeskytterne vikles om underarmen fra håndled til albue og følger Forearm-knoglen. Den egne kappe skjules, og de egne armbeskyttere trækkes ind under de nye. Det giver 3 × 3 × 2 × 2 = 36 kombinationer pr. helt.
 
 Heltene trækker vejret i idle-løkken som legenderne i kamp. “Greet” spiller bow én gang og glider tilbage til idle. Ved reduceret bevægelse står figuren stille, og Greet er skjult. “Inspect” zoomer ind på ansigtet. Kontrollér både bevægelse med nyt udstyr og stillestående visning.
 
@@ -45,6 +50,8 @@ Kør kommandoerne fra koncept/prototype med Node, Playwright og Chromium. Start 
 Efter ændring af en Tripo-eksport eller belysningen i garderoben skal kameraarkene gendannes med den opdaterede visning. Kommandoen skriver et ark for hver hero-*.glb. Skriv navne efter adressen for kun at lave nogle af dem.
 
     node tools/wardrobe-views.mjs http://127.0.0.1:18855/
+
+Kontrollen i guiden forventer 2 til 8 tegnekald for en figur helt i Steel: ét net tegnet to gange plus smykket.
 
 Kontrollér derefter visning, udstyr, navigation, lagring og fallback.
 

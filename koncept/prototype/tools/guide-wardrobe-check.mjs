@@ -49,7 +49,8 @@ try {
  await p.waitForTimeout(450);
  assert.equal(await p.locator('[data-garment][aria-pressed=true]').count(),4);
  const calls=Number(await p.locator('.ks-stage canvas').getAttribute('data-calls'));
- assert(calls<=8&&calls>=5);
+ // one figure mesh drawn twice (own finish, then steel) rather than five cut pieces
+ assert(calls<=8&&calls>=2);
  await shot('figure-steel');
  for(let i=0;i<5;i++)await click('[data-turn="1"]');
  await shot('figure-rear');

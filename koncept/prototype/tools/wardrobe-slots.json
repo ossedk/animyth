@@ -1,0 +1,54 @@
+{
+ "hero-tan-curly-chestnut-grove-mossum-o-dragonscale": {
+  "grow": "^(Hip|Pelvis|Waist|Spine0\\d|[LR]_Thigh|[LR]_ThighTwist0\\d|[LR]_Calf|[LR]_Clavicle|NeckTwist0\\d|[LR]_Forearm|[LR]_ForearmTwist0\\d|[LR]_ElbowShareBone|[LR]_Hand|[LR]_Upperarm|[LR]_UpperarmTwist0\\d|[LR]_(Pinky|Ring|Mid|Index|Thumb)\\d)$",
+  "growBy": 3,
+  "wrap": 1.45,
+  "accept": [
+   "cape"
+  ],
+  "capeOff": "^[LR]_(Hand|Index\\d|Mid\\d|Pinky\\d|Ring\\d|Thumb\\d|Forearm|ForearmTwist0\\d|ElbowShareBone)$",
+  "trust": {
+   "cape": 8
+  },
+  "outer": 0.05,
+  "bones": {
+   "cape": "^(?![LR]_(Foot|ToeBase|Eye)|FacialBone)"
+  },
+  "wrapLow": [
+   0.47,
+   2.7
+  ]
+ },
+ "hero-tan-curly-chestnut-grove-mossum": {
+  "grow": "^(NeckTwist0\\d|Spine02|[LR]_Clavicle|[LR]_Upperarm)$",
+  "growBy": 0.6
+ },
+ "hero-olive-long-blue-tide-rillik": {
+  "grow": "^$",
+  "trust": {
+   "cape": 8,
+   "cuffs": 4
+  },
+  "cuffWidth": 0.05
+ },
+ "hero-olive-scarf-black-veil-ombi": {
+  "grow": "^$"
+ },
+ "hero-ebony-braids-black-grove-mossum": {
+  "grow": "^(Hip|Pelvis|Waist|Spine0\\d|[LR]_Thigh|[LR]_ThighTwist0\\d|[LR]_Forearm|[LR]_ForearmTwist0\\d|[LR]_ElbowShareBone|[LR]_Hand|[LR]_Upperarm|[LR]_UpperarmTwist0\\d|[LR]_(Pinky|Ring|Mid|Index|Thumb)\\d)$",
+  "growBy": 2,
+  "accept": [
+   "cape"
+  ],
+  "trust": {
+   "cape": 8
+  },
+  "outer": 0.03,
+  "bones": {
+   "cape": "^(?![LR]_(Foot|ToeBase|Eye)|FacialBone)"
+  }
+ },
+ "hero-beige-short-copper-ember-ombi": {
+  "grow": "^$"
+ }
+}
