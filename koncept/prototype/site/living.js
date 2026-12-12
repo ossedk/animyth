@@ -519,7 +519,8 @@ void main() {
     };
     ask('/public/season').then(season => {
       endsAt = season.weekEnds || endsAt; tick();
-      $('.season-chapter').textContent = season.chapter ?? '–';
+      const chapter = $('.season-chapter'), titles = JSON.parse(chapter.dataset.titles || '{}');
+      chapter.textContent = season.chapter ? `${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][season.chapter - 1] ?? season.chapter}${titles[season.chapter] ? ` · ${titles[season.chapter]}` : ''}` : '–';
       $('.season-players').textContent = (season.leagues ?? []).reduce((sum, row) => sum + (row.players || 0), 0).toLocaleString('en');
       // Start on the highest league that has anyone in it.
       const top = [...(season.leagues ?? [])].reverse().find(row => row.players > 0);

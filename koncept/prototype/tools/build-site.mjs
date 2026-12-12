@@ -12,7 +12,7 @@ globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
 const { cards, factions, placeRules, outfits, calls, forge, leagues } = globalThis.Animyth;
 const growHeroes = ['tan-braids-brown-ember-rillik', 'olive-scarf-black-veil-ombi', 'beige-curly-chestnut-lumen-mossum', 'ebony-braids-black-grove-mossum'];
-const V = 26;  // bump when living.css, living.js or the stage change
+const V = 27;  // bump when living.css, living.js or the stage change
 // Link previews need whole addresses, so shared pictures point at the live site.
 const SITE = 'https://animyth.gg/';
 // The website is the top of its own domain (the site folder is what the web server serves there), and the game lives beside it.
@@ -353,15 +353,38 @@ ${foot(root)}`;
 
 // ---- The Arena: the season, the top of each league, this week's top decks, and friends by code ----------------------
 const arenaLeagues = ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'];
+// The chapter names the game's arena shows (rival.js), and the real prizes of chapter I, the same five as in the game.
+const arenaChapters = { 1: 'The Wavecrest Tide', 2: 'The Stormfeather Sky' };
+function arenaPrizes(root) {
+  const hero = id => `${root}assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-${id}.webp`;
+  const chapterOutfit = Object.keys(outfits).find(id => outfits[id].chapter === 1), call = Object.keys(calls).find(id => calls[id].chapter === 1);
+  const legends = order.flatMap(ofRealm).filter(item => item.rarity === 'legendary').slice(0, 3);
+  const prize = (art, name, how, extra = '') => `<li class="win-prize rise"${extra}><span class="win-art">${art}</span><b>${name}</b><small>${how}</small></li>`;
+  return [
+    chapterOutfit && prize(`<img alt="" loading="lazy" src="${hero(chapterOutfit)}">`, `${outfits[chapterOutfit].name} outfit`, 'Chapter I · three matches in a week win a piece, three pieces make it yours'),
+    call && prize(`<img class="is-round" alt="" loading="lazy" src="${root}assets/awakener/calls/${call}.webp">`, `The ${calls[call].name} Call`, 'Play ten matches in the chapter, win or lose'),
+    ...Object.keys(outfits).filter(id => outfits[id].rival != null).sort((a, b) => outfits[a].rival - outfits[b].rival).map(id => prize(
+      `<img alt="" loading="lazy" src="${hero(id)}"><img class="win-crest" alt="" loading="lazy" src="${root}assets/arena/crest-${arenaLeagues[outfits[id].rival].toLowerCase()}.webp">${outfits[id].rarity === 'legendary' ? '<em>Legendary</em>' : ''}`,
+      `${outfits[id].name} outfit`, `Reach ${arenaLeagues[outfits[id].rival]}`)),
+    legends.length && prize(`<span class="win-fan">${legends.map(item => `<img alt="" loading="lazy" src="${root}assets/${thumb(item.id)}">`).join('')}</span><em>Legendary</em>`, 'A legend to keep', 'When the chapter ends, everyone who won a piece chooses one of three', ' data-big'),
+  ].filter(Boolean).join('');
+}
 function arenaPage() {
   const root = '../../';
   const callNames = Object.fromEntries(Object.entries(calls).map(([id, item]) => [id, item.name]));
   return `${head({ root, title: 'The Arena · Animyth', about: 'Rival matches in Animyth: climb five leagues, win a piece of the chapter outfit every week and play the top decks of the week. No chat: other players can only send six fixed emotes.', path: 'arena/', share: 'arena', ld: crumbs(['Arena', 'arena/']) })}
 <body class="page-arena">${bar(root, 'arena')}
 <main id="main" class="arena" data-api="/painter/rival" data-calls='${JSON.stringify(callNames)}'>
-<section class="page-head"><div class="wrap">
-  <p class="eyebrow">Rival matches</p><h1>The Arena</h1><p class="lede">Meet decks other players built, climb from Spark to Legend, and win a piece of this chapter's outfit every week.</p>
-  <div class="season rise" aria-live="polite"><div><span>This week ends in</span><b class="season-left">–</b></div><div><span>Chapter</span><b class="season-chapter">–</b></div><div><span>Players this week</span><b class="season-players">–</b></div></div>
+<section class="page-head arena-hero"><picture class="arena-hero-art" aria-hidden="true"><source media="(max-width: 900px)" srcset="${root}assets/arena/site-hero-1200.webp"><img alt="" src="${root}assets/arena/site-hero.webp" fetchpriority="high"></picture><div class="wrap">
+  <p class="eyebrow">Rival matches</p><h1>The Arena</h1><p class="lede">Meet decks other players built, climb from Spark to Legend, and win your Awakener's outfit, a piece every week.</p>
+  <div class="arena-hero-go"><a class="play big needs-play" href="${PLAY}">Play free</a><a class="ghost" href="#win">What you can win</a></div>
+  <div class="season rise" aria-live="polite"><div><span>This week ends in</span><b class="season-left">–</b></div><div><span>Chapter</span><b class="season-chapter" data-titles='${JSON.stringify(arenaChapters)}'>I · ${arenaChapters[1]}</b></div><div><span>Players this week</span><b class="season-players">–</b></div></div>
+</div></section>
+
+<section class="arena-win" id="win"><div class="wrap">
+  <div class="head rise"><p class="eyebrow">Chapter I · ${arenaChapters[1]}</p><h2>What you can win</h2><p>Every prize is for your Awakener and is only won by playing. Nothing here is ever for sale.</p></div>
+  <ol class="win-ladder rise" aria-label="The five leagues">${arenaLeagues.map((name, index) => `<li data-league="${index}"><img alt="" loading="lazy" src="${root}assets/arena/crest-${name.toLowerCase()}.webp"><b>${name}</b></li>`).join('')}</ol>
+  <ul class="win-list">${arenaPrizes(root)}</ul>
 </div></section>
 
 <section class="arena-board" id="board"><div class="wrap">

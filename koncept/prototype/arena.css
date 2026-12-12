@@ -1,0 +1,170 @@
+/* The Rival Arena, league view (koncept/reference/ui/arena/arena-wide.jpeg and arena-phone.jpeg).
+   Loaded last, so it settles the layout that opening.css, popups.css, journey.css and phone.css built up.
+   Night glass panels with one gold hairline, Cinzel labels, painted crests and a painted chapter banner. */
+
+@media (min-width: 721px) { .rival-panel:not(.save-panel):has(.arena-body[data-view=league]) { width: min(1240px, 96vw); max-height: min(860px, 95svh); } }
+
+/* ---- Painted crests ---- */
+.rival-panel .arena-crest { width: clamp(72px, 8.4vw, 104px); aspect-ratio: 1; display: grid; place-items: end center;
+  filter: drop-shadow(0 8px 12px #000b) drop-shadow(0 0 16px color-mix(in srgb, var(--tier) 45%, transparent)); }
+.rival-panel .arena-crest img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.rival-panel .arena-crest b { position: relative; margin: 0 0 -6%; min-width: 2.1em; padding: 3px 7px 2px; border-radius: 6px; font: 800 clamp(11px, 1.2vw, 14px)/1 var(--title); letter-spacing: .06em; text-align: center;
+  color: #fff3d2; background: linear-gradient(#2a2116, #120e09); box-shadow: inset 0 0 0 1px #f6d08a99, 0 2px 6px #000c; text-shadow: none; }
+.rival-panel .arena-crest.is-small { width: 34px; filter: drop-shadow(0 2px 3px #000a); }
+.rival-panel .arena-crest[data-league="0"] { --tier: #ff9a4d; }
+.rival-panel .arena-board-head .arena-crest.is-small { width: 52px; }
+
+/* ---- Chapter banner: impossible to miss ---- */
+.arena-chapter { grid-area: banner; position: relative; overflow: hidden; display: flex; align-items: flex-end; justify-content: space-between; gap: 18px 28px; flex-wrap: wrap;
+  min-height: clamp(128px, 15vw, 176px); padding: clamp(16px, 2.2vw, 26px) clamp(18px, 2.6vw, 32px); border-radius: 16px;
+  background: linear-gradient(90deg, #070a12f2 0%, #070a12c4 34%, #070a1200 66%), var(--art, linear-gradient(120deg, #13243a, #0a0e16)) right center / cover no-repeat, #0a0e16;
+  box-shadow: inset 0 0 0 1px #f6d08a40, inset 0 1px 0 #ffe7b030, 0 10px 30px #0008; }
+.arena-chapter::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(#0000 55%, #05070a99); }
+.arena-chapter > * { position: relative; z-index: 1; }
+.arena-chapter .arena-label { color: #cfe7ef; letter-spacing: .26em; }
+.arena-chapter-title { margin: 6px 0 0; font: 700 clamp(26px, 3.6vw, 44px)/1.02 var(--title); letter-spacing: .03em;
+  background: linear-gradient(#fff6dc, #f3cf8a 55%, #c98d42); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 6px #000c); }
+.arena-weeks { display: grid; gap: 9px; justify-items: end; }
+.arena-weeks ol { position: relative; display: flex; gap: clamp(12px, 1.8vw, 22px); margin: 0; padding: 0; list-style: none; }
+.arena-weeks ol::before { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 2px; translate: 0 -50%; background: #ffffff2a; }
+.arena-weeks li { position: relative; width: 14px; height: 14px; border-radius: 50%; background: #0b0f16; box-shadow: inset 0 0 0 1.5px #f6d08a88; }
+.arena-weeks li.is-done { background: linear-gradient(#ffe7a8, #c98d42); box-shadow: 0 0 8px #f3c67288; }
+.arena-weeks li.is-now { scale: 1.45; background: radial-gradient(circle, #fff6dc 0 30%, #f3c672 32% 60%, #8a5a1f 62%); box-shadow: 0 0 0 2px #0b0f16, 0 0 14px #f3c672; animation: arena-week 2.4s ease-in-out infinite; }
+@keyframes arena-week { 50% { box-shadow: 0 0 0 2px #0b0f16, 0 0 24px #ffd98a; } }
+.arena-weeks p { margin: 0; font: 600 10.5px/1 var(--title); letter-spacing: .22em; text-transform: uppercase; color: #e8dcc0; text-shadow: 0 1px 3px #000; }
+
+.arena-notes { grid-area: notes; display: grid; gap: 8px; } .arena-notes:empty { display: none; }
+.arena-notes .rival-note { margin: 0; }
+
+/* ---- Your status ---- */
+.rival-panel .arena-body[data-view=league] .arena-hero { grid-area: hero; align-self: stretch; padding: 16px; border-radius: 16px; background: linear-gradient(#ffffff0d, #ffffff04);
+  box-shadow: inset 0 0 0 1px #ffffff14, inset 0 1px 0 #ffe7b02a; grid-template-columns: clamp(96px, 10vw, 128px) minmax(0, 1fr); gap: 16px; align-items: center; }
+.rival-panel .arena-me { max-width: none; }
+.rival-panel .arena-rank { gap: 12px; }
+.rival-panel .arena-rank h2 { font-size: clamp(28px, 3.2vw, 40px) !important; }
+.rival-panel .arena-goal { font-size: 13px; } .rival-panel .arena-goal b { font-size: 15px; }
+.rival-panel .arena-standing .rival-ladder::before { top: 17px; }
+.rival-panel .arena-standing .rival-ladder { gap: 4px; }
+.rival-panel .arena-standing .rival-ladder span { font-size: 8px; letter-spacing: .04em; }
+.rival-panel .arena-standing .rival-ladder li .arena-crest { opacity: .55; filter: saturate(.55) brightness(.8) drop-shadow(0 2px 3px #000a); }
+.rival-panel .arena-standing .rival-ladder li.is-passed .arena-crest { opacity: .9; filter: drop-shadow(0 2px 3px #000a); }
+.rival-panel .arena-standing .rival-ladder li[aria-current] .arena-crest { opacity: 1; scale: 1.25; filter: drop-shadow(0 0 8px var(--tier)); }
+
+/* ---- What you can win ---- */
+.arena-prizes { grid-area: prizes; min-width: 0; display: grid; gap: 12px; align-content: start; padding: 16px; border-radius: 16px; background: linear-gradient(#ffffff0d, #ffffff04); box-shadow: inset 0 0 0 1px #ffffff14, inset 0 1px 0 #ffe7b02a; }
+.arena-prizes > .arena-label { color: #f3d79c; font-size: 11px; }
+.arena-prizes ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.arena-prize { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 5px; min-width: 0; text-align: center; }
+.arena-prize-art { position: relative; width: 100%; aspect-ratio: 3/4; overflow: hidden; border-radius: 12px; background: radial-gradient(90% 70% at 50% 35%, #1e2a3a, #0b0e14);
+  box-shadow: inset 0 0 0 1px #f6d08a40, 0 6px 16px #0009; transition: transform .2s, box-shadow .2s; }
+.arena-prize-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.arena-prize-art.is-round img { inset: 14%; width: 72%; height: auto; aspect-ratio: 1; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #7fe9e2aa, 0 0 22px #5fe6e066; }
+.arena-prize-art.is-fan img { inset: 14% auto auto 50%; width: 46%; height: auto; aspect-ratio: 2/3; border-radius: 6px; box-shadow: 0 0 0 1.5px #f6d08a, 0 6px 12px #000c; translate: -50% 0; }
+.arena-prize-art.is-fan img:nth-child(1) { rotate: -12deg; translate: -96% 7%; } .arena-prize-art.is-fan img:nth-child(3) { rotate: 12deg; translate: -4% 7%; } .arena-prize-art.is-fan img:nth-child(2) { z-index: 1; }
+.arena-prize-art em { position: absolute; z-index: 2; left: 50%; bottom: 7px; translate: -50% 0; padding: 3px 7px; border-radius: 99px; font: 800 8.5px/1 var(--title); font-style: normal; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap;
+  color: #1c1204; background: linear-gradient(#ffe7a8, #d9a04a); box-shadow: 0 2px 6px #000a; }
+.arena-prize-art > i { position: absolute; z-index: 2; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 800 11px/1 var(--title); font-style: normal;
+  background: #0b0e14e6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23f6d08a'%3E%3Cpath d='M7 10V8a5 5 0 0 1 10 0v2h1v10H6V10zm2 0h6V8a3 3 0 0 0-6 0z'/%3E%3C/svg%3E") center / 11px no-repeat; box-shadow: inset 0 0 0 1px #f6d08a66; }
+.arena-prize[data-have] .arena-prize-art > i { background: linear-gradient(#ffe7a8, #d9a04a); color: #1c1204; box-shadow: 0 0 10px #f3c67288; }
+.arena-prize[data-rarity=legendary] .arena-prize-art { box-shadow: inset 0 0 0 1.5px #ffd98a, 0 0 22px #f3c67255, 0 6px 16px #0009; }
+.arena-prize[data-rarity=epic] .arena-prize-art { box-shadow: inset 0 0 0 1px #c7a2ff88, 0 0 14px #9c6dff33, 0 6px 16px #0009; }
+.arena-prize:hover .arena-prize-art { transform: translateY(-2px); }
+.rival-panel .arena-prize-art .arena-crest.is-small { position: absolute; z-index: 2; top: 4px; left: 4px; width: 30px; }
+.arena-prize-art .arena-crest img { object-fit: contain; object-position: center; }
+.arena-prize strong { max-width: 100%; font: 700 clamp(10px, .95vw, 12.5px)/1.15 var(--title); letter-spacing: 0; color: #fff3d2; }
+.arena-prize small { font: 500 11.5px/1.25 var(--display); color: #b9a67f; }
+.arena-prize[data-have] small { color: #ffd98a; font-weight: 700; }
+
+/* ---- The doors and the three tiles ---- */
+.rival-panel .arena-body[data-view=league] .arena-foot { grid-area: foot; align-content: start; justify-items: stretch; gap: 12px; padding-top: 0; }
+.rival-panel .arena-body[data-view=league] .arena-foot .rival-actions { display: grid; grid-template-columns: 1fr; grid-auto-flow: row; justify-content: stretch; gap: 10px; width: 100%; }
+.rival-panel .arena-body[data-view=league] .arena-foot .rival-actions > * { width: 100%; min-width: 0; }
+.rival-panel .arena-body[data-view=league] .arena-foot [data-find] { min-height: 78px; font-size: 18px; animation: arena-call 2.6s ease-in-out infinite; }
+.rival-panel .arena-body[data-view=league] .arena-foot .rival-how { font-size: 13px; text-align: center; }
+.rival-panel .arena-body[data-view=league] .arena-tiles { grid-area: tiles; }
+.rival-panel .arena-tile { border-radius: 16px !important; }
+.rival-panel .arena-tile.rival-chapter img { border-radius: 10px; box-shadow: 0 0 0 1px #f6d08a66; }
+.rival-panel .arena-tile.arena-ability img { border-radius: 50%; box-shadow: 0 0 0 2px #7fe9e299, 0 0 18px #5fe6e055; }
+
+/* Desktop: the banner on top; status, prizes and doors in one row; the three tiles under them. */
+@media (min-width: 1000px) {
+  .rival-panel .arena-body[data-view=league] { grid-template-columns: minmax(220px, .8fr) minmax(0, 1.75fr) minmax(250px, .85fr);
+    grid-template-areas: "banner banner banner" "notes notes notes" "hero prizes foot" "tiles tiles foot"; align-items: stretch; }
+  .rival-panel .arena-body[data-view=league] .arena-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .rival-panel .arena-body[data-view=league] .arena-me { display: none; }
+  .rival-panel .arena-body[data-view=league] .arena-rank { flex-direction: column; gap: 14px; }
+  .rival-panel .arena-body[data-view=league] .arena-crest:not(.is-small) { width: clamp(96px, 9vw, 124px); }
+  .rival-panel .arena-body[data-view=league] .arena-standing { justify-items: stretch; width: 100%; }
+  .rival-panel .arena-body[data-view=league] .arena-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rival-panel .arena-body[data-view=league] .arena-tile.rival-chapter { grid-template-columns: 54px 1fr; } .rival-panel .arena-body[data-view=league] .arena-tile.rival-chapter img { width: 54px; }
+}
+/* Between phone and desktop: the doors beside my status, prizes across. */
+@media (min-width: 721px) and (max-width: 999px) {
+  .rival-panel .arena-body[data-view=league] { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-areas: "banner banner" "notes notes" "hero foot" "prizes prizes" "tiles tiles"; }
+  .rival-panel .arena-body[data-view=league] .arena-foot { display: grid; }
+}
+/* Phone: everything in one column, the prizes scroll sideways and Rival deck waits at the bottom of the screen. */
+@media (max-width: 720px) {
+  .rival-panel .arena-body[data-view=league] { display: flex; flex-direction: column; padding: 12px 12px 0; gap: 12px; }
+  .rival-panel .arena-body[data-view=league] .arena-foot { display: contents; }
+  .arena-chapter { order: 1; min-height: 150px; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-end; gap: 12px; background-position: 70% center; }
+  .arena-chapter-title { font-size: clamp(24px, 7.4vw, 32px); }
+  .arena-weeks { justify-items: start; } .arena-weeks ol { gap: 12px; }
+  .arena-notes { order: 2; }
+  .rival-panel .arena-body[data-view=league] .arena-hero { order: 3; grid-template-columns: 92px minmax(0, 1fr); padding: 12px; }
+  .rival-panel .arena-body[data-view=league] .arena-me { max-width: 92px; }
+  .rival-panel .arena-body[data-view=league] .arena-crest:not(.is-small) { width: 64px; }
+  .rival-panel .arena-body[data-view=league] .arena-rank h2 { font-size: 28px !important; }
+  .arena-prizes { order: 4; padding: 12px; }
+  .arena-prizes ul { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -12px; padding: 0 12px 4px; scrollbar-width: none; }
+  .arena-prizes ul::-webkit-scrollbar { display: none; }
+  .arena-prize { flex: 0 0 104px; scroll-snap-align: start; }
+  .rival-panel .arena-body[data-view=league] .arena-tiles { order: 5; }
+  .rival-panel .arena-body[data-view=league] .arena-foot .rival-how { order: 6; }
+  .rival-panel .arena-body[data-view=league] .arena-record { order: 7; }
+  .rival-panel .arena-body[data-view=league] .arena-foot .rival-actions { order: 8; position: sticky; bottom: 0; z-index: 4; width: auto; margin: 0 -12px; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); justify-items: stretch;
+    grid-template-columns: repeat(2, minmax(0, 1fr)); background: linear-gradient(#080a0f00, #080a0ff2 26%); }
+  .rival-panel .arena-body[data-view=league] .arena-foot .rival-actions [data-find] { grid-column: 1 / -1; order: 2; min-height: 66px; }
+  .rival-panel .arena-body[data-view=league] .arena-foot .rival-actions .live-door { min-height: 56px; padding: 8px 10px; font-size: 13px; letter-spacing: .08em; justify-content: center; justify-items: center; text-align: center; }
+  .rival-panel .arena-body[data-view=league] .arena-foot .rival-actions .live-door small { font-size: 11px; }
+  .rival-panel .arena-body[data-view=league] .arena-foot .rival-actions:not(:has(.live-door ~ .live-door)) .live-door { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .arena-weeks li.is-now, .rival-panel .arena-body[data-view=league] .arena-foot [data-find] { animation: none !important; } }
+
+/* ---- The world hub's arena card (reference/ui/arena/hub-tease.jpeg): it mirrors the journey panel on the right ---- */
+.world-arena { position: absolute; z-index: 3; right: clamp(14px, 2.6vw, 44px); bottom: clamp(18px, 4vh, 44px); width: min(330px, 26vw); display: grid; gap: 12px; padding: 0 0 14px; overflow: hidden; color: #f3e6c8;
+  border: 1.5px solid transparent; border-radius: 14px; background: linear-gradient(172deg, #1a202bf2, #0a0d12f5) padding-box, linear-gradient(160deg, #f6d08a, #7c5223 42%, #3a2a14 58%, #e7b566) border-box;
+  box-shadow: 0 18px 50px #000c, inset 0 1px 0 #ffffff14; transition: opacity .35s, translate .35s; animation: world-arena-in .6s .4s cubic-bezier(.2, 1, .3, 1) both; }
+@keyframes world-arena-in { from { opacity: 0; translate: 24px 0; } }
+.world:is([data-diving], [data-focused], :has(.world-realm:not([hidden]))) .world-arena { opacity: 0; translate: 24px 0; pointer-events: none; }
+.world-arena-head { position: relative; display: grid; gap: 4px; padding: 16px 16px 14px; min-height: 92px; align-content: end;
+  background: linear-gradient(90deg, #070a12f0, #070a1280 70%, #070a1220), var(--art, linear-gradient(120deg, #13243a, #0a0e16)) 70% center / cover no-repeat; box-shadow: inset 0 -1px 0 #f6d08a33; }
+.world-arena-head .arena-label { color: #cfe7ef; font-size: 9.5px; }
+.world-arena-head strong { font: 700 15px/1.15 var(--title); letter-spacing: .04em; color: #fff3d2; text-shadow: 0 2px 6px #000; }
+.world-arena-head small { font: 600 9.5px/1 var(--title); letter-spacing: .2em; text-transform: uppercase; color: #e8dcc0; }
+.world-arena-rank { display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.world-arena-rank .arena-crest { width: 64px; aspect-ratio: 1; position: relative; display: grid; place-items: end center; flex: none; --tier: #ff9a4d; filter: drop-shadow(0 6px 10px #000b) drop-shadow(0 0 14px color-mix(in srgb, var(--tier) 45%, transparent)); }
+.world-arena-rank .arena-crest[data-league="1"] { --tier: #ffc15a; } .world-arena-rank .arena-crest[data-league="2"] { --tier: #ff6a3d; } .world-arena-rank .arena-crest[data-league="3"] { --tier: #8fe3ff; } .world-arena-rank .arena-crest[data-league="4"] { --tier: #d7b8ff; }
+.world-arena-rank .arena-crest img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.world-arena-rank .arena-crest b { position: relative; margin-bottom: -4px; padding: 2px 6px 1px; border-radius: 5px; font: 800 10px/1 var(--title); color: #fff3d2; background: linear-gradient(#2a2116, #120e09); box-shadow: inset 0 0 0 1px #f6d08a99; }
+.world-arena-rank > div { display: grid; gap: 7px; min-width: 0; flex: 1; }
+.world-arena-rank strong { font: 700 21px/1 var(--title); letter-spacing: .03em; color: #fff3d2; }
+.world-arena-rank small { font: 500 12px/1.2 var(--display); color: #b9a67f; }
+.world-arena-rank .rival-bar { display: block; height: 8px; border-radius: 99px; overflow: hidden; background: #05070acc; box-shadow: inset 0 0 0 1px #a7793f66; }
+.world-arena-rank .rival-bar i { display: block; height: 100%; min-width: 6px; border-radius: inherit; background: linear-gradient(90deg, #8a4a1c, #ff9a4d, #fff3d2); box-shadow: 0 0 10px #ff9a4d; }
+.world-arena-pieces { display: grid; gap: 7px; padding: 0 16px; }
+.world-arena-pieces ul { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.world-arena-pieces li { position: relative; flex: 1; aspect-ratio: 1; max-width: 62px; overflow: hidden; border-radius: 10px; background: #0b0e14; box-shadow: inset 0 0 0 1px #f6d08a40; }
+.world-arena-pieces li img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; opacity: .32; filter: grayscale(.7); }
+.world-arena-pieces li.on { box-shadow: inset 0 0 0 1.5px #ffd98a, 0 0 14px #f3c67266; } .world-arena-pieces li.on img { opacity: 1; filter: none; }
+.world-arena-pieces li.on::after { content: "✓"; position: absolute; top: 4px; right: 4px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font: 800 9px/1 var(--title); color: #1c1204; background: linear-gradient(#ffe7a8, #d9a04a); }
+.world-arena-line { margin: 0; padding: 0 16px; font: 500 13px/1.35 var(--display); color: #e6d9bd; }
+.world-arena-go { margin: 0 16px; min-height: 48px; font-size: 14px; letter-spacing: .14em; }
+/* Phones and small tablets: no room beside the title, so the dock's Rivals button carries the painted crest instead. */
+@media (max-width: 900px) {
+  .world-arena { display: none; }
+  .world-act.is-rival .icon { visibility: hidden; }
+  .world-act.is-rival::before { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; translate: -50% calc(-50% - 9px); background: url("assets/arena/crest-spark.webp") center / contain no-repeat; filter: drop-shadow(0 0 6px #ff9a4d88); pointer-events: none; }
+}
+@media (max-width: 1180px) and (min-width: 901px) { .world-arena { width: min(280px, 30vw); } .world-arena-line { font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) { .world-arena { animation: none; } }

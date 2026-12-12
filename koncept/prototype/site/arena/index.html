@@ -15,7 +15,7 @@
 <link rel="icon" href="../../assets/brand/icon-128.png"><link rel="apple-touch-icon" href="../../assets/brand/icon-192.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Animyth","item":"https://animyth.gg/"},{"@type":"ListItem","position":2,"name":"Arena","item":"https://animyth.gg/arena/"}]}</script>
 <link rel="preload" href="../../assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../living.css?v=26">
+<link rel="stylesheet" href="../living.css?v=27">
 </head>
 <body class="page-arena"><a class="skip" href="#main">Skip to content</a>
 <canvas class="motes" aria-hidden="true"></canvas><div class="glow" aria-hidden="true"></div>
@@ -29,9 +29,16 @@
   </nav>
 </header>
 <main id="main" class="arena" data-api="/painter/rival" data-calls='{"guard":"Guard","twin":"Twin Strike","restore":"Restore","gale":"Gale","crest":"Crest"}'>
-<section class="page-head"><div class="wrap">
-  <p class="eyebrow">Rival matches</p><h1>The Arena</h1><p class="lede">Meet decks other players built, climb from Spark to Legend, and win a piece of this chapter's outfit every week.</p>
-  <div class="season rise" aria-live="polite"><div><span>This week ends in</span><b class="season-left">–</b></div><div><span>Chapter</span><b class="season-chapter">–</b></div><div><span>Players this week</span><b class="season-players">–</b></div></div>
+<section class="page-head arena-hero"><picture class="arena-hero-art" aria-hidden="true"><source media="(max-width: 900px)" srcset="../../assets/arena/site-hero-1200.webp"><img alt="" src="../../assets/arena/site-hero.webp" fetchpriority="high"></picture><div class="wrap">
+  <p class="eyebrow">Rival matches</p><h1>The Arena</h1><p class="lede">Meet decks other players built, climb from Spark to Legend, and win your Awakener's outfit, a piece every week.</p>
+  <div class="arena-hero-go"><a class="play big needs-play" href="https://play.animyth.gg/">Play free</a><a class="ghost" href="#win">What you can win</a></div>
+  <div class="season rise" aria-live="polite"><div><span>This week ends in</span><b class="season-left">–</b></div><div><span>Chapter</span><b class="season-chapter" data-titles='{"1":"The Wavecrest Tide","2":"The Stormfeather Sky"}'>–</b></div><div><span>Players this week</span><b class="season-players">–</b></div></div>
+</div></section>
+
+<section class="arena-win" id="win"><div class="wrap">
+  <div class="head rise"><p class="eyebrow">Chapter I · The Wavecrest Tide</p><h2>What you can win</h2><p>Every prize is for your Awakener and is only won by playing. Nothing here is ever for sale.</p></div>
+  <ol class="win-ladder rise" aria-label="The five leagues"><li data-league="0"><img alt="" loading="lazy" src="../../assets/arena/crest-spark.webp"><b>Spark</b></li><li data-league="1"><img alt="" loading="lazy" src="../../assets/arena/crest-kindle.webp"><b>Kindle</b></li><li data-league="2"><img alt="" loading="lazy" src="../../assets/arena/crest-blaze.webp"><b>Blaze</b></li><li data-league="3"><img alt="" loading="lazy" src="../../assets/arena/crest-radiant.webp"><b>Radiant</b></li><li data-league="4"><img alt="" loading="lazy" src="../../assets/arena/crest-legend.webp"><b>Legend</b></li></ol>
+  <ul class="win-list"><li class="win-prize rise"><span class="win-art"><img alt="" loading="lazy" src="../../assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-wavecrest.webp"></span><b>Wavecrest outfit</b><small>Chapter I · three matches in a week win a piece, three pieces make it yours</small></li><li class="win-prize rise"><span class="win-art"><img class="is-round" alt="" loading="lazy" src="../../assets/awakener/calls/crest.webp"></span><b>The Crest Call</b><small>Play ten matches in the chapter, win or lose</small></li><li class="win-prize rise"><span class="win-art"><img alt="" loading="lazy" src="../../assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-dragonscale.webp"><img class="win-crest" alt="" loading="lazy" src="../../assets/arena/crest-blaze.webp"></span><b>Dragonscale outfit</b><small>Reach Blaze</small></li><li class="win-prize rise"><span class="win-art"><img alt="" loading="lazy" src="../../assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-starborn.webp"><img class="win-crest" alt="" loading="lazy" src="../../assets/arena/crest-legend.webp"><em>Legendary</em></span><b>Starborn outfit</b><small>Reach Legend</small></li><li class="win-prize rise" data-big><span class="win-art"><span class="win-fan"><img alt="" loading="lazy" src="../../assets/thumbs/calderon.webp?v=cbcd6531"><img alt="" loading="lazy" src="../../assets/thumbs/kazrith.webp?v=f38ae363"><img alt="" loading="lazy" src="../../assets/thumbs/heartwood.webp?v=cb354e03"></span><em>Legendary</em></span><b>A legend to keep</b><small>When the chapter ends, everyone who won a piece chooses one of three</small></li></ul>
 </div></section>
 
 <section class="arena-board" id="board"><div class="wrap">
@@ -76,6 +83,6 @@
   <p>Animyth · Every legend wakes.</p>
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
-<script src="../living.js?v=26" data-root="../../"></script>
+<script src="../living.js?v=27" data-root="../../"></script>
 </body>
 </html>

@@ -571,3 +571,50 @@ footer nav a { color: var(--soft); text-decoration: none; } footer nav a:hover {
 .cinema[data-playing] .cinema-play { opacity: 0; pointer-events: none; }
 @keyframes cinema-pulse { 50% { box-shadow: 0 0 0 16px #ffd79a1a, 0 0 100px #ffb45ccc; } }
 @media (max-width: 700px) { .story .cinema { width: 100vw; margin-inline: calc(50% - 50vw); border-radius: 0; box-shadow: 0 20px 60px #000c; } }
+
+/* ---- The Arena page, round 2 (reference/ui/arena/site-arena.jpeg): painted hero, chapter, crests and real prizes ---- */
+.page-arena .page-head.arena-hero { position: relative; isolation: isolate; overflow: hidden; min-height: min(88vh, 860px); display: grid; align-content: center; padding-block: clamp(110px, 14vh, 170px) clamp(34px, 6vh, 60px); background: #070b13; }
+.arena-hero-art, .arena-hero-art img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+.arena-hero-art img { object-fit: cover; object-position: 50% 40%; animation: arena-drift 30s ease-in-out infinite alternate; }
+.arena-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 46% 38% at 50% 44%, #050810c4, transparent 75%), linear-gradient(#070b1399, transparent 22%, transparent 62%, #0a0e16 98%); }
+@keyframes arena-drift { to { scale: 1.06; translate: 0 -1.5%; } }
+.arena-hero .eyebrow { color: #9fd8f0; text-shadow: 0 2px 10px #000; }
+.arena-hero h1 { filter: drop-shadow(0 6px 18px #000c); }
+.arena-hero .lede { color: #f3e8cf; text-shadow: 0 2px 12px #000, 0 0 2px #000; max-width: 46ch; }
+.arena-hero-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.arena-hero-go .ghost { display: inline-grid; place-items: center; min-height: 52px; padding: 0 26px; border-radius: 999px; font: 700 14px/1 var(--title); letter-spacing: .12em; text-transform: uppercase; text-decoration: none; color: #f6e7c6; background: #070b13b8; box-shadow: inset 0 0 0 1.5px #e6b96d99; backdrop-filter: blur(6px); transition: background .2s; }
+.arena-hero-go .ghost:hover { background: #1a1e28e6; }
+.arena-hero .season { width: min(980px, 100%); margin-top: clamp(30px, 8vh, 90px); }
+.arena-hero .season div { background: #0a0e17cc; backdrop-filter: blur(8px); border-radius: 10px; box-shadow: inset 0 0 0 1px #e6b96d55, 0 10px 30px #0008; }
+.arena-hero .season b { font-size: clamp(16px, 1.9vw, 22px); line-height: 1.15; }
+.arena-win { padding: clamp(50px, 7vw, 100px) 0 clamp(30px, 4vw, 50px); background: radial-gradient(ellipse 70% 50% at 50% 0, #142131, transparent 70%); }
+.arena-win .head { text-align: center; }
+.win-ladder { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(8px, 2vw, 28px); max-width: 900px; margin: clamp(20px, 3vw, 36px) auto clamp(30px, 4vw, 50px); padding: 0; list-style: none; position: relative; }
+.win-ladder::before { content: ""; position: absolute; left: 10%; right: 10%; top: 38%; height: 2px; background: linear-gradient(90deg, #ff9a4d, #ffc15a, #ff6a3d, #8fe3ff, #d7b8ff); opacity: .45; }
+.win-ladder li { position: relative; display: grid; justify-items: center; gap: 8px; --tier: #ff9a4d; }
+.win-ladder li[data-league="1"] { --tier: #ffc15a; } .win-ladder li[data-league="2"] { --tier: #ff6a3d; } .win-ladder li[data-league="3"] { --tier: #8fe3ff; } .win-ladder li[data-league="4"] { --tier: #d7b8ff; }
+.win-ladder img { width: min(120px, 100%); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 10px 16px #000b) drop-shadow(0 0 18px color-mix(in srgb, var(--tier) 40%, transparent)); transition: scale .3s; }
+.win-ladder li:hover img { scale: 1.08; }
+.win-ladder b { font: 700 clamp(11px, 1.3vw, 15px)/1 var(--title); letter-spacing: .16em; text-transform: uppercase; color: color-mix(in srgb, var(--tier) 45%, #fff3d2); }
+.win-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(10px, 1.6vw, 22px); margin: 0; padding: 0; list-style: none; }
+.win-prize { display: grid; align-content: start; gap: 8px; padding: 10px 10px 16px; text-align: center; border-radius: 14px; background: linear-gradient(170deg, #161b24, #0b0e14); box-shadow: inset 0 0 0 1px #e6b96d40, 0 14px 30px #0007; }
+.win-prize[data-big] { box-shadow: inset 0 0 0 1.5px #ffd98a, 0 0 30px #f3c67233, 0 14px 30px #0007; }
+.win-art { position: relative; display: grid; place-items: center; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 10px; background: radial-gradient(circle at 50% 40%, #1d2a3a, #0a0d13); }
+.win-art > img:first-child { width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.win-art > img.is-round { width: 78%; height: auto; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 3px #e6b96d88, 0 0 30px #7fd0ff55; }
+.win-art .win-crest { position: absolute; top: 6px; left: 6px; width: 34%; height: auto; filter: drop-shadow(0 4px 6px #000c); }
+.win-art em { position: absolute; bottom: 8px; left: 50%; translate: -50% 0; padding: 4px 10px; border-radius: 999px; font: 800 10px/1 var(--title); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: #1c1204; background: linear-gradient(#ffe7a8, #d9a04a); white-space: nowrap; }
+.win-fan { position: relative; width: 100%; height: 100%; }
+.win-fan img { position: absolute; top: 14%; left: 50%; width: 56%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; box-shadow: 0 0 0 2px #ffd98a, 0 10px 20px #000b; translate: -50% 0; }
+.win-fan img:nth-child(1) { rotate: -14deg; translate: -88% 6%; } .win-fan img:nth-child(3) { rotate: 14deg; translate: -12% 6%; } .win-fan img:nth-child(2) { z-index: 1; }
+.win-prize b { font: 700 clamp(13px, 1.3vw, 16px)/1.15 var(--title); color: #fff3d2; }
+.win-prize small { font: 500 13px/1.35 var(--body); color: var(--quiet); }
+@media (max-width: 900px) {
+  .page-arena .page-head.arena-hero { min-height: 0; padding-top: 120px; }
+  .arena-hero::before { background: linear-gradient(#070b13b3, #070b1388 45%, #0a0e16 98%); }
+  .arena-hero .season { grid-template-columns: 1fr; width: min(420px, 100%); }
+  .win-list { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(170px, 46%); overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 10px; }
+  .win-prize { scroll-snap-align: start; }
+  .win-ladder b { letter-spacing: .06em; }
+}
+@media (prefers-reduced-motion: reduce) { .arena-hero-art img { animation: none; } }
