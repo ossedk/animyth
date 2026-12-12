@@ -196,6 +196,15 @@
   background:linear-gradient(180deg,#2c261c,#111211 74%) padding-box; color:#fff0c8; text-shadow:0 2px 6px #000;
 }
 .unbox-actions { flex-direction:column; align-items:center; gap:8px; }
+.unbox-key { display:none; }
+@media (any-pointer:fine) and (min-height:500px) {
+  .unbox-key { display:block; font:600 17px/1.5 var(--display); color:#ffedc8; }
+  .unbox-key kbd {
+    display:inline-block; padding:0 12px; margin:0 3px 3px; border:1px solid #deb270; border-radius:5px;
+    background:linear-gradient(#33291f,#141210); color:#fff1cf; box-shadow:0 2px #855628;
+    font:700 15px/1.55 var(--display);
+  }
+}
 .unbox-actions .quiet {
   border:0; background:none; box-shadow:none; clip-path:none; padding:4px 12px; min-height:0;
   font:italic 500 clamp(14px,1.5vw,18px)/1.2 Georgia,serif; color:#f3e2bd; text-shadow:0 1px 6px #000;

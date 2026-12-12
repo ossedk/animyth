@@ -50,6 +50,17 @@
       session = null;
       done?.();
     });
+    element.addEventListener('keydown', event => {
+      if (event.key !== ' ' || event.defaultPrevented || event.isComposing || !element.open) return;
+      if (element.dataset.phase !== 'cards' && !event.repeat) return;
+      // Suppress the native Space click, even when focus moves during a long press.
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (!actions().querySelector('[data-unbox="all"]')) return;
+      const card = event.target.matches('[data-unbox="flip"]:enabled') ? event.target : nextCard();
+      if (card) void flip(Number(card.dataset.index));
+    });
     element.addEventListener('click', event => {
       const control = event.target.closest('[data-unbox]');
       if (control?.dataset.unbox === 'odds') { Animyth.book?.show('guide', { section: 'packs' }); return; }
@@ -67,6 +78,7 @@
   }
 
   const stage = () => document.getElementById('unboxStage');
+  const nextCard = () => stage().querySelector('[data-unbox="flip"]:enabled');
   const actions = () => document.getElementById('unboxActions');
   const sound = () => Animyth.soundscape;
 
@@ -116,9 +128,10 @@
         </span>
         <span class="unbox-burst"></span>
       </button>`).join('')}</div>`;
-    actions().innerHTML = `<button type="button" class="primary kalyra-primary" data-unbox="all">${text('revealAll')}</button>`;
+    actions().innerHTML = `<span class="unbox-key">${text('revealOne', { key: '<kbd>Space</kbd>' })}</span>
+      <button type="button" class="primary kalyra-primary" data-unbox="all">${text('revealAll')}</button>`;
     sound()?.packCue('turn');
-    stage().querySelector('.unbox-card').focus({ preventScroll: true });
+    nextCard()?.focus({ preventScroll: true });
   }
 
   async function flip(index, quick = false) {
@@ -135,12 +148,14 @@
       ...pull, badge: pull.isNew ? text('newBadge') : pull.upgraded ? text('upgradeBadge') : '×' + pull.copies,
     });
     button.disabled = true;
+    if (!quick) nextCard()?.focus({ preventScroll: true });
     if (special && !quick) {
       // Rarer cards hold back for a beat, with their colour leaking from the edges.
       button.dataset.state = 'charging';
       element.style.setProperty('--glow', rarities[card.rarity].color);
       sound()?.packCue('charge');
       await wait(rare === 3 ? 1050 : 620);
+      if (!element.open || !button.isConnected) return;
     }
     button.dataset.state = 'flipped';
     button.dataset.rarity = card.rarity;
@@ -153,9 +168,10 @@
     document.getElementById('unboxStatus').textContent = text('pulled', {
       card: card.name, rarity: rarities[card.rarity].name, finish: pull.finish === 'standard' ? '' : finishes[pull.finish].name,
     });
-    if (session.flipped.size === session.pulls.length) {
+    // A rare card can finish its animation after a later, ordinary card.
+    if (!stage().querySelector('.unbox-card:not([data-state="flipped"])')) {
       await wait(quick ? 150 : 450);
-      revealed();
+      if (element.open && button.isConnected) revealed();
     }
   }
 

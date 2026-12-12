@@ -129,7 +129,7 @@
   }
   html body.battle-live .player-panel :is(.resources,.turn-panel,.turn-buttons) {display:contents}
   html body.battle-live .player-panel :is(.deck-stack,.hand-heading,.give-up,.turn-queue,#actionCrest) {display:none!important}
-  html body.battle-live .player-panel .hand-panel {grid-area:hand; margin-inline:calc(var(--orb) + 3px); min-width:0; overflow:visible}
+  html body.battle-live .player-panel .hand-panel {grid-area:hand; margin-inline:calc(var(--orb) + min(2.5vw,14px) + 2px); min-width:0; overflow:visible}
   html body.battle-live .player-panel .hand {
     display:flex; align-items:center; justify-content:center; padding:0 3px;
     mask-image:none; overflow:visible; gap:0; height:clamp(78px,min(25vw,15dvh),124px); min-height:0;
@@ -143,20 +143,37 @@
   html body.battle-live .hand.is-full-hand .mini-card {margin-inline:-1.2vw;flex:0 1 24%;max-width:24%}
   html body.battle-live .hand:has(> :nth-child(6)) {justify-content:safe center; overflow-x:auto; height:auto; padding-block:10px 5px}
   html body.battle-live .hand:has(> :nth-child(6)) .mini-card {flex:0 0 68px; rotate:none; translate:none; margin-inline:-2px}
+  /* Frame the desktop resource symbols in matching gold bezels beside the hand. */
   html body.battle-live .resources > :is(.energy-resource,.wake-resource) {
-    grid-area:hand; display:grid; justify-items:center; align-self:center;
-    position:relative; margin:0 0 10px; height:var(--orb); width:var(--orb);
-    padding:0; clip-path:none; border:2px solid #d6aa6a; border-radius:50%;
-    background:radial-gradient(ellipse at 29% 15%,#fffd 1%,transparent 13%),
-      radial-gradient(circle at 54% 76%,var(--spark),var(--core) 53%,#090c19 85%);
-    box-shadow:inset 0 0 4px 1px var(--spark),0 0 0 2px #392414,0 4px 7px #000b;
-    pointer-events:none; text-shadow:0 1px 3px #000,0 1px 7px #000;
+    --gold:conic-gradient(from -32deg,#f6bd63,#fff3b5 7%,#ae632a 18%,#ffda83 27%,#774321 39%,#ffdb8d 52%,#af6d30 67%,#ffea9e 82%,#995022 88%,#f6bd63);
+    grid-area:hand; display:flex; flex-direction:column; gap:0; justify-content:center; align-items:center;
+    position:relative; align-self:center; margin:0 0 15px; width:var(--orb); height:var(--orb);
+    padding:0; clip-path:none; border:2px solid transparent; border-radius:50%;
+    background:radial-gradient(ellipse at 50% 29%,var(--glint),transparent 46%) padding-box,
+      linear-gradient(150deg,#26211e,#0f0d0e 62%,#211912) padding-box,var(--gold) border-box;
+    box-shadow:inset 0 0 0 1px #452914,inset 0 0 0 1.5px #ffda844d,0 0 0 1px #291b10,0 3px 6px #000b;
+    pointer-events:none; text-shadow:0 1px 2px #000;
   }
-  html body.battle-live .energy-resource {justify-self:start; --spark:#69e8ff; --core:#0a5987}
-  html body.battle-live .wake-resource {justify-self:end; --spark:#ffd685; --core:#9b520d}
-  html body.battle-live .resources > span strong {font:800 clamp(16px,4.6vw,23px)/1 var(--title);color:#fff7e2}
-  html body.battle-live .resources > span > span {position:absolute;top:calc(100% + 5px); font:700 clamp(8px,2.1vw,11px)/1 var(--display); color:#fff1cd}
-  html body.battle-live .resources > span .icon {display:none}
+  html body.battle-live .energy-resource {justify-self:start; --glint:#0aa6ce54}
+  html body.battle-live .wake-resource {justify-self:end; --glint:#dd752250}
+  html body.battle-live .resources > span .icon {
+    display:block; flex:none; width:calc(var(--orb) * .34); height:calc(var(--orb) * .34);
+    stroke-width:2;
+  }
+  html body.battle-live .resources > span strong {
+    font:800 calc(var(--orb) * .38)/1 var(--title); color:#fff1cf; font-variant-numeric:lining-nums;
+  }
+  html body.battle-live .resources #energy[data-wide] {font-size:calc(var(--orb) * .28)}
+  html body.battle-live .resources > span > :is([data-text=energy],.wake-short) {
+    display:block; position:absolute; top:calc(100% + 2px); left:50%; transform:translateX(-50%);
+    width:var(--orb); padding:1px 0 2px; text-align:center;
+    font:700 clamp(10px,calc(var(--orb) * .25),14px)/1 var(--display); color:#fff0ca;
+    border:1px solid transparent; border-radius:6px;
+    background:linear-gradient(#231c17,#0b0a0c) padding-box,linear-gradient(115deg,#77411b,#f9ce7f,#89532c) border-box;
+  }
+  html body.battle-live .resources .wake-resource [data-text=awakening] {
+    position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden;
+  }
   html body.battle-live #turnSummary {grid-area:say; display:block; min-height:16px; text-align:center; margin:3px 0 0; padding:0; color:#ffeacf; text-shadow:0 1px 3px #000}
   html body.battle-live #turnSummary > div:last-child {display:block}
   html body.battle-live #actionTitle, html body.battle-live #prompt {display:inline; margin:0; font:600 13px/1.18 var(--display)}
@@ -193,6 +210,11 @@
   html body.battle-live .board-unit.is-planned .planned-tag {color:#ffe7b0}
 }
 
+@media (max-width:700px) and (orientation:portrait) {
+  html body.battle-live .resources > .energy-resource {margin-left:-3px}
+  html body.battle-live .resources > .wake-resource {margin-right:-3px}
+}
+
 /* The globe may be open before a battle renderer exists. */
 body.world-open .topbar {position:fixed;inset:0 0 auto;z-index:31;background:linear-gradient(#0c101ab0,transparent);box-shadow:none}
 body.world-open .topbar-inner {max-width:none;padding-inline:12px}
@@ -217,6 +239,7 @@ html body.world-open .top-actions[data-open] > button:is(#openWorld,#menuGiveUp,
 /* Short landscape screens keep the full height of the table beside the hand. */
 @media (max-width:1024px) and (max-height:540px) and (orientation:landscape) {
   body.battle-live {--rail:clamp(200px,30vw,288px)}
+  html body.battle-live .topbar {background-size:calc(100% - var(--rail)) 100%; background-repeat:no-repeat}
   html body.battle-live #arenaStage {width:calc(100% - var(--rail)); right:auto}
   html body.battle-live .scoreboard {left:calc((100% - var(--rail))/2)!important; width:min(320px,100% - var(--rail) - 114px)!important}
   html body.battle-live .player-panel {
@@ -228,8 +251,6 @@ html body.world-open .top-actions[data-open] > button:is(#openWorld,#menuGiveUp,
   }
   html body.battle-live .resources > :is(.energy-resource,.wake-resource) {grid-area:power;justify-self:start;margin-left:10%}
   html body.battle-live .resources > .wake-resource {margin-left:42%}
-  html body.battle-live .resources > span strong {font-size:15px}
-  html body.battle-live .resources > span > span {font-size:9px}
   html body.battle-live .player-panel .hand-panel {height:100%;margin:0;min-height:0}
   html body.battle-live .player-panel #hand {
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:calc(50% - 3px);

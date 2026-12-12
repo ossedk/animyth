@@ -44,6 +44,7 @@ AnimythLocale.register('en', {
     upgradeBadge: 'UPGRADE',
     newBadge: 'NEW',
     revealAll: 'Reveal all',
+    revealOne: 'Press {key} to turn over one card',
     flipCard: 'Reveal card {index}',
     packsLeft: 'Sealed packs · {count}',
     packOf: 'Pack {index} of {total}',

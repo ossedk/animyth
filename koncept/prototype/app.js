@@ -509,6 +509,7 @@
     // In co-op the round is played out with the team's energy and Awakenings; the counters keep showing my own.
     const own = view.sides[0].own, energy = own?.energy ?? view.sides[0].energy;
     $('energy').textContent = `${energy}/${resolving || ended ? energy : state.sides[0].energy}`;
+    $('energy').toggleAttribute('data-wide', $('energy').textContent.length > 3);
     $('wakes').textContent = (own?.wakes ?? view.sides[0].wakes) - (!resolving && wake !== null ? 1 : 0);
     const commit = $('commit');
     const needsLane = !ended && (selected !== null || callPick);
