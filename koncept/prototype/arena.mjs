@@ -3687,7 +3687,10 @@ function sync(view, phase, score, planned = null) {
       : approachAnchor(Number(a),[-.02,.12,.46][Number(a)]);
     if (kind === 'lane') point.y = terrain.heightAt(point.x,point.z)+.065;
     const clearance = isDrop ? 61 : kind === 'lane' ? 27 : a === '0' ? 79 : 0;
-    return { element, point, clearance, kind, far:kind === 'seat' && a !== '0', dropLane:isDrop ? Number(a) : null,
+    // Reserve room above a plate for its projected damage or KO badge.
+    const forecast = kind === 'seat' ? element.querySelector('.forecast-flag') : null;
+    const overhang = forecast ? Math.max(0,-forecast.offsetTop) : 0;
+    return { element, point, clearance, overhang, kind, far:kind === 'seat' && a !== '0', dropLane:isDrop ? Number(a) : null,
       piece:pieces.get(element.dataset.pawn), gutter:element.offsetWidth/2+8, half:element.offsetHeight/2,
       own:kind === 'seat' && a === '0' ? Number(b) : kind === 'lane' ? Number(a) : null, foe:kind === 'seat' && a !== '0' ? Number(b) : null, rank:kind === 'lane' ? -1 : Number(c) };
   });
@@ -3784,14 +3787,14 @@ function projectOverlay(lane = focusedLane()) {
     let ceiling = Infinity;
     for (const item of column) {
       if (item.entry.rank >= 0) item.y = Math.min(item.y,ceiling-item.entry.half-3);
-      ceiling = Math.min(ceiling,item.y-item.entry.half);
+      ceiling = Math.min(ceiling,item.y-item.entry.half-item.entry.overhang);
     }
     // The same for the other side: the plate of the one standing behind is lifted clear of the one in front.
     const far = placed.filter(item => item.entry.foe === index && item.entry.half).sort((a,b) => a.entry.rank-b.entry.rank);
     let roof = Infinity;
     for (const item of far) {
       item.y = Math.min(item.y,roof-item.entry.half-3);
-      roof = Math.min(roof,item.y-item.entry.half);
+      roof = Math.min(roof,item.y-item.entry.half-item.entry.overhang);
     }
   }
   // The plate is moved by its own left and top, and only when it has moved. Writing the place as an inherited

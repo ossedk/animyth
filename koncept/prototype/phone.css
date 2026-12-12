@@ -86,10 +86,9 @@
   /* Lane plaques: name and worth, then the trait as a mark and the lane's score. */
   html body.battle-live .lane-hud { display: grid; justify-items: center; gap: 3px; translate: -50% -14px !important; }
   html body.battle-live .lane-meta { display: flex !important; align-items: center; gap: 4px; flex-wrap: nowrap; }
-  html body.battle-live .lane-trait { position: relative; }
   html body.battle-live .lane-trait summary { min-height: 30px !important; width: 30px; padding: 0 !important; justify-content: center; border-radius: 50% !important; clip-path: none !important; }
   html body.battle-live .lane-trait summary > span { display: none !important; }
-  html body.battle-live .lane-trait[open] .trait-description { position: absolute; z-index: 40; bottom: calc(100% + 6px); left: 50%; translate: -50% 0; width: min(64vw, 240px); }
+  html body.battle-live .lane-trait[open] .trait-description { width: min(73vw, 258px); max-width: none; }
   html body.battle-live .lane-power em { display: none !important; }
   html body.battle-live .lane-power { padding-inline: 10px !important; }
 
@@ -197,8 +196,8 @@
   html body.battle-live .lane-trait summary > span, html body.battle-live .lane-power em {display:none!important}
   html body.battle-live .lane-power {font-size:12px!important; padding:4px 8px!important}
   html body.battle-live .lane-closed {font-size:9px;white-space:normal;text-align:center;padding:2px 5px}
-  html body.battle-live .lane:first-child .lane-trait[open] .trait-description {translate:0;left:-18px}
-  html body.battle-live .lane:last-child .lane-trait[open] .trait-description {translate:0;left:auto;right:-18px}
+  html body.battle-live .lane:first-child .lane-trait[open] .trait-description {translate:0;left:6px}
+  html body.battle-live .lane:last-child .lane-trait[open] .trait-description {translate:0;left:auto;right:6px}
   html body.battle-live .scoreboard .team {opacity:1;color:#ffedc8}
   html body.battle-live .scoreboard .team strong {color:#ffebbe}
   html body.battle-live .arena-stage::after {background:linear-gradient(#090c1099,transparent 23%,transparent 62%,#09101bea 89%)}

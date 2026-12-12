@@ -159,9 +159,9 @@
 .battle-live .board-unit .mini-card[data-rarity=legendary] { animation: plate-legend 2.6s ease-in-out infinite; }
 @keyframes plate-legend { 50% { box-shadow: inset 0 0 0 1.5px #ffe9b0, 0 0 18px #ffc861; } }
 .battle-live .board-unit .mini-card[data-rarity=legendary] .mini-name { color: #ffe9b0; text-shadow: 0 0 8px #ffb84d; }
-.battle-live .board-unit .mini-card[data-finish]:not([data-finish=standard]) { overflow: hidden; }
+/* Only the foil is confined to the plate. Damage and KO forecasts sit above it. */
 .battle-live .board-unit .mini-card[data-finish]:not([data-finish=standard])::before {
-  content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color-dodge; opacity: .8;
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: color-dodge; opacity: .8;
   background: linear-gradient(112deg,#0000 38%,#ff5ea855 44%,#ffe96a66 48%,#5effc866 52%,#6aa8ff55 56%,#0000 62%); background-size: 320% 100%; animation: foil-run 3.8s ease-in-out infinite alternate;
 }
 .battle-live .board-unit .mini-card[data-finish=gold]::before { background-image: linear-gradient(112deg,#0000 38%,#ffd66b88 47%,#fff6cfaa 50%,#ffd66b88 53%,#0000 62%); }

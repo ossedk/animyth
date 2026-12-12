@@ -463,7 +463,7 @@
     const description = active ? traits[active].text : t('traitHidden', { round });
     return `<details class="lane-trait" name="lane-traits"${active ? '' : ' data-hidden'}>
       <summary aria-label="${name} · ${label}">${icon('spark')}<span>${label}</span></summary>
-      <p class="trait-description">${description} ${outlook ? "Dotted scores assume your opponent passes." : ""}</p>
+      <p class="trait-description"><strong aria-hidden="true">${label} · </strong>${description} ${outlook ? "Dotted scores assume your opponent passes." : ""}</p>
     </details>`;
   }
 
@@ -1319,6 +1319,45 @@
     });
     else throughStory(enterChamber);
   });
+  // Resolve the open rule against the projected plates only on open or resize.
+  // Never measure these rectangles in the animation loop.
+  function placeLaneRule() {
+    const rule = $('lanes').querySelector('.lane-trait[open] .trait-description');
+    if (!rule || !isLiveBoard()) return;
+    rule.style.transform = '';
+    const box = rule.getBoundingClientRect(), stage = $('arenaStage').getBoundingClientRect();
+    const min = stage.left + 8, max = stage.right - box.width - 8;
+    let x = Math.max(min, Math.min(box.left, max)), y = box.top;
+    const plates = [...$('lanes').querySelectorAll('.board-unit, .forecast-flag')].map(el => el.getBoundingClientRect());
+    const across = plates.filter(r => r.width && r.top < box.bottom + 5 && r.bottom > box.top - 5);
+    const clear = left => across.every(r => left >= r.right + 6 || left + box.width <= r.left - 6);
+    if (!clear(x)) {
+      // Prefer the nearest open gap on a wide board. On a phone, step above the plate.
+      const gaps = across.flatMap(r => [r.right + 6, r.left - box.width - 6])
+        .filter(left => left >= min && left <= max && Math.abs(left - x) <= box.width && clear(left));
+      if (gaps.length) x = gaps.sort((a,b) => Math.abs(a-x) - Math.abs(b-x))[0];
+      else {
+        const ceiling = Math.max(stage.top, $('rounds').getBoundingClientRect().bottom) + 6;
+        for (const r of plates.sort((a,b) => b.bottom - a.bottom)) {
+          if (!r.width || r.right <= x || r.left >= x + box.width) continue;
+          if (r.bottom <= y - 5 || r.top >= y + box.height + 5) continue;
+          const above = r.top - box.height - 6;
+          if (above >= ceiling) y = above;
+        }
+      }
+    }
+    rule.style.transform = `translate(${x - box.left}px, ${y - box.top}px)`;
+  }
+  $('lanes').addEventListener('toggle', e => {
+    if (e.target.matches('.lane-trait[open]')) placeLaneRule();
+  }, true);
+  window.addEventListener('resize', () => {
+    if ($('lanes').querySelector('.lane-trait[open]')) requestAnimationFrame(placeLaneRule);
+  });
+  document.addEventListener('pointerdown', e => {
+    const open = $('lanes').querySelector('.lane-trait[open]');
+    if (open && !open.closest('.lane-hud').contains(e.target)) open.open = false;
+  });
   $('lanes').addEventListener('keydown', e => {
     if (!e.target.matches('.lane-divider,.lane-power[data-forecast]') || !['Enter',' '].includes(e.key)) return;
     e.preventDefault();
@@ -1633,6 +1672,8 @@
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || resolving || document.querySelector('dialog[open],.world:not([hidden]),#topActions[data-open]')) return;
+    const trait = $('lanes').querySelector('.lane-trait[open]');
+    if (trait) { trait.open = false; return; }
     if (selected || callPick) { selected=null;callPick=false;render(); }
   });
   $('restart').addEventListener('click', () => reset());
