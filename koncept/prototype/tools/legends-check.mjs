@@ -23,7 +23,7 @@ try {
     await page.screenshot({path:process.env.SHOTS+'/'+label+'.jpg',quality:94});
   };
   await page.goto(url.href,{waitUntil:'domcontentloaded'});
-  await page.waitForSelector('.world-story');
+  await page.waitForSelector('.world-dock');
   await page.evaluate(()=>{
     const cards=Object.fromEntries(Object.keys(Animyth.cards).filter(id=>id!=='tuffel').map(id=>[id,{copies:1,finish:'standard'}]));
     localStorage.setItem('animyth.collection.v3',JSON.stringify({...Animyth.collection.read(),cards,deck:Object.keys(cards).filter(x=>x!=='forgepup').slice(0,12)}));

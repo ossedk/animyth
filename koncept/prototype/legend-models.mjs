@@ -10,6 +10,7 @@ import { entryProfiles, entrancePose } from './card-entrances.mjs';
 
 import { KTX2Loader } from '../showcase/vendor/three/addons/loaders/KTX2Loader.js';
 import { fitTextures, handheld, rest } from './device.mjs';
+import { faceForward } from './model-turns.mjs';
 const legends = new Map();
 const pending = new Map();
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -60,6 +61,7 @@ function loadLegend(id) {
   if (legendReady(id)) return Promise.resolve();
   if (!pending.has(id)) {
     pending.set(id,fetchModel('assets/' + id + '-tripo.glb?v=' + (id === 'leviarch' ? 'leviarch-tide-1' : id === 'kazrith' ? 'roster-10' : renewed.has(id) ? 'roster-11' : 'roster-9')).then(({scene})=>{
+      faceForward(id, scene, T.Group);
       // A legend whose file carries a real skeleton needs nothing else.
       if (scene.userData.bones || (id==='leviarch' && scene.getObjectByName('tripoTail_1')?.isBone)) { legends.set(id,fitTextures(scene)); return; }
       if (!scene.getObjectByName('head')?.isBone || !scene.getObjectByName('fore_L')?.isBone) {

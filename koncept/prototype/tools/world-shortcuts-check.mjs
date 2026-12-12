@@ -23,7 +23,7 @@ try {
   const legends='[data-journey-tile=legends]', packs='[data-journey-tile=packs]';
   const remaining=()=>page.evaluate(()=>Animyth.collection.waiting());
   await page.goto(url.href,{waitUntil:'domcontentloaded'});
-  await page.waitForSelector('.world-story',{state:'attached'});
+  await page.waitForSelector('.world-dock',{state:'attached'});
   if(!await page.locator(legends).isVisible())await click('.journey-toggle');
   await page.waitForSelector(packs);
   await page.evaluate(()=>document.fonts.ready);

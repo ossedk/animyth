@@ -44,7 +44,7 @@ try {
     Animyth.collection.addBond(['forgepup'],[{round:4,lanes:[{winner:1}],events:[{type:'hit',lane:0,ids:['forgepup','lunessa'],lifeBefore:[6,6],damage:[5,3],fallen:[false,false]}]}],'veil');
   });
   await p.reload({waitUntil:'domcontentloaded'});
-  await p.waitForSelector('.world-story');
+  await p.waitForSelector('.world-dock');
   await p.evaluate(()=>Animyth.awakener.show());
   await shot('profile');
   assert(await p.evaluate(()=>{
@@ -77,7 +77,7 @@ try {
   await click('[data-apply]');
   await p.waitForSelector('.ks-dialog',{state:'detached'});
   await p.reload({waitUntil:'domcontentloaded'});
-  await p.waitForSelector('.world-story');
+  await p.waitForSelector('.world-dock');
   const progress=await p.evaluate(()=>Animyth.collection.read());
   assert.equal(progress.books.forgepup.motif,'moon');
   assert.equal(progress.books.forgepup.greeting,'leap');

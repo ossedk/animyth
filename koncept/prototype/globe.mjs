@@ -4,6 +4,7 @@ import * as T from '../showcase/vendor/three/build/three.module.min.js';
 import { GLTFLoader } from '../showcase/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../showcase/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { handheld } from './device.mjs';
+import { faceForward } from './model-turns.mjs';
 
 const { cards, factions, playable } = window.Animyth;
 const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -351,6 +352,7 @@ function build(root) {
           : `assets/${id}-tripo.glb?v=${refreshed ? 'roster-11' : id === 'kazrith' ? 'roster-10' : 'roster-9'}`;
         loader.loadAsync(modelUrl).then(({ scene: model }) => {
           if (life.signal.aborted || !realm.populated || generation !== realm.generation) { disposeModel(model); return; }
+          faceForward(id, model, T.Group);
           const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
           const body = new T.Group(), holder = new T.Group();
           model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
@@ -571,7 +573,6 @@ function build(root) {
         <button type="button" class="world-act" data-book-open>${icon('stack')}<span>Legends</span></button>
         <button type="button" class="world-act" data-today>${glyph.quests}<span>Quests</span></button>
         ${window.Animyth.rival?.ready?.() ? `<button type="button" class="world-act is-rival" data-rival>${icon('sword')}<span>Rivals</span></button>` : ''}
-        <button type="button" class="world-act world-story">${icon('play')}<span>Story</span></button>
         ${window.Animyth.portal?.active ? '' : `<button type="button" class="world-act${window.Animyth.save?.on?.() ? ' is-on' : ''}" data-save>${glyph.save}<span>${window.Animyth.save?.on?.() ? 'Saved' : 'Save'}</span></button>`}
       </nav>`;
     if (hero) journey.querySelector('.world-hero-slot').replaceWith(heroTile(hero, pal));
@@ -581,15 +582,6 @@ function build(root) {
     else if (activeTile) journey.querySelector(`[data-journey-tile="${activeTile}"]`)?.focus({ preventScroll: true });
   }
   journey.addEventListener('click', event => {
-    if (event.target.closest('.world-story')) {
-      if (!window.Animyth.intro?.replay || document.body.classList.contains('intro-open')) return;
-      root.inert = true;
-      window.Animyth.intro.replay(() => {
-        root.inert = false;
-        journey.querySelector('.world-story')?.focus({ preventScroll: true });
-      });
-      return;
-    }
     const button = event.target.closest('.journey-toggle');
     if (button) {
       button.setAttribute('aria-expanded', String(root.toggleAttribute('data-profile')));
@@ -601,6 +593,15 @@ function build(root) {
       if (collection.waiting()) ui.openPacks();
       else book.show('guide', { section:'packs' });
     }
+  });
+  // The story plays again from the game menu (the burger at the top right).
+  document.getElementById('openStory')?.addEventListener('click', () => {
+    if (!window.Animyth.intro?.replay || document.body.classList.contains('intro-open')) return;
+    root.inert = true;
+    window.Animyth.intro.replay(() => {
+      root.inert = false;
+      document.getElementById('battleMenu')?.focus({ preventScroll: true });
+    });
   });
   function focus(realm) {
     root.removeAttribute('data-profile');

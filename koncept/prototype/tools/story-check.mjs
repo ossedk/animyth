@@ -25,10 +25,10 @@ try {
     const click = selector => mobile ? page.locator(selector).tap() : page.locator(selector).click();
     const snapshot = () => page.evaluate(() => ['intro','companion','collection','campaign','awakener','solo','cardLesson','packLesson']
       .map(key => localStorage.getItem('animyth.'+key+(key==='collection'?'.v3':'.v1'))));
-    await page.waitForSelector('.world-story');
+    await page.waitForSelector('.world-dock');
     const before = await snapshot();
     const watch = async () => {
-      await click('.world-story');
+      await click('#battleMenu'); await click('#openStory');
       await page.waitForSelector('.intro[data-stage=film]');
       assert.equal(await page.locator('.intro-title,.intro-wake,.awk').count(),0);
       assert.match(await page.locator('.intro-line').textContent(),/Kalyra was whole/);
@@ -36,7 +36,7 @@ try {
     const returned = async () => {
       await page.waitForSelector('.intro',{state:'detached',timeout:12000});
       assert.equal(await page.locator('.intro-wake,.awk,.lesson-open,body.intro-open').count(),0);
-      assert(await page.locator('.world-story').evaluate(el => el===document.activeElement && !el.closest('[inert]')));
+      assert(await page.locator('#battleMenu').evaluate(el => el===document.activeElement && !el.closest('[inert]')));
       assert.deepEqual(await snapshot(),before);
     };
     await watch(); await click('.intro-skip'); await returned();

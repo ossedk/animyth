@@ -23,7 +23,7 @@ try {
   const hero=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('animyth.awakener.v1')));
   const snap=async label=>{if(process.env.SHOTS){await p.waitForTimeout(700);await p.screenshot({path:process.env.SHOTS+'/'+width+label+'.jpg',quality:88})}};
   await p.goto(url.href,{waitUntil:'domcontentloaded'});
-  await p.waitForSelector('.world-story');
+  await p.waitForSelector('.world-dock');
   await p.evaluate(()=>Animyth.awakener.show());
   await p.waitForSelector('.san-art');
   assert(await p.locator('.san-grid .mantle').evaluateAll(all=>all.length===10 && all.every(el=>el.clientWidth>=40)));

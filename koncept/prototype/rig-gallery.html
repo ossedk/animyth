@@ -6,20 +6,20 @@
 <script type="importmap">{"imports":{"three":"../showcase/vendor/three/build/three.module.min.js"}}</script>
 <script type="module">
 // Developer page: wave-2 legends on their battle rigs, at rest (left) and mid-strike (right).
-// rig-gallery.html?page=0 (20 per page) · &ids=a,b,c for chosen ones · &view=front|side
+// rig-gallery.html?page=0 (20 per page) · &ids=a,b,c for chosen ones · &view=front|side|top|back · &cam=x,y,z for any other angle
 import * as T from '../showcase/vendor/three/build/three.module.min.js';
 import { buildLegendModel, loadLegendModels } from './legend-models.mjs';
 import { wave2 } from './roster-wave2.mjs';
 const query = new URLSearchParams(location.search), per = 20, page = Number(query.get('page') ?? 0);
 const ids = query.get('ids')?.split(',') ?? Object.keys(wave2).slice(page * per, page * per + per);
-const W = Number(query.get('w') ?? innerWidth), H = Number(query.get('h') ?? innerHeight), cols = 5, rows = Math.ceil(ids.length / cols);
+const W = Number(query.get('w') ?? innerWidth), H = Number(query.get('h') ?? innerHeight), cols = Number(query.get('cols') ?? 5), rows = Math.ceil(ids.length / cols);
 const renderer = new T.WebGLRenderer({ canvas: document.getElementById('view'), antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H); renderer.setScissorTest(true); renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping;
 const scene = new T.Scene(); scene.background = new T.Color(0x23252c);
 scene.add(new T.HemisphereLight(0xdfe8ff, 0x3a2c20, 1.5));
 const sun = new T.DirectionalLight(0xfff0d8, 2.6); sun.position.set(2, 4, 3); scene.add(sun);
 const camera = new T.PerspectiveCamera(30, 1, .1, 50);
-const from = { front: [1.4, 1.2, 5.6], side: [5.2, 1.2, 2.2] }[query.get('view') ?? 'front'];
+const from = query.get('cam')?.split(',').map(Number) ?? { front: [1.4, 1.2, 5.6], side: [5.2, 1.2, 2.2], top: [0, 6.5, .01], back: [0, 1.2, -5.6] }[query.get('view') ?? 'front'];
 const labels = document.getElementById('labels'), report = { ok: [], failed: [] };
 const cw = W / cols, ch = H / rows;
 for (const [index, id] of ids.entries()) {

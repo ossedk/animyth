@@ -1744,6 +1744,7 @@
       event.stopPropagation();
       if (nav.dataset.open) return shut();
       // Giving up lives in the phone's menu, away from the Play button where a thumb could hit it by mistake.
+      $('openStory').hidden = !document.body.classList.contains('world-open') || !Animyth.intro?.replay;
       $('clearAll').hidden = $('clear').hidden;
       $('menuGiveUp').hidden = Boolean(rivalRun) || $('giveUp').hidden || !document.body.classList.contains('battle-live');
       nav.dataset.open = 'true'; menu.setAttribute('aria-expanded', 'true');

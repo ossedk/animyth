@@ -204,14 +204,12 @@ body.world-open #openWorld { display: none; }
 .world-marks { display: inline-flex; gap: 4px; margin-right: 7px; vertical-align: -1px; }
 .world-marks i { width: 10px; height: 10px; rotate: 45deg; border: 1px solid #c79a55; background: #0008; }
 .world-marks i.on { background: #f3c672; box-shadow: 0 0 8px #f3c672; }
-.world-story { all: unset; margin-top: 8px; cursor: pointer; font: 600 10px/1 var(--title); letter-spacing: .2em; text-transform: uppercase; color: #b9a67f; }
-.world-story:hover, .world-story:focus-visible { color: #fff3d2; text-decoration: underline; }
 .world[data-diving] .world-journey { opacity: 0; pointer-events: none; }
 .world[data-first] .world-play { animation: first-call 1.8s ease-in-out infinite; }
 @keyframes first-call { 50% { filter: brightness(1.18) drop-shadow(0 0 18px #f3c672); scale: 1.035; } }
 @media (max-width: 900px) {
   .world-journey { left: 50%; translate: -50% 0; bottom: clamp(96px,15vh,132px); width: min(94vw,430px); padding: 10px 12px 8px; }
-  .world-journey dl { display: none; } .world-story { display: none; }
+  .world-journey dl { display: none; }
   .world-rank > img { width: 44px; height: 44px; }
   .world[data-focused] .world-journey { opacity: 0; pointer-events: none; }
   .world-hint { top: auto; bottom: calc(clamp(96px,15vh,132px) + 104px); }
@@ -295,8 +293,7 @@ button.world-tile:active { background-color:#f3c67226; }
 .world-act:focus-visible { outline: 2px solid #ffd98a; outline-offset: -3px; border-radius: 10px; } .world-act:active { background: #f3c67240; }
 .world-act.is-rival .icon { color: #ffab66; filter: drop-shadow(0 0 6px #ff9a4d99); }
 .world-act.is-on .icon { color: #9be7a8; } .world-act.is-on::after { content: ""; position: absolute; top: 9px; left: calc(50% + 9px); width: 7px; height: 7px; border-radius: 50%; background: #6fdc84; box-shadow: 0 0 0 2px #05070a, 0 0 8px #6fdc84; }
-.world-act.world-story:hover, .world-act.world-story:focus-visible { text-decoration: none; }
-@media (max-width: 900px) { .world-journey { padding: 10px 12px 10px; } .world-tiles, .world-next { display: none; } .world-act.world-story { display: grid; } .world-dock { margin-top: 10px; } .world-act { min-height: 48px; } .world-rank > img { width: 46px; height: 46px; } .world-rank > div > strong { font-size: 18px; } }
+@media (max-width: 900px) { .world-journey { padding: 10px 12px 10px; } .world-tiles, .world-next { display: none; } .world-dock { margin-top: 10px; } .world-act { min-height: 48px; } .world-rank > img { width: 46px; height: 46px; } .world-rank > div > strong { font-size: 18px; } }
 @media (prefers-reduced-motion: reduce) { .world-tile.is-ready > .icon { animation: none; } .world-act .icon { transition: none; } }
 @media (max-width: 900px) and (max-height: 700px) { .world-journey { padding: 8px 10px; } .world-rank > div > small { display: none; } .world-rank > img { width: 40px; height: 40px; } .world-dock { margin-top: 8px; } .world-act { min-height: 42px; gap: 3px; } .world-act .icon { width: 17px; height: 17px; } }
 @media (max-width: 900px) { .world-journey { bottom: clamp(110px,15vh,132px); } }

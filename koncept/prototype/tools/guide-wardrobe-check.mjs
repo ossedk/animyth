@@ -21,7 +21,7 @@ try {
    localStorage.setItem('animyth.awakener.v1',JSON.stringify({name:[3,10],outfit:'dragonscale',realm:'grove',call:'twin',sigil:'star',companion:'mossum',portrait:'assets/awakener/ready/tan-curly-chestnut-grove-mossum.webp'}));
    localStorage.setItem('animyth.collection.v3',JSON.stringify({starterOpened:6,matches:32,wins:52,cards:{forgepup:{copies:1,finish:'foil'}},bond:{forgepup:10},books:{forgepup:{motif:'moon'}},pair:'forgepup'}));
  });
- await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('.world-story');
+ await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('.world-dock');
  await p.evaluate(()=>document.querySelector('#rulesDialog').showModal());
  await click('#rulesTab5');
  await shot('rules-bond');
