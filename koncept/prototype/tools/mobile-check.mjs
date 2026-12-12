@@ -19,6 +19,7 @@ try {
   page.on('response', r => { if (r.status() >= 400) errors.push(r.url()); });
   await page.route('**/*', route => new URL(route.request().url()).origin === url.origin ? route.continue() : route.abort());
   await page.addInitScript(() => {
+    localStorage.setItem('animyth.awakener.v1',JSON.stringify({name:[3,10],realm:'grove',call:'twin',sigil:'star',companion:'mossum',portrait:'assets/awakener/ready/tan-curly-chestnut-grove-mossum.webp'}));
     localStorage.setItem('animyth.collection.v3', JSON.stringify({starterOpened:3, matches:7, packs:2}));
     for (const key of ['intro','cardLesson','packLesson','elementLesson','awakenLesson']) {
       localStorage.setItem('animyth.' + key + '.v1', '1');
@@ -59,7 +60,7 @@ try {
   await page.waitForSelector('#worldLoading', { state: 'hidden' });
   for (let realm=1; realm<=6; realm++) await visit(realm);
   assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
-    .filter(r => /arena\.bundle|\.k1\.glb|tripo\.glb/.test(r.name)).length), 0);
+    .filter(r => /arena\.bundle|\.k1\.glb|tripo\.glb|awakener\/tripo|wardrobe\.bundle/.test(r.name)).length), 0);
   await loss('.world-canvas');
   await page.waitForSelector('.world[data-still] .world-label');
   await tap('.world-label');
@@ -84,6 +85,14 @@ try {
   for (let i=0; i<20; i++) {
     await tap('#homeLink');
     await visit(i % 6 + 1);
+    await page.evaluate(()=>Animyth.awakener.show());
+    await tap('[data-wardrobe]');
+    await page.waitForSelector('.ks-stage canvas[data-ready]');
+    await tap('[data-turn="1"]');
+    await tap('[data-exit]');
+    await page.waitForSelector('.ks-dialog',{state:'detached'});
+    await tap('.san-close');
+    assert.equal(await page.locator('script[src*="wardrobe.bundle"]').count(),1);
     assert.match(await page.locator('.world-play').textContent(), /Back to battle/i);
     await tap('.world-play');
     assert.deepEqual(await plan(),before);

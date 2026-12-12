@@ -1,5 +1,9 @@
 # Animyth · Designguide for figurer og 3D-kamp
 
+## Fremstilling af 3D-modeller
+
+Alle nye 3D-modeller og modeldele skal fremstilles i Tripo. Brug den eksisterende kortillustration som reference for hver Awakener, makker og dragt. Sammenlign ansigt, silhuet, farver, greb og udstyr med kortet i spillets lys og i mobilstørrelse. Kontrollér også sider og ryg. Behold det valgte portræt, hvis der mangler en godkendt model til netop den kombination.
+
 ## Figurer for børn og unge
 
 **Ombi er kvalitetsreferencen.** En legende skal have store, udtryksfulde øjne, en tydelig silhuet og en selvsikker attitude. En syvårig skal kunne pege på figuren på hånden og genkende den på brættet. En teenager skal have lyst til at spille og vise den frem. Ansigt, blik, tyngde og positur skal bære den oplevelse.

@@ -22,7 +22,8 @@ async function player(phone) {
   await page.addInitScript(({phone,deck}) => {
     localStorage.setItem('animyth.rival.base','/rival');
     localStorage.setItem('animyth.collection.v3',JSON.stringify({ starterOpened:6, matches:12, wins:10, deck,
-      cards:Object.fromEntries(deck.map(id => [id,{copies:1,finish:'foil'}])), bond:Object.fromEntries(deck.map(id => [id,18])) }));
+      cards:Object.fromEntries(deck.map(id => [id,{copies:1,finish:'foil'}])), bond:Object.fromEntries(deck.map(id => [id,18])),
+      books:Object.fromEntries(deck.map(id=>[id,{share:true,motif:phone?'moon':'spark',greeting:'bow',first:{kind:'lead',realm:'veil',lane:1,round:2}}])) }));
     for (const key of ['intro','cardLesson','packLesson','elementLesson','awakenLesson']) localStorage.setItem('animyth.'+key+'.v1','1');
     const hero = phone ? {realm:'veil',name:[2,9],portrait:'assets/awakener/ready/beige-long-silver-veil-rillik.webp'}
       : {realm:'ember',name:[1,3],portrait:'assets/awakener/ready/beige-short-copper-ember-ombi.webp'};
@@ -48,7 +49,7 @@ async function player(phone) {
       for (const change of changes) for (const node of change.addedNodes) {
         if (node.matches?.('.play-reveal')) window.revealed.push([...node.querySelectorAll('.play-print')].map(print => ({
           side:print.closest('.play-side').dataset.side, id:print.querySelector('.grand-card').dataset.legend,
-          finish:print.querySelector('.grand-card').dataset.finish, bond:print.querySelector('em')?.textContent,
+          pin:print.querySelector('.ks-gem')?.getAttribute('aria-label'), finish:print.querySelector('.grand-card').dataset.finish, bond:print.querySelector('em')?.textContent,
         })));
       }
     }).observe(document.body,{childList:true});
@@ -68,12 +69,13 @@ try {
     await page.waitForFunction(() => document.querySelector('#rounds').textContent.includes('2/6') && !document.querySelector('#commit').disabled);
     const id = players[1-i].id;
     assert.deepEqual(await page.evaluate(() => window.revealed), [[
-      {side:'0',id:players[i].id,finish:'foil',bond:'Bond IV'},
-      {side:'1',id,finish:'foil',bond:'Bond IV'},
+      {side:'0',id:players[i].id,pin:i?'Moon keepsake':'Spark keepsake',finish:'foil',bond:'Bond IV'},
+      {side:'1',id,pin:i?'Spark keepsake':'Moon keepsake',finish:'foil',bond:'Bond IV'},
     ]]);
     assert.equal(await page.locator('.play-reveal').count(),0);
     await page.locator('#rivalProfile').click();
     await page.waitForSelector('.rp-figure.is-alive');
+    assert.equal(await page.locator('.rp-figure .ks-gem').getAttribute('aria-label'),i?'Spark keepsake':'Moon keepsake');
     assert.equal(await page.locator('.rp-figure').getAttribute('data-figure'),id);
     assert.match(await page.locator('.rp-bond').innerText(),/18 battles/i);
     assert.equal(await page.locator('.rp-plays [data-finish=foil].grand-card').count(),1);
@@ -85,6 +87,29 @@ try {
     await page.waitForSelector('.rival-portrait [data-clock]:not(:empty)');
     await page.locator('.rp-close').click();
   }
+  for(let turn=2;turn<=6;turn++){
+    if(await players[0].page.locator('#resultDialog[open]').count())break;
+    await Promise.all(players.map(async ({page})=>{
+      await page.waitForFunction(n=>document.querySelector('#rounds').textContent.includes(n+'/6')&&!document.querySelector('#commit').disabled,turn);
+      const hand=page.locator('#hand button:not(.insufficient)').first();
+      if(await hand.count()){
+        await hand.click();
+        const target=page.locator('.placement-target').first();
+        if(await target.count())await target.click();else await hand.click();
+      }
+      await page.locator('#commit').click();
+    }));
+    await Promise.all(players.map(({page})=>page.waitForFunction(n=>document.querySelector('#resultDialog[open]') ||
+      (document.querySelector('#rounds').textContent.includes((n+1)+'/6')&&!document.querySelector('#commit').disabled),turn,{timeout:55000})));
+  }
+  for(const {page,id} of players){
+    await page.waitForSelector('#resultDialog[open]');
+    const state=await page.evaluate(key=>{
+      const c=Animyth.collection.read();return [c.bond[key],c.books[key]?.first?.kind,c.books[key]?.motif,c.matches]
+    },id);
+    assert.equal(state[0],19);assert.equal(state[1],'lead');assert.equal(state[3],13);
+  }
+  console.log('Both players reached the result, retained their pin and advanced Bond once.');
   assert.deepEqual(errors,[]);
   console.log('Live reveal, equipped profiles, hidden choices, bond memories and round clock passed on desktop and phone.');
 } finally { await browser.close(); }

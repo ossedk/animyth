@@ -143,6 +143,12 @@ function deckDisplay(body, deck, owned) {
     const finish = owned[id]?.finish;
     const copy = { finish: typeof finish === 'string' && Object.hasOwn(finishes, finish) ? finish : 'standard' };
     if (Number.isSafeInteger(bond) && bond > 0) copy.bond = Math.min(99999, bond);
+    const pin=body.copies?.[id]?.keepsake;
+    // A public emblem is cosmetic. Never accept descriptions, private memories or custom art.
+    if(!body.hidden && copy.bond>=10 && collection.motifs.includes(pin?.motif))
+      copy.keepsake={motif:pin.motif,linked:pin.linked===true,
+        greeting:['leap','bow'].includes(pin.greeting)?pin.greeting:null,
+        realm:typeof pin.realm==='string' && Object.hasOwn(factions,pin.realm)?pin.realm:null};
     if (edition === 'first' && starters.includes(id)) copy.edition = edition;
     if (edition === 'founder' && id === 'ombi' && Number.isInteger(serial) && serial > 0 && serial <= editions.founder.limit) {
       copy.edition = edition; copy.serial = serial;

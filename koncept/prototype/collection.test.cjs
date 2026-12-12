@@ -182,3 +182,56 @@ test('a pack the server decided is opened as it is, and a prize legend or outfit
   collection.addOutfit(chapter); collection.addOutfit(chapter); collection.addOutfit('nothing');
   assert.equal(collection.read().outfits.filter(id => id === chapter).length, 1);
 });
+
+test('All 150 legends keep independent milestones, a pinned page and three recent memories across reloads',()=>{
+  const {saved,reload}=profile();
+  assert.equal(playable.length,150);
+  saved.set('animyth.collection.v3',JSON.stringify({cards:Object.fromEntries(playable.map(id=>[id,{copies:1}]))}));
+  const c=reload(), id='forgepup';
+  for(let n=1;n<=10;n++){
+    const lane=n%3;
+    const history=[{round:Math.ceil(n/3),lanes:[{winner:1},{winner:1},{winner:1}],events:playable.map(id=>({type:'play',side:0,id,lane}))}];
+    const milestones=c.addBond([...playable,id],history,'veil','game-'+n);
+    assert.equal(milestones.length,[1,3,6,10].includes(n)?150:0);
+    assert.deepEqual(c.addBond(playable,history,'veil','game-'+n),[]);
+    if(n===1){
+      c.styleBond(id,{motif:'prism',share:true});
+      assert.equal(c.read().books[id].motif,null);
+      c.styleBond(id,{motif:'moon',share:true,pair:true,greeting:'bow',pin:0});
+      assert.equal(c.read().books[id].greeting,null);
+      assert.equal(c.read().books[id].share,false);
+      assert.equal(c.read().books[id].pinned,null);
+    }
+  }
+  const pages=c.read().books[id], pinned=pages.recent[2];
+  c.styleBond(id,{motif:'prism',share:true,pair:true,greeting:'leap',pin:3});
+  for(let n=1;n<=4;n++)c.addBond([id],[{round:n,lanes:[{winner:0}],events:[{type:'play',side:0,id,lane:0}]}],'grove');
+  const progress=reload().read();
+  assert.equal(progress.pair,id);
+  assert.deepEqual(progress.books[id].pinned,pinned);
+  assert.equal(progress.books[id].recent.length,3);
+  assert.equal(progress.books[id].first.realm,'veil');
+  assert.equal(progress.books[id].greeting,'leap');
+  for(const key of playable){
+    assert.equal(progress.bond[key],key===id?14:10);
+    assert.equal(progress.books[key].share,key===id);
+    assert.equal(progress.books[key].first.lane,1);
+  }
+});
+
+test('A last-health memory requires a real hit, survival and the lead on that bridge',()=>{
+  const {saved,reload}=profile(),id='forgepup';
+  const hit={type:'hit',lane:0,ids:[id,'lunessa'],lifeBefore:[4,8],damage:[3,2],fallen:[false,false]};
+  const run=(changes={},winner=1)=>{
+    saved.set('animyth.collection.v3',JSON.stringify({cards:{[id]:{copies:1}}}));
+    const c=reload();
+    c.addBond([id],[{round:2,lanes:[{winner}],events:[{type:'play',side:0,id,lane:0},{...hit,...changes}]}],'veil');
+    return c.read().books[id].first.kind;
+  };
+  assert.equal(run(),'last');
+  assert.equal(run({guarded:[true,false],damage:[7,2]}),'last');
+  assert.equal(run({damage:[2,2]}),'stand');
+  assert.equal(run({damage:[7,2],fallen:[true,false]}),'lead');
+  assert.equal(run({lifeBefore:undefined}),'lead');
+  assert.equal(run({},-1),'arrival');
+});

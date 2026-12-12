@@ -225,9 +225,9 @@ function home() {
 
 <section class="tease" id="awakener">
   <div class="wrap tease-in">
-    <a class="tease-card rise" href="awakener/" style="--hue:#c4a0e3">
+    <a class="tease-card rise" href="awakener/#studio" style="--hue:#c4a0e3">
       <div class="tease-art"><img src="${root}assets/awakener/ready/${awakeners[0]}.webp" alt="" width="660" height="990" loading="lazy" decoding="async"></div>
-      <div class="tease-words"><p class="eyebrow">Your hero</p><h2>This one is you</h2><p>Pick your look, your realm and the small legend at your side. Win outfits, learn your Call, forge an artifact nobody else has.</p><span class="ghost">Make your Awakener</span></div>
+      <div class="tease-words"><p class="eyebrow">Your hero</p><h2>Your wardrobe</h2><p>Turn Riverfinder and Moonsong in 3D. Try on a cloak and match a brooch with a legend. All 150 legends can remember their battles with you.</p><span class="ghost">Try the wardrobe</span></div>
     </a>
     <a class="tease-card rise" href="arena/" style="--hue:#7fd0ff">
       <div class="tease-art arena-art"><img src="${root}assets/awakener/ready/${growHeroes[0]}-o-wavecrest.webp" alt="" width="640" height="960" loading="lazy" decoding="async"></div>
@@ -261,14 +261,29 @@ ${foot(root)}`;
 
 // ---- Your Awakener: the hero, the looks, the Call, the Forge and the outfit leagues ------------------------------------
 function awakenerPage() {
+  const catalogue={cards:Object.fromEntries(all.map(({id,name,art,realm})=>[id,{name,art,faction:realm}])),forge,factions,outfits};
+
   const root = '../../';
-  return `${head({ root, title: 'Your Awakener · Animyth', about: 'Your hero in Animyth: choose your look and realm, win outfits, learn a Call and forge an artifact that is yours alone. Nothing can be bought.', path: 'awakener/', share: 'awakener', ld: crumbs(['Awakener', 'awakener/']) })}
+  return `${head({ root, title: 'Your Awakener · Animyth', extra:`<link rel="stylesheet" href="${at(root)}studio.css?v=2">`, about: 'Your hero in Animyth: choose your look and realm, win outfits, learn a Call and forge an artifact that is yours alone. Nothing can be bought.', path: 'awakener/', share: 'awakener', ld: crumbs(['Awakener', 'awakener/']) })}
 <body class="page-awakener">${bar(root, 'awakener')}
 <main id="main">
 <section class="page-head"><div class="wrap">
   <p class="eyebrow">Your hero</p><h1>The Awakener</h1><p class="lede">Every card holds a sleeping legend, and you are the one who wakes them. Here is everything your hero can become. All of it is earned by playing.</p>
-  <nav class="jump" aria-label="On this page"><a href="#you">Your look</a><a href="#grow">Outfits</a><a href="#call">Your Call</a><a href="#forge">The Forge</a><a href="#leagues">Leagues</a></nav>
+  <nav class="jump" aria-label="On this page"><a href="#studio">Wardrobe</a><a href="#you">Your look</a><a href="#grow">Outfits</a><a href="#call">Your Call</a><a href="#forge">The Forge</a><a href="#leagues">Leagues</a></nav>
 </div></section>
+<section id="studio">
+  <div class="wrap ks-pitch">
+    <div><p class="eyebrow">Wardrobe · 150 legends</p><h2>Wear a memory together</h2>
+      <p>Rotate Riverfinder in Dragonscale or Leaf Cloak, or meet Moonsong in Star Cloak. Look for the 3D mark. Every other outfit has a painted portrait.</p>
+      <p>Picture Forgepup holding the bridge with one last point of Health. Pin a silver moon to its card and pick a matching brooch for your Awakener.</p>
+      <p>Each legend remembers its first battle with you. Choose a greeting after three battles, uncover more designs at six and pin a favourite memory at ten. Wins and losses both count.</p>
+      <button class="ks-open" type="button" data-try-studio>Try the wardrobe</button>
+    </div>
+    <div class="ks-sample" aria-hidden="true"><img src="${root}assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-dragonscale.webp" alt=""><span class="ks-gem" style="--jewel:#c5b6ff">☾</span><img src="${root}assets/${pic(by.forgepup.art)}" alt=""></div>
+  </div>
+</section>
+<script type="application/json" id="studio-catalogue">${JSON.stringify(catalogue).replace(/</g,'\\u003c')}</script>
+<script defer src="${at(root)}studio.js?v=2"></script>
 <section class="you" id="you">
   <div class="wrap you-in">
     <div class="you-stage rise">
@@ -431,6 +446,7 @@ function legend(item) {
       <blockquote class="lg-line">${esc(item.line)}</blockquote>
       <dl class="lg-stats"><div><dt>Energy</dt><dd>${item.cost}</dd></div><div><dt>Power</dt><dd>${item.power}</dd></div><div><dt>Health</dt><dd>${item.life}</dd></div></dl>
       <div class="actions"><button type="button" class="play cry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path d="M15 9a4.200 4.200 0 010 6M17.500 6.500a7.800 7.800 0 010 11" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg>Hear ${esc(item.name)}</button><a class="ghost" href="#awake">See it awake</a></div>
+      <p><a class="ghost" href="../../awakener/?legend=${item.id}#studio">Explore ${esc(item.name)}’s keepsakes ›</a></p>
       ${item.sound ? `<p class="lg-sound" aria-hidden="true">${esc(item.sound)}</p>` : ''}
     </div>
   </div>

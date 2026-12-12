@@ -130,7 +130,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
 
   function begin(a, b, friendly) {
     const rows = [a, b].map(rowOf), decks = [a, b].map(deckOf), id = randomBytes(12).toString('base64url');
-    const displays = decks.map((deck, side) => deck.display && (!rows[side].hidden || friendly) ? JSON.parse(deck.display) : {});
+    const displays = decks.map((deck, side) => deck.display && !rows[side].hidden ? JSON.parse(deck.display) : {});
     const state = battle.createMatch(randomBytes(1)[0] % 2, {
       deck: JSON.parse(decks[0].deck), foe: JSON.parse(decks[1].deck), random: seeded(randomBytes(4).readUInt32LE(0)), keeper: 1,
       gifts: evenBuilds(JSON.parse(decks[0].build), JSON.parse(decks[1].build)), calls: [decks[0].call, decks[1].call], realms: [rows[0].realm, rows[1].realm], foeName: 'Rival',

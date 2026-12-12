@@ -311,7 +311,7 @@
     return '';
   }
 
-  function miniCard(id, options = {}) {
+  function miniCard(id, options, collectionView) {
     const card = cards[id];
     const { strength = card.power, life = card.life, shownLife = life, selected: picked, action, side, row, active, insufficient, hit, flag, arrived, lazy, slot, outlook, edge } = options;
     const style = factionStyle(card);
@@ -323,13 +323,14 @@
     const description = `${card.name}${row === undefined ? '' : row === 0 ? `, ${t('front')}` : `, ${t('rear')}`} · ${t('cost')} ${card.cost} · ${t('power')} ${strength} · ${t('health')} ${life}${active ? ` · ${t('awakened')}` : ''}${edge ? ` · ${t('edgeUp')}` : ''}${told ? ` · ${told.name}: ${told.text}` : ''}${foretold}${hint}`;
     const classes = ['mini-card', 'framed', action === 'hand' && 'kc', card.signature && 'signature', active && 'awoken', insufficient && 'insufficient',
       arrived && 'arrive', hit?.fallen && 'fallen'].filter(Boolean).join(' ');
-    const mine = side === 1 ? foeCopy(id) : collection.read().cards[id];
+    const owner = side===1?null:collectionView;
+    const mine = side === 1 ? foeCopy(id) : owner.cards[id];
     const finish = mine?.finish ?? 'standard';
     const seal = mine?.edition === 'founder' ? `<span class="card-seal founder" aria-hidden="true"><b>${String(mine.serial ?? 0).padStart(4, '0')}</b><i>/${editions.founder.limit}</i></span>` : mine?.edition ? '<span class="card-seal" aria-hidden="true"><b>1</b><i>st</i></span>' : '';
     return `<button class="${classes}" style="${style};--rarity:${rarities[card.rarity].color};--len:${card.name.length}" data-rarity="${card.rarity}" data-finish="${finish}" aria-label="${description}"${attributes}>
       ${cardFace(id, 'mini-frame')}
       ${artwork(id, lazy, false, action === 'hand' && Animyth.depthCard?.alive(id, finish))}
-      ${action === 'hand' ? `<span class="card-finish" aria-hidden="true"></span>${seal}` : ''}
+      ${action === 'hand' ? `<span class="card-finish" aria-hidden="true"></span>${seal}${Animyth.studio.symbol(owner?.books[id]?.motif)}` : ''}
       <span class="mini-gem" aria-hidden="true"></span>
       <span class="mini-top" aria-hidden="true"><span class="mini-cost">${card.cost}</span><span class="mini-top-name" style="--len:${card.name.length}">${card.name}</span>${icon(factions[card.faction].mark)}</span>
       <span class="unit-crest" aria-hidden="true">${icon(factions[card.faction].mark)}</span>
@@ -413,7 +414,7 @@
     </div>`;
   }
 
-  function battleSide(view, side, lane, phase) {
+  function battleSide(view, side, lane, phase, collectionView) {
     const { board } = view.sides[side];
     const units = board[lane];
     const canPlace = side === 0 && !resolving && selected && battle.canPlay(view, 0, selected, lane);
@@ -438,7 +439,7 @@
       const id = unit.id;
       const strength = battle.power(unit, view.sides[1 - side].board[lane]);
       if (unit.planned) {
-        return `<div class="slot board-unit is-planned" data-planned="${lane}" data-anchor="seat-${side}-${lane}-${row}">${miniCard(id, { action: 'unplan', side, row, strength, life: unit.life, outlook: omen(id), edge: unit.edge > 0 })}<span class="planned-tag">${t('planned')}</span></div>`;
+        return `<div class="slot board-unit is-planned" data-planned="${lane}" data-anchor="seat-${side}-${lane}-${row}">${miniCard(id, { action: 'unplan', side, row, strength, life: unit.life, outlook: omen(id), edge: unit.edge > 0 }, collectionView)}<span class="planned-tag">${t('planned')}</span></div>`;
       }
       const arrived = visualEvents.some(event => event.side === side && event.id === id && event.type === 'wake');
       const hit = row === 0 && conflict ? { damage: conflict.damage[side], fallen: conflict.fallen[side] } : null;
@@ -450,7 +451,7 @@
       const wakeButton = side === 0 && !selected && !callPick && !resolving && battle.canWake(state, 0, id)
         ? `<button type="button" class="wake-control" data-action="wake" data-card="${id}" data-focus="wake-${id}" aria-label="${t('awakeLabel', { card: nameOf(id) })}" aria-pressed="${wake === id}">${icon(wake === id ? 'check' : 'wake-sigil')}<span>${wake === id ? t('removeAwake') : t('awake', { card: nameOf(id) })}</span></button>`
         : '';
-      return `<div class="slot board-unit" data-pawn="${side}-${id}" data-anchor="seat-${side}-${lane}-${row}">${miniCard(id, { action: 'inspect', side, row, strength, life: unit.life, shownLife, active: unit.awake, hit, flag, arrived, outlook: omen(id), edge: !phase && unit.edge > 0 })}${wakeButton}</div>`;
+      return `<div class="slot board-unit" data-pawn="${side}-${id}" data-anchor="seat-${side}-${lane}-${row}">${miniCard(id, { action: 'inspect', side, row, strength, life: unit.life, shownLife, active: unit.awake, hit, flag, arrived, outlook: omen(id), edge: !phase && unit.edge > 0 }, collectionView)}${wakeButton}</div>`;
     }).join('')}</div>`;
   }
 
@@ -466,7 +467,7 @@
     </details>`;
   }
 
-  function renderBoard(view, phase, score) {
+  function renderBoard(view, phase, score, collectionView) {
     $('lanes').innerHTML = lanes.map((name, lane) => {
       const result = score?.lanes[lane];
       // While planning, the lane is counted as it will stand after the fight, not before it.
@@ -475,7 +476,7 @@
       const worth = result?.value ?? (!phase && outlook?.lanes[lane].value || battle.laneValue(view, lane));
       const closed = view.openLanes?.includes(lane) === false;
       return `<section class="lane" data-result="${laneResult}"${closed ? ' data-closed' : ''} aria-label="${name}">
-        ${battleSide(view, 1, lane, phase)}
+        ${battleSide(view, 1, lane, phase, collectionView)}
         <div class="lane-hud" data-anchor="lane-${lane}">
           ${!resolving && callPick && battle.canCall(state, 0, lane) ? `<button type="button" class="call-target" data-action="call-lane" data-lane="${lane}" data-focus="call-${lane}" aria-label="${t('callHere', { call: Animyth.calls[state.sides[0].call].name, lane: name })}"><img alt="" src="assets/awakener/calls/${state.sides[0].call}.webp"><span>${t('callHereShort')}</span></button>`
             : !resolving && call === lane ? `<span class="call-mark" aria-label="${t('callOn', { call: Animyth.calls[state.sides[0].call].name, lane: name })}"><img alt="" src="assets/awakener/calls/${state.sides[0].call}.webp"></span>`
@@ -485,12 +486,12 @@
             ${totals.some(Boolean) && !closed ? `<span class="lane-power" ${!phase && outlook && !result ? 'data-forecast role="button" tabindex="0" title="Estimate if your opponent passes"' : ''} data-lead="${totals[0] > totals[1] ? 'you' : totals[1] > totals[0] ? 'bot' : 'tie'}" aria-label="${t('yourPower', { power: totals[0] })} · ${t('keeperPower', { power: totals[1] })}"><b>${totals[0]}</b><span aria-hidden="true">–</span><b>${totals[1]}</b><em>${totals[0] > totals[1] ? t('laneLeadYou', { value: worth }) : totals[1] > totals[0] ? t('laneLeadBot', { value: worth, name: $('botName').textContent }) : t('laneTied')}</em></span>` : ''}
           </div>
         </div>
-        ${battleSide(view, 0, lane, phase)}
+        ${battleSide(view, 0, lane, phase, collectionView)}
       </section>`;
     }).join('');
   }
 
-  function renderHand(view) {
+  function renderHand(view, collectionView) {
     const { hand, energy, deck } = view.sides[0];
     $('playerStackCount').textContent = deck.length;
     $('playerStack').toggleAttribute('data-empty', !deck.length);
@@ -499,7 +500,7 @@
     const scrollPosition = handEl.scrollLeft;
     $('handCount').textContent = t(hand.length === 1 ? 'cardCountOne' : 'cardCount', { count: hand.length });
     handEl.classList.toggle('is-full-hand',hand.length > 4);
-    handEl.innerHTML = hand.map(id => miniCard(id, { action: 'hand', selected: id === selected && !resolving, insufficient: cards[id].cost > energy })).join('')
+    handEl.innerHTML = hand.map(id => miniCard(id, { action: 'hand', selected: id === selected && !resolving, insufficient: cards[id].cost > energy }, collectionView)).join('')
       || `<p class="hand-empty">${t('handEmpty')}</p>`;
     handEl.scrollLeft = scrollPosition;
     handEl.parentElement.dataset.count = hand.length;
@@ -780,8 +781,10 @@
     $('botName').textContent = rivalRun ? rivalRun.rival.title : step?.kind === 'rival' && step.realm !== 'veil' ? campaign.rival.name : step?.kind === 'warden' ? step.name : step ? 'The Hollowed' : t('keeper');
     showcase.badge(opponent(), resolving);
     $('opponentHud').textContent = t('botHud', { hand: bot.hand.length, wakes: bot.wakes });
-    renderBoard(view, phase, score ?? (state.outcome !== null ? state.history.at(-1) : null));
-    renderHand(view);
+    // One snapshot for the entire board and hand, including large memory collections.
+    const collectionView=collection.read();
+    renderBoard(view, phase, score ?? (state.outcome !== null ? state.history.at(-1) : null), collectionView);
+    renderHand(view,collectionView);
     renderTurn(view, phase);
     renderCoach(view);
     if (!document.body.classList.contains('opening')) renderInspector(view, phase);
@@ -831,6 +834,7 @@
     const rarity = rarities[card.rarity];
     return `<button class="atlas-tile" type="button" data-action="archive" data-card="${id}" data-rarity="${card.rarity}" data-finish="${owned.finish}" style="--rarity:${rarity.color}" aria-pressed="${id === archiveId}" aria-label="${card.name} · ${rarity.name}${progress.deck.includes(id) ? ` · ${t('inDeckMark')}` : ''}" title="${card.name} · ${rarity.name}">
       ${Animyth.cardFace(id, { ...owned, alive: false, lazy: true })}
+      ${Animyth.studio.symbol(progress.books[id]?.motif)}
       ${progress.favorite===id ? '<span class="fav-mark" aria-label="Favourite">★</span>' : ''}
       ${progress.deck.includes(id) ? '<span class="tile-deck"></span>' : ''}
       ${progress.fresh.includes(id) ? '<span class="tile-new">New</span>' : ''}
@@ -889,7 +893,7 @@
       const rarity = rarities[card.rarity];
       const stamp = owned.edition === 'founder' ? `${editions.founder.name} · ${String(owned.serial ?? 0).padStart(4, '0')}/${editions.founder.limit}` : owned.edition ? editions[owned.edition].name : '';
       const tag = (kind, body, extra = '') => `<span class="sheet-tag sheet-${kind}"${extra}>${body}</span>`;
-      $('archiveInspect').innerHTML = `<div class="atlas-figure atlas-figure-game">${gameCard(archiveId, { ...owned, labels: false })}</div>
+      $('archiveInspect').innerHTML = `<div class="atlas-figure atlas-figure-game">${gameCard(archiveId, { ...owned, labels: false })}${Animyth.studio.symbol(progress.books[archiveId]?.motif)}</div>
         <section class="atlas-detail card-sheet" aria-label="${card.name}" data-rarity="${card.rarity}" style="${factionStyle(card)};--rarity:${rarity.color}">
           <header class="sheet-head">
             <h3 style="--len:${card.name.length}">${card.name}</h3>
@@ -1151,7 +1155,14 @@
     const spark = state.history.flatMap(r=>r.events).find(e=>e.side===0 && e.kind==='gnist' && cards[e.target]);
     if (spark) parts.push('<p class="spark-memory">Ombi gave ' + nameOf(spark.target) + ' +1 Power on a neighbouring bridge.</p>');
     if (recap.wins.length) parts.push(`<p class="recap-wins">${recap.wins.map(text => `<span>${icon('spark')}${text}</span>`).join('')}</p>`);
-    if (recap.star) parts.push(`<p class="recap-star" style="${factionStyle(cards[recap.star.id])}"><img alt="" src="assets/${cards[recap.star.id].art}"><span><small>${t('recapStar')}</small><b>${nameOf(recap.star.id)}</b><em>${t('recapDealt', { damage: recap.star.damage })}</em></span></p>`);
+    if (recap.star) {
+      const key=recap.star.id;
+      const eligible=collection.read().books[key];
+      const memory=eligible && collection.chronicle(state.history,key,state.place??step?.realm);
+      const note=memory?.kind==='last'?'<small class="ks-stand">1 Health · Round&nbsp;'+memory.round+'</small>':'';
+      const tag=eligible?'button':'div';
+      parts.push(`<${tag} ${eligible?'type="button" data-keepsake="'+key+'"':''} class="recap-star" style="${factionStyle(cards[recap.star.id])}"><img alt="" src="assets/${cards[recap.star.id].art}"><span><small>${t('recapStar')}</small><b>${nameOf(recap.star.id)}</b><em>${t('recapDealt', { damage: recap.star.damage })}</em>${note}</span>${eligible?'<strong class="ks-more">Memories ›</strong>':''}</${tag}>`);
+    }
     if (!spark && recap.turn) {
       const round = state.history.find(record => record.round === recap.turn.round);
       parts.unshift(`<p class="recap-turn">${icon('crown')}${t(recap.turn.swing > 0 ? 'recapBest' : 'recapTurn', { round: recap.turn.round })}<b>+${round.scored[0]} / +${round.scored[1]}</b></p>`);
@@ -1214,7 +1225,8 @@
       near ? `<span>${icon('spark')} ${near}</span>` : '',
     ].join('');
     $('resultBond').hidden = !bonded.length;
-    $('resultBond').innerHTML = bonded.map(({ id, level }) => `<span style="${factionStyle(cards[id])}"><img alt="" src="assets/${cards[id].art}">${icon('heart')} ${cards[id].name} · bond ${level}${Animyth.memories?.[id]?.[level - 1] ? ' · new memory' : ''}</span>`).join('');
+    const rewards=['','Choose a keepsake','Choose a greeting','New designs','Pin a memory'];
+    $('resultBond').innerHTML = bonded.map(({ id, level }) => `<button type="button" data-keepsake="${id}"><span style="${factionStyle(cards[id])}"><img alt="" src="assets/${cards[id].art}">${icon('heart')} ${cards[id].name} · ${rewards[level]} ›</span></button>`).join('');
     $('rematch').firstElementChild.textContent = rivalRun ? 'Back to the rivals' : healed ? `See ${factions[healed].name} heal` : unlock ? 'Build your deck' : cleared ? 'Next step' : step ? 'Try again' : t('replay');
     const firstPrize = Boolean(collection.read().firstJourney);
     const details = $('resultDialog').querySelector('.result-details');
@@ -1403,7 +1415,7 @@
       if (cleared?.kind === 'warden') { collection.award(2); collection.polish?.(campaign.wardens[step.realm]); }
       // Every legend that stood on the board grows closer to the player, win or lose.
       const fielded = journey.participants(next.state.history,ownedPlays);
-      bonded = collection.addBond(fielded);
+      bonded = collection.addBond(fielded,next.state.history,next.state.place ?? step?.realm,id);
       collection.captureMoment(next.state.history,fielded);
       if (activeSolo) { journey.finish(); activeSolo = false; }
       today = Animyth.daily?.afterMatch({

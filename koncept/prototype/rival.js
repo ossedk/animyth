@@ -32,8 +32,8 @@
   // What others may see of me: the deck, the gifts, the Call, and a ready-made look (never a picture I painted myself).
   function mine(hidden) {
     const hero = A.awakener.get(), look = /(?:^|\/)assets\/awakener\/ready\/([a-z-]+)\.webp$/.exec(hero.portrait ?? '')?.[1] ?? null;
-    const deck = A.collection.deck() ?? A.starterDeck, { cards, bond } = A.collection.read();
-    const copies = Object.fromEntries(deck.map(id => [id, { bond: bond[id], edition: cards[id]?.edition, serial: cards[id]?.serial }]));
+    const deck = A.collection.deck() ?? A.starterDeck, progress=A.collection.read(), {cards,bond}=progress;
+    const copies = Object.fromEntries(deck.map(id => [id, { keepsake:hidden?null:A.studio.publicBond(id,progress), bond: bond[id], edition: cards[id]?.edition, serial: cards[id]?.serial }]));
     const item = A.awakener.artifact();
     const artifact = item && { material: item.material, shape: item.shape, realm: item.realm, name: item.name };
     return { deck, copies, artifact, sigil:hero.sigil, build: A.awakener.build(), call: A.awakener.call(), realm: hero.realm, name: hero.name, portrait: look, hidden };

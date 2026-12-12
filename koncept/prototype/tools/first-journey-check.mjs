@@ -45,6 +45,8 @@ try {
   }
   await page.waitForSelector('#resultDialog[open]');
   assert.deepEqual(await profile(),[1,'reserved',1,1,1,'The Two Gates']);
+  const first=await page.evaluate(()=>Animyth.collection.read().books.mossum?.first);
+  assert.ok(first && first.round>=1 && first.round<=3 && first.lane>=0 && first.lane<3,JSON.stringify(first));
   await tap('#rematch');
   await tap('[data-unbox=open]');
   await tap('[data-unbox=all]');
@@ -59,6 +61,7 @@ try {
   await reload();
   await page.waitForSelector('.world-play');
   assert.deepEqual(await profile(),finished);
+  assert.deepEqual(await page.evaluate(()=>Animyth.collection.read().books.mossum.first),first);
   assert.deepEqual(errors,[]);
   console.log('First Spark, plan restore, one prize, creator reload and The Two Gates passed.');
 } finally {

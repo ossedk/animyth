@@ -1181,7 +1181,7 @@ const lightInk = (map,hue) => new T.MeshBasicMaterial({ map, color:hue, transpar
 
 // A drawn sign: lying on the stone and turning, or standing in the air facing the eye.
 const signGeometry = new T.PlaneGeometry(1,1);
-function sigil(kind, point, hue, size, seconds, { flat = true, spin = 1, grow = .3, rise = 0, dark = false, on = null } = {}) {
+function sigil(kind, point, hue, size, seconds, { flat = true, spin = 1, grow = .3, rise = 0, dark = false, on = null, orbit = 0 } = {}) {
   if (reduce.matches) return;
   let object;
   if (flat) {
@@ -1205,6 +1205,11 @@ function sigil(kind, point, hue, size, seconds, { flat = true, spin = 1, grow = 
       material.rotation = spin*p*seconds;
       object.position.copy(point);
       if (on) object.position.add(on.current).sub(from);
+      if (orbit) {
+        object.position.x+=orbit*(Math.cos(2*Math.PI*p)-1);
+        object.position.z+=orbit*Math.sin(2*Math.PI*p);
+        object.position.y+=orbit*.48*Math.sin(Math.PI*p);
+      }
       object.position.y += rise*p;
     }
     material.opacity = (dark ? 1 : .92)*Math.min(1,open*1.4)*fade;
@@ -1933,6 +1938,18 @@ function applyRig(piece, point, mode, at, size = 1, direction = baseDirection(pi
   let [sx,sy,sz] = piece.stretch ?? [1,1,1];
   let glare = 0;
   if (mode === 'idle' && !reduce.matches) {
+    if(piece.greeting){
+      const p=clamp((time-piece.greeting.start)/.7);
+      const arc=Math.sin(Math.PI*p);
+      if(piece.greeting.type==='leap'){
+        rig.root.position.y+=.23*arc;
+        bank+=Math.sin(2*Math.PI*p)*.075;
+      }else{
+        lean+=.24*arc*arc;
+        sy*=1-.08*arc;
+      }
+      if(p>=1)delete piece.greeting;
+    }
     // At rest the body breathes and shifts its weight, each fighter on its own beat.
     const beat = time*2.3+piece.home.x*3.1+piece.side*1.7;
     const breathe = Math.sin(beat), shift = Math.sin(beat*.41);
@@ -3289,18 +3306,45 @@ function cast(event) {
   }
 }
 
+// These flourishes use the existing effects pool, never the rule state or phase timer.
+function welcomePartner(piece,book,linked) {
+  if(!book || reduce.matches)return;
+  if(book.greeting)piece.greeting={type:book.greeting,start:time};
+  const mark=window.Animyth.studio?.marks[book.motif];
+  if(!mark)return;
+  const home=piece.home, tint=mark[2], emblemName={spark:'stars',leaf:'rose',prism:'hex'}[book.motif]??book.motif;
+  const point=home.clone().add(v(.43,.64,0));
+  sigil(emblemName,point,tint,.64,.76,{flat:false,spin:0,rise:.43,on:piece});
+  if(linked){
+    ripple(home,tint,1.22,.72);
+    if(!piece.side)document.querySelector('.team-you .team-emblem')?.animate?.(
+      [{filter:'none'},{filter:'drop-shadow(0 0 9px '+tint+') brightness(1.35)'},{filter:'none'}],
+      {duration:660,easing:'ease-out'});
+  }
+  if(piece.id==='forgepup'){
+    for(const beat of [0,.23])after(beat,()=>motes(home,'#ffb45c',6,.4,{spread:.26,rise:.83,size:.044}));
+  }else if(piece.id==='mossum'){
+    sigil('rose',home,'#bde887',1.45,.82,{spin:.32,grow:.63});
+  }else if(piece.id==='wispin'){
+    sigil('stars',point,tint,.38,.88,{flat:false,spin:2,on:piece,orbit:.56});
+  }
+}
+
 function processPhase(phase,score) {
   let actor = null;
   let featuredLane = null;
   let duels = [];
   phaseLabel('');
   if (phase.name === 'reveal') {
-    // The local rig is already standing here in the plan. Light the stone, never move the fighter.
+    const own=!reduce.matches && window.Animyth.collection?.read();
+    // Reveal a rival's cosmetic only when the server has returned the played copy.
     for (const event of phase.events) {
       if (event.type !== 'play' || reduce.matches) continue;
       const piece = pieces.get(event.side + '-' + event.id);
       if (!piece) continue;
       const hue = unitColor(piece.id), rare = ['epic','legendary'].includes(cards[piece.id].rarity);
+      const book=event.side?window.Animyth.rivalRun?.copies?.[piece.id]?.keepsake:own?.books?.[piece.id];
+      welcomePartner(piece,book,event.side?book?.linked:own?.pair===piece.id);
       ripple(piece.home,hue,event.side ? 1.45 : .95,.48);
       if (event.side || rare) {
         sigil('rune',piece.home,hue,rare ? 2.45 : 1.85,.64,{ spin:.38 });

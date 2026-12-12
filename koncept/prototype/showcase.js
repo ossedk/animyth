@@ -81,6 +81,7 @@
           const shine = copy.finish && copy.finish !== 'standard' && A.finishes[copy.finish]?.name;
           return `<div class="play-print" style="--metal:${rarity.color}">
             ${face(id,copy)}
+            ${A.studio.symbol((side?copy.keepsake:local.books[id])?.motif)}
             <div class="play-stamp">
               <small>${['Left','Centre','Right'][lane]}</small>
               <strong>${cards[id].name}</strong>
@@ -185,7 +186,8 @@
       const tier = level(count), copy = copies[id] ?? {};
       const info = id && AnimythLocale.card(id).ability;
       const lane = lanes[played.get(id)];
-      const detail = [lane, copy.finish && copy.finish !== 'standard' && A.finishes[copy.finish].name,
+      const mark=side?copy.keepsake:local.books[id], origin=side?mark?.realm:mark?.pinned?.realm;
+      const detail = [lane, origin && factions[origin].name+' keepsake', copy.finish && copy.finish !== 'standard' && A.finishes[copy.finish].name,
         A.editions[copy.edition]?.name, copy.serial && '#' + copy.serial].filter(Boolean);
       const reading = memory >= 0;
       const scene = key => key === 3 ? 'ending' : id === 'rillik' && key === 1 ? 'lantern-boats' : cards[id].faction;
@@ -197,13 +199,13 @@
       view.style.setProperty('--scene', 'url("assets/story/' + backdrop + '.webp")');
       view.style.setProperty('--element', id ? hue(id) : '#ffcc75');
       view.innerHTML = `
-        <div class="rp-hero"><img src="${hero.portrait}" alt=""></div>
+        <div class="rp-hero ks-pin">${A.studio.symbol((side?mark?.linked:local.pair===id)&&mark?.motif)}<img src="${hero.portrait}" alt=""></div>
         <section class="rp-owner"><small>${hero.title}</small><h2>${hero.name}</h2>
           <div class="rp-gear">${gear.map(([img,name],i) => `<button data-gear="${i}" aria-label="${name}" aria-pressed="false"><img src="${img}" alt=""><span>${name}</span></button>`).join('')}</div>
           <div class="rp-note" role="status" hidden></div></section>
         ${!id ? `${hero.relic ? `<div class="rp-relic"><img src="${hero.relic.art}" alt=""><h2>${hero.relic.title}</h2></div>` : ''}
           <p class="rp-wait">Cards appear here as ${hero.name} plays them.</p>` : `
-        <div class="rp-figure" data-figure="${id}"><div class="rp-aura" aria-hidden="true"><i></i><i></i><i></i><i></i></div><img src="${art(id)}" alt="${cards[id].name}"></div>
+        <div class="rp-figure" data-figure="${id}">${A.studio.symbol(mark?.motif)}<div class="rp-aura" aria-hidden="true"><i></i><i></i><i></i><i></i></div><img src="${art(id)}" alt="${cards[id].name}"></div>
         <section class="rp-legend"><small>${detail.join(' · ')}</small><h2>${cards[id].name}</h2>
           ${count ? `<button class="rp-bond" aria-label="View bond ${rank(count)}, ${together(count)}"><span>${collection.bondSteps.map((s,i) => `<i class="${i<tier?'lit':''}"></i>`).join('')}</span>Bond ${rank(count)} · ${together(count)} ›</button>` : ''}
           ${info ? `<div class="rp-power">${crest(id)} <b>${info.name}</b> · ${info.timing}<p>${info.text}</p></div>` : ''}</section>

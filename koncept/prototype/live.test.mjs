@@ -90,7 +90,8 @@ test('each player is "you", and the rival\'s hand and deck are never sent', () =
 
 test('a plan stays hidden until both have chosen', () => {
   const artifact = { material:'crystal', shape:'compass', realm:'veil', name:[3,7] };
-  const copies = Object.fromEntries(starterDeck.map(id => [id, { bond:18, finish:'premium', serial:9000 }]));
+  const keepsake={motif:'spark',greeting:'leap',realm:'grove',linked:true};
+  const copies = Object.fromEntries(starterDeck.map(id => [id, { bond:18, finish:'premium', serial:9000,keepsake:{...keepsake,story:'private',last:{round:2}} }]));
   const a = account(starterDeck, { artifact:{ ...artifact, art:'private' }, sigil:'moon', copies }), b = account(otherDeck); befriend(a, b);
   const seat = seated(a, b, true), plan = battle.choosePlan(seat.views[0], 0);
   assert.equal(seat.rivals[1].sigil, 'moon');
@@ -107,7 +108,7 @@ test('a plan stays hidden until both have chosen', () => {
   const done = ok('/live/plan', { match: seat.id, round: 1, plan: { plays: [], wake: null } }, b);
   assert.deepEqual(done.decided.bot, JSON.parse(JSON.stringify(plan)), 'now the cards are shown');
   assert.equal(done.round, 2);
-  const known = Object.fromEntries(plan.plays.map(({id}) => [id, { finish:'standard', bond:18 }]));
+  const known = Object.fromEntries(plan.plays.map(({id}) => [id, { finish:'standard', bond:18, keepsake }]));
   assert.deepEqual(done.decided.copies, known, 'only played cards, with the finish in the server collection');
   assert.deepEqual(ok('/live/poll', { view:true }, b).copies, known, 'rejoining restores the same visible cards');
 });

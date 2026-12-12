@@ -445,6 +445,15 @@
     });
   }
 
+  function equip(id,done) {
+    const saved=store.get();
+    if(!saved || !Object.hasOwn(A.outfits,id) || !ownsOutfit(saved,id))return false;
+    if(!store.set({...saved,outfit:id===saved.realm?null:id}))return false;
+    if(saved.painted && id!==saved.realm && saved.worn?.id!==id)
+      dressPainted(id,ok=>{refresh();done?.(ok)});
+    refresh();
+    return true;
+  }
   function showCard() {
     const hero = store.get();
     if (!hero) { create({}); return; }
@@ -464,7 +473,7 @@
       <div class="san-stars" aria-hidden="true">${Array.from({length:12},(_,i)=>`<i style="--n:${i};left:${5+(i*43)%91}%;top:${12+(i*29)%80}%"></i>`).join('')}</div>
       <header><h2>${nameOf(hero)}</h2><span>${icon(hero.realm)} Awakener of ${faction.name} · ${A.cards[hero.companion]?.name ?? 'Companion'}</span></header>
       <div class="san-sigil"></div>
-      <div class="san-tools">${canWake?`<button data-awaken aria-pressed="false">${icon('spark')} Awakened form</button>`:''}
+      <button class="ks-open ks-wardrobe" data-wardrobe>Wardrobe</button><div class="san-tools">${canWake?`<button data-awaken aria-pressed="false">${icon('spark')} Awakened form</button>`:''}
       <button data-card-view title="Collector card" aria-pressed="false" aria-label="View collector card">${icon('stack')}</button>
       <button data-change aria-label="Change my look" title="Change my look">${icon('replay')}</button></div>
     </div><button class="san-close" data-close aria-label="Close">${icon('close')}</button>
@@ -477,6 +486,8 @@
     const body = q('.san-body');
     const sound = cue => A.soundscape?.cue?.(cue);
     function portrait(saved) {
+      const profile=A.collection.read();
+      q('[data-wardrobe]').innerHTML=(A.studio.symbol(profile.books[profile.pair]?.motif)||'')+'Wardrobe';
       const preview = section==='outfits' && selected !== wearing(saved);
       const candidate = preview && selected !== saved.realm ? outfitArt(saved,selected) : null;
       const sample = preview && selected !== saved.realm && !candidate && saved.worn?.id !== selected;
@@ -590,6 +601,10 @@
       if (!button || button.matches(':disabled')) return;
       const data=button.dataset, saved=store.get();
       if (!saved) return;
+      if ('wardrobe' in data) {
+        A.studio.open(null,()=>{selected=wearing(store.get()); lastArt='';render('[data-wardrobe]');});
+        return;
+      }
       if ('change' in data) { dialog.close(); create({}); return; }
       if ('try' in data) { tryCall(data.try); return; }
       if ('forge' in data) { openForge(()=>render('[data-forge]')); return; }
@@ -616,16 +631,11 @@
         if ('equip' in data) {
           if (!ownsOutfit(saved,selected)) return;
           const id=selected;
-          if (!store.set({...saved,outfit:id===saved.realm?null:id})) { message='Unable to save. Try again.'; render(); return; }
-          if (saved.painted && id!==saved.realm && saved.worn?.id!==id) {
-            dressPainted(id, done=>{
-              refresh();
-              if (!dialog.open || selected!==id || section!=='outfits') return;
-              message=done?'':'The painter is unavailable. Try again later.';
-              render();
-            });
-          }
-          refresh();
+          if(!equip(id,done=>{
+            if (!dialog.open || selected!==id || section!=='outfits') return;
+            message=done?'':'The painter is unavailable. Try again later.';
+            render();
+          })) { message='Unable to save. Try again.'; render(); return; }
           sound('outfit-found');
         } else selected=data.outfit ?? wearing(saved);
         render(`[data-outfit="${selected}"]`); return;
@@ -662,6 +672,9 @@
     if (you && awakener) {
       const emblem = you.querySelector('.team-emblem'), title = you.querySelector('h2');
       emblem.classList.add('team-awakener'); emblem.innerHTML = `<img alt="" src="${awakener.portrait}">`;
+      const progress=A.collection.read();
+      const mark=progress.books[progress.pair]?.motif;
+      if(mark)emblem.insertAdjacentHTML('beforeend',A.studio.symbol(mark));
       emblem.style.setProperty('--faction', A.factions[awakener.realm].color);
       title.removeAttribute('data-text'); title.textContent = nameOf(awakener);
     }
@@ -673,7 +686,7 @@
     grid.insertAdjacentHTML('afterbegin', `<button type="button" class="atlas-tile awk-tile" aria-label="${nameOf(awakener)}, your Awakener card">${card(awakener, { small: true })}</button>`);
   }
 
-  A.awakener = { get: () => worn(store.get()), nameOf, gotOutfit, outfitArt: id => { const awakener = store.get(); return awakener ? outfitArt(awakener, id) : null; }, outfits: () => { const awakener = store.get(); return awakener ? Object.keys(A.outfits).filter(id => ownsOutfit(awakener, id)) : []; }, build: () => chosen(), awakened: () => awakeOf(store.get()), artifact: (made = store.get()?.artifact) => { return validArtifact(made) ? { ...made, title: artifactName(made), art: artifactArt(made) } : null; }, forge: openForge, call: () => { const awakener = store.get(); return awakener && wins() >= CALL_OPENS ? calling(awakener) : null; }, create, card, showing, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
+  A.awakener = { equip, get: () => worn(store.get()), nameOf, gotOutfit, outfitArt: id => { const awakener = store.get(); return awakener ? outfitArt(awakener, id) : null; }, outfits: () => { const awakener = store.get(); return awakener ? Object.keys(A.outfits).filter(id => ownsOutfit(awakener, id)) : []; }, build: () => chosen(), awakened: () => awakeOf(store.get()), artifact: (made = store.get()?.artifact) => { return validArtifact(made) ? { ...made, title: artifactName(made), art: artifactArt(made) } : null; }, forge: openForge, call: () => { const awakener = store.get(); return awakener && wins() >= CALL_OPENS ? calling(awakener) : null; }, create, card, showing, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
   if (globalThis.document) window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('openAwakener')?.addEventListener('click', showCard);
     document.addEventListener('click', event => { if (event.target.closest('.awk-tile')) { event.stopPropagation(); showCard(); } }, true);

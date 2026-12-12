@@ -5,6 +5,75 @@
   const deckSlots = 3;
   // Bond levels: battles fought beside a creature. They unlock memories and looks, never strength.
   const bondSteps = [1, 3, 6, 10];
+  // Cosmetics are keyed by species. A pull can improve the foil without replacing its memories.
+  const motifs = ['moon','spark','leaf','wave','sun','prism'];
+  const has = (table,key) => typeof key === 'string' && Object.hasOwn(table,key);
+  const momentTypes = ['arrival','lead','help','stand','last'];
+  function memory(raw) {
+    if (!raw || !Number.isInteger(raw.round) || raw.round<1 || raw.round>6 || ![0,1,2].includes(raw.lane)
+        || !momentTypes.includes(raw.kind)) return null;
+    return {round:raw.round,lane:raw.lane,kind:raw.kind,realm:has(Animyth.factions,raw.realm)?raw.realm:null,
+      other:has(cards,raw.other)?raw.other:null};
+  }
+  function chronicle(history,id,realm) {
+    let best;
+    for(const {round,events,lanes} of history) for(const event of events) {
+      const {lane}=event, lead=lanes?.[lane]?.winner===1;
+      let kind,other=null;
+      if(event.type==='play' && event.side===0 && event.id===id) kind=lead?'lead':'arrival';
+      else if(event.side===0 && event.id===id && event.kind==='gnist' && has(cards,event.target)){
+        kind='help'; other=event.target;
+      } else if(event.type==='hit' && event.ids?.[0]===id && has(cards,event.ids[1]) &&
+          event.fallen?.[0]===false && Number.isFinite(event.lifeBefore?.[0]) && event.lifeBefore[0]>0 &&
+          Number.isFinite(event.damage?.[0]) && event.damage[0]>0 && lead) {
+        const left=event.lifeBefore[0]-event.damage[0];
+        if(left<=0 && !event.guarded?.[0])continue;
+        kind=left===1 || (event.guarded?.[0] && left<1) ? 'last' : 'stand';
+        other=event.ids[1];
+      }
+      if(kind && (!best || momentTypes.indexOf(kind)>momentTypes.indexOf(best.kind))) best={kind,other,lane,round,realm};
+    }
+    return memory(best);
+  }
+  function cleanBook(source, count, previous) {
+    const unlocked=motifs.slice(0,count>=10?6:count>=6?4:count?2:0);
+    const old=previous && memory({...previous,kind:previous.helped?'help':'lead',other:previous.helped});
+    return {
+      first:memory(source?.first) ?? old ?? null,
+      pinned:count>=10?memory(source?.pinned):null,
+      recent:Array.isArray(source?.recent)?source.recent.slice(0,3).map(memory).filter(Boolean):[],
+      motif:unlocked.includes(source?.motif)?source.motif:null,
+      greeting:count>=3 && ['bow','leap'].includes(source?.greeting)?source.greeting:null,
+      share:count>=10 && unlocked.includes(source?.motif) && source.share===true,
+    };
+  }
+  function cleanKeepsakes(value, owned, moments) {
+    const books={};
+    for (const id of Object.keys(owned)) {
+      const count=value?.bond?.[id];
+      if(Number.isSafeInteger(count) && count>0 && (value?.books?.[id] || moments[id]))
+        books[id]=cleanBook(value?.books?.[id],count,moments[id]);
+    }
+    const pair=value?.pair;
+    const validPair=has(books,pair) && books[pair].motif;
+    const wardrobe=value?.wardrobe;
+    const validGear=data=>({
+      shape:has(Animyth.forge.shapes,data?.shape)?data.shape:null,
+      material:has(Animyth.forge.materials,data?.material)?data.material:null,
+      realm:has(Animyth.factions,data?.realm)?data.realm:null,
+    });
+    const looks=Array.from({length:3},(_,i)=>{
+      const look=value?.looks?.[i];
+      if(!has(Animyth.outfits,look?.outfit))return null;
+      const gear=validGear(look);
+      if(!gear.shape||!gear.material||!gear.realm)return null;
+      const pair=has(books,look.pair)&&books[look.pair].motif?look.pair:null;
+      return {...gear,outfit:look.outfit,pair};
+    });
+    return {books,pair:validPair?pair:null,
+      wardrobe:validGear(wardrobe),looks,
+      favouriteLook:Number.isInteger(value?.favouriteLook)&&looks[value.favouriteLook]?value.favouriteLook:null};
+  }
   const packSize = 5;
   const starterPackCount = starters.length / packSize;
   const rank = id => rarities[cards[id].rarity].order;
@@ -78,6 +147,7 @@
         moments[id]={round:m.round,lane:m.lane,helped:Object.hasOwn(cards,m.helped)?m.helped:null};
     }
     return {
+      ...cleanKeepsakes(value,owned,moments),
       moments,
       cards: owned,
       favorite: Object.hasOwn(owned,value?.favorite) ? value.favorite : null,
@@ -88,6 +158,7 @@
       deck, decks, slot, lastDeck,
       // Battles fought beside each creature, and cards pulled but not yet looked at.
       bond: tally(value?.bond),
+      lastBondBattle: typeof value?.lastBondBattle==='string'?value.lastBondBattle.slice(0,80):'',
       fresh: Array.isArray(value?.fresh) ? [...new Set(value.fresh.filter(id => owned[id]))] : [],
       builder: Boolean(value?.builder),
       swaps: number('swaps'),
@@ -200,10 +271,43 @@
         return progress.fresh.includes(id) ? save({ ...progress, fresh: progress.fresh.filter(other => other !== id) }) : progress;
       },
       // Every creature that fought gains one bond, win or lose.
-      addBond(ids) {
-        const progress = read(), bond = { ...progress.bond }, before = {};
-        for (const id of new Set(ids)) { if (!progress.cards[id]) continue; before[id] = bondLevel(bond[id] ?? 0); bond[id] = (bond[id] ?? 0) + 1; }
-        save({ ...progress, bond });
+      motifs, chronicle,
+      book(id,progress=read()) {
+        return progress.books[id] ?? cleanBook(null,progress.bond[id]??0,progress.moments[id]);
+      },
+      dress(wardrobe,looks,favouriteLook) {
+        const progress=read();
+        return save({...progress,wardrobe,looks:looks??progress.looks,favouriteLook:favouriteLook===undefined?progress.favouriteLook:favouriteLook}).wardrobe;
+      },
+      styleBond(id,choice) {
+        const progress=read(), count=progress.bond[id];
+        if(!progress.cards[id] || !count) return;
+        const old=progress.books[id] ?? cleanBook(null,count);
+        const {motif,greeting,share,pin,pair}=choice;
+        const pages=[old.first,old.pinned,...old.recent].filter(Boolean);
+        const pinned=count>=10 && Number.isInteger(pin) ? pages[pin] ?? old.pinned : old.pinned;
+        const book=cleanBook({...old,motif,greeting,share,pinned},count);
+        if(motif && !book.motif) return;
+        return save({...progress,books:{...progress.books,[id]:book},
+          pair:pair && book.motif?id:progress.pair===id?null:progress.pair});
+      },
+      addBond(ids,history=[],realm=null,battleId='') {
+        const progress=read(), before={}, {bond,books}=progress;
+        if(battleId && progress.lastBondBattle===battleId)return [];
+        for(const id of new Set(ids)){
+          if(!progress.cards[id])continue;
+          before[id]=bondLevel(bond[id]??0);
+          const count=bond[id]=(bond[id]??0)+1;
+          const book=books[id]??cleanBook(null,count);
+          const fresh=chronicle(history,id,realm);
+          if(fresh){
+            if(!book.first)book.first=fresh;
+            else if(JSON.stringify(fresh)!==JSON.stringify(book.first))
+              book.recent=[fresh,...book.recent.filter(m=>JSON.stringify(m)!==JSON.stringify(fresh))].slice(0,3);
+          }
+          books[id]=book;
+        }
+        save({ ...progress, bond, lastBondBattle:battleId });
         return Object.keys(before).filter(id => bondLevel(bond[id]) > before[id]).map(id => ({ id, level: bondLevel(bond[id]) }));
       },
       bondLevel: id => bondLevel(read().bond[id] ?? 0),
