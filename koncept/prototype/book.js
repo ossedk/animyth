@@ -482,7 +482,7 @@
         <h4 class="guide-sub"><span>Your battles together</span></h4>
         <ol class="guide-milestones">${['Choose a mark','Pick a greeting','Find two more marks','Pin a memory'].map((label,i)=>`<li><b>${collection.bondSteps[i]}</b><span>${label}</span></li>`).join('')}</ol>
         <p>Play a legend in a battle to grow its Bond, even if you lose. Open <strong>Legends → Memories</strong>, choose a mark and tick <strong>Wear the matching brooch</strong>. Select <strong>Save look</strong> to keep it.</p>
-        <p>In <strong>Profile → Wardrobe</strong>, drag a figure with a 3D badge to turn it. Choose Front to reset it. Riverfinder in Dragonscale also has a <strong>Full figure</strong> view. Choose Leaf Cloak or Shield to change the shape. Drag to see the back. Choose Greet for a bow when motion is on. Other outfits use painted portraits. Your look never changes Power or Health.</p>
+        <p>In <strong>Profile → Wardrobe</strong>, drag a figure with a 3D badge to turn it. Choose Front to reset it. Riverfinder in Dragonscale also has a <strong>Try pieces</strong> button. Tap a medal to switch styles. Choose Leaf Cloak or Shield to change the shape. Drag to see the back. Choose Greet for a bow when motion is on. Other outfits use painted portraits. Your look never changes Power or Health.</p>
         <p>At ten battles, two more marks unlock. You can choose to share your mark, greeting, link and realm when your card is revealed in PvP. Sharing starts off. Your story stays private.</p>
         ${progress.cards[partner]?`<button class="ks-open" data-keepsake="${partner}">Open ${buddy.name}’s memories</button>`:''}`,
 

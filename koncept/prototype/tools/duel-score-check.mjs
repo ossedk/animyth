@@ -14,6 +14,7 @@ try {
  // Keep each batch short so the exercise itself doesn't retain 150 models.
  const batches=all?Array.from({length:10},(_,i)=>[i%2?1440:390,i%2?900:740,i]):[[390,740,0],[1440,900,0]];
  for(const [width,height,batch] of batches){
+  if(all && process.env.WIDTH && width!==Number(process.env.WIDTH))continue;
   const touch=width<500,errors=[];
   const p=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:'no-preference'});
   await p.route('**/*',r=>new URL(r.request().url()).origin===url.origin?r.continue():r.abort());
@@ -59,7 +60,7 @@ try {
     },[a,b,lane,touch]);
     assert.equal(summary.heard.filter(s=>!s[3]).length,2,'One accent for each strike');
     assert.equal(summary.heard.filter(s=>s[3]).length,1,'One victory call');
-    assert(summary.heard.filter(s=>!s[3]).every(s=>s[4]),'Both individual strike samples must play for '+a+' vs '+b);
+    assert(summary.heard.filter(s=>!s[3]).every(s=>s[4]),'Missing strike for '+a+' vs '+b+' '+JSON.stringify(summary.heard));
     const accent=id=>[score[id].gesture,score[id].mark,score[id].joy].join();
     const strikes=summary.heard.filter(s=>!s[3]).map(s=>s.slice(0,3).join()).sort();
     assert.deepEqual(strikes,[accent(a),accent(b)].sort(),'Each fighter plays its own accent');

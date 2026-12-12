@@ -40,7 +40,7 @@ try {
  await p.waitForSelector('[data-figure=riverfinder-ruby] canvas[data-ready]');
  await shot('figure-red');
  const slots=['cape','belt','boots','cuffs'];
- for(const field of slots)await p.selectOption('[data-field='+field+']','silver');
+ for(const field of slots)await click('[data-garment='+field+']');
  await p.waitForSelector('[data-figure=riverfinder-ruby] canvas[data-ready]:not([aria-busy]):not([data-dressing])');
  await p.waitForTimeout(450);
  assert(requests.some(r=>r.includes('riverfinder-silver.glb')));
@@ -52,8 +52,8 @@ try {
  await shot('figure-rear');
  await click('[data-turn="0"]');
  assert(!requests.some(r=>r.includes('riverfinder-leaf.glb')));
- await p.selectOption('[data-field=cape]','leaf');
- await p.selectOption('[data-field=cuffs]','shield');
+ await click('[data-garment=cape]');
+ await click('[data-garment=cuffs]');
  await p.waitForSelector('canvas[data-rig=tripo]:not([data-dressing])');
  await shot('leaf');
  assert(!requests.some(r=>r.includes('riverfinder-detail.bin')));
@@ -68,7 +68,7 @@ try {
  for(let i=0;i<5;i++)await click('[data-turn="1"]');
  await shot('leaf-back');
  await click('[data-turn="0"]');
- await p.selectOption('[data-field=belt]','ruby');
+ await click('[data-garment=belt]');
  await click('[data-store]');
  await click('[data-apply]');
  await p.locator('.ks-dialog').waitFor({state:'detached'});

@@ -15,7 +15,7 @@ try {
    if(!context)throw Error('WebGL unavailable');
    window.view=AnimythFigure.mount(canvas,()=>{throw Error('View failed')});
  });
- for(const key of ['riverfinder-dragonscale','riverfinder-grove','moonsong-veil']){
+ for(const key of ['riverfinder-hero','riverfinder-dragonscale','riverfinder-grove','moonsong-veil']){
    const uri=await p.evaluate(async key=>{
      const src=document.querySelector('canvas');
      const sheet=document.createElement('canvas');

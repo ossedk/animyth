@@ -4367,6 +4367,9 @@ window.Animyth.arena = {
     flash(point.clone().add(v(0,.075,0)),0xffbd67,1.47,.38);
   },
   async prepare(ids) {
+    // Start the tiny impact files alongside the incoming creatures, never
+    // stall a turn on audio or warm the whole roster during a preview.
+    if(ids.length<=6)for(const id of ids)window.Animyth.soundscape?.prepareStrike?.(id);
     await boardReady;
     if (!renderer || restored) return;
     const loads = await Promise.allSettled([...new Set(ids.filter(Boolean))].map(id=>loadLegendModels([id])));

@@ -1,4 +1,6 @@
 // Serve koncept/ as the root so unbundled Three modules are available.
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import {strikes,setStrike} from '../strike-keys.mjs';
@@ -6,6 +8,16 @@ import {score,gestureAt,celebration} from '../combat-score.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
 const ids=require('../site/legends.json').map(card=>card.id);
+const bank=new URL('../assets/audio/strikes/',import.meta.url);
+const takes=readFileSync(new URL('generations.tsv',bank),'utf8').trim().split(/\r?\n/).map(line=>line.split('\t'));
+assert.deepEqual(takes.map(([key])=>key).sort(),ids.map(id=>'strikes/'+id).sort());
+assert.equal(new Set(takes.map(([,take])=>{assert.ok(take);return take})).size,ids.length);
+const hashes=ids.map(id=>{
+ const bytes=readFileSync(new URL(id+'.mp3',bank));
+ assert.ok(bytes.length>0,id);
+ return createHash('sha256').update(bytes).digest('hex');
+});
+assert.equal(new Set(hashes).size,ids.length,'Every creature needs a distinct strike sound');
 assert.deepEqual(Object.keys(score).sort(),[...ids].sort());
 assert.deepEqual(Object.keys(strikes).sort(),[...ids].sort());
 assert.equal(new Set(Object.values(strikes).map(s=>JSON.stringify(s.frames))).size,150);
