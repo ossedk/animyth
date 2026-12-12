@@ -135,9 +135,14 @@
     let section=(start || (!demo&&!hero)) && id?'bond':'figure',look=demo?heroes[0]:heroLook(hero), outfit=worn??'dragonscale';
     let viewer,loading=false,failed=false,portrait=false,paired=demo?(start?id:null):saved.pair;
     const android=/Android/i.test(navigator.userAgent);
-    let light=android,modeGeneration=0,full=false;
+    let light=android,modeGeneration=0,full=false,zoom=false;
     const clothingSlots={cape:'Cape',cuffs:'Bracers',belt:'Belt',boots:'Boots'};
-    for(const key in clothingSlots)gear[key]=saved?.wardrobe?.[key]==='silver'?'silver':'ruby';
+    const finishes={ruby:'Dragon',silver:'Steel'};
+    const variants={cape:{...finishes,leaf:'Leaf Cloak'},cuffs:{...finishes,shield:'Shield'},belt:finishes,boots:finishes};
+    for(const key in clothingSlots){
+      const choice=saved?.wardrobe?.[key];
+      gear[key]=Object.hasOwn(variants[key],choice)?choice:'ruby';
+    }
     function switchViewer(){
       modeGeneration++;
       viewer?.dispose();viewer=null;loading=false;
@@ -167,14 +172,15 @@
     const fullLook=()=>full && !light && model()==='riverfinder-dragonscale';
     function outfitControls(){
       if(model()!=='riverfinder-dragonscale'||portrait)return '';
-      return button('full','toggle',fullLook()?'Close-up':'Full figure',fullLook());
+      return button('full','toggle',fullLook()?'Close-up':'Full figure',fullLook())+
+        (fullLook()?button('zoom','toggle',zoom?'Full length':'Inspect',zoom)+'<button type="button" data-salute>Greet</button>':'');
     }
     function garmentControls(){
       if(!fullLook()||portrait)return '';
       const item=compare?original:gear;
       return `<fieldset class="ks-garments" ${compare?'disabled':''}><legend>Dragonscale · Try pieces</legend>
-        ${Object.entries(clothingSlots).map(([field,label])=>dropdown(field,label,options(null,{ruby:'Dragon',silver:'Steel'},item[field]))).join('')}
-        <p>Choose Dragon or Steel for each piece. Turn the figure to see your cape. Your card keeps its original art.</p></fieldset>`;
+        ${Object.entries(clothingSlots).map(([field,label])=>dropdown(field,label,options(null,variants[field],item[field]))).join('')}
+        <p>Try Leaf Cloak or Shield. Drag to turn around. Your painted card stays the same.</p></fieldset>`;
     }
     function preview(){
       const url=model(),show=!!url && !portrait && section==='figure';
@@ -211,7 +217,8 @@
         seal.innerHTML=symbol(mark);
         const place={'riverfinder-dragonscale':[-.064,.068],'riverfinder-grove':[-.052,.011],'moonsong-veil':[-.045,.038]}[url];
         const body=fullLook();
-        const clothes=body?{...item,url:modelUrl('riverfinder-silver')}:null;
+        const clothes=body?{...item,url:modelUrl('riverfinder-silver'),leaf:modelUrl('riverfinder-leaf'),
+          shield:modelUrl('riverfinder-shield'),detail:asset('awakener/tripo/riverfinder-detail.bin'),bind:asset('awakener/tripo/riverfinder-bind.bin')}:null;
         const figure=body?modelUrl('riverfinder-ruby'):light?asset('awakener/tripo/'+url+'-views.webp'):modelUrl(url);
         viewer.update(figure,mark?{url:modelUrl('lumen-brooch'),place:body?[.17,.029]:place,label:seal}:null,clothes,url);
         return;
@@ -330,7 +337,7 @@
       if(field==='legend'){id=val;draw();panel.scrollTop=0;q('[data-field=legend]').focus({preventScroll:true});return}
       if(el.hasAttribute('data-link')){paired=el.checked?id:null;edit('[data-link]');return}
       if(el.hasAttribute('data-share')){book(id).share=el.checked;edit('[data-share]');return}
-      if(field==='hero'){portrait=false;look=val;outfit=look===heroes[0]?'dragonscale':'veil'}
+      if(field==='hero'){zoom=false;viewer?.inspect?.(false);portrait=false;look=val;outfit=look===heroes[0]?'dragonscale':'veil'}
       else if(Object.hasOwn(gear,field)){gear[field]=val;compare=false}
       else return;
       const y=panel.scrollTop;draw();panel.scrollTop=y;q(`[data-field="${field}"]`)?.focus({preventScroll:true});
@@ -342,6 +349,7 @@
       if('exit' in d){dialog.close();return}
       if(d.compare){compare=!compare;draw();q('[data-compare]')?.focus({preventScroll:true});return}
       if(d.cloak){
+        zoom=false;viewer?.inspect?.(false);
         outfit=d.cloak;compare=false;portrait=false;const y=panel.scrollTop;draw();panel.scrollTop=y;
         q('[data-cloak="'+outfit+'"]').focus({preventScroll:true});return;
       }
@@ -362,12 +370,18 @@
         compare=false;const y=panel.scrollTop;draw();panel.scrollTop=y;return;
       }
       if(d.tab){compare=false;section=d.tab;if(section==='bond'&&paired&&el.classList.contains('ks-link'))id=paired;draw();panel.scrollTop=0;return}
+      if(d.zoom){
+        zoom=!zoom;viewer?.inspect?.(zoom);el.setAttribute('aria-pressed',String(zoom));
+        el.textContent=zoom?'Full length':'Inspect';return;
+      }
+      if('salute' in d){viewer?.greet?.();return}
       if(d.full){
+        zoom=false;
         full=!fullLook();
         if(light){light=false;switchViewer()}
         draw();q('[data-full]')?.focus({preventScroll:true});return;
       }
-      if(d.mode){full=false;light=!light;switchViewer();draw();q('[data-mode]')?.focus({preventScroll:true});return}
+      if(d.mode){zoom=false;full=false;light=!light;switchViewer();draw();q('[data-mode]')?.focus({preventScroll:true});return}
       if(d.view){portrait=!portrait;draw();q('[data-view]')?.focus({preventScroll:true});return}
       if(d.turn){viewer?.turn(Number(d.turn)*.58);return}
       if('greet' in d){greet();return}

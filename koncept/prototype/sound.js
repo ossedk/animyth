@@ -85,6 +85,28 @@
     return true;
   }
 
+  // The cut is already aligned to contact. Never play a late arrival over the next hit.
+  const strikeLoads=new Set(),recentStrikes=new Set();
+  async function prepareStrike(id){
+    if(!sound||!context||!Animyth.cards?.[id]||strikeLoads.has(id))return;
+    const cue='strike/'+id;
+    if(samples.has(cue)){
+      recentStrikes.delete(cue);recentStrikes.add(cue);return;
+    }
+    strikeLoads.add(id);
+    try{
+      const response=await fetch('assets/audio/strikes/'+id+'.mp3?v=1');
+      if(!response.ok)return;
+      const buffer=await context.decodeAudioData(await response.arrayBuffer());
+      samples.set(cue,[buffer]);recentStrikes.add(cue);
+      while(recentStrikes.size>(handheld?12:24)){
+        const oldest=recentStrikes.values().next().value;
+        samples.delete(oldest);recentStrikes.delete(oldest);
+      }
+    }catch{ /* The procedural accent and ordinary clash are always available. */ }
+    finally{strikeLoads.delete(id)}
+  }
+
   // Every creature shares its faction's call, shifted to a pitch of its own so no two sound alike.
   function cry(id, options = {}) {
     const card = Animyth.cards?.[id];
@@ -533,11 +555,16 @@
 
   // A short, tuned response over the recorded impact. One motif follows a
   // creature from contact to its victory call, through the same mute bus.
-  let lastAccent=-1;
-  function signature(s,lane,weight,cheer){
-    if(!sound||!context||!s||context.currentTime-lastAccent<.055)return;
-    lastAccent=context.currentTime;
+  let lastAccent=-1,previousCue;
+  function signature(s,lane,weight,cheer,side){
+    if(!sound||!context||!s)return;
+    // Suppress repeated notifications of the same beat, never another
+    // combatant or the victory call when several events share a frame.
+    const cue=[s.id,side,lane,cheer].join('/');
+    if(previousCue===cue && context.currentTime-lastAccent<.055)return;
+    previousCue=cue;lastAccent=context.currentTime;
     const pan=((lane??1)-1)*.34, root=s.pitch, reply=root*s.ratio;
+    if(!cheer && sample(['strike/'+s.id],{pan,volume:.86,rate:1}))return true;
     const gain=cheer ? .061 : .043+weight*.024;
     const hard=['drum','quake','fork'].includes(s.mark);
     const wave=hard?'triangle':'sine';
@@ -744,5 +771,5 @@
     grit({ pitch: 3200, end: 9000, after: 0.92, duration: 0.6, volume: 0.05 });
   }
 
-  Animyth.soundscape = { on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue: (name, options) => sample([name], options), supported: Boolean(Audio), laneScore, tally, roundCue, finalRound };
+  Animyth.soundscape = { on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue: (name, options) => sample([name], options), supported: Boolean(Audio), laneScore, tally, roundCue, finalRound };
 })();

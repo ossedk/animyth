@@ -39,8 +39,12 @@ try {
   await p.waitForFunction(()=>window.Animyth?.arena?.film);
   await p.evaluate(()=>{
     const sound=Animyth.soundscape,original=sound.signature;
-    window.heard=[];
-    sound.signature=(s,lane,w,joy)=>{window.heard.push([s.gesture,s.mark,s.joy,joy]);original(s,lane,w,joy)};
+    sound.start();window.heard=[];
+    sound.signature=(s,lane,w,joy,side)=>{
+      const played=original(s,lane,w,joy,side);
+      window.heard.push([s.gesture,s.mark,s.joy,joy,!!played]);
+      return played;
+    };
   });
   const cases=all?Array.from({length:batch%2?7:8},(_,i)=>{
     const at=Math.floor(batch/2)*15+(batch%2?8:0)+i;
@@ -55,6 +59,7 @@ try {
     },[a,b,lane,touch]);
     assert.equal(summary.heard.filter(s=>!s[3]).length,2,'One accent for each strike');
     assert.equal(summary.heard.filter(s=>s[3]).length,1,'One victory call');
+    assert(summary.heard.filter(s=>!s[3]).every(s=>s[4]),'Both individual strike samples must play for '+a+' vs '+b);
     const accent=id=>[score[id].gesture,score[id].mark,score[id].joy].join();
     const strikes=summary.heard.filter(s=>!s[3]).map(s=>s.slice(0,3).join()).sort();
     assert.deepEqual(strikes,[accent(a),accent(b)].sort(),'Each fighter plays its own accent');

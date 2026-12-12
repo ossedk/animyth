@@ -238,3 +238,5 @@ dialog.ks-dialog{
 .ks-dialog .ks-garments p{grid-column:1/-1;font-size:14px;line-height:1.28;margin:0}
 .ks-stage[data-figure=riverfinder-ruby] canvas{mask-image:none}
 .ks-stage[data-figure=riverfinder-ruby] .ks-seal{scale:.76;transform-origin:top left}
+.ks-dialog:not(:has(canvas[data-rig="tripo"][data-ready])) [data-salute]{display:none}
+@media(prefers-reduced-motion:reduce){.ks-dialog [data-salute]{display:none}}

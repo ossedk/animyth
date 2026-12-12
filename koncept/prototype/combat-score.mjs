@@ -177,7 +177,7 @@ export const score=Object.fromEntries(parts.trim().split('\n').map(line=>{
   const beat=(+note-32)/56;
   const gather=peak*.64+(.19+.26*beat)*.36;
   const rebound=.70+.12*(1-beat);
-  return [id,{gesture,mark,joy,step:step*side,lift,bank:bank*side,drive,nod,peak:gather,rebound,paw,
+  return [id,{id,gesture,mark,joy,step:step*side,lift,bank:bank*side,drive,nod,peak:gather,rebound,paw,
     side,angle:angle*side,span,pitch,ratio:2**(+interval/12)}];
 }));
 const hump=(p,at,length)=>Math.max(0,1-((p-at)/length)**2)**2;

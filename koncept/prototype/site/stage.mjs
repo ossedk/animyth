@@ -109,7 +109,7 @@ export async function mount({ canvas, id, root, hue = '#e7b96f', calm = false })
   frame(); new ResizeObserver(frame).observe(canvas);
 
   // Drag to turn; it keeps a little of the spin when you let go.
-  let angle = -.5, spin = calm ? 0 : .25, grabbed = null;
+  let angle = id==='leviarch' ? -1.32 : -.5, spin = calm ? 0 : .25, grabbed = null;
   canvas.addEventListener('pointerdown', event => { grabbed = event.clientX; spin = 0; canvas.setPointerCapture(event.pointerId); });
   canvas.addEventListener('pointermove', event => { if (grabbed === null) return; const by = (event.clientX - grabbed) * .011; angle += by; spin = by * 30; grabbed = event.clientX; });
   for (const kind of ['pointerup', 'pointercancel']) canvas.addEventListener(kind, () => { grabbed = null; });
@@ -127,7 +127,7 @@ export async function mount({ canvas, id, root, hue = '#e7b96f', calm = false })
     turn.rotation.y = angle;
     let action = 'idle', progress = 0;
     if (move) { progress = (clock - move.at) / lengths[move.name]; if (progress >= 1) move = null; else action = move.name; }
-    try { rig.pose({ t: clock, action, progress: move ? progress : 0, charged: false, facing: 1, recoil: 0, power: .7 }); } catch { move = null; }
+    try { rig.pose({ t: calm ? 0 : clock, calm, action, progress: move ? progress : 0, charged: false, facing: 1, recoil: 0, power: .7 }); } catch { move = null; }
     // Stepping out of the card: it rises and grows into place.
     const ease = 1 - Math.pow(1 - rise, 3); turn.scale.setScalar(.6 + .4 * ease); turn.position.y = (1 - ease) * -size.y * .5;
     for (let n = 0; n < count; n++) { const [around, far, start] = seeds[n], lift = (clock * .12 + start) % 1; spots[n * 3] = Math.cos(around + clock * .2) * reach * far; spots[n * 3 + 1] = lift * size.y * 1.5; spots[n * 3 + 2] = Math.sin(around + clock * .2) * reach * far; }
@@ -142,5 +142,5 @@ export async function mount({ canvas, id, root, hue = '#e7b96f', calm = false })
     renderer.render(scene, camera);
   });
   // A new move waits until a breath is spent. "blow" is how many seconds into a strike it lands, for the sound.
-  return { blow: lengths.attack * .59, breathes: Boolean(fire), act(name) { if (lengths[name] && !(fire && move?.name === 'attack')) move = { name, at: clock }; } };
+  return { blow: lengths.attack * .59, breathes: Boolean(fire), act(name) { if (!lengths[name] || (fire && move?.name === 'attack'))return false; move={name,at:clock};return true; } };
 }

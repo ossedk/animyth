@@ -58,7 +58,11 @@
     const validPair=has(books,pair) && books[pair].motif;
     const wardrobe=value?.wardrobe;
     const validGear=data=>({
-      ...Object.fromEntries(['cape','cuffs','belt','boots'].map(key=>[key,data?.[key]==='silver'?'silver':'ruby'])),
+      ...Object.fromEntries(['cape','cuffs','belt','boots'].map(key=>{
+        const choice=data?.[key];
+        const allowed=choice==='silver'||(key==='cape'&&choice==='leaf')||(key==='cuffs'&&choice==='shield');
+        return [key,allowed?choice:'ruby'];
+      })),
       shape:has(Animyth.forge.shapes,data?.shape)?data.shape:null,
       material:has(Animyth.forge.materials,data?.material)?data.material:null,
       realm:has(Animyth.factions,data?.realm)?data.realm:null,

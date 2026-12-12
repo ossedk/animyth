@@ -1,7 +1,8 @@
 // Display only. Geometry and materials come from Tripo Studio exports.
+import {readBinding,attachGarment} from './wardrobe-motion.mjs';
 import {finishPortrait} from './wardrobe-finish.mjs';
 import {mergeGeometries} from '../../showcase/vendor/three/addons/utils/BufferGeometryUtils.js';
-import {Box3, Raycaster, Vector3, WebGLRenderer, HemisphereLight, DirectionalLight, Scene, OrthographicCamera} from 'three';
+import {Box3, Raycaster, Vector3, BufferAttribute, Texture, WebGLRenderer, HemisphereLight, DirectionalLight, Scene, OrthographicCamera} from 'three';
 import {GLTFLoader} from '../../showcase/vendor/three/addons/loaders/GLTFLoader.js';
 
 import { MeshoptDecoder } from '../../showcase/vendor/three/addons/libs/meshopt_decoder.module.js';
@@ -23,7 +24,7 @@ function release(model) {
 const slots={
   cape:[1,2,6,9,10,63], cuffs:[14,15,64], belt:[22], boots:[16,19,20,25,29,32,39,43]
 };
-function batchOutfit(root,variant){
+function batchOutfit(root,variant,rig){
   const groups=new Map();
   root.updateMatrixWorld(true);
   root.traverse(node=>{
@@ -36,15 +37,22 @@ function batchOutfit(root,variant){
   if(groups.size!==5)throw Error('Incomplete costume');
   for(const [slot,nodes] of groups){
     const first=nodes[0];
-    const buffers=nodes.map(node=>node.geometry.clone().applyMatrix4(node.matrixWorld));
+    const buffers=nodes.map(node=>{
+      const geo=node.geometry.clone().applyMatrix4(node.matrixWorld);
+      rig?.skin(geo,variant+node.name);
+      return geo;
+    });
     const batch=mergeGeometries(buffers);
     for(const geo of buffers)geo.dispose();
     if(!batch)throw Error('Incompatible Tripo buffers');
     for(const node of nodes){node.removeFromParent();node.geometry.dispose()}
-    first.geometry=batch;first.position.set(0,0,0);first.quaternion.identity();first.scale.setScalar(1);
-    first.userData={slot,variant};
-    root.add(first);
+    const part=rig?rig.bind(batch,first.material):first;
+    part.geometry=batch;part.position.set(0,0,0);part.quaternion.identity();part.scale.setScalar(1);
+    part.userData={slot,variant};
+    if(slot==='fixed' && variant==='ruby')part.userData.parts=nodes.map(n=>n.name);
+    root.add(part);
   }
+  if(rig && variant==='ruby')root.add(rig.base);
   return root;
 }
 
@@ -64,22 +72,68 @@ export function mount(canvas,fail){
   let model,extent,source,request,disposed=false,angle=Math.PI/2,frame=0,drag=null;
   // The pendant is a separate Tripo export. Fit to the cloak surface once per
   // outfit, then project just the selected two-dimensional seal to its centre.
-  let clasp, pendant, pendantLoad, pin, badgePosition, wardrobe, alternate, extraLoad;
+  let clasp, pendant, pendantLoad, pin, badgePosition, wardrobe, rig, greeting=0;
+  let attached=new Set(),pending=new Set();
+  let zoom=false,detailPending=false;
+  async function detail(){
+    if(!model || !wardrobe?.detail || detailPending || canvas.dataset.detail)return;
+    const body=model.children.find(m=>m.userData.parts);
+    if(!body || !globalThis.createImageBitmap)return;
+    const {signal}=request;
+    detailPending=true;
+    try{
+      const response=await fetch(wardrobe.detail,{signal});
+      if(!response.ok)return;
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      const off=bytes.indexOf(10)+1;
+      const {parts,count}=JSON.parse(new TextDecoder().decode(bytes.subarray(0,off)));
+      const uv=new Uint16Array(bytes.slice(off,off+2*count).buffer);
+      const data=new Uint16Array(body.geometry.attributes.position.count*2);
+      let at=0;
+      for(const key of body.userData.parts){
+        const [i,n]=parts[key];
+        data.set(uv.subarray(i,i+n),at);at+=n;
+      }
+      if(signal.aborted||at!==data.length)return;
+      const bitmap=await createImageBitmap(new Blob([bytes.subarray(off+2*count)],{type:'image/webp'}),{colorSpaceConversion:'none'});
+      if(signal.aborted){bitmap.close();return}
+      const material=body.material.clone(),map=new Texture(bitmap);
+      map.colorSpace=material.map.colorSpace;map.flipY=false;map.channel=1;map.needsUpdate=true;
+      body.geometry.setAttribute('uv1',new BufferAttribute(data,2,true));
+      material.map=map;body.material=material;
+      canvas.dataset.detail='ready';draw();
+    }catch{ /* Keep the original material available on older mobile GPUs. */ }
+    finally{if(!signal.aborted)detailPending=false}
+  }
+  const calm=matchMedia('(prefers-reduced-motion: reduce)');
+  function resetMotion(){
+    zoom=false;detailPending=false;delete canvas.dataset.detail;
+    greeting=0;rig?.skeleton.dispose();rig=null;
+    attached=new Set();pending=new Set();
+    delete canvas.dataset.dressing;delete canvas.dataset.greeting;
+  }
   function showOutfit(){
     if(!model || !wardrobe)return;
+    const layers={silver:wardrobe.url,leaf:wardrobe.leaf,shield:wardrobe.shield};
+    const needed=Object.keys(slots).map(k=>wardrobe[k]);
     model.traverse(node=>{
       const {slot,variant}=node.userData;
-      // Keep the complete Dragon outfit visible while the Steel export is in flight.
-      if(slot)node.visible=(alternate&&slot!=='fixed'?wardrobe[slot]??'ruby':'ruby')===variant;
+      if(slot){
+        const selected=slot==='fixed'?'ruby':wardrobe[slot];
+        node.visible=(attached.has(selected)?selected:'ruby')===variant;
+      }
     });
-    if(!alternate && !extraLoad && Object.keys(slots).some(k=>wardrobe[k]==='silver')){
-      extraLoad=new AbortController();
-      const {signal}=extraLoad;
-      canvas.dataset.dressing='true';
-      load(wardrobe.url,signal).then(item=>{
+    for(const [key,url] of Object.entries(layers)){
+      if(!url||!needed.includes(key)||attached.has(key)||pending.has(key))continue;
+      const {signal}=request;
+      pending.add(key);canvas.dataset.dressing='true';
+      load(url,signal).then(item=>{
         if(!item||signal.aborted)return release(item);
-        alternate=batchOutfit(item,'silver');model.add(alternate);
-        delete canvas.dataset.dressing;showOutfit();draw();
+        if(key==='silver')model.add(batchOutfit(item,key,rig));
+        else attachGarment(item,key,rig,model);
+        attached.add(key);pending.delete(key);
+        if(!pending.size)delete canvas.dataset.dressing;
+        showOutfit();draw();
       }).catch(()=>{if(!signal.aborted)fail()});
     }
   }
@@ -108,13 +162,19 @@ export function mount(canvas,fail){
     pendant.position.x+=height*.051;
     pendant.scale.multiplyScalar(scale);
     badgePosition=hit.point.clone().add(new Vector3(height*.14,-height*.165,0));
-    scene.add(pendant);draw();
+    scene.add(pendant);
+    if(rig){
+      const chest=rig.joints.Spine2;
+      chest.attach(pendant);
+      chest.worldToLocal(badgePosition);
+    }
+    draw();
   }
   function fasten(){
     if(!!pin===!!clasp || !model)return;
     clasp=!!pin;
     if(!pin){
-      if(pendant){scene.remove(pendant);release(pendant);pendant=null}
+      if(pendant){pendant.removeFromParent();release(pendant);pendant=null}
       badgePosition=null;pendantLoad?.abort();draw();return;
     }
     pendantLoad=new AbortController();
@@ -134,11 +194,17 @@ export function mount(canvas,fail){
       renderer.setSize(width,height,false);
       if(display){canvas.width=width;canvas.height=height}
     }
-    const half=.545*Math.max(extent.y, Math.hypot(extent.x,extent.z)*h/w);
+    const half=zoom?Math.max(.191,.197*h/w):.545*Math.max(extent.y, Math.hypot(extent.x,extent.z)*h/w);
+    const focus=zoom ? .315 : 0;
     const distance=2*extent.length();
     Object.assign(camera,{left:-half*w/h,right:half*w/h,top:half,bottom:-half,near:distance/100,far:distance*2});
-    camera.position.set(distance*Math.sin(angle),0,distance*Math.cos(angle));
-    camera.lookAt(0,0,0);camera.updateProjectionMatrix();
+    camera.position.set(distance*Math.sin(angle),focus,distance*Math.cos(angle));
+    camera.lookAt(0,focus,0);camera.updateProjectionMatrix();
+    if(rig && greeting){
+      const p=calm.matches?1:Math.min(1,(performance.now()-greeting)/2390);
+      rig.greet(p);
+      if(p<1)draw();else {greeting=0;delete canvas.dataset.greeting}
+    }
     renderer.render(scene,camera);
     if(!canvas.dataset.ready){
       // Check once at load, before exposing the canvas. A lost surface can
@@ -156,7 +222,9 @@ export function mount(canvas,fail){
       const facing=Math.sin(angle);
       pin.label.hidden=!badgePosition||facing<.53;
       if(!pin.label.hidden){
-        const p=badgePosition.clone().project(camera);
+        const p=badgePosition.clone();
+        if(rig)rig.joints.Spine2.localToWorld(p);
+        p.project(camera);
         const size=Math.max(12,extent.y*.077*h/(2*half));
         Object.assign(pin.label.style,{left:(p.x+1)*w/2+'px',top:(1-p.y)*h/2+'px',fontSize:size+'px',transform:'translate(-50%,-50%) scaleX('+facing+')'});
       }
@@ -180,14 +248,19 @@ export function mount(canvas,fail){
   buffer.addEventListener('webglcontextlost',()=>{if(!disposed)fail()},{signal:owner.signal});
   return {
     turn,
+    inspect(value){zoom=Boolean(value&&wardrobe);if(zoom)detail();draw()},
+    greet(){
+      if(!rig||calm.matches)return;
+      greeting=performance.now();canvas.dataset.greeting='true';draw();
+    },
     async update(url,attachment,clothes,portraitKey){
       if(disposed)return;
       if(pin)pin.label.hidden=true;
       pin=attachment;wardrobe=clothes;
       if(source===url){showOutfit();fasten();draw();return}
-      extraLoad?.abort();extraLoad=null;alternate=null;delete canvas.dataset.dressing;
+      resetMotion();
       pendantLoad?.abort();clasp=false;badgePosition=null;
-      if(pendant){scene.remove(pendant);release(pendant);pendant=null}
+      if(pendant){pendant.removeFromParent();release(pendant);pendant=null}
       source=url;angle=Math.PI/2;
       request?.abort();request=new AbortController();
       const {signal}=request;
@@ -195,9 +268,12 @@ export function mount(canvas,fail){
       delete canvas.dataset.ready;
       canvas.setAttribute('aria-busy','true');
       try{
-        const loaded=await load(url,signal);
+        const [loaded,binding]=await Promise.all([load(url,signal),
+          clothes?.bind?readBinding(clothes.bind,signal).catch(()=>null):null]);
         if(!loaded||signal.aborted)return release(loaded);
-        model=wardrobe?batchOutfit(loaded,'ruby'):loaded;
+        rig=binding;
+        model=wardrobe?batchOutfit(loaded,'ruby',rig):loaded;
+        if(rig)canvas.dataset.rig='tripo';else delete canvas.dataset.rig;
         showOutfit();
         const bounds=new Box3().setFromObject(model);
         extent=bounds.getSize(new Vector3());
@@ -209,7 +285,7 @@ export function mount(canvas,fail){
     },
     dispose(){
       if(disposed)return;
-      disposed=true;extraLoad?.abort();pendantLoad?.abort();release(pendant);request?.abort();owner.abort();resize.disconnect();
+      disposed=true;resetMotion();pendantLoad?.abort();pendant?.removeFromParent();release(pendant);request?.abort();owner.abort();resize.disconnect();
       cancelAnimationFrame(frame);release(model);renderer.dispose();renderer.forceContextLoss();
     }
   };

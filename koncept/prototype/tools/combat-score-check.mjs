@@ -1,11 +1,22 @@
 // Serve koncept/ as the root so unbundled Three modules are available.
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
+import {strikes,setStrike} from '../strike-keys.mjs';
 import {score,gestureAt,celebration} from '../combat-score.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
 const ids=require('../site/legends.json').map(card=>card.id);
 assert.deepEqual(Object.keys(score).sort(),[...ids].sort());
+assert.deepEqual(Object.keys(strikes).sort(),[...ids].sort());
+assert.equal(new Set(Object.values(strikes).map(s=>JSON.stringify(s.frames))).size,150);
+for(const s of Object.values(strikes)){
+ assert.equal(s.times.length,6);
+ assert.equal(s.times[3],.59);
+ s.times.forEach((t,i)=>{
+   assert(!i||t>s.times[i-1]);
+   setStrike({set(...values){assert.deepEqual(values.slice(0,3),s.frames[i])}},s,t);
+ });
+}
 const profiles=Object.values(score);
 assert.equal(new Set(profiles.map(s=>[s.gesture,s.mark,s.joy].join())).size,150);
 assert.equal(new Set(profiles.map(s=>[s.pitch,s.mark,s.ratio].join())).size,150);

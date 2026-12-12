@@ -2,6 +2,8 @@ import * as T from '../showcase/vendor/three/build/three.module.min.js';
 import { GLTFLoader } from '../showcase/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../showcase/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from '../showcase/vendor/three/addons/utils/SkeletonUtils.js';
+import { strikes, setStrike } from './strike-keys.mjs';
+import { bellWhale } from './leviarch.mjs';
 import { score, gestureAt, celebration } from './combat-score.mjs';
 import { fighters } from './roster-moves.mjs';
 import { entryProfiles, entrancePose } from './card-entrances.mjs';
@@ -57,9 +59,9 @@ const wantFull = (() => {
 function loadLegend(id) {
   if (legendReady(id)) return Promise.resolve();
   if (!pending.has(id)) {
-    pending.set(id,fetchModel('assets/' + id + '-tripo.glb?v=' + (id === 'kazrith' ? 'roster-10' : renewed.has(id) ? 'roster-11' : 'roster-9')).then(({scene})=>{
+    pending.set(id,fetchModel('assets/' + id + '-tripo.glb?v=' + (id === 'leviarch' ? 'leviarch-tide-1' : id === 'kazrith' ? 'roster-10' : renewed.has(id) ? 'roster-11' : 'roster-9')).then(({scene})=>{
       // A legend whose file carries a real skeleton needs nothing else.
-      if (scene.userData.bones) { legends.set(id,fitTextures(scene)); return; }
+      if (scene.userData.bones || (id==='leviarch' && scene.getObjectByName('tripoTail_1')?.isBone)) { legends.set(id,fitTextures(scene)); return; }
       if (!scene.getObjectByName('head')?.isBone || !scene.getObjectByName('fore_L')?.isBone) {
         throw new Error('Missing combat joints: ' + id);
       }
@@ -342,7 +344,20 @@ function modelJoint(model,name) {
   return joint;
 }
 
-export function buildLegendModel(id, { classic = false } = {}) {
+export function buildLegendModel(id, options) {
+  const rig=makeRig(id,options), keys=strikes[id];
+  if(!keys)return rig;
+  // Independent transforms keep board placement and each rig's animation intact.
+  const root=new T.Group(), performanceRoot=new T.Group();
+  root.add(performanceRoot);performanceRoot.add(rig.root);
+  return {...rig,root,pose(state){
+    if(state.action==='attack' && !state.calm)setStrike(performanceRoot.rotation,keys,state.progress??0);
+    else performanceRoot.rotation.set(0,0,0);
+    rig.pose(state);
+  }};
+}
+
+function makeRig(id, { classic = false } = {}) {
   const model = cloneSkinned(legends.get(id));
   const ownMaterials = new Map();
   const heat = { value: 0 };
@@ -364,6 +379,7 @@ export function buildLegendModel(id, { classic = false } = {}) {
     object.castShadow = true;
     object.receiveShadow = true;
   });
+  if(id==='leviarch' && model.getObjectByName('tripoTail_1'))return bellWhale(model,ownMaterials,threshold);
   if (model.userData.bones) {
     const boned = boneRig(id, model, heat, ownMaterials);
     if (boned) return { ...boned, threshold };

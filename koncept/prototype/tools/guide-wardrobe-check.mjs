@@ -51,6 +51,23 @@ try {
  for(let i=0;i<5;i++)await click('[data-turn="1"]');
  await shot('figure-rear');
  await click('[data-turn="0"]');
+ assert(!requests.some(r=>r.includes('riverfinder-leaf.glb')));
+ await p.selectOption('[data-field=cape]','leaf');
+ await p.selectOption('[data-field=cuffs]','shield');
+ await p.waitForSelector('canvas[data-rig=tripo]:not([data-dressing])');
+ await shot('leaf');
+ assert(!requests.some(r=>r.includes('riverfinder-detail.bin')));
+ await click('[data-zoom]');
+ await p.waitForSelector('canvas[data-detail=ready]');
+ await shot('face');
+ await click('[data-zoom]');
+ await click('[data-salute]');
+ await p.waitForSelector('canvas[data-greeting]');
+ await p.waitForTimeout(720);await shot('greeting');
+ await p.waitForSelector('canvas:not([data-greeting])[data-rig=tripo]');
+ for(let i=0;i<5;i++)await click('[data-turn="1"]');
+ await shot('leaf-back');
+ await click('[data-turn="0"]');
  await p.selectOption('[data-field=belt]','ruby');
  await click('[data-store]');
  await click('[data-apply]');
@@ -58,7 +75,7 @@ try {
  await p.reload({waitUntil:'domcontentloaded'});
  const save=await p.evaluate(()=>Animyth.collection.read());
  for(const key of slots){
-   assert.equal(save.wardrobe[key],key==='belt'?'ruby':'silver');
+   assert.equal(save.wardrobe[key],{cape:'leaf',cuffs:'shield',boots:'silver',belt:'ruby'}[key]);
    assert.equal(save.looks[0][key],save.wardrobe[key]);
  }
  assert.deepEqual(errors,[]);

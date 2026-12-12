@@ -430,6 +430,7 @@ function makePortal(id) {
 }
 
 function acquireRig(id, side, warden = false) {
+  window.Animyth.soundscape?.prepareStrike?.(id);
   const key = side + '-' + id + (warden ? '-warden' : '');
   if (!sculptedActors.has(key)) {
     const rig = buildLegendModel(id);
@@ -2040,7 +2041,7 @@ function applyRig(piece, point, mode, at, size = 1, direction = baseDirection(pi
   }
   piece.look = (piece.look ?? 0) + (look-(piece.look ?? 0))*.08;
   const style = fightStyle(piece.id);
-  rig.pose({ t: reduce.matches ? 0 : time-clockStart, action: mode, progress: at, recoil, charged: piece.unit.awake, facing: piece.side ? -1 : 1, look: piece.look, tilt,
+  rig.pose({ calm:reduce.matches, t: reduce.matches ? 0 : time-clockStart, action: mode, progress: at, recoil, charged: piece.unit.awake, facing: piece.side ? -1 : 1, look: piece.look, tilt,
     style: style.kind+(style.combo ? '+' : ''), hand: style.side, power: piece.hit?.power ?? .4 });
   piece.contact.position.copy(point).add(v(0,.016,0));
   piece.contact.scale.setScalar(size * stature);
@@ -2680,9 +2681,9 @@ function attack(piece,motion,p) {
     }
     window.Animyth.soundscape?.impactLayer?.(clamp((dealt+(falls ? 2 : 0))/5));
     if (move.lift > 2.5) { jolt(.35); scatterStone(enemy.home); }
-    if (piece.rig && combatScore[id] && rush===1 && !motion.brief)
-      window.Animyth.soundscape?.signature?.(combatScore[id],piece.lane,weight,false);
-    if (piece.rig) noise(twin || style.heavy || style.kind === 'erupt' ? 'slam' : 'impact',id);
+    const voiced=piece.rig && combatScore[id] && rush===1 && !motion.brief &&
+      window.Animyth.soundscape?.signature?.(combatScore[id],piece.lane,weight,false,piece.side);
+    if (piece.rig && !voiced) noise(twin || style.heavy || style.kind === 'erupt' ? 'slam' : 'impact',id);
     if (enemy.rig && falls) noise('fall',enemy.id);
     if (motion.hit.fallen[enemy.side] && !motion.hit.fallen[piece.side]) piece.cheer = time+(motion.beats ? .55*authored : (1-hitAt)*(motion.seconds ?? 1.5)+.12);
     impactUi(motion.hit,enemy.side,owes);
