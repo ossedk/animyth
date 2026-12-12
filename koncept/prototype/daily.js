@@ -120,37 +120,57 @@
     return found.sort((a, b) => a[0] - b[0])[0]?.[1] ?? null;
   }
 
-  // The Today panel: quests, the week's expedition and the rest point.
+  // The Today panel (reference: the Rival Arena popup): a painted dawn banner with the marks toward the next pack,
+  // the quests as painted medallions, the week's expedition over its realm's painting and the day's rest point.
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-  const meter = (have, goal) => `<span class="today-bar"><i style="width:${Math.round(have / goal * 100)}%"></i></span>`;
-  const questIcons = { battles:'sword', win:'crown', lanes:'shield', wake:'awaken', realm:'spark', wide:'globe' };
+  const meter = (have, goal) => `<span class="today-bar"><i style="width:${Math.round(Math.min(1, have / goal) * 100)}%"></i></span>`;
+  const medal = id => `<img alt="" src="assets/today/quest-${id}.webp" decoding="async">`;
+  const gem = on => `<i class="today-gem${on ? ' is-on' : ''}"><img alt="" src="assets/today/mark.webp" decoding="async"></i>`;
+  const pack = (extra = '') => `<img class="today-pack-art${extra}" alt="" src="assets/today/pack.webp" decoding="async">`;
   function render() {
     const dialog = document.getElementById('todayDialog'); if (!dialog) return;
-    const state = read(), list = quests().sort((a,b)=>Number(b.picked)-Number(a.picked)), chosen = list.filter(quest => quest.picked).length, journey = expedition();
+    const state = read(), all = quests(), journey = expedition();
+    const picked = all.filter(quest => quest.picked), open = all.filter(quest => !quest.picked), chosen = picked.length;
     const back = dialog.dataset.back === 'true', gift = dialog.dataset.gift === 'true';
-    const node = Animyth.campaign?.node(), progress = Animyth.collection.read();
-    const near = nudge();
+    const book = Animyth.collection, node = Animyth.campaign?.node(), progress = book.read();
+    const per = book.marksPerPack ?? 3, marks = Math.min(per, progress.marks ?? 0), waiting = book.waiting?.() ?? progress.packs ?? 0;
+    const near = nudge(), realm = factions[journey.realm], resting = state.wins >= FULL_WINS;
+    const day = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    const card = quest => `<button type="button" class="today-quest" data-quest="${quest.id}" aria-pressed="${quest.picked}" ${quest.done || (!quest.picked && chosen >= QUESTS) ? 'disabled' : ''} data-done="${quest.done}">
+      <span class="today-medal">${medal(quest.id)}${quest.done ? `<em>${icon('check')}</em>` : ''}</span>
+      <span class="today-text"><strong>${quest.text}</strong>${quest.picked ? `${meter(quest.have, quest.goal)}<small>${quest.done ? 'Done · mark earned' : `${quest.have} of ${quest.goal}`}</small>` : `<small>${chosen < QUESTS ? 'Tap to choose' : 'Three already chosen'}</small>`}</span>
+      <span class="today-reward" aria-label="Reward: 1 mark">${quest.picked ? '' : '<b>Pick</b>'}${gem(quest.done)}<small>+1</small></span></button>`;
     dialog.querySelector('.today-body').innerHTML = `
-      ${back ? `<section class="today-back"><h3>Since you were last here</h3>
-        <ul>
-          ${gift ? `<li>${icon('pack')}<span><strong>A pack is waiting.</strong> A welcome-back gift. It is the same every time, however long you were away.</span></li>` : ''}
+      <section class="today-banner" style="--art:url('assets/today/banner.webp')">
+        <div><p class="today-label">${day}</p><p class="today-title">${back ? 'Welcome back, Awakener' : 'Today’s quests'}</p><p class="today-sub">${chosen < QUESTS ? 'Choose three. Each' : 'Each quest'} gives a mark, and three marks make a pack.</p></div>
+        <div class="today-next" role="img" aria-label="${waiting ? `${waiting} ${waiting === 1 ? 'pack' : 'packs'} waiting` : `${marks} of ${per} marks toward the next pack`}">
+          <span class="today-gems">${Array.from({ length: per }, (_, index) => gem(index < marks)).join('')}</span><span class="today-arrow" aria-hidden="true">›</span>
+          <span class="today-pack">${pack()}${waiting ? `<b>${waiting}</b>` : ''}</span>
+          <small>${waiting ? `${waiting === 1 ? 'A pack is' : `${waiting} packs are`} waiting` : `${per - marks} ${per - marks === 1 ? 'mark' : 'marks'} to the next pack`}</small>
+        </div>
+      </section>
+      ${back ? `<section class="today-back"><ul>
+          ${gift ? `<li>${pack(' is-small')}<span><strong>A pack is waiting.</strong> A welcome-back gift. It is the same every time, however long you were away.</span></li>` : ''}
           ${node && !node.ending ? `<li>${icon('globe')}<span>You are on step <strong>${node.index + 1} of ${node.total}</strong> in ${factions[node.realm].name}. Next: ${node.name}.</span></li>` : ''}
           <li>${icon('stack')}<span><strong>${Object.keys(progress.cards).length}</strong> legends awake${progress.packs ? ` and <strong>${progress.packs}</strong> ${progress.packs === 1 ? 'pack' : 'packs'} to open` : ''}.</span></li>
           ${near ? `<li>${icon('spark')}<span>${near}.</span></li>` : ''}
         </ul></section>` : ''}
-      <section><h3>Today's quests <small>${chosen < QUESTS ? `Choose ${QUESTS - chosen} more` : 'Three chosen'} · each gives 1 mark · three marks make a pack</small></h3>
-        <div class="today-quests">${list.map(quest => `<button type="button" class="today-quest" data-quest="${quest.id}" aria-pressed="${quest.picked}" ${quest.done || (!quest.picked && chosen >= QUESTS) ? 'disabled' : ''} data-done="${quest.done}">
-          <span class="today-tick">${icon(quest.done ? 'check' : questIcons[quest.id] ?? 'spark')}</span><span class="today-text">${quest.text}</span>${quest.picked ? `${meter(quest.have, quest.goal)}<b>${quest.done ? 'Done' : `${quest.have}/${quest.goal}`}</b>` : '<b>Pick</b>'}</button>`).join('')}</div>
+      <section class="today-list"><h3>${chosen < QUESTS ? `Choose ${QUESTS - chosen} more ${QUESTS - chosen === 1 ? 'quest' : 'quests'}` : 'Your quests'}<small>${picked.filter(quest => quest.done).length} of ${QUESTS} done</small></h3>
+        <div class="today-quests is-picked">${picked.map(card).join('')}</div>
+        ${open.length ? `<h4>${chosen < QUESTS ? 'Quests to choose from' : 'Other quests today'}</h4><div class="today-quests is-open">${open.map(card).join('')}</div>` : ''}
       </section>
-      <section class="today-journey" style="--faction:${factions[journey.realm].color}"><h3>This week: ${factions[journey.realm].name} expedition <small>Play together. Every ${factions[journey.realm].name} legend anyone plays on this device counts.</small></h3>
-        <p>${meter(journey.have, journey.goal)}<b>${journey.done ? 'Complete' : `${journey.have}/${journey.goal}`}</b></p>
-        <p class="today-prize">${icon('pack')} ${journey.done ? `You earned ${journey.packs} packs. A new expedition starts next week.` : `Reward: ${journey.packs} packs. Play ${journey.goal} ${factions[journey.realm].name} legends this week.`}</p>
+      <section class="today-journey${journey.done ? ' is-done' : ''}" style="--faction:${realm.color};--art:url('assets/today/expedition-${journey.realm}.webp')">
+        <p class="today-label">This week's expedition</p><h3>${realm.name}</h3>
+        <p class="today-journey-line">Play together. Every ${realm.name} legend anyone plays on this device counts.</p>
+        <div class="today-journey-meter">${meter(journey.have, journey.goal)}<b>${journey.done ? 'Complete' : `${journey.have} / ${journey.goal}`}</b></div>
+        <p class="today-prize"><span class="today-packs">${pack()}${pack()}</span><span>${journey.done ? `You earned ${journey.packs} packs. A new expedition starts next week.` : `Play ${journey.goal - journey.have} more ${realm.name} ${journey.goal - journey.have === 1 ? 'legend' : 'legends'} this week to win ${journey.packs} packs.`}</span></p>
       </section>
-      <section class="today-rest" data-resting="${state.wins >= FULL_WINS}"><h3>${state.wins >= FULL_WINS ? 'The legends are resting' : 'Packs today'}</h3>
-        <p>${state.wins >= FULL_WINS ? 'You have earned today’s packs. You can keep playing the path, and every win still gives a mark. Full packs come back tomorrow.'
+      <section class="today-rest" data-resting="${resting}"><p class="today-label">Packs from wins</p><h3>${resting ? 'The legends are resting' : 'Packs today'}</h3>
+        <ul class="today-wins" aria-label="${Math.min(state.wins, FULL_WINS)} of ${FULL_WINS} winning packs today">${Array.from({ length: FULL_WINS }, (_, index) => `<li${index < state.wins ? ' class="is-won"' : ''}>${pack()}<small>Win ${index + 1}</small></li>`).join('')}</ul>
+        <p>${resting ? 'You have earned today’s packs. Keep playing the path: every win still gives a mark. Full packs come back tomorrow.'
           : `Your next ${FULL_WINS - state.wins} ${FULL_WINS - state.wins === 1 ? 'win' : 'wins'} today each earn a whole pack. After that a win gives one mark.`} Nothing is lost if you miss a day.</p>
       </section>`;
-    dialog.querySelector('h2').textContent = back ? 'Welcome back' : 'Today';
+    dialog.querySelector('h2').textContent = 'Today';
   }
   function show(options = {}) {
     const dialog = document.getElementById('todayDialog'); if (!dialog) return;
