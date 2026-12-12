@@ -23,7 +23,7 @@ try {
  await p.waitForSelector('#arenaStage[data-renderer=ready]');
  const styles=await p.evaluate(async()=>{
     const a=Animyth.arena;
-    await a.prepare(['mossum','solarch','rillik','ombi']);
+    await a.prepare(['mossum','solarch','rillik','ombi','wispin','duskit']);
     a.setSpeed(2);
     return Object.keys(Animyth.cards).map(id=>a.style(id).kind);
  });
@@ -39,7 +39,7 @@ try {
       const a=Animyth.arena;
       a.setPlace(realm);
       const side=id=>({points:3,board:[0,1,2].map(n=>n===lane?[{id,life:5,power:3,awake:false}]:[])});
-      window.sceneCheck={round:i+1,rounds:6,outcome:null,sides:[side(i%2?'rillik':'mossum'),side(i%2?'ombi':'solarch')]};
+      window.sceneCheck={round:i+1,rounds:6,outcome:null,sides:i===4?[side('wispin'),side('duskit')]:[side(i%2?'rillik':'mossum'),side(i%2?'ombi':'solarch')]};
       a.sync(window.sceneCheck);
     },{realm,lane,i});
     await p.waitForTimeout(1000);
@@ -58,6 +58,9 @@ try {
       if(kind==='twin')hit.twin=[true,false];
       a.sync(view,{name:'clash',events:[hit]});
     },{kind,lane});
+    const label=await p.locator('#cinemaLabel').textContent();
+    assert(!/undefined|^\s*·|·\s*$/.test(label), 'Incomplete duel caption: '+label);
+    if(i===4) assert.equal(label,'Wispin vs Duskit');
     await p.waitForTimeout(550);
     await snap('clash-'+realm);
     const stats=await p.evaluate(async()=>{

@@ -469,7 +469,7 @@
   --hud-text: #f7e3bc;
 }
 .mini-top-name, .unit-crest, #actionCrest:empty, .turn-summary:not(.has-title) #actionTitle, #cameraAngle:empty { display: none; }
-.battle-live .topbar-inner { height: 62px; width: auto; margin: 0 clamp(12px,1.9vw,34px); border: 0; }
+:is(.battle-live,.world-open) .topbar-inner { height: 62px; width: auto; margin: 0 clamp(12px,1.9vw,34px); border: 0; }
 .battle-live .topbar { background: linear-gradient(#0b1016bd,#0b10161c); }
 .battle-live .brand { letter-spacing: .075em; font-size: clamp(16px,1.8vw,31px); text-shadow: 0 2px 6px #000; }
 .battle-live .brand .brand-mark { width: clamp(21px,2.4vw,40px); height: auto; color: #ffba68; fill: #b95d29; }
@@ -677,11 +677,12 @@
   .battle-live .battle:has(.cinematic) .player-panel { transform: none; }
 }
 /* Text-free metal inlays sampled from the approved Askekammeret reference. */
-.battle-live {
+:is(.battle-live,.world-open) {
   --dark-metal: url("assets/hud-dark-metal.webp?v=2");
   --metal-patina: linear-gradient(147deg,#131211f2,#111214e9 59%,#211910e9);
   --dark-cut: polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px);
 }
+.world-open .top-actions .quiet,
 .battle-live :is(.top-actions .quiet,.resources > span,.lane-divider,.board-unit .mini-card,.wake-control,.deck-stack > span,.turn-buttons .quiet) {
   border-style: solid;
   border-color: transparent;
@@ -689,10 +690,11 @@
   background: var(--metal-patina),url("assets/arena-stone.webp") center/180px;
   clip-path: var(--dark-cut);
 }
+.world-open .top-actions .quiet,
 .battle-live :is(.top-actions .quiet,.turn-buttons .quiet,.resources > span) {
   box-shadow: inset 0 0 12px #08080ad9;
 }
-.battle-live .top-actions .quiet:hover {
+:is(.battle-live,.world-open) .top-actions .quiet:hover {
   background: linear-gradient(153deg,#392717ec,#201c17dc),url("assets/arena-stone.webp") center/180px;
 }
 .battle-live .arena-stage[data-renderer="ready"] .lane-divider {

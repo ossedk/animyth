@@ -145,6 +145,7 @@ h1, h2, h3, .brand, .brand strong,
    The frame art is an octagon with a little air around it. The plate's dark face was cut
    to a looser shape, so corners of it showed behind the metal. --fw / --fh are the drawn
    width of the frame's side and top pieces; the cut follows the art from those. */
+.world-open .top-actions .quiet,
 .battle-live :is(.top-actions .quiet,.resources > span,.lane-divider,.board-unit .mini-card,.wake-control,.deck-stack > span,.turn-buttons .quiet) {
   --fw: 12px; --fh: 7px;
   clip-path: polygon(

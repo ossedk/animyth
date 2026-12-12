@@ -86,6 +86,12 @@ body.world-open #openWorld { display: none; }
   width: 100%; min-height: clamp(52px,7.6vh,68px);
   font: 800 clamp(18px,1.7vw,26px)/1 var(--title) !important; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
 }
+/* Keep the longer resume label inside the beveled ends at every viewport. */
+#world[data-resume] .world-actions .world-play {
+  font-size:clamp(14px,4.7vw,20px) !important; line-height:1.12;
+  letter-spacing:.045em; padding-inline:20px; white-space:normal; text-wrap:balance;
+}
+
 
 .world-realm {
   position: absolute; right: clamp(16px,3.2vw,58px); top: 50%; translate: 0 -50%;
@@ -341,6 +347,7 @@ body.world-open #openWorld { display: none; }
   .world .world-realm {padding:12px}
   .world .world-realm h2 {font-size:22px}
   .world .world-actions {bottom:10px}
+  #world[data-resume] .world-actions .world-play {font-size:clamp(13px,3vw,20px) !important}
   .world .world-actions .world-play {min-height:54px;font-size:15px;padding-inline:10px}
   .world:is([data-map],[data-still]) .world-labels {left:28%;top:61%;width:53vw;gap:4px;padding:6px}
   .world:is([data-map],[data-still]) .world-label {font-size:10px}

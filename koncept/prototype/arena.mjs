@@ -216,12 +216,20 @@ function currentDuel() {
   return cinematic.duels.findLast(item => time>=item.start);
 }
 
+// Only some legends have named attacks. Fall back to the combatants as a pair.
+function clashLabel(ids) {
+  const actors = ids.filter(hasRig);
+  const names = actors.map(id => move(id,'strike'));
+  if (names.every(Boolean)) return names.join(' · ');
+  return actors.map(id => cards[id]?.name).filter(Boolean).join(' vs ');
+}
+
 function announceClash(hit) {
   const key = 'clash-'+(signaturePair(hit) ?? hit.ids).join('-')+'-'+hit.lane;
   if (stage.dataset.shot === key) return;
   stage.dataset.shot = key;
   const bridge = (Animyth.placeRules[terrain.place]?.lanes ?? window.AnimythLocale.lanes)[hit.lane];
-  const moveName = hit.twin ? 'Twin Strike' : hit.ids.filter(hasRig).map(id => move(id,'strike')).join(' · ');
+  const moveName = hit.twin ? 'Twin Strike' : clashLabel(hit.ids);
   phaseLabel(hit.twin && bridge ? moveName+' · '+bridge : moveName);
 }
 
@@ -3329,7 +3337,10 @@ function processPhase(phase,score) {
         .map(ability => pieces.get(event.side + '-' + ability.target)).filter(Boolean);
       if (piece.rig && (!actor || piece.lane===preferredLane)) actor = piece;
     }
-    if (actor) phaseLabel(cards[actor.id].name + ' · ' + move(actor.id,'wake'));
+    if (actor) {
+      const name = cards[actor.id].name, ability = move(actor.id,'wake');
+      phaseLabel(ability ? name + ' · ' + ability : t('awake', {card:name}));
+    }
   } else if (phase.name === 'clash') {
     // The rules resolve all lanes together. The camera visits each active duel in turn.
     let opens = time;
@@ -3359,7 +3370,7 @@ function processPhase(phase,score) {
     const heroes = duels[0]?.hit ?? phase.events.find(hit => hit.ids.some(hasRig));
     if (heroes) {
       featuredLane = heroes.lane;
-      phaseLabel(heroes.ids.filter(hasRig).map(id => move(id,'strike')).join(' · '));
+      phaseLabel(clashLabel(heroes.ids));
     }
     for (const hit of phase.events) {
       const fighters = hit.ids.map((id,side) => pieces.get(side + '-' + id));
@@ -3699,6 +3710,9 @@ let lastCamera = 0;
 const sightRay = new T.Raycaster();
 function duelSide(duel,angle,reach,rise) {
   if (duel.side) return duel.side;
+  // The Moon Court's west orb can surround the lens. Rays cast from inside
+  // its single-sided shell miss the rim, so film this bridge from the river.
+  if (terrain.place === 'veil' && duel.hit.lane === 0) return duel.side = 1;
   const mine = new Set(duel.pieces.flatMap(piece => [piece.rig?.root,piece.card.group,piece.contact]).filter(Boolean));
   const own = object => { for (let at = object; at; at = at.parent) if (mine.has(at)) return true; return false; };
   const blocked = sign => {

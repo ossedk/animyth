@@ -24,3 +24,32 @@ body.battle-live #arenaStage .lane-hud:has(.call-mark:not(.is-live)) .lane-divid
 }
 html body.battle-live #lanes .board-unit.is-planned:has(.forecast-flag) .planned-tag {left:0;translate:-32% 0}
 html body.battle-live #lanes .board-unit.is-planned .forecast-flag {right:0;translate:20% 0}
+
+/* The same four-point star marks a Wake in the hand and on the board. */
+#arenaStage .board-unit .wake-control {
+  --bezel:conic-gradient(from -28deg,#ffc677,#fff2ba 9%,#a65a25 21%,#ffda83 32%,#784525 47%,#ffdf90 58%,#994d21 69%,#ffe8a6 83%,#995022 92%,#ffc677);
+  display:flex;align-items:center;justify-content:center;overflow:visible;
+  border:2px solid transparent;border-radius:50%;clip-path:none;padding:0;
+  color:#ffe6a3;background:radial-gradient(ellipse at 50% 40%,#59320f,#1a120c 57%,#09090b) padding-box,var(--bezel) border-box;
+  box-shadow:inset 0 0 0 1px #633912,0 0 0 1px #231606,0 2px 6px #000b;
+}
+#arenaStage .board-unit .wake-control .icon {width:62%;height:62%;color:inherit;stroke-width:1.55;filter:drop-shadow(0 0 3px #ff8e1c)}
+#arenaStage .board-unit .wake-control[aria-pressed=true] {
+  background:radial-gradient(circle at 45% 30%,#fff5b4,#f8b640 60%,#ad581d) padding-box,var(--bezel) border-box;
+  color:#321a07;box-shadow:0 0 0 1px #391a05,0 0 12px #fbad3c;
+}
+#arenaStage .board-unit .wake-control[aria-pressed=true] .icon {stroke-width:3;filter:none}
+#arenaStage .board-unit .wake-control:focus-visible {outline:2px solid #fff4bd;outline-offset:3px}
+#arenaStage .board-unit .wake-control span {display:none}
+@media (hover:hover) {
+  #arenaStage .board-unit .wake-control:hover {box-shadow:0 0 0 1px #fff3ac,0 0 12px #ffbd51}
+}
+@media (min-width:701px) and (min-height:541px),(min-width:1025px) {
+  #arenaStage .board-unit:has(.wake-control:is(:hover,:focus)) .mini-name {display:none!important}
+  #arenaStage .board-unit:has(.forecast-flag) .mini-name {bottom:calc(100% + 17px)}
+  #arenaStage .board-unit .wake-control:is(:focus-visible,:hover) span {
+    display:block;position:absolute;bottom:calc(100% + 13px);right:0;width:max-content;
+    border-radius:6px;border:1px solid #bf8e4c;background:#110e0bf5;color:#ffedc8;
+    font:600 14px/1.2 var(--display);letter-spacing:normal;text-transform:none;pointer-events:none;
+  }
+}

@@ -15,11 +15,11 @@
   <link rel="icon" href="assets/brand/icon-128.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/brand/icon-192.png">
   <link rel="stylesheet" href="style.css?v=world-225">
-  <link rel="stylesheet" href="match.css?v=world-225">
+  <link rel="stylesheet" href="match.css?v=world-228">
   <link rel="stylesheet" href="collection.css?v=world-225">
   <link rel="stylesheet" href="unbox.css?v=world-232">
-  <link rel="stylesheet" href="polish.css?v=world-225">
-  <link rel="stylesheet" href="world.css?v=world-226">
+  <link rel="stylesheet" href="polish.css?v=world-228">
+  <link rel="stylesheet" href="world.css?v=world-234">
   <link rel="stylesheet" href="intro.css?v=world-225">
   <link rel="stylesheet" href="book.css?v=world-225">
   <link rel="stylesheet" href="card-face.css?v=world-225">
@@ -30,8 +30,8 @@
   <link rel="stylesheet" href="live.css?v=world-225">
   <link rel="stylesheet" href="popups.css?v=world-225">
   <link rel="stylesheet" href="phone.css?v=world-231">
-  <link rel="stylesheet" href="journey.css?v=world-225">
-  <link rel="stylesheet" href="showcase.css?v=world-225">
+  <link rel="stylesheet" href="journey.css?v=world-228">
+  <link rel="stylesheet" href="showcase.css?v=world-235">
   <script defer src="portal.js?v=world-225"></script>
   <script defer src="locale.js?v=world-225"></script>
   <script defer src="locale-en.js?v=world-232"></script>
@@ -48,7 +48,7 @@
   <script defer src="deck-tools.js?v=world-225"></script>
   <script defer src="sound.js?v=world-230"></script>
   <script defer src="card-face.js?v=world-225"></script>
-  <script defer src="awakener.js?v=world-230"></script>
+  <script defer src="awakener.js?v=world-233"></script>
   <script defer src="rival.js?v=world-225"></script>
   <script defer src="live.js?v=world-225"></script>
   <script defer src="save.js?v=world-225"></script>
@@ -57,16 +57,17 @@
   <script defer src="intro.js?v=world-227"></script>
   <script defer src="placement.js?v=world-225"></script>
   <script defer src="journey.js?v=world-225"></script>
-  <script defer src="showcase.js?v=world-225"></script>
-  <script defer src="app.js?v=world-231"></script>
-  <script defer src="book.js?v=world-225"></script>
+  <script defer src="showcase.js?v=world-235"></script>
+  <script defer src="app.js?v=world-235"></script>
+  <script defer src="book.js?v=world-234"></script>
   <script defer src="rules.js?v=world-225"></script>
   <script defer src="ghost.js?v=world-225"></script>
   <script defer src="living-portraits.js?v=world-225"></script>
-  <script defer src="depth-card.js?v=world-230"></script>
-  <script defer src="stage.js?v=world-230" onerror="document.documentElement.classList.remove('loading-world')"></script>
-  <link rel="stylesheet" href="sanctuary.css?v=world-230">
-  <link rel="stylesheet" href="resonance.css?v=world-230">
+  <script defer src="depth-card.js?v=world-233"></script>
+  <script defer src="stage.js?v=world-235" onerror="document.documentElement.classList.remove('loading-world')"></script>
+  <link rel="stylesheet" href="sanctuary.css?v=world-233">
+  <link rel="stylesheet" href="resonance.css?v=world-233">
+  <link rel="stylesheet" href="legends.css?v=world-234">
 </head>
 <body class="opening">
   <div id="worldLoading" role="status" aria-label="Loading Animyth">
@@ -101,6 +102,7 @@
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="3.3"/></symbol>
+    <symbol id="i-wake-sigil" viewBox="0 0 24 24"><path d="M12 2l2.2 5.8L20 10l-5.8 2.2L12 18l-2.2-5.8L4 10l5.8-2.2Z" fill="currentColor"/><path d="m4 21 3.8-3.1M20 21l-3.8-3.1"/></symbol>
     <symbol id="i-awaken" viewBox="0 0 24 24"><path d="m3 12 9-8 9 8M3 20l9-8 9 8"/></symbol>
     <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 19h16M4.5 15.5 3 7l5.5 4L12 5l3.5 6L21 7l-1.5 8.5z"/></symbol>
     <symbol id="i-gem" viewBox="0 0 24 24"><path d="M6.5 4h11L21 9l-9 11L3 9zM3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/></symbol>
@@ -124,7 +126,7 @@
       <nav class="top-actions" id="topActions" aria-label="Game menu" data-label="menu">
         <button class="quiet awk-chip" type="button" id="openAwakener" aria-label="Your Awakener"></button>
         <button class="quiet" type="button" id="openWorld" aria-label="World of Kalyra" title="World of Kalyra"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg></button>
-        <button class="quiet" type="button" id="openArchive" title="Legends"><svg class="icon" aria-hidden="true"><use href="#i-stack"/></svg><span data-text="archive">Legends</span><span class="count" id="legendCount">0</span></button>
+        <button class="quiet" type="button" id="openArchive" title="Legends" aria-label="Legends" data-label="archive"><svg class="icon" aria-hidden="true"><use href="#i-stack"/></svg><span data-text="archive">Legends</span><span class="count" id="legendCount">0</span></button>
         <button class="quiet" type="button" id="openRules" title="Rules"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span data-text="rules">Rules</span></button>
         <button class="quiet sound-button" type="button" id="openLog" aria-label="Battle log" data-label="history" title="Battle log"><svg class="icon" aria-hidden="true"><use href="#i-log"/></svg></button>
         <button class="quiet sound-button" type="button" id="sound" aria-label="Sound" data-label="sound" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg></button>
@@ -187,7 +189,21 @@
 
         <section class="player-panel" aria-label="Your hand and turn" data-label="controls">
           <div class="deck-stack" id="playerStack" aria-label="Your deck" data-label="yourDeck">
-            <div class="deck-crest" aria-hidden="true"></div>
+            <div class="deck-crest" aria-hidden="true">
+              <svg class="deck-fire" viewBox="0 0 188 200" focusable="false">
+                <defs>
+                  <radialGradient id="deckHalo"><stop stop-color="#ffac29" stop-opacity=".85"/><stop offset="1" stop-color="#ff5400" stop-opacity="0"/></radialGradient>
+                  <linearGradient id="deckHeat" x2="0" y2="1"><stop stop-color="#ff7210"/><stop offset=".55" stop-color="#ffce49"/><stop offset="1" stop-color="#fff5aa"/></linearGradient>
+                </defs>
+                <ellipse cx="92" cy="79" rx="45" ry="48" fill="url(#deckHalo)"/>
+                <g fill="url(#deckHeat)">
+                  <path d="M81 85 Q76 69 95 56 Q116 42 122 22 Q121 44 106 57 Q87 72 88 82 L86 90Z"/>
+                  <path d="M93 100 C95 83 120 79 117 54 Q130 76 107 90 L97 99Z"/>
+                  <path d="M80 109 C80 94 52 96 76 60 Q65 80 82 88 L88 96Z"/>
+                </g>
+                <g fill="#ffdc72"><circle cx="80" cy="66" r="1.5"/><circle cx="104" cy="60" r="1.2"/><circle cx="92" cy="85" r="1.7"/></g>
+              </svg>
+            </div>
             <span><span data-text="deck">Deck</span> <strong id="playerStackCount"></strong></span>
           </div>
           <div class="resources">
@@ -272,7 +288,12 @@
       <h2 id="archiveHeading" data-text="archive">Legends</h2>
       <p data-text="atlasTitle">Atlas of Kalyra</p>
     </header>
-    <button class="quiet" type="button" id="backToGrid">← All legends</button>
+    <nav class="legend-reader" aria-label="Browse legends">
+      <button type="button" id="backToGrid"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>Legends</button>
+      <button type="button" data-legend-step="-1" aria-label="Previous legend"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      <span id="legendPosition" role="status" aria-atomic="true"></span>
+      <button type="button" data-legend-step="1" aria-label="Next legend"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+    </nav>
     <div class="album-bar" id="albumBar"></div>
     <div class="deck-view" id="deckView" hidden></div>
     <div class="guide-view" id="guideView" hidden></div>

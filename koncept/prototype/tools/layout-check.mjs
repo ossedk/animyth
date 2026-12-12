@@ -43,6 +43,15 @@ try {
   });
   await page.goto(url.href,{waitUntil:'domcontentloaded'});
   await page.waitForSelector('.world-play');
+  // This device defers the arena until play. The world shortcuts must already fit without its CSS class.
+  await resize(1440,900);
+  for (const id of ['openArchive','battleMenu']) {
+    const box = await page.locator('#'+id).boundingBox();
+    assert(box && box.width === 44 && box.height === 44, id + ' is oversized on world load');
+  }
+  await page.locator('#battleMenu').tap();
+  await page.locator('#openArchive .menu-label').waitFor({state:'visible'});
+  await page.locator('#battleMenu').tap();
   await page.evaluate(() => {
     for(let i=0;i<6;i++) Animyth.collection.openStarter();
     Animyth.book.show('album');

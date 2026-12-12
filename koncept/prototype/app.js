@@ -21,6 +21,7 @@
   Animyth.ui = {
     icon, cardText, announce: message => announce(message), refreshCollection: () => refreshCollection(), renderArchive: () => renderArchive(),
     portraitFrame: (id, options) => portraitFrame(id, options), say: (voice, text, hold) => say(voice, text, hold),
+    stepLegend,
     inspectLegend(id) { archiveId = id; collection.seen(id); Animyth.book.show('album',{detail:true}); },
   };
   // The campaign step this match belongs to, if any.
@@ -447,7 +448,7 @@
         && ['gnist', 'slipstream', 'rally', 'bolster', 'lastlight', 'heling', 'emberdust'].includes(event.kind));
       const flag = woke ? '+2 / +2' : boosted ? '+' + boosted.amount : '';
       const wakeButton = side === 0 && !selected && !callPick && !resolving && battle.canWake(state, 0, id)
-        ? `<button type="button" class="wake-control" data-action="wake" data-card="${id}" data-focus="wake-${id}" aria-label="${t('awakeLabel', { card: nameOf(id) })}" aria-pressed="${wake === id}">${icon('awaken')}<span>${t('awake', { card: nameOf(id) })}</span></button>`
+        ? `<button type="button" class="wake-control" data-action="wake" data-card="${id}" data-focus="wake-${id}" aria-label="${t('awakeLabel', { card: nameOf(id) })}" aria-pressed="${wake === id}">${icon(wake === id ? 'check' : 'wake-sigil')}<span>${wake === id ? t('removeAwake') : t('awake', { card: nameOf(id) })}</span></button>`
         : '';
       return `<div class="slot board-unit" data-pawn="${side}-${id}" data-anchor="seat-${side}-${lane}-${row}">${miniCard(id, { action: 'inspect', side, row, strength, life: unit.life, shownLife, active: unit.awake, hit, flag, arrived, outlook: omen(id), edge: !phase && unit.edge > 0 })}${wakeButton}</div>`;
     }).join('')}</div>`;
@@ -492,6 +493,7 @@
   function renderHand(view) {
     const { hand, energy, deck } = view.sides[0];
     $('playerStackCount').textContent = deck.length;
+    $('playerStack').toggleAttribute('data-empty', !deck.length);
     $('playerStack').setAttribute('aria-label', t('cardsLeft', { count: deck.length }));
     const handEl = $('hand');
     const scrollPosition = handEl.scrollLeft;
@@ -846,6 +848,36 @@
     $('archiveGrid').innerHTML = shown.map(id => archiveTile(id, progress)).join('') || `<p class="atlas-future">${ownedIds.length?'No matches. Choose All to reset filters.':t('noCardsYet')}</p>`;
     $('atlasCount').textContent = `${t('atlasCount', { count:ownedIds.length, total })} · ${t('deckShort', { count:progress.deck.length })}`;
     if (!shown.length) { $('archiveInspect').replaceChildren(); return; }
+    renderLegend(progress, shown);
+    $('archiveGrid').scrollTop = gridScroll;
+    $('legendRewardStatus').innerHTML = progressMarkup(progress);
+    $('legendPack').hidden = !collection.waiting();
+    $('legendPack').textContent = t('openPackCount', { count:collection.waiting() });
+  }
+
+  // Keep the grid mounted while browsing so a swipe only updates one card.
+  function stepLegend(delta) {
+    const ids = Animyth.book.albumIds(), index = ids.indexOf(archiveId);
+    if (ids.length < 2 || index < 0) return;
+    archiveId = ids[(index + delta + ids.length) % ids.length];
+    preview.archive = false;
+    const progress = collection.seen(archiveId);
+    const grid = $('archiveGrid');
+    grid.querySelector('[data-card][aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+    const tile = grid.querySelector(`[data-card="${archiveId}"]`);
+    tile?.setAttribute('aria-pressed', 'true');
+    tile?.querySelector('.tile-new')?.remove();
+    renderLegend(progress, ids);
+    $('archiveInspect').scrollTop = 0;
+    if (!$('archiveDialog').hasAttribute('data-detail')) tile?.scrollIntoView({block:'nearest'});
+  }
+
+  function renderLegend(progress, shown) {
+    const position = shown.indexOf(archiveId) + 1;
+    const label = progress.cards[archiveId] ? cards[archiveId].name : t('lockedLegend');
+    $('legendPosition').innerHTML = `<span class="sr-only">${label}, </span>${position} <span>/ ${shown.length}</span>`;
+    $('archiveDialog').querySelectorAll('[data-legend-step]').forEach(button => button.disabled = shown.length < 2);
+    $('archiveInspect').style.setProperty('--realm-glow', factions[cards[archiveId].faction].color);
     const owned = progress.cards[archiveId];
     if (!owned) {
       $('archiveInspect').innerHTML = `<div class="atlas-figure atlas-figure-locked">${portraitFrame(archiveId)}</div>${Animyth.book.lockedDetail(archiveId)}`;
@@ -871,17 +903,14 @@
           ${about.ability ? `<div class="sheet-ability"><strong>${icon(factions[card.faction].mark)}${about.ability.name}</strong><p>${Animyth.book.gloss(`${about.ability.timing}\u2060: ${about.ability.text}`)}</p></div>` : ''}
           <div class="sheet-action">
             <small>Deck ${progress.slot+1} · ${progress.deck.length}/12</small>
-            <button type="button" class="primary kalyra-primary" data-action="deck-toggle" aria-label="${t(inDeck ? 'removeFromDeck' : full ? 'deckFull' : 'addToDeck')}"${!inDeck && full ? ' disabled' : ''}>${inDeck ? 'Remove' : t(full ? 'deckFull' : 'addToDeck')}</button>
-            <small>${inDeck ? t('sheetInDeck') : full ? t('sheetDeckFull') : t('sheetDeckRoom', { count: 12 - progress.deck.length })}</small>
+            ${full && !inDeck ? `<button type="button" class="quiet deck-edit" data-edit-deck>${icon('pack')} Edit deck</button>`
+              : `<button type="button" class="primary kalyra-primary" data-action="deck-toggle" aria-label="${t(inDeck ? 'removeFromDeck' : 'addToDeck')}">${inDeck ? 'Remove' : t('addToDeck')}</button>`}
+            <small>${inDeck ? t('sheetInDeck') : full ? t('deckFull') : t('sheetDeckRoom', { count: 12 - progress.deck.length })}</small>
           </div>
           ${about.lore ? `<p class="sheet-lore">“${about.lore}”</p>` : ''}
           ${Animyth.book.detail(archiveId)}
         </section>`;
     }
-    $('archiveGrid').scrollTop = gridScroll;
-    $('legendRewardStatus').innerHTML = progressMarkup(progress);
-    $('legendPack').hidden = !collection.waiting();
-    $('legendPack').textContent = t('openPackCount', { count:collection.waiting() });
   }
 
   function renderCollectionBadge() {

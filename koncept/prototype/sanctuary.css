@@ -171,3 +171,11 @@ dialog.sanctuary {
 }
 @keyframes san-wait {from {visibility:hidden}to {visibility:visible}}
 .san-art:focus-visible {outline:3px solid #ffd66f;outline-offset:-5px}
+
+/* Illuminate the worn portrait and its companion without replacing the fabric. */
+.sanctuary[data-risen] .san-scene::after {
+  opacity:1;
+  background:radial-gradient(ellipse at 50% 46%,transparent 42%,#ffd77732 68%,#ffbe5944 76%,transparent 93%),
+    conic-gradient(from 180deg at 46% -12%,transparent,#ffed9a2b 18deg,transparent 35deg 323deg,#fff1ad33 349deg,transparent);
+}
+.sanctuary[data-risen] .san-tools [data-awaken] .icon {fill:#fff2ad;color:#ffde72;filter:drop-shadow(0 0 3px #ffbb4e)}

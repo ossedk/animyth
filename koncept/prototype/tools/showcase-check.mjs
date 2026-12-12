@@ -46,7 +46,10 @@ async function player(phone) {
     window.revealed = [];
     new MutationObserver(changes => {
       for (const change of changes) for (const node of change.addedNodes) {
-        if (node.matches?.('.play-reveal')) window.revealed.push(node.querySelector('.play-spot [data-legend]')?.dataset.legend);
+        if (node.matches?.('.play-reveal')) window.revealed.push([...node.querySelectorAll('.play-print')].map(print => ({
+          side:print.closest('.play-side').dataset.side, id:print.querySelector('.grand-card').dataset.legend,
+          finish:print.querySelector('.grand-card').dataset.finish, bond:print.querySelector('em')?.textContent,
+        })));
       }
     }).observe(document.body,{childList:true});
   });
@@ -54,11 +57,20 @@ async function player(phone) {
 }
 try {
   const players = await Promise.all([player(false),player(true)]);
+  for (const {page} of players) assert.equal(await page.locator('.play-reveal').count(),0);
   await Promise.all(players.map(({page}) => page.locator('#commit').click()));
+  if(process.env.SHOTS) await Promise.all(players.map(async ({page},i)=>{
+    await page.waitForSelector('.play-versus');
+    await page.waitForTimeout(420);
+    await page.screenshot({path:process.env.SHOTS+'/versus'+i+'.jpg',quality:94});
+  }));
   for (const [i,{page}] of players.entries()) {
     await page.waitForFunction(() => document.querySelector('#rounds').textContent.includes('2/6') && !document.querySelector('#commit').disabled);
     const id = players[1-i].id;
-    assert.deepEqual(await page.evaluate(() => window.revealed), [id]);
+    assert.deepEqual(await page.evaluate(() => window.revealed), [[
+      {side:'0',id:players[i].id,finish:'foil',bond:'Bond IV'},
+      {side:'1',id,finish:'foil',bond:'Bond IV'},
+    ]]);
     assert.equal(await page.locator('.play-reveal').count(),0);
     await page.locator('#rivalProfile').click();
     await page.waitForSelector('.rp-figure.is-alive');

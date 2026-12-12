@@ -28,6 +28,11 @@ html body.battle-live #commit.pass{background:linear-gradient(#29251f,#101219)!i
   html body:is(.battle-live,.world-open) #topActions:not([data-open])>:not(#openWorld,#openLog,#battleMenu){display:none!important}
   html body.world-open #topActions:not([data-open])>#openLog{display:none!important}
   html body.world-open #topActions:not([data-open])>#openArchive{display:grid!important}
+  /* The world header is ready before the arena. Keep both shortcuts icon-only from first paint. */
+  body.world-open #topActions:not([data-open]) > :is(#openArchive, #battleMenu) {
+    place-items: center; width: 44px; height: 44px; padding: 0;
+  }
+  body.world-open #topActions:not([data-open]) > #openArchive span { display: none; }
   html body:is(.battle-live,.world-open) #battleMenu{display:grid!important;place-items:center;min-width:44px;height:44px}
   #arenaStage .board-unit .mini-name{display:none!important}
   #arenaStage .board-unit:is(:focus-within,:hover) .mini-name{display:block!important;position:absolute;bottom:100%;background:#0b0c10;padding:5px 10px;color:var(--paper);border:1px solid #aa844e}

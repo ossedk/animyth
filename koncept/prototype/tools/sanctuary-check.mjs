@@ -28,6 +28,18 @@ try {
   await p.waitForSelector('.san-art');
   assert(await p.locator('.san-grid .mantle').evaluateAll(all=>all.length===10 && all.every(el=>el.clientWidth>=40)));
   await snap('san');
+  await click('[data-awaken]');
+  await p.waitForSelector('.sanctuary[data-risen] .san-art img[src*="-o-dragonscale.webp"]',{state:'attached'});
+  assert(await p.evaluate(()=>Animyth.awakener.showing().portrait === Animyth.awakener.get().portrait &&
+    Animyth.awakener.awakened().portrait === Animyth.awakener.get().portrait));
+  await snap('risen');
+  if (!touch) {
+    await p.waitForSelector('.world-hero[data-awake] img[src*="dragonscale"]',{state:'attached'});
+    await click('.san-close');
+    await p.evaluate(()=>Animyth.awakener.show());
+    await p.waitForSelector('.sanctuary[data-risen] .san-art img[src*="dragonscale"]',{state:'attached'});
+  }
+  await click('[data-awaken]');
   const before=await hero();
   await click('[data-outfit=starborn]');
   await p.waitForSelector('.san-art img[src*="starborn"]',{state:'attached'});
@@ -39,11 +51,18 @@ try {
   await click('[data-equip]');
   assert.equal((await hero()).outfit,'ember');
   await click('[data-awaken]');
-  await p.waitForSelector('.san-art img[src*="awake.webp"]',{state:'attached'});
+  await p.waitForSelector('.sanctuary[data-risen] .san-art img[src*="-o-ember.webp"]',{state:'attached'});
   await click('[data-card-view]');
   await p.waitForSelector('.san-portrait .awk-card');
+  await p.waitForSelector('.san-portrait .awk-card .artwork img[src*="-o-ember.webp"]',{state:'attached'});
+  assert.equal((await hero()).outfit,'ember');
   await snap('card');
   await click('[data-card-view]');
+  await click('[data-awaken]');
+  await click('[data-outfit=grove]');
+  await click('[data-equip]');
+  await click('[data-awaken]');
+  await p.waitForSelector('.san-art img[src$="-awake.webp"]',{state:'attached'});
   await click('[data-awaken]');
   await click('button[data-section=call]');
   await click('[data-call=twin]');

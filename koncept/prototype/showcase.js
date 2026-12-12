@@ -65,38 +65,55 @@
     showing?.remove();
     showing = null;
   }
-  function spotlight(hero, id, lane, copy) {
-    const info = short(id), n = copy.bond || 0;
-    const card = hero.words && hero.portrait !== emblem
-      ? A.awakener.card({ realm:hero.realm, name:hero.words, portrait:hero.portrait, sigil:hero.sigil }, { small:true })
-      : '<img class="play-face" src="' + hero.portrait + '" alt="">';
-    const badges = [n && 'Bond ' + rank(n), n && n + (n === 1 ? ' battle' : ' battles'),
-      copy.finish && copy.finish !== 'standard' && A.finishes[copy.finish]?.name, A.editions[copy.edition]?.name].filter(Boolean);
-    return `<div class="play-spot" style="--element:${hue(id)}">
-      <div class="play-hero">${card}${hero.relic ? `<img class="play-item" alt="" src="${hero.relic.art}">` : ''}</div>
-      <div class="play-caption"><small>${hero.name} · ${lanes[lane]}</small><strong>${cards[id].name}</strong>
-      ${info ? `<b>${crest(id)} ${info.name}</b><span>${info.text}</span>` : ''}
-      ${badges.length ? `<small>${badges.join(' · ')}</small>` : ''}</div>
-      <div class="play-copy">${face(id,copy)}</div></div>`;
+  // One reveal for both players, using only confirmed play events. Each player's
+  // finish belongs to that copy, even when both play the same legend.
+  function versus(plays, run) {
+    const local = collection.read();
+    return [0,1].map(side => {
+      const group = plays.filter(play => play.side === side);
+      if (!group.length) return '';
+      return `<section class="play-side" data-side="${side}" data-count="${group.length}">
+        <header>${side ? 'Rival' : 'You'}</header>
+        <div class="play-lineup">${group.map(({id,lane}) => {
+          const copy = side ? run.copies?.[id] ?? {} : local.cards[id] ?? {};
+          const bond = (side ? copy.bond : local.bond[id]) ?? 0;
+          const rarity = A.rarities[cards[id].rarity];
+          const shine = copy.finish && copy.finish !== 'standard' && A.finishes[copy.finish]?.name;
+          return `<div class="play-print" style="--metal:${rarity.color}">
+            ${face(id,copy)}
+            <div class="play-stamp">
+              <small>${['Left','Centre','Right'][lane]}</small>
+              <strong>${cards[id].name}</strong>
+              <span><i>${rarity.name}</i>${shine ? `<b>${shine}</b>` : ''}</span>
+              ${bond ? `<em><i>Bond </i>${rank(bond)}</em>` : ''}
+            </div></div>`;
+        }).join('')}</div>
+      </section>`;
+    }).join('');
   }
 
   // This layer owns no game time. Several plays on one bridge share a column.
   function reveal(phase, hero, run) {
     dismiss();
-    const plays = phase.events.filter(e => e.side === 1 && e.type === 'play');
+    const pvp = run && !run.rival.coop && !run.rival.training;
+    const plays = phase.events.filter(e => e.type === 'play' && (pvp || e.side === 1));
     if (!plays.length) return;
     document.querySelector('.entry-show')?.remove();
     const layer = showing = document.createElement('div');
     layer.className = 'play-reveal';
-    const copies = run?.copies ?? {};
-    const special = plays.find(({id}) => {
-      const copy = copies[id];
-      return copy?.edition || level(copy?.bond) >= 3 || (copy?.finish && copy.finish !== 'standard') || cards[id].rarity === 'legendary';
-    });
-    const priorPlays = phase.state.history.some(r => r.events.some(e => e.side === 1 && e.type === 'play'));
-    const first = !priorPlays && Object.keys(copies).every(id => plays.some(play => play.id === id));
-    const feature = run && !run.rival.coop && !run.rival.training && (special || (first && plays[0]));
-    if (feature) layer.innerHTML = spotlight(hero, feature.id, feature.lane, copies[feature.id] ?? {});
+    if (pvp) {
+      layer.classList.add('play-versus');
+      layer.innerHTML = versus(plays,run);
+    } else {
+      laneTags(layer,plays,run?.copies ?? {});
+    }
+    layer.setAttribute('aria-hidden','true');
+    document.body.append(layer);
+    A.ui.announce(plays.map(({side,id,lane}) => (side ? hero.name : 'You') + ' played ' + cards[id].name + ' on ' + lanes[lane] + (short(id) ? ', ' + short(id).name : '')).join('. '));
+    setTimeout(() => { if (showing === layer) dismiss(); }, 2300);
+  }
+
+  function laneTags(layer,plays,copies) {
     const compact = innerWidth < 1040 || innerHeight < 560;
     const groups = lanes.map((_,lane) => plays.filter(e => e.lane === lane));
     for (const [lane, group] of groups.entries()) {
@@ -116,10 +133,6 @@
         }
       }
     }
-    layer.setAttribute('aria-hidden','true');
-    document.body.append(layer);
-    A.ui.announce(hero.name + ' played ' + plays.map(({id,lane}) => cards[id].name + ' on ' + lanes[lane] + (short(id) ? ', ' + short(id).name : '')).join('. '));
-    setTimeout(() => { if (showing === layer) dismiss(); }, 2300);
   }
 
   // Keep the original first-person memories. The rest come from Kalyra's illustrated stories.

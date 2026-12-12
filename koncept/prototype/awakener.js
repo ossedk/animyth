@@ -36,7 +36,7 @@
   const layersOf = awakener => awakener.depth && awakener.blink ? { depth: awakener.depth, blink: awakener.blink }
     : awakener.portrait?.includes('assets/awakener/ready/') ? { depth: awakener.portrait.replace('.webp', '-depth.webp'), blink: awakener.portrait.replace('.webp', '-blink.webp') } : null;
   // The Awakened form: the same hero, transformed. Ready-made heroes ship theirs; painted ones get theirs from the painter.
-  const awakeOf = awakener => awakener?.awake ? { portrait: awakener.awake, depth: awakener.awakeDepth, blink: awakener.awakeBlink }
+  const baseAwake = awakener => awakener?.awake ? { portrait: awakener.awake, depth: awakener.awakeDepth, blink: awakener.awakeBlink }
     : awakener?.portrait?.includes('assets/awakener/ready/') ? { portrait: awakener.portrait.replace('.webp', '-awake.webp'), depth: awakener.portrait.replace('.webp', '-awake-depth.webp'), blink: awakener.portrait.replace('.webp', '-awake-blink.webp') } : null;
   const transforming = new Set();
   function awakenPortrait(target, after) {
@@ -83,9 +83,17 @@
   // The hero as they are dressed now. A ready-made hero has every outfit painted; a painted hero keeps the one they wear.
   function worn(awakener) {
     const id = awakener?.outfit;
-    if (!id || id === awakener.realm || !A.outfits?.[id] || !ownsOutfit(awakener, id)) return awakener;
-    if (awakener.portrait?.includes('assets/awakener/ready/')) return { ...awakener, portrait: outfitArt(awakener, id), plain: awakener.portrait };
+    if (awakener?.plain || !id || id === awakener.realm || !A.outfits?.[id] || !ownsOutfit(awakener, id)) return awakener;
+    if (awakener.portrait?.includes('assets/awakener/ready/')) return { ...awakener, portrait: outfitArt(awakener, id), depth:null, blink:null, plain: awakener.portrait };
     return awakener.worn?.id === id ? { ...awakener, portrait: awakener.worn.portrait, depth: awakener.worn.depth, blink: awakener.worn.blink, plain: awakener.portrait } : awakener;
+  }
+  // The transformed painting wears the realm's original clothes. For another
+  // outfit, keep its matching portrait and eye layers and awaken with light.
+  function awakeOf(saved) {
+    const dressed = worn(saved);
+    if (!dressed?.plain) return baseAwake(saved);
+    const layers = layersOf(dressed);
+    return { portrait:dressed.portrait, depth:layers?.depth, blink:layers?.blink };
   }
   const dressing = new Set();
   // A painted hero's outfit is painted by the hosted painter from their own portrait, and kept with the hero.
@@ -476,7 +484,7 @@
         : candidate ? {...saved,portrait:candidate,depth:null,blink:null,outfit:null}
         : preview && !sample ? worn({...saved,outfit:selected}) : worn(saved);
       dialog.toggleAttribute('data-preview', preview && !awake);
-      dialog.toggleAttribute('data-night', !awake && !sample && (preview ? selected : wearing(saved))==='starborn');
+      dialog.toggleAttribute('data-night', !sample && (preview ? selected : wearing(saved))==='starborn');
       dialog.toggleAttribute('data-risen',awake);
       dialog.toggleAttribute('data-collector',asCard);
       q('[data-awaken]')?.setAttribute('aria-pressed',String(awake));
@@ -520,7 +528,7 @@
         dialog.removeAttribute('aria-busy');
         lastArt='';
         const fallback = new Image();
-        fallback.src=saved.portrait;
+        fallback.src=worn(saved).portrait;
         fallback.alt='Original portrait';
         target.replaceChildren(fallback);
         q('.san-sigil').innerHTML=`${mantle(selected)}<small>Preview unavailable</small>`;
@@ -673,7 +681,7 @@
     if (grid) new MutationObserver(legendsTile).observe(grid, { childList: true });
     const result = document.getElementById('resultDialog');
     if (result) new MutationObserver(() => {
-      const awakener = store.get();
+      const awakener = worn(store.get());
       if (!result.open || !awakener || result.querySelector('.result-awakener')) return;
       result.insertAdjacentHTML('afterbegin', `<div class="result-awakener" style="--faction:${A.factions[awakener.realm].color}"><span class="awk-face"><img alt="" src="${awakener.portrait}"></span><strong>${nameOf(awakener)}</strong>${validArtifact(awakener.artifact) ? `<span class="result-artifact"><img alt="" src="${artifactArt(awakener.artifact)}">${artifactName(awakener.artifact)}</span>` : ''}</div>`);
     }).observe(result, { attributes: true, attributeFilter: ['open'] });

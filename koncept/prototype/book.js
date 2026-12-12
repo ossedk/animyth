@@ -68,17 +68,21 @@
 
   // ---------- Album ----------
   let swapFrom = null, undoDeck = null, savedScroll = 0;
+  const compactAlbum = matchMedia('(max-width:800px), (max-aspect-ratio:1/1), (max-width:1024px) and (max-height:540px)');
   function openDetail() {
-    if (!matchMedia('(max-width: 800px), (max-aspect-ratio: 1/1)').matches) return;
+    if (!compactAlbum.matches) return;
     if (!dialog.hasAttribute('data-detail')) savedScroll = $('archiveGrid').scrollTop;
     dialog.setAttribute('data-detail','');
     dialog.scrollTop = 0;
+    $('archiveInspect').scrollTop = 0;
     $('backToGrid').focus({preventScroll:true});
   }
   function backToGrid() {
     dialog.removeAttribute('data-detail');
     $('archiveGrid').scrollTop = savedScroll;
-    $('archiveGrid').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+    const current = $('archiveGrid').querySelector('[aria-pressed=true]');
+    current?.focus({preventScroll:true});
+    current?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   const album = { realm: 'all', owned: false, filters:false, rarity:'' };
   function albumIds() {
@@ -129,8 +133,10 @@
       ${have ? `<button type="button" class="quiet" data-bond-album="${id}">${icon('spark')} View bond</button>` : ''}
       ${moment ? `<p class="saved-moment">Round ${moment.round} · ${cards[id].name} ${moment.helped?'helped '+cards[moment.helped].name+' gain 1 Power':'joined the '+['left','middle','right'][moment.lane]+' bridge in the round you took it'}.</p>` : ''}
       ${lines.length ? `<ol class="atlas-memories" aria-label="Memories">${memory}</ol>` : ''}
-      <button type="button" class="quiet favorite" data-favorite="${id}" aria-pressed="${progress.favorite===id}">${progress.favorite===id?'★ Favourite':'☆ Make favourite'}</button>
-      <button type="button" class="quiet atlas-picture"  data-picture="${id}">${icon('camera')} Save a picture of ${cards[id].name}</button>`;
+      <div class="legend-tools">
+        <button type="button" class="quiet favorite" data-favorite="${id}" aria-pressed="${progress.favorite===id}">${progress.favorite===id?'★ Favourite':'☆ Favourite'}</button>
+        <button type="button" class="quiet atlas-picture" data-picture="${id}" aria-label="Save a picture of ${cards[id].name}">${icon('camera')} Save image</button>
+      </div>`;
   }
   // A picture of one legend to show a friend: the art, its name and number. No player name, nothing personal.
   async function picture(id) {
@@ -598,8 +604,42 @@
   }
   const dialog = $('archiveDialog');
   $('backToGrid').addEventListener('click',backToGrid);
+  compactAlbum.addEventListener('change', () => {
+    if (dialog.open && dialog.hasAttribute('data-detail') && !compactAlbum.matches) backToGrid();
+  });
+  const reader = $('archiveInspect');
+  function step(delta) {
+    dialog.querySelector('.term-card')?.remove();
+    Animyth.ui.stepLegend(delta);
+  }
+  dialog.querySelector('.legend-reader').addEventListener('click', event => {
+    const button = event.target.closest('[data-legend-step]');
+    if (button) step(Number(button.dataset.legendStep));
+  });
+  dialog.addEventListener('keydown', event => {
+    if (tab !== 'album' || (compactAlbum.matches && !dialog.hasAttribute('data-detail')) ||
+        event.altKey || event.metaKey || event.ctrlKey || event.target.closest('input,textarea,select')) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    step(event.key === 'ArrowRight' ? 1 : -1);
+    if (event.target.closest('#archiveGrid')) $('archiveGrid').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+  });
+  // Leave native vertical scrolling, pinch zoom and taps on the sheet controls alone.
+  let start = null;
+  reader.addEventListener('touchstart', event => {
+    start = event.touches.length === 1 && !event.target.closest('button,a,input,select') ? event.touches[0] : null;
+  }, {passive:true});
+  reader.addEventListener('touchcancel', () => { start = null; });
+  reader.addEventListener('touchend', event => {
+    const from = start, end = event.changedTouches[0];
+    start = null;
+    if (!from || !end || end.identifier !== from.identifier || event.touches.length) return;
+    const x = end.clientX - from.clientX, y = end.clientY - from.clientY;
+    if (Math.abs(x) >= 44 && Math.abs(x) > Math.abs(y)*1.5) step(x < 0 ? 1 : -1);
+  }, {passive:true});
   dialog.addEventListener('cancel',e=>{ if(dialog.hasAttribute('data-detail')){e.preventDefault();backToGrid();} });
   dialog.addEventListener('click', event => {
+    if (event.target.closest('[data-edit-deck]')) { show('deck'); return; }
     const next = event.target.closest('[data-book]');
     if (next) { show(next.dataset.book); return; }
     const begin = event.target.closest('[data-deck-start]');

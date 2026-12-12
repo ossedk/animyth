@@ -503,11 +503,11 @@ function build(root) {
   let heroFace = '';
   function heroTile(hero, pal) {
     const name = window.Animyth.awakener.nameOf(hero), face = [hero.portrait, hero.depth, hero.blink, name, pal].join('|');
+    heroButton.toggleAttribute('data-awake', Boolean(hero.awakened));
     if (face !== heroFace) {
       heroFace = face;
       heroButton.innerHTML = `<span class="world-hero-card">${window.Animyth.awakener.card(hero, { tilt: true })}</span>${pal ? `<img class="world-hero-pal" alt="" title="With ${cards[pal].name}" src="assets/${cards[pal].art}">` : ''}`;
       heroButton.setAttribute('aria-label', `${name}, your Awakener${pal ? `, with ${cards[pal].name}` : ''}. Open your hero page`);
-      heroButton.toggleAttribute('data-awake', Boolean(hero.awakened));
     }
     return heroButton;
   }
@@ -581,7 +581,10 @@ function build(root) {
       return;
     }
     const button = event.target.closest('.journey-toggle');
-    if (button) button.setAttribute('aria-expanded',String(root.toggleAttribute('data-profile')));
+    if (button) {
+      button.setAttribute('aria-expanded', String(root.toggleAttribute('data-profile')));
+      journey.scrollTop = 0;
+    }
     if (event.target.closest('[data-book-open]')) window.Animyth.book.show('album');
   });
   function focus(realm) {
