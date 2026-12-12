@@ -570,6 +570,26 @@
     callButton.classList.toggle('try-ability',!!(lessonTarget && step.index===5 && !callButton.disabled &&
       myCall && mine.call==='guard' && call===null && outlook?.events.some(e=>e.type==='hit' && e.fallen?.[0])));
     $('clear').setAttribute('aria-label',needsLane?'Cancel selection':'Undo last action');
+    const stage = $('arenaStage');
+    const guiding = !resolving && !ended && call !== null && myCall;
+    if (guiding) {
+      stage.dataset.callLane = String(call);
+      stage.dataset.callKind = mine.call;
+      if (!needsLane) {
+        const front = view.sides[mine.call==='gale'?1:0].board[call][0];
+        title = myCall.name + ' · ' + (mine.call==='twin' && front ? nameOf(front.id) : lanes[call]);
+        crest = 'bolt';
+        prompt = {
+          twin:'+2 Power · Strikes twice', guard:'Survive at 1 Health', restore:'+1 Health · Heal to full',
+          gale:'Enemy front · −3 Power', crest:'+1 point on each win'
+        }[mine.call] ?? myCall.text;
+        if (!front && mine.call!=='crest') prompt = mine.call==='gale' ? 'No visible enemy here yet.' : 'Add a legend here to benefit.';
+      }
+    } else {
+      delete stage.dataset.callLane;
+      delete stage.dataset.callKind;
+    }
+    $('turnSummary').toggleAttribute('data-guiding',Boolean(guiding && !needsLane));
     $('actionTitle').textContent = title;
     $('actionCrest').innerHTML = crest ? icon(crest) : '';
     $('actionCrest').dataset.faction = selectedCard?.faction ?? '';
@@ -642,7 +662,11 @@
       const [first, second] = event.ids.map(nameOf);
       const [hurtFirst, hurtSecond] = event.damage;
       const fallen = [first, second].filter((_, index) => event.fallen[index]);
-      const damage = t('damageLog', { lane: lanes[event.lane], first, second, hurtFirst, hurtSecond });
+      let damage = t('damageLog', { lane: lanes[event.lane], first, second, hurtFirst, hurtSecond });
+      for (const rear of event.carry ?? []) if (rear?.damage) {
+        damage += ' Twin Strike · '+nameOf(rear.id)+' −'+rear.damage+'.';
+        if (rear.fallen) fallen.push(nameOf(rear.id));
+      }
       const names = new Intl.ListFormat(document.documentElement.lang).format(fallen);
       return fallen.length ? `${damage} ${t('defeatedLog', { names })}` : damage;
     }
@@ -1333,7 +1357,7 @@
       if (answer.mine) plan = answer.mine;
       rivalRun.reveal?.(state, bot);
     } else bot = battle.chooseBot(state, plan);
-    soundscape.intensity(state.round);
+    soundscape.intensity(state.round, Math.abs(state.sides[0].points-state.sides[1].points), Boolean(plan.call != null || plan.wake));
     const next = battle.resolveRound(state, [plan, bot]);
     if (state.round === 1) { track('battle_start'); track('first_commit'); }
     for (const play of plan.plays) if (myHand.has(play.id)) ownedPlays.add(play.id);
@@ -1403,8 +1427,10 @@
         document.body.dataset.skippable = '';
         for (const event of phase.events) {
           const show = showCall(event);
+          // The portrait clears to reveal the effect on this particular bridge.
+          const land = reduceMotion.matches ? null : setTimeout(()=>Animyth.arena?.cast?.(event),duration.call*.71);
           await Promise.race([wait(reduceMotion.matches ? 900 : duration.call), new Promise(resolve => { skipShow = resolve; })]);
-          skipShow = null; show.remove();
+          clearTimeout(land); skipShow = null; show.remove();
         }
         delete document.body.dataset.skippable;
         continue;

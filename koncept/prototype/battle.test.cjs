@@ -412,6 +412,10 @@ test('Twin Strike: the front legend strikes twice and the rest carries through',
   assert.equal(state.sides[1].board[0].length, 0, 'both legends on the bridge fall');
   assert.equal(state.sides[0].board[0][0].slow, 0);
   assert.deepEqual(phases.find(phase => phase.name === 'clash').events[0].twin, [true, false]);
+  const rear = phases.find(phase => phase.name === 'clash').events[0].carry[0];
+  assert.equal(rear.id,'ombi');
+  assert.equal(rear.fallen,true);
+  assert.ok(rear.damage > 0);
   const plain = battle.resolveRound(calling('twin', [['mossum'], [], []], [['skifer', 'ombi'], [], []]), [{ plays: [] }, { plays: [] }]).state;
   assert.equal(plain.sides[1].board[0].length, 2);
 });

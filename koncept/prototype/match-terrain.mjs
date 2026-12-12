@@ -837,8 +837,8 @@ export const places = {
   bastion: { id:'bastion', name:'The High Wall', horizon:'assets/skyline-bastion.webp?v=1', gain:.62, back:0x2a3a4c, fog:[0x6f8498,.024],
     sky:[0x1b2836,0x0a121d], mist:0xe6f0ff, water:0xd8e6f6, ambient:[0xd6e6f8,0x6c6f78,1.42], sun:[0xf2f5ff,2.8], rim:[0xffe6c0,2.22],
     gate:[0x8fd0ff,0x0a2c52,0x5fb4ff], seam:[0xd6f0ff,0x4aa8ff], motes:[0xffffff,-1.6,.07], lamp:0xa8d8ff, lamps:.3, expose:.9 },
-  lumen:   { id:'lumen', name:'The Sun Stair', horizon:'assets/skyline-lumen.webp?v=1', gain:.6, back:0x1d2148, fog:[0x6b6470,.021],
-    sky:[0x1a1b3c,0x080a22], mist:0xffe9b8, water:0xe8ecc8, ambient:[0xf8e8d0,0x745342,1.16], sun:[0xffdfa0,3.15], rim:[0xd3eaff,2.1],
+  lumen:   { id:'lumen', name:'The Sun Stair', horizon:'assets/places/high-noon.webp', gain:1.04, back:0x506fa4, fog:[0x89b6ee,.019],
+    sky:[0x24427b,0x051235], mist:0xaed8ff, water:0x91cafa, ambient:[0xc1ddff,0x634839,1.04], sun:[0xffe6bc,2.78], rim:[0x97cbff,2.2],
     gate:[0xffd86a,0x4a2c04,0xffb83a], seam:[0xfff3b0,0xffc23a], motes:[0xfff6c9,.7,.085], lamp:0xffd878, lamps:.11, expose:.82 },
   veil:    { id:'veil', name:'The Moon Court', horizon:'assets/skyline-veil.webp?v=1', gain:.85, back:0x1d1736, fog:[0x4f4278,.025],
     sky:[0x151029,0x070414], mist:0xd9c4ff, water:0xc9a8ff, ambient:[0xcbbcf2,0x5c4160,1.5], sun:[0xead6ff,3.15], rim:[0xa7ddff,2.68],
@@ -847,6 +847,64 @@ export const places = {
     sky:[0x0a2a31,0x03131a], mist:0xb4f4ee, water:0x9ff2e6, ambient:[0xb8f4ec,0x556e62,1.52], sun:[0xfff0d2,3.03], rim:[0xffdfae,2.56],
     gate:[0x2fd8dc,0x013a40,0x14d6dc], seam:[0xb5fff4,0x1fc7c0], motes:[0xc8fff6,-.9,.07], lamp:0x8ff2e6 },
 };
+
+// Fixed geometry, one draw call for both rails of the selected bridge.
+function guidedBridges(scene,heightAt) {
+  const count=32;
+  const rails=bridges.map(bridge=>{
+    const positions=[],uv=[],faces=[];
+    for (const sign of [-1,1]) for (let i=0;i<=count;i++) {
+      const t=i/count, z=T.MathUtils.lerp(bridge.near[1]-.12,bridge.far[1]+.12,t);
+      const mid=bridgeX(bridge,z)+sign*bridge.width*.273;
+      const base=positions.length/3;
+      for(const side of [-1,1]){
+        const x=mid+side*.16;
+        positions.push(x,heightAt(x,z)+.064,z); uv.push(side,t);
+      }
+      if(i<count)faces.push(base,base+1,base+2,base+1,base+3,base+2);
+    }
+    const geo=new T.BufferGeometry();
+    geo.setIndex(faces); geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    const mat=new T.ShaderMaterial({
+      uniforms:{ tint:{value:new T.Color()}, phase:{value:0} },
+      transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+      vertexShader:`varying vec2 rail;
+        void main(){rail=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      fragmentShader:`varying vec2 rail; uniform vec3 tint; uniform float phase;
+        void main(){
+          float x=abs(rail.x),core=1.-smoothstep(.1,.32,x);
+          float traveling=pow(max(0.,cos(rail.y*9.-phase)),6.);
+          float edge=smoothstep(0.,.07,min(rail.y,1.-rail.y));
+          gl_FragColor=vec4(mix(tint,vec3(1.),core*(.44+.48*traveling)),edge*(1.-smoothstep(0.,1.,x))*(.69+.26*core+.28*traveling));
+          #include <colorspace_fragment>
+        }`
+    });
+    const rail=new T.Mesh(geo,mat);
+    rail.visible=false;
+    scene.add(rail);
+    return rail;
+  });
+  function refit() {
+    // When the realm finishes loading the first, provisional bridge is replaced.
+    for(const rail of rails) {
+      const position=rail.geometry.attributes.position;
+      for(let i=0;i<position.count;i++) position.setY(i,heightAt(position.getX(i),position.getZ(i))+.124);
+      position.needsUpdate=true;
+      rail.geometry.computeBoundingSphere();
+    }
+  }
+  function guide(lane,hue,phase) {
+    rails.forEach((rail,i)=>{
+      rail.visible=lane===i;
+      if(rail.visible){
+        rail.material.uniforms.tint.value.set(hue);
+        rail.material.uniforms.phase.value=phase;
+      }
+    });
+  }
+  return {refit,guide};
+}
 
 export function buildMatchTerrain(scene, glow, source) {
   scene.background = new T.Color(0x1a324e);
@@ -937,6 +995,7 @@ export function buildMatchTerrain(scene, glow, source) {
   const water = waterMaterial(false);
   const river = mesh(scene,water,new T.PlaneGeometry(34,43),0,waterLevel,-3,false);
   river.rotation.x = -Math.PI/2;
+  const waterfalls=[];
   const fall = waterMaterial(true);
   for (const [x,y,z,w,h,angle] of [
     [2.12,-2.52,-5.80,.84,4.04,.18], [6.82,-2.51,.21,1.21,4.10,-.58],
@@ -948,7 +1007,7 @@ export function buildMatchTerrain(scene, glow, source) {
     const foam = glowSprite(glow,0x7dbcca,2.35,.17);
     foam.position.set(x,waterLevel+.20,z+.31);
     foam.scale.y = .48;
-    scene.add(foam);
+    scene.add(foam); waterfalls.push(foam,stream);
   }
 
   const seams = lavaFissures(scene,glow,rock);
@@ -1031,6 +1090,7 @@ export function buildMatchTerrain(scene, glow, source) {
   let drift = 1, lamp = null, lampGain = 1;
   // A place with structures of its own: its bridges, gate and lamps take the Ash Chamber's spots.
   const raised = {};
+  const rails = guidedBridges(scene,heightAt);
   function raise(id,models) {
     const group = new T.Group();
     group.userData.live = true;
@@ -1062,6 +1122,7 @@ export function buildMatchTerrain(scene, glow, source) {
     walled = Boolean(own);
     for (const [id,{group}] of Object.entries(raised)) group.visible = id === current;
     deck = own?.profiles ?? emberDeck;
+    rails.refit();
     rock.userData.growth.growth.value = own?.ground ? 1 : 0;
     if (own?.ground) rock.userData.growth.growthAtlas.value = own.ground;
     for (const wave of cloth) wave.dye(own ? current : 'ember');
@@ -1072,6 +1133,9 @@ export function buildMatchTerrain(scene, glow, source) {
   function setPlace(id) {
     const look = places[id] ?? places.ember;
     scene.background.set(look.back);
+    air.sun.value=look.id==='lumen'?1:0;
+    river.visible=!air.sun.value;
+    for(const object of waterfalls) object.visible=!air.sun.value;
     scene.fog.color.set(look.fog[0]); scene.fog.density = look.fog[1];
     air.skyLow.value.setHex(look.sky[0],T.LinearSRGBColorSpace); air.skyTop.value.setHex(look.sky[1],T.LinearSRGBColorSpace);
     air.mist.value.setHex(look.mist,T.LinearSRGBColorSpace); air.gain.value = look.gain;
@@ -1095,6 +1159,7 @@ export function buildMatchTerrain(scene, glow, source) {
       settle();
     });
     if (horizons[look.id]) { air.skyline.value = horizons[look.id]; return; }
+    if (air.sun.value) air.skyline.value=null;
     new T.TextureLoader().load(look.horizon,texture => {
       texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 4;
       horizons[look.id] = texture;
@@ -1103,11 +1168,21 @@ export function buildMatchTerrain(scene, glow, source) {
   }
   let current = 'ember';
   return {
+    guide:rails.guide,
     heightAt,
     welded,
     setPlace,
     get place() { return current; },
-    update(time,reduce) {
+    update(time,reduce,chapter=0,close=0,low=false) {
+      // Draw the eye towards the combatants. The realm grows brighter as stakes rise.
+      const look=places[current] ?? places.ember;
+      const pulse=reduce ? 0 : .035*Math.sin(time*(1+chapter));
+      overhead.intensity=look.sun[1]*(1-.25*close+.07*chapter);
+      rim.intensity=look.rim[1]*(1+.25*chapter+.1*close);
+      air.gain.value=look.gain*(1+.1*chapter-.16*close);
+      portal.light.intensity=(portal.light.userData.base ??= portal.light.intensity)*(1+.36*chapter+pulse);
+      dust.material.opacity=(.54+chapter*.35)*(1-.55*close);
+      motes.setDrawRange(0,low?48:flakes);
       dust.visible = !reduce;
       if (reduce) return;
       water.uniforms.time.value = time;
@@ -1117,8 +1192,19 @@ export function buildMatchTerrain(scene, glow, source) {
       for (const wave of cloth) wave(time);
       scatter.forEach((start,i)=>{
         const t = time*(.043+hash(i,2)*.24);
-        const rise = (start.y+t*.56*Math.abs(drift))%5.1;
-        motes.attributes.position.setXYZ(i,start.x+Math.sin(t+i)*.59,drift<0 ? 5.1-rise : rise,start.z+Math.cos(t*.32)*1.07);
+        if (low && i>=48) return;
+        const rise=(start.y+t*(.56+.42*chapter)*Math.abs(drift))%5.1;
+        const wind=Math.sin(t+i);
+        const y=drift<0 ? 5.1-rise : rise;
+        // A shared particle pool. Each realm has its own wind and gravity.
+        switch(current) {
+          case 'grove': motes.attributes.position.setXYZ(i,start.x+wind*1.6,5.1-rise+.25*Math.sin(t*4),start.z+Math.cos(t)*1.3); break;
+          case 'tide': motes.attributes.position.setXYZ(i,start.x+wind*.67,.35+1.8*Math.abs(Math.sin(t*2+i)),start.z+Math.cos(t*2)); break;
+          case 'veil': motes.attributes.position.setXYZ(i,start.x+Math.cos(t)*1.2,y,start.z+wind*1.2); break;
+          case 'bastion': motes.attributes.position.setXYZ(i,start.x+wind*2.7,.3+y*.46,start.z); break;
+          case 'lumen': motes.attributes.position.setXYZ(i,start.x+wind*.27,y,start.z+Math.cos(t)*.43); break;
+          default: motes.attributes.position.setXYZ(i,start.x+wind*.59,y,start.z+Math.cos(t*.32)*1.07);
+        }
       });
       motes.attributes.position.needsUpdate = true;
       for (const {lantern,aura,flame,seed,cold} of torches) {

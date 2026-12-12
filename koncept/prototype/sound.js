@@ -4,7 +4,8 @@
   let output;
   let wind;
   let windGain;
-  let sound = true, hushed = false;
+  let sound = true;
+  const quietSources = new Set();
   let noiseBuffer;
   let musicBus;
   const musicLevel = 0.42;
@@ -14,7 +15,7 @@
     if (!context) {
       context = new Audio();
       output = context.createGain();
-      output.gain.value = hushed ? 0.0001 : 0.51;
+      output.gain.value = quietSources.size ? 0.0001 : 0.51;
       // One compressor on the master bus keeps stacked impacts from clipping.
       const limiter = context.createDynamicsCompressor();
       limiter.threshold.value = -14;
@@ -226,10 +227,11 @@
 
   // Raised once the last round is called (see finalRound), so a round's own swell never pulls it back down.
   let lifted = false;
-  function intensity(round) {
+  function intensity(round, margin = 0, special = false) {
     if (!music || !context) return;
     if (round <= 1) lifted = false;
-    const level = Math.max(0, Math.min(1, (round - 1) / 5));
+    const close = round >= 3 && margin <= 1;
+    const level = Math.max(0, Math.min(1, (round - 1) / 5 + (close ? .22 : 0) + (special ? .16 : 0)));
     if (playing) {
       // The composed theme swells a little as the match nears its end.
       musicBus.gain.setTargetAtTime(musicLevel * (1 + level * 0.3) * (lifted ? 1.25 : 1), context.currentTime, 1.5);
@@ -347,14 +349,14 @@
   function muteToggle() {
     sound = !sound;
     if (sound) start();
-    if (output) output.gain.setTargetAtTime(sound && !hushed ? 0.51 : 0.0001, context.currentTime, 0.05);
+    if (output) output.gain.setTargetAtTime(sound && !quietSources.size ? 0.51 : 0.0001, context.currentTime, 0.05);
     return sound;
   }
 
-  // A game portal can silence the game from outside; that wins over the game's own sound button.
-  function hush(on) {
-    hushed = !!on;
-    if (output) output.gain.setTargetAtTime(sound && !hushed ? 0.51 : 0.0001, context.currentTime, 0.05);
+  // Closing a story must not undo the portal's mute.
+  function hush(on, source = 'portal') {
+    if (on) quietSources.add(source); else quietSources.delete(source);
+    if (output) output.gain.setTargetAtTime(sound && !quietSources.size ? 0.51 : 0.0001, context.currentTime, 0.05);
   }
 
   function finish(result) {

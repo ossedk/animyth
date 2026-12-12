@@ -100,22 +100,11 @@
         const now = store.get();
         if (made?.portrait && now?.portrait === saved.portrait && now.outfit === id) { if (!store.set({ ...now, worn: { id, ...made } })) store.set({ ...now, worn: { id, portrait: made.portrait } }); }
         // Not sewn true to the child: they keep the look they had, and the outfit stays theirs to try again.
-        else if (!made?.portrait && now?.outfit === id) store.set({ ...now, outfit: now.worn?.id ?? null });
+        else if (!made?.portrait && now?.portrait === saved.portrait && now.outfit === id) store.set({ ...now, outfit: now.worn?.id ?? null });
         after?.(Boolean(made?.portrait));
-      }).catch(() => { dressing.delete(id); const now = store.get(); if (now?.outfit === id) store.set({ ...now, outfit: now.worn?.id ?? null }); after?.(false); });
+      }).catch(() => { dressing.delete(id); const now = store.get(); if (now?.portrait === saved.portrait && now.outfit === id) store.set({ ...now, outfit: now.worn?.id ?? null }); after?.(false); });
   }
   const tierName = { rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
-  function outfitRows(awakener, fresh = null) {
-    const wearing = awakener.outfit && ownsOutfit(awakener, awakener.outfit) ? awakener.outfit : awakener.realm;
-    const order = [awakener.realm, ...Object.keys(A.outfits).filter(id => id !== awakener.realm)];
-    const how = id => A.outfits[id].chapter ? (A.outfits[id].chapter > (A.rival?.chapter?.() ?? 1) ? `Chapter ${A.outfits[id].chapter} of the rival matches brings it` : `Win it in rival matches: three matches a week earn one piece, and three pieces make the outfit`) : A.outfits[id].league ? `Reach the ${leagueAt(A.outfits[id].league).name} (${leagueAt(A.outfits[id].league).wins} wins) or the ${A.rival?.leagues?.[A.outfits[id].rival] ?? 'higher'} league in rival matches, or find it very rarely in a pack` : `Heal ${A.factions[id].name}, or find it in a pack`;
-    const told = A.outfits[wearing], ready = awakener.portrait?.includes('assets/awakener/ready/');
-    return `<div class="awk-outfits">${order.map(id => {
-      const item = A.outfits[id], own = ownsOutfit(awakener, id), art = ready ? (id === awakener.realm ? awakener.portrait : outfitArt(awakener, id)) : id === awakener.realm ? awakener.portrait : awakener.worn?.id === id ? awakener.worn.portrait : null;
-      return `<button type="button" class="awk-outfit" data-outfit="${id}" data-rarity="${item.rarity}" aria-pressed="${id === wearing}" aria-label="${item.name}, ${tierName[item.rarity]}. ${own ? 'Yours' : how(id)}"${own ? '' : ' data-locked'}${id === fresh ? ' data-fresh' : ''}>
-        <span class="awk-outfit-art">${art ? `<img alt="" loading="lazy" src="${art}">` : `<img alt="" loading="lazy" src="${awakener.portrait}"><i style="--faction:${item.realm ? A.factions[item.realm].color : id === 'dragonscale' ? '#d2452c' : '#5f6dff'}"></i>`}</span><strong>${item.name}</strong><small>${tierName[item.rarity]}</small></button>`;
-    }).join('')}</div><p class="awk-outfit-told" data-rarity="${A.outfits[fresh ?? wearing].rarity}">${fresh && !ownsOutfit(awakener, fresh) ? `<strong>${A.outfits[fresh].name}</strong> ${how(fresh)}.` : `You wear the <strong>${told.name}</strong>.`}</p>`;
-  }
   // A new outfit, from a pack or a healed realm: shown on the hero at once, to wear or keep.
   function gotOutfit(id) {
     const awakener = store.get(), item = A.outfits?.[id];
@@ -130,7 +119,7 @@
       if (event.target.closest('[data-wear]')) {
         store.set({ ...store.get(), outfit: id });
         // The Awakener page, if it is open behind, turns to the new outfit too.
-        const turn = () => { const now = store.get(), holder = document.querySelector('.awk-holder'), list = document.querySelector('.awk-outfit-list'); if (holder) { holder.innerHTML = card(now, { tilt: true }); A.depthCard?.scan?.(holder); } if (list) list.innerHTML = outfitRows(now); refresh(); };
+        const turn = () => { document.querySelector('.sanctuary[open]')?.dispatchEvent(new Event('outfit-changed')); refresh(); };
         if (!art) dressPainted(id, turn);
         turn(); dialog.close();
       }
@@ -315,7 +304,6 @@
           : `<p class="awk-gift-text">Win ${Math.max(1, need - wins())} more ${need - wins() === 1 ? 'battle' : 'battles'} to open these gifts.</p>`}</fieldset>`;
     }).join('');
   }
-  // The relics in hand, small, under the Awakener's card.
   // ---- The Call: one great move a match --------------------------------------------------------------------
   const CALL_OPENS = 2, callArt = id => `assets/awakener/calls/${id}.webp`;
   // A chapter's Call opens by playing rival matches in that chapter; once the chapter is over it is open to everyone.
@@ -387,75 +375,268 @@
     dialog.addEventListener('close', () => dialog.remove());
   }
 
-  const carried = awakener => `<div class="awk-carried" aria-label="The relics you carry">${chosen(awakener).map(id => `<img alt="${Object.values(A.gifts).find(set => set[id])[id].name}" src="${giftArt(id)}">`).join('')}${validArtifact(awakener.artifact) ? `<img class="awk-carried-artifact" alt="${artifactName(awakener.artifact)}" src="${artifactArt(awakener.artifact)}">` : ''}</div>`;
-
   // ---- Where the Awakener shows up ---------------------------------------------------------------------------
   // The form the hero page last showed. The globe shows the same hero, so the two never disagree.
   let awakeShown = false;
   const showing = () => { const saved = store.get(), awake = awakeShown ? awakeOf(saved) : null; return !saved ? null : awake ? { ...saved, ...awake, painted: false, outfit: null, awakened: true } : { ...worn(saved), outfit: null }; };
+  // Order of the ten cells in mantles.webp. Selection is local until Equip.
+  const mantles = ['grove','ember','tide','veil','bastion','lumen','dragonscale','wavecrest','stormfeather','starborn'];
+  const mantle = id => {
+    const n = mantles.indexOf(id);
+    return `<span class="mantle" style="background-position:${n%5*25}% ${n<5?0:100}%" aria-hidden="true"></span>`;
+  };
+  function unlockHint(id) {
+    const item = A.outfits[id];
+    if (item.league) {
+      const goal = leagueAt(item.league), current = wins();
+      return `Reach ${goal.name}<div class="san-progress"><progress value="${current}" max="${goal.wins}"></progress> ${current} / ${goal.wins} wins</div>`;
+    }
+    if (item.chapter) return `Chapter ${item.chapter} · ${item.chapter > (A.rival?.chapter?.() ?? 1) ? 'Available in a future rival season' : 'Earn pieces in rival matches'}`;
+    return `Heal ${A.factions[id].name} or discover it in a pack.`;
+  }
+  // Two engraved faces and a bevel, using the existing item and Call art.
+  // Pointer capture keeps turning if the player drags away from the face.
+  function inspectRelic(button) {
+    const coin = button.firstElementChild;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    let angle = 0, drag = null, moved = false;
+    function turn(next, tilt = 0) {
+      angle = next;
+      coin.style.transform = `rotateX(${tilt}deg) rotateY(${angle}deg)`;
+      button.setAttribute('aria-pressed',String(Math.cos(angle*Math.PI/180)<0));
+    }
+    function settle() {
+      drag = null;
+      coin.style.transition = '';
+      turn(Math.round(angle/180)*180);
+    }
+    button.addEventListener('pointerdown',event=>{
+      moved=false;
+      if (reduce.matches || !event.isPrimary) return;
+      button.setPointerCapture(event.pointerId);
+      drag={x:event.clientX,y:event.clientY,angle};
+      coin.style.transition='none';
+    });
+    button.addEventListener('pointermove',event=>{
+      if (!drag || !event.isPrimary) return;
+      const dx=event.clientX-drag.x, dy=event.clientY-drag.y;
+      if (Math.abs(dx)+Math.abs(dy)>5) moved=true;
+      if (moved) turn(drag.angle+dx*1.65,Math.max(-55,Math.min(55,-dy)));
+    });
+    button.addEventListener('lostpointercapture',settle);
+    button.addEventListener('click',event=>{
+      if (event.detail && moved) return;
+      turn(angle+180);
+      A.soundscape?.cue?.('ui-select');
+    });
+    button.addEventListener('keydown',event=>{
+      if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      turn(angle+(event.key==='ArrowLeft'?-180:180));
+    });
+  }
+
   function showCard() {
-    const awakener = store.get();
-    if (!awakener) { create({}); return; }
-    if (awakeShown) { awakeShown = false; A.world?.refresh?.(); }
+    const hero = store.get();
+    if (!hero) { create({}); return; }
+    if (document.querySelector('.sanctuary[open]')) return;
     const dialog = document.createElement('dialog');
-    dialog.className = 'awk-dialog';
-    dialog.innerHTML = `<div class="awk-sheet"><div class="awk-side"><div class="awk-holder">${card(awakener, { tilt: true })}</div>
-      <p class="awk-welcome">Awakener of ${A.factions[awakener.realm].name}, with ${A.cards[awakener.companion]?.name ?? 'a friend'} at your side.</p>${awakeOf(awakener) && wins() >= CALL_OPENS ? `<button type="button" class="awk-awaken" data-awaken aria-pressed="false"><i aria-hidden="true"></i><span>Awakened form</span></button>` : ''}${carried(awakener)}</div>
-      <div class="awk-build"><h3>Your outfits <span class="awk-league" data-league="${league().id}">${league().name}</span></h3><p class="awk-fine">The rarer the outfit, the wilder it is. Heal a realm to earn its outfit, climb the leagues for the wildest, or find one in a pack.</p><div class="awk-outfit-list">${outfitRows(awakener)}</div><div class="awk-artifact-slot">${artifactRow(awakener)}</div><h3>Your Call</h3><p class="awk-fine">Your one great move in a match. Lay it on a bridge together with your cards: it is shown with them and lands before the legends fight.</p><div class="awk-call-list">${callRow(awakener)}</div>
-      <h3>Your gifts</h3><p class="awk-fine">Carry one gift from each row into battle. Every gift is as strong as the others; they change how you play. A change counts from your next battle.</p><div class="awk-gift-list">${giftRows(awakener)}</div></div></div>
-      <div class="awk-actions"><button type="button" class="quiet" data-change>Change my look</button><button type="button" class="awk-next" data-close>Close</button></div>`;
+    const tabs = { outfits:['Outfits','shield'], artifact:['Artifact','gem'], call:['Call','bolt'], gifts:['Gifts','pack'] };
+    const q = key => dialog.querySelector(key);
+    const wearing = saved => A.outfits[saved.outfit] && ownsOutfit(saved,saved.outfit) ? saved.outfit : saved.realm;
+    let selected = wearing(hero), section = 'outfits', asCard = false, awake = false, lastArt = '', message = '';
+    const canWake = awakeOf(hero) && wins() >= CALL_OPENS;
+    const faction = A.factions[hero.realm];
+    dialog.className = 'sanctuary';
+    dialog.setAttribute('aria-label','Your Awakener');
+    dialog.style.setProperty('--realm',faction.color);
+    dialog.innerHTML = `<div class="san-scene" data-depth-host>
+      <div class="san-portrait"></div><div class="san-orbit" aria-hidden="true"></div>
+      <div class="san-stars" aria-hidden="true">${Array.from({length:12},(_,i)=>`<i style="--n:${i};left:${5+(i*43)%91}%;top:${12+(i*29)%80}%"></i>`).join('')}</div>
+      <header><h2>${nameOf(hero)}</h2><span>${icon(hero.realm)} Awakener of ${faction.name} · ${A.cards[hero.companion]?.name ?? 'Companion'}</span></header>
+      <div class="san-sigil"></div>
+      <div class="san-tools">${canWake?`<button data-awaken aria-pressed="false">${icon('spark')} Awakened form</button>`:''}
+      <button data-card-view title="Collector card" aria-pressed="false" aria-label="View collector card">${icon('stack')}</button>
+      <button data-change aria-label="Change my look" title="Change my look">${icon('replay')}</button></div>
+    </div><button class="san-close" data-close aria-label="Close">${icon('close')}</button>
+    <div class="san-panel"><div class="san-rank">${icon('gem')} ${league().name}</div>
+      <nav aria-label="Awakener equipment">${Object.entries(tabs).map(([id,[label,symbol]])=>`<button data-section="${id}">${icon(symbol)}${label}</button>`).join('')}</nav>
+      <div class="san-body"></div></div>`;
     document.body.append(dialog);
     dialog.showModal();
-    dialog.addEventListener('click', event => {
-      if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
-      if (event.target.closest('[data-change]')) { dialog.close(); create({}); }
-      const dress = event.target.closest('[data-outfit]');
-      if (dress) {
-        const id = dress.dataset.outfit, saved = store.get(), list = dialog.querySelector('.awk-outfit-list'), holder = dialog.querySelector('.awk-holder');
-        const show = () => { const now = store.get(); list.innerHTML = outfitRows(now, id); holder.innerHTML = card(now, { tilt: true }); A.depthCard?.scan?.(holder); refresh(); };
-        if (!ownsOutfit(saved, id)) { list.innerHTML = outfitRows(saved, id); A.soundscape?.cue?.('ui-select'); }
-        else {
-          store.set({ ...saved, outfit: id === saved.realm ? null : id });
-          dialog.querySelector('[data-awaken]')?.setAttribute('aria-pressed', 'false'); holder.classList.remove('is-awake'); awakeShown = false;
-          holder.classList.add('is-turning'); setTimeout(() => { show(); holder.classList.remove('is-turning'); }, 240);
-          if (saved.painted && id !== saved.realm && saved.worn?.id !== id) {
-            // The painter sews it from the child's own portrait; that takes about a minute.
-            const say = text => { const told = dialog.querySelector('.awk-outfit-told'); if (told) told.innerHTML = text; };
-            setTimeout(() => { say(`<span class="awk-sewing"></span>Your painter is sewing the <strong>${A.outfits[id].name}</strong> for you. It takes about a minute.`); holder.classList.add('is-sewing'); }, 260);
-            dressPainted(id, done => { holder.classList.remove('is-sewing'); show(); if (!done) say(`The <strong>${A.outfits[id].name}</strong> did not come out true to you this time, so you keep your look. It is still yours: try again later.`); });
+    q('.san-close').focus({preventScroll:true});
+    const body = q('.san-body');
+    const sound = cue => A.soundscape?.cue?.(cue);
+    function portrait(saved) {
+      const preview = section==='outfits' && selected !== wearing(saved);
+      const candidate = preview && selected !== saved.realm ? outfitArt(saved,selected) : null;
+      const sample = preview && selected !== saved.realm && !candidate && saved.worn?.id !== selected;
+      const look = awake ? {...saved,...awakeOf(saved),outfit:null}
+        : candidate ? {...saved,portrait:candidate,depth:null,blink:null,outfit:null}
+        : preview && !sample ? worn({...saved,outfit:selected}) : worn(saved);
+      dialog.toggleAttribute('data-preview', preview && !awake);
+      dialog.toggleAttribute('data-night', !awake && !sample && (preview ? selected : wearing(saved))==='starborn');
+      dialog.toggleAttribute('data-risen',awake);
+      dialog.toggleAttribute('data-collector',asCard);
+      q('[data-awaken]')?.setAttribute('aria-pressed',String(awake));
+      q('[data-card-view]').setAttribute('aria-pressed',String(asCard));
+      const relic = A.awakener.artifact();
+      q('.san-sigil').innerHTML = awake && relic ? `<img alt="${relic.title}" src="${relic.art}">`
+        : preview && sample ? `${mantle(selected)}<small>Fabric preview</small>` : '';
+      const key = look.portrait + asCard;
+      if (key === lastArt) return;
+      lastArt = key;
+      dialog.setAttribute('aria-busy','true');
+      const target = q('.san-portrait'), layers = layersOf(look);
+      const frame = document.createElement('div');
+      if (asCard) {
+        frame.className='awk-holder';
+        frame.innerHTML=card(look,{tilt:true});
+      } else {
+        frame.className='artwork san-art';
+        frame.tabIndex=0;
+        frame.setAttribute('role','button');
+        frame.setAttribute('aria-label','Greet '+(A.cards[saved.companion]?.name ?? 'your companion'));
+        frame.addEventListener('keydown',event=>{
+          if (!['Enter',' '].includes(event.key)) return;
+          event.preventDefault(); event.stopPropagation(); frame.click();
+        });
+        const img = new Image();
+        img.alt = nameOf(saved);
+        img.src = look.portrait;
+        if (layers) Object.assign(frame.dataset,{depth:'awakener',depthMap:layers.depth,depthBlink:layers.blink});
+        frame.append(img);
+      }
+      const img = frame.querySelector('img');
+      img.decode().then(() => {
+        if (lastArt!==key || !dialog.open) return;
+        dialog.removeAttribute('aria-busy');
+        target.replaceChildren(frame);
+        A.depthCard?.scan?.(target);
+        if (!asCard && (preview || awake)) A.depthCard?.react?.(frame);
+      }).catch(() => {
+        if (lastArt!==key || !dialog.open) return;
+        dialog.removeAttribute('aria-busy');
+        lastArt='';
+        const fallback = new Image();
+        fallback.src=saved.portrait;
+        fallback.alt='Original portrait';
+        target.replaceChildren(fallback);
+        q('.san-sigil').innerHTML=`${mantle(selected)}<small>Preview unavailable</small>`;
+      });
+    }
+    function wardrobe(saved) {
+      const equipped = wearing(saved), item = A.outfits[selected], own = ownsOutfit(saved,selected);
+      const sewing = dressing.has(selected);
+      const grid = mantles.map(id=>{
+        const lock = !ownsOutfit(saved,id), label = A.outfits[id].name;
+        return `<button data-outfit="${id}" aria-pressed="${selected===id}" aria-label="${label}${lock?', locked':equipped===id?', equipped':''}" title="${label}">${mantle(id)}${lock?'<i class="san-lock" aria-hidden="true"></i>':equipped===id?icon('check'):''}</button>`;
+      }).join('');
+      return `<div class="san-wardrobe"><div class="san-grid">${grid}</div>
+        <div class="san-description" aria-live="polite"><h3>${item.name}</h3>
+        <strong data-tier="${item.rarity}">✦ ${tierName[item.rarity]}</strong>
+        ${!own?`<div class="san-unlock">${unlockHint(selected)}</div>`:''}
+        ${message?`<p>${message}</p>`:''}
+        ${sewing?'<p>Creating your portrait… You can leave while it finishes.</p>':''}</div>
+        ${selected===equipped?`<span class="san-worn">${icon('check')} ${sewing?'Sewing':'Equipped'}</span>`:
+          `<div class="san-buttons"><button data-revert>Back to ${A.outfits[equipped].name}</button>${own?'<button data-equip class="san-gold">Equip</button>':''}</div>`}</div>`;
+    }
+    function render(focus,peek) {
+      const saved = store.get();
+      if (!saved || !dialog.open) return;
+      dialog.dataset.section = section;
+      for (const tab of dialog.querySelectorAll('[data-section]')) tab.setAttribute('aria-pressed',String(section===tab.dataset.section));
+      portrait(saved);
+      const held = calling(saved), made = A.awakener.artifact();
+      if (section==='outfits') body.innerHTML=wardrobe(saved);
+      if (section==='gifts') body.innerHTML=`<p>Choose one gift per row for your next battle.</p>${giftRows(saved)}`;
+      if (section==='artifact') body.innerHTML=`${made?`<button class="san-relic" aria-label="Turn ${made.title}" data-turn aria-pressed="false"><span><img src="${made.art}" alt=""><img src="${callArt(held)}" alt=""></span></button><p>Drag to inspect · Tap to turn</p>`:''}${artifactRow(saved)}`;
+      if (q('[data-turn]')) inspectRelic(q('[data-turn]'));
+      if (section==='call') {
+        body.innerHTML = callRow(saved,null,peek) + (wins()>=CALL_OPENS?`<div class="san-example"></div><button class="san-gold" data-try="${peek??held}">${icon('play')} Try ${A.calls[peek??held].name}</button>`:'');
+      }
+      if (focus) q(focus)?.focus({preventScroll:true});
+    }
+    function tryCall(id) {
+      const demo = q('.san-example'), pal = A.cards[hero.companion] ? hero.companion : 'mossum';
+      const steps = {
+        twin:['+2 Power','First strike','Second strike'], guard:['Guard','Incoming hit','Survive at 1 Health'],
+        restore:['+1 Health','Healing','Full Health'], gale:['Gale','Enemy front','−3 Power'], crest:['Crest','Win this bridge','+1 point']
+      }[id];
+      // Portal builds ship the card illustrations without the thumbnail directory.
+      const art = key => A.portal?.active ? 'assets/'+A.cards[key].art : 'assets/thumbs/'+key+'.webp';
+      demo.dataset.effect=id;
+      demo.innerHTML=`<img src="${art(pal)}" alt="${A.cards[pal].name}"><div><img src="${callArt(id)}" alt=""><b>${steps.join(' · ')}</b></div><img src="${art('solarch')}" alt="Solarch">`;
+      q('[data-try]').scrollIntoView({block:'nearest'});
+      sound('call-'+id);
+    }
+    dialog.addEventListener('click', event=>{
+      const button = event.target.closest('button');
+      if (!button && event.target.closest('.san-art') && !asCard) {
+        A.depthCard?.react?.(q('.san-art'));
+        if (!A.soundscape?.cry?.(hero.companion)) sound('ui-select');
+        return;
+      }
+      if (event.target===dialog || button?.hasAttribute('data-close')) { dialog.close(); return; }
+      if (!button || button.matches(':disabled')) return;
+      const data=button.dataset, saved=store.get();
+      if (!saved) return;
+      if ('change' in data) { dialog.close(); create({}); return; }
+      if ('try' in data) { tryCall(data.try); return; }
+      if ('forge' in data) { openForge(()=>render('[data-forge]')); return; }
+      if ('cardView' in data) { asCard=!asCard; portrait(saved); return; }
+      if ('awaken' in data) {
+        if (!awakeOf(saved)) return;
+        awake=!awake;
+        if (selected!==wearing(saved)) { selected=wearing(saved); message=''; render(); }
+        else portrait(saved);
+        awakeShown=awake;
+        A.world?.refresh?.();
+        if (awake) A.soundscape?.wake?.(hero.companion); else sound('ui-select');
+        return;
+      }
+      message='';
+      sound('ui-select');
+      if (data.section) {
+        section=data.section; selected=wearing(saved);
+        body.scrollTop=0; render(); return;
+      }
+      if (data.outfit || 'revert' in data || 'equip' in data) {
+        awake=false;
+        if (awakeShown) { awakeShown=false; A.world?.refresh?.(); }
+        if ('equip' in data) {
+          if (!ownsOutfit(saved,selected)) return;
+          const id=selected;
+          if (!store.set({...saved,outfit:id===saved.realm?null:id})) { message='Unable to save. Try again.'; render(); return; }
+          if (saved.painted && id!==saved.realm && saved.worn?.id!==id) {
+            dressPainted(id, done=>{
+              refresh();
+              if (!dialog.open || selected!==id || section!=='outfits') return;
+              message=done?'':'The painter is unavailable. Try again later.';
+              render();
+            });
           }
-          A.soundscape?.cue?.('ui-select');
-        }
+          refresh();
+          sound('outfit-found');
+        } else selected=data.outfit ?? wearing(saved);
+        render(`[data-outfit="${selected}"]`); return;
       }
-      if (event.target.closest('[data-forge]')) openForge(fresh => { const slot = dialog.querySelector('.awk-artifact-slot'); if (slot) slot.innerHTML = artifactRow(store.get(), fresh); const row = dialog.querySelector('.awk-carried'); if (row) row.outerHTML = carried(store.get()); });
-      const turn = event.target.closest('[data-awaken]');
-      if (turn) {
-        // The same hero, awake: the card turns to the form that rises when the Call is made.
-        const on = turn.getAttribute('aria-pressed') !== 'true', saved = store.get(), holder = dialog.querySelector('.awk-holder');
-        turn.setAttribute('aria-pressed', String(on));
-        holder.classList.add('is-turning');
-        setTimeout(() => { holder.innerHTML = card(on ? { ...saved, ...awakeOf(saved), painted: false, outfit: null } : saved, { tilt: true }); holder.classList.toggle('is-awake', on); holder.classList.remove('is-turning'); A.depthCard?.scan?.(holder); awakeShown = on; A.world?.refresh?.(); }, 260);
-        A.soundscape?.cue?.('ui-select');
+      if (data.call && wins()>=CALL_OPENS) {
+        const open = callOpen(data.call);
+        if (open) store.set({...saved,call:data.call});
+        render(`[data-call="${data.call}"]`,open?null:data.call);
       }
-      const picked = event.target.closest('[data-call]');
-      if (picked && !picked.closest('fieldset').disabled) {
-        // A locked chapter Call can be looked at, with how to open it; it is not chosen.
-        const locked = !callOpen(picked.dataset.call);
-        if (!locked) store.set({ ...store.get(), call: picked.dataset.call });
-        dialog.querySelector('.awk-call-list').innerHTML = locked ? callRow(store.get(), null, picked.dataset.call) : callRow(store.get(), picked.dataset.call);
-        A.soundscape?.cue?.('ui-select');
-      }
-      const gift = event.target.closest('[data-gift]');
-      if (gift && !gift.closest('fieldset').disabled) {
-        const saved = store.get();
-        saved.gifts = { ...saved.gifts, [gift.closest('fieldset').dataset.slot]: gift.dataset.gift };
-        store.set(saved);
-        dialog.querySelector('.awk-gift-list').innerHTML = giftRows(saved, gift.dataset.gift);
-        dialog.querySelector('.awk-carried')?.replaceWith(Object.assign(document.createElement('div'), { innerHTML: carried(saved) }).firstElementChild);
-        A.soundscape?.cue?.('ui-select');
+      if (data.gift) {
+        const slot = button.closest('[data-slot]').dataset.slot;
+        store.set({...saved,gifts:{...saved.gifts,[slot]:data.gift}});
+        render(`[data-gift="${data.gift}"]`);
       }
     });
-    dialog.addEventListener('close', () => dialog.remove());
+    dialog.addEventListener('outfit-changed',()=>{selected=wearing(store.get()); render();});
+    dialog.addEventListener('close',()=>{dialog.remove();});
+    awake=Boolean(awakeShown && canWake);
+    render();
   }
 
   function refresh() {

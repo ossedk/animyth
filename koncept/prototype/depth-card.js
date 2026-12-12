@@ -188,5 +188,10 @@ void main() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => scan()); else scan();
 
   // A card is alive when it is legendary, or when the player's copy has the Premium finish.
-  Animyth.depthCard = { scan, alive: (id, finish) => Animyth.cards?.[id]?.rarity === 'legendary' || finish === 'premium', peek: () => [...live.values()].map(entry => ({ id: entry.id, drawn: Boolean(entry.gl) })) };
+  function react(holder) {
+    const entry = live.get(holder);
+    if (!entry || reduced.matches) return;
+    entry.nextBlink = performance.now()/1000 - entry.born + entry.seed + .38;
+  }
+  Animyth.depthCard = { scan, react, alive: (id, finish) => Animyth.cards?.[id]?.rarity === 'legendary' || finish === 'premium', peek: () => [...live.values()].map(entry => ({ id: entry.id, drawn: Boolean(entry.gl) })) };
 })();

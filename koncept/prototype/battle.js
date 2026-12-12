@@ -630,9 +630,17 @@
       b.life = Math.max(b.guarded ? Math.min(1, b.life) : 0, b.life - damage[1]);
       // What is left of a twin strike after the front legend falls carries on to the one behind it.
       const through = [a.twin && enemies[1] ? Math.max(0, damage[1] - lifeBefore[1]) : 0, b.twin && friends[1] ? Math.max(0, damage[0] - lifeBefore[0]) : 0];
-      if (through[0] && !b.guarded) enemies[1].life = Math.max(enemies[1].guarded ? 1 : 0, enemies[1].life - through[0]);
-      if (through[1] && !a.guarded) friends[1].life = Math.max(friends[1].guarded ? 1 : 0, friends[1].life - through[1]);
       const hit = { type: 'hit', lane, ids: [a.id, b.id], damage, lifeBefore, fallen: [a.life === 0, b.life === 0] };
+      // Keep the real result for presentation, including Guard and overkill.
+      function carry(side, targets) {
+        const [front, rear] = targets;
+        if (!rear || front.guarded || !through[side]) return;
+        const before = rear.life;
+        rear.life = Math.max(rear.guarded ? 1 : 0, before - through[side]);
+        (hit.carry ??= [null,null])[side] = { id:rear.id, damage:before-rear.life, fallen:rear.life===0 };
+      }
+      if (through[0]) carry(0, enemies);
+      if (through[1]) carry(1, friends);
       if (a.twin || b.twin) hit.twin = [Boolean(a.twin), Boolean(b.twin)];
       if (a.guarded || b.guarded) hit.guarded = [Boolean(a.guarded), Boolean(b.guarded)];
       hits.push(hit);

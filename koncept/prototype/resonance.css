@@ -1,0 +1,26 @@
+/* The hand and lane controls come back as soon as the duel releases the camera. */
+body.battle-live .battle:has(#arenaStage[data-phase="clash"][data-shot^="clash-"]) .player-panel {opacity:0;pointer-events:none}
+body.battle-live #arenaStage[data-shot^="clash-"] #cinemaLabel {
+  left:50%;bottom:max(4.5dvh,env(safe-area-inset-bottom));width:max-content;max-width:85vw;
+  padding:9px clamp(18px,3vw,54px);border:1px solid #e8ba74;border-radius:4px;
+  color:#fff1cf;background:linear-gradient(180deg,#192635ed,#080e18fa);box-shadow:0 3px 14px #0009,inset 0 0 0 3px #110f0d,inset 0 0 0 4px #dca35b66;
+  font:700 clamp(14px,1.58vw,26px)/1.17 var(--title);text-shadow:0 2px 3px #000
+}
+body.battle-live #arenaStage .lane-hud:has(.call-mark) .lane-divider {filter:drop-shadow(0 0 6px #ffae29)}
+body.battle-live #turnSummary[data-guiding] #actionTitle {color:#ffd27c}
+body.battle-live #turnSummary[data-guiding] #prompt {color:#fff2ce}
+@media (orientation:portrait){
+  body.battle-live #arenaStage[data-shot^="clash-"] #cinemaLabel {bottom:9dvh}
+}
+/* A planned Call has its own slot above the bridge name. */
+body.battle-live #arenaStage .lane-hud .call-mark:not(.is-live) {
+  top:-5px;translate:-50% -100%;width:clamp(24px,4dvh,38px);height:auto;aspect-ratio:1;
+  box-shadow:0 0 0 1px #241209,0 0 0 2px #ffd174,0 0 14px #ffa91c;
+}
+body.battle-live #arenaStage .lane-hud:has(.call-mark:not(.is-live)) .lane-divider h3 {color:#ffe59c}
+@media(prefers-reduced-motion:no-preference) {
+  .battle-live .call-show {animation-name:call-to-bridge}
+  @keyframes call-to-bridge {0%,86%,100% {opacity:0} 10%,67% {opacity:1}}
+}
+html body.battle-live #lanes .board-unit.is-planned:has(.forecast-flag) .planned-tag {left:0;translate:-32% 0}
+html body.battle-live #lanes .board-unit.is-planned .forecast-flag {right:0;translate:20% 0}

@@ -202,6 +202,7 @@ function baseDuration(phase) {
 function pairedClashes(phase) {
   if (phase.name !== 'clash') return [];
   function priority(hit) {
+    if (hit.twin || hit.guarded) return -1;
     const signature = signaturePairs.indexOf(signaturePair(hit));
     if (signature >= 0) return signature;
     return hit.lane===preferredLane ? 2 : 3;
@@ -216,10 +217,12 @@ function currentDuel() {
 }
 
 function announceClash(hit) {
-  const key = 'clash-'+(signaturePair(hit) ?? hit.ids).join('-');
+  const key = 'clash-'+(signaturePair(hit) ?? hit.ids).join('-')+'-'+hit.lane;
   if (stage.dataset.shot === key) return;
   stage.dataset.shot = key;
-  phaseLabel(hit.ids.filter(hasRig).map(id => move(id,'strike')).join(' · '));
+  const bridge = (Animyth.placeRules[terrain.place]?.lanes ?? window.AnimythLocale.lanes)[hit.lane];
+  const moveName = hit.twin ? 'Twin Strike' : hit.ids.filter(hasRig).map(id => move(id,'strike')).join(' · ');
+  phaseLabel(hit.twin && bridge ? moveName+' · '+bridge : moveName);
 }
 
 function frontFighter(side,lane) {
@@ -1533,6 +1536,9 @@ function fightStyle(id) {
   }
   const tint = new T.Color(unitColor(id)).offsetHSL((a-.5)*.07,0,(b-.5)*.08);
   const style = { kind, staged, ranged: rangedKinds.has(kind), side: a < .5 ? -1 : 1, roll: (b-.5)*2.2,
+    // The element shapes the trail, the fighter sets its curvature and timing.
+    arc: ({ember:.54,tide:-.23,grove:.35,veil:.83,bastion:-.46,lumen:.67}[card.faction] ?? .4)*(.75+.5*b),
+    sweep: (a-.5)*1.45, wind: (.32+.18*b)/Math.max(.82,pace),
     combo: !staged && (kind === 'jab' || kind === 'dash') && pace >= 1.28,
     heavy: kind === 'ram' || kind === 'slam' || kind === 'roll', gap: meleeGap[kind] ?? .88,
     grade: { common:1, rare:1.1, epic:1.25, legendary:1.42 }[card.rarity] ?? 1,
@@ -1672,7 +1678,7 @@ function updateDuelHud() {
   const walk = duelHud.duel.plan.walk ?? stepIn;
   const seen = smooth((age-walk*.5)/(walk*.5))*smooth(leaving/((duelHud.duel.plan.brief ? .18 : .3)*authored));
   for (const board of duelHud.boards) {
-    const piece = board.piece, tall = .92+.7*(piece.rig?.bulk ?? 1);
+    const piece = board.piece, tall = .79+.58*(piece.rig?.bulk ?? 1);
     const beat = clamp((realNow()-board.pulse)/.45), pop = 1+.32*Math.sin(beat*Math.PI)*(1-beat);
     const gone = piece.hit?.fallen ? smooth((time-piece.hit.start-.5)/.4) : 0;
     board.sprite.position.copy(piece.current).add(v(0,tall,0));
@@ -1878,7 +1884,7 @@ function baseDirection(piece) {
     const other = frontFighter(1-piece.side,piece.lane);
     if (other) {
       const clash = currentDuel()?.hit.lane===piece.lane;
-      if (!clash && piece.side===0 && piece.id!=='mossum') return piece.lane===2 ? -.91 : 1.04;
+      if (!clash && piece.side===0 && piece.id!=='mossum' && stage.dataset.callLane!==String(piece.lane)) return piece.lane===2 ? -.91 : 1.04;
       if (clash || piece.side===0) return Math.atan2(other.home.x-piece.home.x,other.home.z-piece.home.z);
     }
   }
@@ -2380,6 +2386,33 @@ function finisherScene(piece, enemy, hue, lead) {
   const dir = v(enemy.home.x-piece.home.x,0,enemy.home.z-piece.home.z).normalize();
   return { me: piece, foe: enemy, hue, lead, at: worldPoint(piece), to: worldPoint(enemy), home: piece.home.clone(), ground: enemy.home.clone(), dir, across: v(dir.z,0,-dir.x) };
 }
+// Sweep a pair of trails through world space. No new lights or texture uploads.
+function echoStrike(piece,enemy,second) {
+  if (reduce.matches || rush>1) return;
+  const start = piece.home.clone().add(v(0,.68,0)), end = worldPoint(enemy);
+  const mid = start.clone().lerp(end,.5);
+  const dir = end.clone().sub(start).normalize(), normal = v(dir.z,0,-dir.x);
+  const curves = [0,1].map(n => {
+    const crest = mid.clone().addScaledVector(normal,(second?-.45:.45)+n*.16);
+    crest.y += (second ? .26 : .64)+n*.24;
+    return new T.QuadraticBezierCurve3(start,crest,end).getPoints(lite?10:20);
+  });
+  const halo=band(ribbonGeometry(curves,.21,false),0xff8a1b);
+  const core=band(ribbonGeometry(curves,.051,false),0xfff0a2);
+  const edges=halo.geometry.index.count;
+  progress({duration:second ? .51 : .38,render(k){
+    const first=Math.floor(smooth((k-.35)/.65)*edges/12)*12;
+    const last=Math.ceil(smooth(k/.38)*edges/12)*12;
+    for(const obj of [halo,core]){
+      obj.material.opacity=(obj===halo ? .69 : 1)*(1-k*k);
+      obj.geometry.setDrawRange(first,last-first);
+    }
+  },clear(){
+    for(const obj of [halo,core]){obj.removeFromParent();obj.geometry.dispose();obj.material.dispose();}
+  }});
+  if (cards[piece.id].faction==='grove' && !second) leafBurst(start,.76);
+}
+
 function attack(piece,motion,p) {
   const enemy = motion.target;
   const id = piece.id;
@@ -2387,6 +2420,8 @@ function attack(piece,motion,p) {
   const hue = unitColor(id);
   const ranged = style.ranged && Boolean(piece.rig);
   const hitAt = ranged ? .74 : .59;
+  const twin = motion.hit.twin?.[piece.side] && motion.close && !reduce.matches;
+  const firstContact = ranged ? .60 : .41;
   const separation = Math.max(.01,piece.home.distanceTo(enemy.home));
   // In a duel only one of them moves at a time, so the attacker crosses the bridge and stops a body's width short.
   const long = Math.max(0,(piece.rig?.nose ?? .5)-.5)*.8+Math.max(0,(enemy.rig?.nose ?? .5)-.5)*.5;
@@ -2400,7 +2435,7 @@ function attack(piece,motion,p) {
   const launch = clamp((p-from)/(hitAt-.59+.59-from));
   let drive = launch*launch*(3-2*launch)*launch;
   // Quick fighters land a light first touch, draw back half a step and then strike for real.
-  if (style.combo && motion.close && !motion.brief) {
+  if ((style.combo || (twin && !ranged)) && motion.close && !motion.brief) {
     const first = smooth((p-.33)/.09), back = smooth((p-.43)/.06), second = smooth((p-.50)/.09);
     drive = first*.95-back*.15+second*.20;
   }
@@ -2444,7 +2479,11 @@ function attack(piece,motion,p) {
   const orientation = rest + delta*aimAtEnemy;
   if (piece.rig) {
     // The body's own attack animation snaps at .59 of its length; a thrower lets go there and the blow lands later.
-    const beat = ranged ? (p < .5 ? p*1.18 : .59+(p-.5)*.82) : p;
+    // A real follow-through and a second wind-up, both within the original duel time.
+    const normalBeat = ranged ? (p < .5 ? p*1.18 : .59+(p-.5)*.82) : p;
+    const beat = twin && !ranged && p<.59
+      ? p<.41 ? .59*smooth(p/.41) : .59-.22*Math.sin(Math.PI*(p-.41)/.18)
+      : normalBeat;
     const rise = ranged ? .22*smooth(p/.42)*(1-smooth((p-.5)/.12)) : 0;
     const leap = reduce.matches ? 0 : rise + (ranged ? 0 : Math.sin(clamp((p-.43)/.24)*Math.PI)*Math.max(fighters[id].leap,move.lift ? .16 : 0)*(move.lift ?? 1));
     const turnOver = smooth(launch);
@@ -2474,7 +2513,19 @@ function attack(piece,motion,p) {
     burst(worldPoint(piece),style.hue,1.1,.25);
     motes(worldPoint(piece),style.echo,14,.6,{ spread:.5, rise:.6, gravity:-.4, size:.08 });
   });
-  trigger(motion,'touch',style.combo&&motion.close&&!motion.brief&&p>=.41,()=>{
+  trigger(motion,'echo',twin && p>=firstContact-.10,()=>echoStrike(piece,enemy,false));
+  trigger(motion,'echo-back',twin && p>=hitAt-.09,()=>echoStrike(piece,enemy,true));
+  trigger(motion,'echo-hit',twin && p>=firstContact,()=>{
+    const first = motion.hit.damage[enemy.side]/2;
+    const hp = motion.hit.lifeBefore?.[enemy.side] ?? enemy.unit.life;
+    const amount = Math.min(first,Math.max(0,hp-Number(Boolean(motion.hit.guarded?.[enemy.side]))));
+    if (amount) { woundHud(enemy,amount); damageNumber(enemy,amount,false); }
+    enemy.hit={ start:time,fallen:false,from:piece.home.clone(),soft:true };
+    slash(worldPoint(enemy),0xffca51,1.08,-.7,.22,.48);
+    noise('impact',id);
+    hitStop(.044);
+  });
+  trigger(motion,'touch',!twin&&style.combo&&motion.close&&!motion.brief&&p>=.41,()=>{
     // The first touch of a two-beat attack: a flick, a flinch, no harm done yet.
     enemy.hit = { start: time, fallen: false, from: piece.home.clone(), soft: true };
     slash(worldPoint(enemy).lerp(worldPoint(piece),.25),style.echo,.9*style.grade,style.roll-1.2,.18,.5);
@@ -2498,7 +2549,16 @@ function attack(piece,motion,p) {
     const impact = point.clone().lerp(enemy.current,.45).add(v(0,.64,0));
     leafBurst(impact,1.04);
   });
-  trigger(motion,'signature',p>=.49&&style.staged&&!motion.brief,()=>strikeEffect(piece,enemy));
+  trigger(motion,'signature',p>=.49 && !motion.brief && !twin && !reduce.matches && rush===1,()=>{
+    if (style.staged) { strikeEffect(piece,enemy); return; }
+    // Preserve authored finishers. Smaller legends leave a single elemental
+    // trail instead, following their stance rather than a screen-space swipe.
+    if (!motion.close || finishers[id] || grand[id] || !piece.rig) return;
+    const hand=worldPoint(piece), target=worldPoint(enemy);
+    const anchor=piece.home.clone().add(v(0,.35,0));
+    if (ranged) energyRibbon(anchor,hand,style.echo,style.arc,.035,style.wind,style.sweep);
+    else energyRibbon(anchor,target,style.hue,style.arc,.047*style.grade,style.wind,style.sweep);
+  });
   // Under reduced motion the signature moves stay away and the blow lands as it always did.
   const finisher = reduce.matches || motion.brief ? null : finishers[id], legend = cards[id].rarity === 'legendary';
   trigger(motion,'grand',p>=.30&&!motion.brief&&Boolean(finisher || grand[id]&&piece.rig),()=>{
@@ -2544,11 +2604,29 @@ function attack(piece,motion,p) {
     if (piece.rig && !reduce.matches) strikeMark(piece,enemy,style,weight);
     window.Animyth.soundscape?.impactLayer?.(clamp((dealt+(falls ? 2 : 0))/5));
     if (move.lift > 2.5) { jolt(.35); scatterStone(enemy.home); }
-    if (piece.rig) noise(style.heavy || style.kind === 'erupt' ? 'slam' : 'impact',id);
+    if (piece.rig) noise(twin || style.heavy || style.kind === 'erupt' ? 'slam' : 'impact',id);
     if (enemy.rig && falls) noise('fall',enemy.id);
     if (motion.hit.fallen[enemy.side] && !motion.hit.fallen[piece.side]) piece.cheer = time+(motion.beats ? .55*authored : (1-hitAt)*(motion.seconds ?? 1.5)+.12);
     impactUi(motion.hit,enemy.side,owes);
-    if (motion.close) { woundHud(enemy,dealt); damageNumber(enemy,dealt,motion.hit.fallen[enemy.side] || dealt >= 3); }
+    if (motion.close) {
+      const guarded=motion.hit.guarded?.[enemy.side];
+      const life=motion.hit.lifeBefore?.[enemy.side] ?? dealt+1;
+      const limit=Math.max(0,life-Number(Boolean(guarded)));
+      const last=Math.min(dealt,limit)-(twin?Math.min(dealt/2,limit):0);
+      if (last>0) { woundHud(enemy,last); damageNumber(enemy,last,falls || last>=3); }
+      if (guarded && dealt>=life) {
+        dome(enemy.home,0xffd76a,1.14,.55);
+        phaseLabel('Guard · 1 Health');
+      }
+      const carry=motion.hit.carry?.[piece.side];
+      const rear=carry && pieces.get(enemy.side+'-'+carry.id);
+      if (rear && carry.damage>0) {
+        beam(worldPoint(enemy),worldPoint(rear),0xffad43,.16,.47);
+        ripple(rear.home,0xffc15e,1.08,.54);
+        rear.hit={start:time,fallen:carry.fallen,from:enemy.home.clone(),power:.55};
+        phaseLabel('Twin Strike · '+cards[carry.id].name+' −'+carry.damage);
+      }
+    }
   });
 }
 
@@ -3171,6 +3249,38 @@ function updatePiece(piece) {
   }
 }
 
+// The presentation follows the actual sequence of Calls, including skipped
+// and simultaneous plays. Emit from the caster's bank, not the camera.
+let activeCall = null;
+function cast(event) {
+  if (!renderer || restored || latest?.phase?.name!=='call' || reduce.matches) return;
+  activeCall=event;
+  const {kind,lane,side}=event;
+  const owner=kind==='gale'?1-side:side;
+  const hue=callHues[kind];
+  const origin=terrainSeat(side,lane,1).add(v(0,.74,0));
+  const targets=(event.ids??[]).map(id=>pieces.get(owner+'-'+id)).filter(Boolean);
+  if (kind==='crest') {
+    const center=terrainSeat(side,lane,0);
+    sigil('rune',center,hue,2.1,1.35);
+    ripple(center,hue,2.6,.9);
+  }
+  for(const piece of targets){
+    const target=worldPoint(piece);
+    beam(origin,target,hue,.17,.48);
+    ripple(piece.home,hue,1.34,.87);
+    switch(kind) {
+      case 'guard': dome(piece.home,hue,1.04,1.18); break;
+      case 'gale': wisps(target,hue,few(7),.85,.85); break;
+      case 'restore': motes(piece.home,hue,few(26),1.25,{spread:.57,rise:1.9,gravity:.25}); break;
+      case 'twin':
+        for(const sign of [-1,1]) slash(target,hue,1.3,sign*.77,.68,.78);
+        sigil('rune',piece.home,hue,1.95,1.23);
+        break;
+    }
+  }
+}
+
 function processPhase(phase,score) {
   let actor = null;
   let featuredLane = null;
@@ -3220,16 +3330,6 @@ function processPhase(phase,score) {
       if (piece.rig && (!actor || piece.lane===preferredLane)) actor = piece;
     }
     if (actor) phaseLabel(cards[actor.id].name + ' · ' + move(actor.id,'wake'));
-  } else if (phase.name === 'call') {
-    // A Call lands on the legends it touches: rings of its light spread from under each of them.
-    for (const [index, event] of phase.events.entries()) {
-      const owner = event.kind === 'gale' ? 1 - event.side : event.side;
-      for (const id of event.ids ?? []) {
-        const piece = pieces.get(owner + '-' + id);
-        if (!piece) continue;
-        for (const [size, until] of [[1.1, 1.1], [1.7, 1.6], [2.3, 2.1]]) ripple(piece.home, callHues[event.kind], size, until + index * 2.3);
-      }
-    }
   } else if (phase.name === 'clash') {
     // The rules resolve all lanes together. The camera visits each active duel in turn.
     let opens = time;
@@ -3410,13 +3510,16 @@ function drawPlan(view, plans) {
     floor.rotation.x = -Math.PI/2;
     rig.root.visible = true;
     rig.root.position.copy(point);
-    rig.root.rotation.set(0,[.48,.29,-.48][lane],0);
+    const rival=frontFighter(1,lane);
+    const bearing=rival?Math.atan2(rival.home.x-point.x,rival.home.z-point.z):[.48,.29,-.48][lane];
+    rig.root.rotation.set(0,bearing,0);
     rig.pose({t:0,recoil:0,action:'idle',progress:0,charged:false,facing:1,look:0,tilt:0,hand:1,power:.4,style:fightStyle(id).kind});
     ghosts.set(id,{rig,floor});
   }
 }
 
 function sync(view, phase, score, planned = null) {
+  if (phase!==latest?.phase) activeCall=null;
   const hasWarden = view.sides[1].board.some(row => row.some(unit => unit.boss));
   latest = { view, phase, score, planned, hasWarden };
   lastRound = view.round >= (view.rounds ?? 6);
@@ -3653,10 +3756,10 @@ function viewCamera() {
   const upright = narrow && aspect < .85;
   // A wide screen sees the two more from the side, an upright one more from behind: either way both fit, as large as they can.
   const wideScreen = clamp((aspect-1)/.8);
-  const duelYaw = tune('dyaw',upright ? .36 : .70+.28*wideScreen);
+  const duelYaw = tune('dyaw',upright ? .40 : .77+.32*wideScreen);
   // Big bodies need a wider frame and a camera that stands further back.
   const bulk = duelTarget ? Math.max(1,...duelists.map(piece => piece.rig?.bulk ?? 1)) : 1;
-  const duelRise = tune('drise',upright ? 6.6 : 5.0-.75*wideScreen)*(.75+.25*bulk), duelReach = tune('dreach',upright ? 8.4 : 9.0)*(.75+.25*bulk);
+  const duelRise = tune('drise',upright ? 5.65 : 3.65-.85*wideScreen)*(.75+.25*bulk), duelReach = tune('dreach',upright ? 7.7 : 7.6)*(.75+.25*bulk);
   const sweep = close && !observed ? smooth(age/(duel?.length ?? 2.62)) : 0;
   const shotYaw = observed ? orbitYaw
     : duelTarget ? duelYaw*duelSide(duel,duelYaw,duelReach,duelRise)
@@ -3688,7 +3791,7 @@ function viewCamera() {
   const combatWidth = Math.max(narrow ? 5.85-2.25*push : 6.75-2.3*push, projectedSpan+(narrow ? 2.3 : 3.0),
     (1-push)*(laneSpan*2+(narrow ? 1.5 : 1.9)));
   // Wide enough for both of them on a wide screen, tall enough for both on an upright one.
-  const duelWidth = duelTarget ? Math.max(tune('dw',upright ? 3.1 : 4.0),tune('dh',upright ? 2.6 : 3.9-.6*wideScreen)*aspect)*(.62+.38*bulk)*(1+.42*(1-walkedIn))*(1-.16*gladness) : 0;
+  const duelWidth = duelTarget ? Math.max(tune('dw',upright ? 3.1 : 4.0),tune('dh',upright ? 2.6 : 3.72-.65*wideScreen)*aspect)*(.62+.38*bulk)*(1+.42*(1-walkedIn))*(1-.16*gladness) : 0;
   const cut = duelTarget ? duelWidth : close ? combatWidth : (narrow ? 6.70 : 8.00);
   // Tall Wardens need room above their ears on wide screens. Fade the correction out for
   // close-ups and as the Warden leaves, keeping the plates projected by the same camera.
@@ -3721,14 +3824,14 @@ function viewCamera() {
   const mark = center.x;
   portraitKey.position.set(mark+Math.sin(keyDirection)*3.7,3.8,center.z+Math.cos(keyDirection)*4.4);
   portraitKey.target.position.set(mark,.93,center.z+.18);
-  portraitKey.intensity = 24+60*shot;
+  portraitKey.intensity = 24+(terrain.place==='lumen'?24:48)*shot;
   portraitRim.position.set(mark-Math.sin(keyDirection)*3.3,3.4,center.z-Math.cos(keyDirection)*3.4);
   portraitRim.target.position.set(mark,1.12,center.z-.28);
-  portraitRim.intensity = 8+30*shot;
+  portraitRim.intensity = 8+38*shot;
   const awayFromSun = clamp(.5-.5*(Math.sin(yaw)*-.863+Math.cos(yaw)*.505));
   shotFill.position.set(center.x+Math.sin(yaw)*8,6.5,center.z+Math.cos(yaw)*8);
   shotFill.target.position.copy(center);
-  shotFill.intensity = shot*tune('fill',2.1)*awayFromSun;
+  shotFill.intensity = shot*tune('fill',1.6)*awayFromSun;
   // The ending's light: warm and golden on a win, soft dusk on a loss, a gentle glow on a draw.
   const warmth = ending && !reduce.matches ? smooth(endAge/.9) : 0;
   shotFill.color.setHex(0xffe9cf);
@@ -3748,7 +3851,7 @@ function animate(timestamp) {
 function draw(timestamp) {
   // The world globe covers the whole screen while it is open; drawing the arena under it would only cost frames.
   if (!renderer || restored || (document.hidden && !driven) || document.body.classList.contains('world-open')) return;
-  if (!driven && !latest?.phase && document.querySelector(handheld ? 'dialog[open]' : '.rival-portrait[open]')) return;
+  if (!driven && !latest?.phase && document.querySelector(handheld ? 'dialog[open]' : '.rival-portrait[open],.sanctuary[open]')) return;
   pace(timestamp);
   lastFrame = timestamp;
   time = now();
@@ -3778,8 +3881,16 @@ function draw(timestamp) {
       item.clear();
     }
   }
-  dropFields.update(time,reduce.matches,Animyth.placement?.aimedLane() ?? null);
-  terrain.update(time-clockStart,reduce.matches);
+
+  const view = latest?.view;
+  const round = clamp(((view?.round??1)-1)/Math.max(1,(view?.rounds??6)-1));
+  const aimed = Animyth.placement?.aimedLane() ?? null;
+  dropFields.update(time,reduce.matches,aimed);
+  const active = activeCall;
+  const planned = stage.dataset.callLane;
+  const route = active?.lane ?? aimed ?? (planned===undefined ? latest?.planned?.at(-1)?.lane : Number(planned));
+  terrain.guide(route,callHues[active?.kind ?? stage.dataset.callKind] ?? 0xffc76f,reduce.matches?0:time*3.1);
+  terrain.update(time-clockStart,reduce.matches,round,shot,lite);
   projectOverlay(lane);
   renderer.info.reset();
   if (!composer || width < 790 || reduce.matches) renderer.render(scene,camera);
@@ -3873,7 +3984,7 @@ function markMeetings(phase) {
   meetingRound = round;
   for (const hit of phase.events) {
     const key = hit.lane+':'+hit.ids.join('|'), dealt = hit.damage.some(Boolean);
-    if (hit.brief === undefined) hit.brief = !lastRound && dealt && !hit.fallen.some(Boolean) && meetings.has(key) && meetings.get(key) < round;
+    if (hit.brief === undefined) hit.brief = !lastRound && !hit.twin && !hit.guarded && dealt && !hit.fallen.some(Boolean) && meetings.has(key) && meetings.get(key) < round;
     if (dealt && !meetings.has(key)) meetings.set(key,round);
   }
 }
@@ -4105,7 +4216,7 @@ function finale(outcome) {
 }
 
 window.Animyth.arena = {
-  sync,
+  sync, cast,
   // Tap to skip a showpiece: time jumps past it and the board lights up again.
   skip() {
     // In the clash a tap hurries the duels instead (see hurry), so no blow is jumped over half-drawn.

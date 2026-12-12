@@ -21,14 +21,14 @@ const cloudNoise = `
 // The colours of the air, shared by every shader here so a realm can change them while the arena stands.
 export const air = {
   skyLow:{value:new T.Color(.045,.079,.123)}, skyTop:{value:new T.Color(.012,.036,.076)},
-  mist:{value:new T.Color(1,1,1)}, skyline:{value:null}, gain:{value:1.07},
+  mist:{value:new T.Color(1,1,1)}, skyline:{value:null}, sun:{value:0}, gain:{value:1.07},
 };
 
 export function installRuinSky(scene,texture) {
   const sky = new T.Mesh(new T.SphereGeometry(77,32,14),new T.ShaderMaterial({
     side:T.BackSide,
     depthWrite:false,
-    uniforms:{ skyLow:air.skyLow, skyTop:air.skyTop },
+    uniforms:{ skyLow:air.skyLow, skyTop:air.skyTop, sun:air.sun, skyline:air.skyline },
     vertexShader:`
       varying vec3 direction;
       void main() {
@@ -40,9 +40,18 @@ export function installRuinSky(scene,texture) {
       varying vec3 direction;
       uniform vec3 skyLow;
       uniform vec3 skyTop;
+      uniform float sun;
+      uniform sampler2D skyline;
       void main() {
         float sky = smoothstep(-.05,.53,normalize(direction).y);
         vec3 color = mix(skyLow,skyTop,sky);
+        if (sun>.5){
+          vec3 ray=normalize(direction);
+          float angle=atan(ray.x,-ray.z);
+          vec2 uv=vec2(1.-abs(fract(.25+angle*.31831)*2.-1.),clamp(.65+ray.y*.91,.02,.99));
+          vec3 clouds=texture2D(skyline,uv).rgb;
+          color=mix(color,clouds,.95*smoothstep(.001,.05,dot(clouds,vec3(1.))));
+        }
         gl_FragColor = vec4(color,1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -62,7 +71,7 @@ export function installRuinSky(scene,texture) {
     side:T.BackSide,
     transparent:true,
     depthWrite:false,
-    uniforms:{ skyline:air.skyline, gain:air.gain },
+    uniforms:{ skyline:air.skyline, gain:air.gain, sun:air.sun },
     vertexShader:`
       varying vec2 mural;
       void main() {
@@ -73,13 +82,14 @@ export function installRuinSky(scene,texture) {
     fragmentShader:`
       uniform sampler2D skyline;
       uniform float gain;
+      uniform float sun;
       varying vec2 mural;
       void main() {
         vec3 distant = texture2D(skyline,mural).rgb;
         float vignette = smoothstep(0.0,.13,mural.x)*(1.0-smoothstep(.87,1.0,mural.x));
         float bottom = smoothstep(.045,.32,mural.y);
         float top = 1.0-smoothstep(.94,1.0,mural.y);
-        gl_FragColor = vec4(distant*gain,vignette*bottom*top);
+        gl_FragColor = vec4(distant*gain,vignette*bottom*top*(1.-sun));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

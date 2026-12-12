@@ -20,7 +20,7 @@
   const companion = () => (cards[store.get(PAL)] ? store.get(PAL) : null);
   const film = 'assets/intro/film/', sounds = 'assets/audio/film/';
 
-  function play(done) {
+  function play(done, replay = false) {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const format = innerHeight > innerWidth * 1.05 ? 'tall' : 'wide';
     const root = document.createElement('section');
@@ -33,16 +33,16 @@
       </div>
       <div class="intro-shade" aria-hidden="true"></div>
       <div class="intro-flash" aria-hidden="true"></div>
-      <div class="intro-title">
+      ${replay ? '' : `<div class="intro-title">
         <img class="intro-emblem" alt="" src="assets/brand/emblem.webp">
         <img class="intro-word" alt="Animyth" src="assets/brand/wordmark.webp">
         <p class="intro-tagline">Every legend wakes</p>
         <button type="button" class="intro-begin">Begin</button>
         <button type="button" class="intro-code" data-save="enter">I have a save code</button>
-      </div>
+      </div>`}
       <p class="intro-line" aria-live="polite"></p>
       <div class="intro-dots" aria-hidden="true">${shots.map(() => '<i></i>').join('')}</div>
-      <button type="button" class="quiet intro-skip">Skip ${icon('fast')}</button>
+      <button type="button" class="quiet intro-skip">${replay ? 'Close ' + icon('close') : 'Skip ' + icon('fast')}</button>
       <button type="button" class="quiet intro-mute" aria-label="Sound" aria-pressed="true">${icon('volume')}</button>
       <nav class="intro-nav" aria-label="Steps"><button type="button" class="intro-prev">${icon('arrow')}<span>Back</span></button><button type="button" class="intro-fwd"><span>Next</span>${icon('arrow')}</button></nav>`;
     document.body.append(root);
@@ -57,27 +57,35 @@
     // Sound: one theme under everything, one narrator line per shot, two effects. Silent if the player muted the game.
     const theme = new Audio(`${sounds}theme.mp3`); theme.loop = true; theme.volume = .5; theme.preload = 'auto';
     const voice = new Audio(); voice.preload = 'auto';
-    const effect = (name, volume = .8) => { if (muted) return; const sound = new Audio(`${sounds}${name}.mp3`); sound.volume = volume; sound.play().catch(() => {}); };
+    let effectSound;
+    const effect = (name, volume = .8) => {
+      if (muted) return;
+      effectSound?.pause();
+      effectSound = new Audio(`${sounds}${name}.mp3`);
+      effectSound.volume = volume;
+      effectSound.play().catch(() => {});
+    };
     const say = name => { voice.pause(); if (muted) return; voice.src = `${sounds}line-${name}.mp3`; voice.volume = 1; voice.play().catch(() => {}); };
     const duck = level => { const from = theme.volume, began = performance.now(); (function fade(now) { const k = Math.min(1, (now - began) / 900); theme.volume = from + (level - from) * k; if (k < 1) requestAnimationFrame(fade); })(began); };
     function setMuted(next) {
       muted = next;
       root.querySelector('.intro-mute').setAttribute('aria-pressed', String(!muted));
-      if (muted) { theme.pause(); voice.pause(); } else if (stage !== 'title') theme.play().catch(() => {});
+      if (muted) { theme.pause(); voice.pause(); effectSound?.pause(); } else if (stage !== 'title') theme.play().catch(() => {});
     }
     root.querySelector('.intro-mute').setAttribute('aria-pressed', String(!muted));
 
     function begin() {
       if (stage !== 'title') return;
       setStage('film');
-      A.funnel?.mark?.('story_started');
+      if (!replay) A.funnel?.mark?.('story_started');
       if (!muted) theme.play().catch(() => {});
       show(0);
     }
     function show(next) {
       clearTimeout(timer);
-      if (next >= shots.length) { wakeStage(); return; }
+      if (next >= shots.length) { endFilm(); return; }
       step = next;
+      if (replay) fwd.querySelector('span').textContent = step === shots.length - 1 ? 'Done' : 'Next';
       const [name, words] = shots[step];
       const video = videos[step === 0 ? 0 : (front = 1 - front)];
       if (step === 0) front = 0;
@@ -98,6 +106,25 @@
       const after = shots[step + 1];
       if (after && !calm) setTimeout(() => { if (stage === 'film' && shots[step][0] === name) { const back = videos[1 - front]; back.poster = `${film}${after[0]}-${format}.webp`; back.src = `${film}${after[0]}-${format}.mp4`; back.load(); } }, 1400);
       timer = setTimeout(() => show(step + 1), calm ? 6000 : 9600);
+    }
+
+    // Replaying the film never enters the first-visit flow or writes to the player's save.
+    function endFilm() {
+      if (!replay) { wakeStage(); return; }
+      if (stage !== 'film') return;
+      setStage('done');
+      clearTimeout(timer);
+      voice.pause(); theme.pause(); effectSound?.pause();
+      for (const video of videos) {
+        video.onended = null;
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+      }
+      root.remove();
+      document.body.classList.remove('intro-open');
+      A.soundscape?.hush?.(false, 'story');
+      done?.();
     }
 
     // The film stops being a film: three sleeping cards, and the player wakes one by holding it.
@@ -206,7 +233,7 @@
     }
     function toTitle() { clearTimeout(timer); voice.pause(); videos.forEach(video => { video.onended = null; video.pause(); }); line.classList.remove('on'); setStage('title'); }
     function back() {
-      if (stage === 'film') { if (step > 0) show(step - 1); else toTitle(); }
+      if (stage === 'film') { if (step > 0) show(step - 1); else if (replay) endFilm(); else toTitle(); }
       else if (stage === 'wake') { root.querySelector('.intro-wake')?.remove(); setStage('film'); show(shots.length - 1); }
       else if (stage === 'woken') { clearTimeout(timer); setStage('film'); wakeStage(); }
       else if (stage === 'promise') { root.querySelector('.intro-promise')?.remove(); voice.pause(); creator(3); }
@@ -260,21 +287,26 @@
       if (event.target.closest('.intro-mute')) { setMuted(!muted); return; }
       if (event.target.closest('.intro-prev')) { back(); return; }
       if (event.target.closest('.intro-fwd')) { forward(); return; }
-      if (event.target.closest('.intro-skip')) { if (!muted && theme.paused) theme.play().catch(() => {}); wakeStage(); return; }
+      if (event.target.closest('.intro-skip')) { endFilm(); return; }
       if (event.target.closest('.intro-begin:not(.intro-next)')) { begin(); return; }
       if (stage === 'title') begin(); else if (stage === 'film') show(step + 1);
     });
     root.addEventListener('keydown', event => {
       if (stage !== 'title' && stage !== 'film') return;
-      if (event.key === 'Escape') { wakeStage(); return; }
+      if (replay) event.stopPropagation();
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); endFilm(); return; }
       if (event.key === 'ArrowLeft' && stage === 'film') { event.preventDefault(); back(); return; }
-      if (event.target.closest('button')) return;
+      if (event.key !== 'ArrowRight' && event.target.closest('button')) return;
       if (['Enter', ' ', 'ArrowRight'].includes(event.key)) { event.preventDefault(); if (stage === 'title') begin(); else show(step + 1); }
     });
-    root.querySelector('.intro-begin').focus({ preventScroll: true });
+    if (replay) {
+      A.soundscape?.hush?.(true, 'story');
+      begin();
+      root.focus({ preventScroll: true });
+    } else root.querySelector('.intro-begin').focus({ preventScroll: true });
   }
 
-  A.intro = { play, companion, seen: () => Boolean(store.get(SEEN)) };
+  A.intro = { replay: done => play(done, true), companion, seen: () => Boolean(store.get(SEEN)) };
   window.addEventListener('DOMContentLoaded', () => {
     if (!document.body.classList.contains('opening')) return;
     if (A.collection.read().firstJourney) {

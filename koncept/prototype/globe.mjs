@@ -570,8 +570,16 @@ function build(root) {
     root.toggleAttribute('data-first', fresh);
     if (first) root.querySelector('.world-play')?.focus({ preventScroll: true });
   }
-  journey.addEventListener('click', event => { if (event.target.closest('.world-story')) window.Animyth.intro?.play?.(() => refresh()); });
   journey.addEventListener('click', event => {
+    if (event.target.closest('.world-story')) {
+      if (!window.Animyth.intro?.replay || document.body.classList.contains('intro-open')) return;
+      root.inert = true;
+      window.Animyth.intro.replay(() => {
+        root.inert = false;
+        journey.querySelector('.world-story')?.focus({ preventScroll: true });
+      });
+      return;
+    }
     const button = event.target.closest('.journey-toggle');
     if (button) button.setAttribute('aria-expanded',String(root.toggleAttribute('data-profile')));
     if (event.target.closest('[data-book-open]')) window.Animyth.book.show('album');
