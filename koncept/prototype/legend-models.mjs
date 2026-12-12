@@ -36,8 +36,8 @@ export const fullRigs = {
 // The other upright legends were given the same five recorded motions, so they share one set of timings.
 // Nubbin (very large head) and Lunessa (floor-length gown) crumple under these motions and keep the hand-made rig.
 for (const id of ['brazik', 'pipple', 'pebblo', 'agerly']) fullRigs[id] = { ...fullRigs.askefroe };
-// Rillik was rebuilt from new card art in December 2026 and given the same five motions.
-fullRigs.rillik = { ...fullRigs.askefroe };
+// Rillik and Glintfin were rebuilt from new card art in December 2026 and given the same five motions.
+for (const id of ['rillik', 'glintfin']) fullRigs[id] = { ...fullRigs.askefroe };
 // Mossum and Tuffel were rebuilt from their card art and rigged the same way as Ashfrog.
 for (const id of ['mossum', 'tuffel']) fullRigs[id] = { ...fullRigs.askefroe };
 // Legendaries on the same five motions (punch lands at .625 s for all three). Bastior and Citadrel were rejected.
@@ -46,7 +46,7 @@ for (const id of ['calderon', 'yggrum', 'astralon']) fullRigs[id] = { ...fullRig
 for (const id of ['coalossus', 'mirrow', 'colossum']) fullRigs[id] = { ...fullRigs.askefroe };
 const fullLegends = new Map();
 // Legends whose models were made again (new card art, December 2026): their files carry a new version stamp.
-const renewed = new Set(['rillik', 'plumm', 'brontik', 'skifer', 'agerly', 'cindervale']);
+const renewed = new Set(['rillik', 'plumm', 'brontik', 'skifer', 'agerly', 'cindervale', 'glintfin']);
 // Legends that stand on a real skeleton (shoulders, elbows, wrists, hips, knees, hocks, a spine, a neck, a tail),
 // rigged by the model service and moved here by hand-keyed motion instead of recorded clips.
 const wantFull = (() => {

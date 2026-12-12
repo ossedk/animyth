@@ -57,7 +57,7 @@ globalThis.AnimythStamps = {
   "gearling.webp":"09c5953d",
   "glacielle.webp":"36855c15",
   "glimmo.webp":"f0d42bd4",
-  "glintfin.webp":"7d9646ec",
+  "glintfin.webp":"b9372f04",
   "glintor.webp":"6788d82b",
   "gloamer.webp":"6e3746f6",
   "gravlet.webp":"7a3cc795",

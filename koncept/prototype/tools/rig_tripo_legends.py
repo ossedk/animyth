@@ -133,6 +133,7 @@ AUTO = {
     "brontik": ("quad",1.30,{"head":(.45,.85)}),
     "agerly": ("biped",1.59,{}),
     "cindervale": ("winged",1.45,{}),
+    "glintfin": ("biped",1.35,{"tail":True}),
 }
 # Wave 2: one line per legend in tools/wave2-rig.json (written by tools/wave2-setup.mjs from the card list).
 import json

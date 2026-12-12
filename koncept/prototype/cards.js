@@ -47,7 +47,7 @@
     kazrith: { name: 'Kazrith', faction: 'ember', cost: 5, power: 8, life: 7, rarity: 'legendary', archetype: 'floater', art: 'kazrith.webp', portrait: { x:.52, y:.04, zoom:1.08 }, ability: { id: 'gloedeboelge' } },
     rillik: { name: 'Rillik', faction: 'tide', cost: 2, power: 4, life: 3, rarity: 'common', archetype: 'swimmer', art: 'rillik.webp', portrait: { x:.40, y:.22, zoom:1.08 }, ability: { id: 'rally', n: 1 } },
     brontik: { name: 'Brontik', faction: 'lumen', cost: 3, power: 5, life: 3, rarity: 'common', archetype: 'quad', art: 'brontik.webp', portrait: { x:.50, y:.32, zoom:1.04 }, ability: { id: 'charge', n: 1 } },
-    glintfin: { name: 'Glintfin', faction: 'tide', cost: 2, power: 3, life: 4, rarity: 'rare', archetype: 'swimmer', art: 'glintfin.webp', portrait: { x:.50, y:.28, zoom:1.04 }, ability: { id: 'frostbite' } },
+    glintfin: { name: 'Glintfin', faction: 'tide', cost: 2, power: 3, life: 4, rarity: 'rare', archetype: 'swimmer', art: 'glintfin.webp', portrait: { x:.50, y:.30, zoom:1.06 }, ability: { id: 'frostbite' } },
     cindervale: { name: 'Cindervale', faction: 'grove', cost: 4, power: 4, life: 6, rarity: 'epic', archetype: 'floater', art: 'cindervale.webp', portrait: { x:.44, y:.28, zoom:1.04 }, ability: { id: 'emberdust' } },
   };
   // The first thirty are the starter set: every new player gets exactly these from the six starter packs.
