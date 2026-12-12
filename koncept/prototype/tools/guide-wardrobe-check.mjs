@@ -54,24 +54,23 @@ try {
  for(let i=0;i<5;i++)await click('[data-turn="1"]');
  await shot('figure-rear');
  await click('[data-turn="0"]');
- // Riverfinder in Dragonscale also opens the split figure with Leaf Cloak and Shield.
- assert(!requests.some(r=>r.includes('riverfinder-ruby.glb')));
- await click('[data-full]');
- await p.waitForSelector('[data-figure=riverfinder-ruby] canvas[data-ready]:not([aria-busy])');
- assert(!requests.some(r=>r.includes('riverfinder-leaf.glb')));
+ // Every hero wears the Leaf Cloak and Shield bracers on its own skeleton.
+ assert(!requests.some(r=>r.includes('leaf-cloak.glb')));
  await click('[data-garment=cape]');
  await click('[data-garment=cuffs]');
  await p.waitForSelector('canvas[data-rig=tripo]:not([data-dressing])');
+ assert(requests.some(r=>r.includes('leaf-cloak.glb'))&&requests.some(r=>r.includes('shield-bracer.glb')));
+ assert.equal(await p.locator('[data-garment=cape]').getAttribute('data-style'),'leaf');
+ assert.equal(await p.locator('[data-garment=cuffs]').getAttribute('data-style'),'shield');
  await shot('leaf');
- assert(!requests.some(r=>r.includes('riverfinder-detail.bin')));
  await click('[data-zoom]');
- await p.waitForSelector('canvas[data-detail=ready]');
+ await p.waitForTimeout(300);
  await shot('face');
  await click('[data-zoom]');
  await click('[data-salute]');
  await p.waitForSelector('canvas[data-greeting]');
- await p.waitForTimeout(720);await shot('greeting');
- await p.waitForSelector('canvas:not([data-greeting])[data-rig=tripo]');
+ await p.waitForTimeout(1600);await shot('greeting');
+ await p.waitForSelector('canvas:not([data-greeting])[data-rig=tripo]',{timeout:12000});
  for(let i=0;i<5;i++)await click('[data-turn="1"]');
  await shot('leaf-back');
  await click('[data-turn="0"]');

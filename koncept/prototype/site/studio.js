@@ -7,6 +7,17 @@
   const asset=path=>demo?new URL(path,root).href:(A.farArt?.('assets/'+path)??'assets/'+path);
   const marks={moon:['Moon','☾','#c5b6ff'],spark:['Spark','✦','#ffc45c'],leaf:['Leaf','❧','#abed89'],wave:['Tide','≈','#6de9ff'],sun:['Dawn','☀','#fff587'],prism:['Prism','◆','#ff93c4']};
   const heroes=['tan-curly-chestnut-grove-mossum','beige-long-silver-veil-rillik'];
+  // Sample Awakeners for the public wardrobe, one per portrait. Made-up names, never a player's.
+  const samples={
+    'tan-curly-chestnut-grove-mossum':'Riverfinder','beige-long-silver-veil-rillik':'Moonsong',
+    'brown-puffs-black-ember-ombi':'Emberheart','beige-short-copper-ember-ombi':'Sparkrunner','tan-braids-brown-ember-rillik':'Ironguard',
+    'olive-long-blue-tide-rillik':'Tidecaller','ebony-short-black-tide-rillik':'Mistrider','porcelain-ponytail-blond-tide-mossum':'Skydancer',
+    'ebony-braids-black-grove-mossum':'Thornkeeper','porcelain-bun-copper-grove-ombi':'Leafweaver',
+    'brown-curly-rose-veil-mossum':'Starwhisper','olive-scarf-black-veil-ombi':'Shadowseeker',
+    'olive-short-brown-bastion-mossum':'Stonewatcher','porcelain-braids-blond-bastion-ombi':'Braveshield','ebony-bun-silver-bastion-rillik':'Silverwing',
+    'tan-ponytail-blond-lumen-ombi':'Dawnlight','brown-scarf-black-lumen-rillik':'Brightsage','beige-curly-chestnut-lumen-mossum':'Goldbloom'
+  };
+  const realmOf=key=>key.split('-')[3];
   const routes=['left','centre','right'];
   const example={kind:'last',round:5,lane:0,realm:'veil',other:'mirrow'};
   let bundle;
@@ -147,13 +158,15 @@
     let section=(start || (!demo&&!hero)) && id?'bond':'figure',look=demo?heroes[0]:heroLook(hero), outfit=worn??'dragonscale';
     let viewer,loading=false,failed=false,portrait=false,paired=demo?(start?id:null):saved.pair;
     const android=/Android/i.test(navigator.userAgent);
-    let light=android,modeGeneration=0,full=false,zoom=false;
+    let light=android,modeGeneration=0,zoom=false;
     const clothingSlots={cape:'Cape',cuffs:'Bracers',belt:'Belt',boots:'Boots'};
-    const finishes={ruby:'Dragon',silver:'Steel'};
-    const variants={cape:{...finishes,leaf:'Leaf Cloak'},cuffs:{...finishes,shield:'Shield'},belt:finishes,boots:finishes};
+    // Every hero: each piece in its outfit's own finish or Steel. Leaf Cloak and
+    // Shield are separate Tripo garments, fitted to each hero's own skeleton.
+    const variants={cape:['ruby','silver','leaf'],cuffs:['ruby','silver','shield'],belt:['ruby','silver'],boots:['ruby','silver']};
+    const extras={leaf:'Leaf Cloak',shield:'Shield'};
     for(const key in clothingSlots){
       const choice=saved?.wardrobe?.[key];
-      gear[key]=Object.hasOwn(variants[key],choice)?choice:'ruby';
+      gear[key]=variants[key].includes(choice)?choice:'ruby';
     }
     function switchViewer(){
       modeGeneration++;
@@ -176,49 +189,34 @@
     const dropdown=(key,label,html)=>`<label>${label}<select data-field="${key}">${html}</select></label>`;
     const button=(key,value,name,active,disabled=false)=>`<button type="button" data-${key}="${value}" aria-pressed="${active}" ${disabled?'disabled':''}>${name}</button>`;
     const img=(item=gear)=>asset('awakener/forge/'+item.material+'-'+item.shape+'-'+item.realm+'.webp');
-    const base=()=>demo?(look===heroes[0]?'grove':'veil'):hero?.realm;
+    const base=()=>demo?realmOf(look):hero?.realm;
     const currentOutfit=()=>compare?original.outfit:outfit;
     const artKey=()=>look && look+(currentOutfit()===base()?'':'-o-'+currentOutfit());
-    const modelUrl=key=>asset('awakener/tripo/'+key+'.glb');
+    // The stamp of this script, so a new release never meets a cached older model.
+    const modelUrl=key=>asset('awakener/tripo/'+key+'.glb')+script.search;
     const model=()=>!failed && figures.has(artKey()) && 'hero-'+artKey();
-    // Riverfinder in Dragonscale also has the split Tripo figure: extra Leaf
-    // Cloak and Shield pieces, a rigged greeting and a close inspection.
-    const extended=()=>model()==='hero-'+heroes[0]+'-o-dragonscale';
-    const fullLook=()=>full && !light && extended();
     function outfitControls(){
-      if(!extended()||portrait)return '';
-      return button('full','toggle',fullLook()?'Finished hero':'Leaf & Shield',fullLook())+
-        (fullLook()?button('zoom','toggle',zoom?'Full length':'Inspect',zoom)+'<button type="button" data-salute>Greet</button>':'');
+      if(!model()||light||portrait)return '';
+      return button('zoom','toggle',zoom?'Full length':'Inspect',zoom)+'<button type="button" data-salute>Greet</button>';
     }
     function garmentControls(){
       if(!model()||light||portrait)return '';
-      const item=compare?original:gear;
-      if(!fullLook()){
-        // Gold medallions on the hero: tap one to swap its own finish and Steel.
-        const own=ownFinish[currentOutfit()]??['Own',0];
-        return `<div class="ks-garments" role="group" aria-label="${outfits[currentOutfit()]?.name??'Outfit'} pieces">
-          ${Object.entries(clothingSlots).map(([field,label],i)=>{
-            const steel=item[field]==='silver',name=steel?'Steel':own[0];
-            return `<button type="button" data-garment="${field}" data-style="${steel?'silver':'ruby'}" aria-pressed="${steel}" ${compare?'disabled':''} aria-label="${label}: ${name}. Tap to switch">
-              <span class="ks-medal" style="background-position:${i*100/3}% ${(steel?1:own[1])*100/7}%"></span><small>${label}</small><b>${name}</b></button>`;
-          }).join('')}
-          <p>Tap a piece to switch between ${own[0]} and Steel. Your card keeps its original art.</p></div>`;
-      }
-      // Each medallion cycles through the finishes and separate Tripo pieces available on this slot.
-      return `<div class="ks-garments" role="group" aria-label="Dragonscale pieces">
+      const item=compare?original:gear,own=ownFinish[currentOutfit()]??['Own',0];
+      // Gold medallions: tap one to cycle its piece through the outfit's own finish, Steel and any Tripo garment.
+      return `<div class="ks-garments" role="group" aria-label="${outfits[currentOutfit()]?.name??'Outfit'} pieces">
         ${Object.entries(clothingSlots).map(([field,label],i)=>{
-          const value=item[field],name=variants[field][value],steel=value==='silver';
-          const extra=value==='leaf'||value==='shield';
-          return `<button type="button" data-garment="${field}" data-style="${value}" ${compare?'disabled':''} aria-label="${label}, ${name}. Tap to switch">
-            <span class="ks-medal" style="${extra?'':'background-position:'+i*100/3+'% '+(steel?100/7:0)+'%'}"></span><small>${label}</small><b>${name}</b></button>`;
+          const value=item[field],name=extras[value]??(value==='silver'?'Steel':own[0]);
+          const row=value==='silver'?1:own[1];
+          return `<button type="button" data-garment="${field}" data-style="${value}" aria-pressed="${value!=='ruby'}" ${compare?'disabled':''} aria-label="${label}: ${name}. Tap to switch">
+            <span class="ks-medal" style="${extras[value]?'':'background-position:'+i*100/3+'% '+row*100/7+'%'}"></span><small>${label}</small><b>${name}</b></button>`;
         }).join('')}
-        <p>Tap a medal to change pieces. Try Leaf Cloak or Shield bracers.</p></div>`;
+        <p>Tap a medal to change a piece: ${own[0]}, Steel, Leaf Cloak or Shield. Your card keeps its original art.</p></div>`;
     }
     function preview(){
       const url=model(),show=!!url && !portrait && section==='figure';
       canvas.hidden=!show;q('.ks-turn').hidden=!show;
       q('.ks-fallback').hidden=show||section!=='figure';
-      q('.ks-stage').dataset.figure=fullLook()?'riverfinder-ruby':url||'';q('.ks-stage').toggleAttribute('data-stand',!!url);q('.ks-stage').dataset.mode=light?'light':'live';
+      q('.ks-stage').dataset.figure=url||'';q('.ks-stage').toggleAttribute('data-stand',!!url);q('.ks-stage').dataset.mode=light?'light':'live';
       q('.ks-stage').dataset.realm=section==='bond'?cards[id]?.faction:base();
       q('.ks-stage').style.setProperty('--stage-tone',factions[q('.ks-stage').dataset.realm]?.color??'#84c8a9');
       const waiting=q('.ks-wait');
@@ -248,12 +246,10 @@
         const mark=compare?saved?.books[original.paired]?.motif:paired?book(paired).motif:null;
         seal.innerHTML=symbol(mark);
         // Heroes wear the brooch on the chest, centred on the body behind the cape.
-        const body=fullLook();
-        const clothes=body?{...item,url:modelUrl('riverfinder-silver'),leaf:modelUrl('riverfinder-leaf'),
-          shield:modelUrl('riverfinder-shield'),detail:asset('awakener/tripo/riverfinder-detail.bin'),bind:asset('awakener/tripo/riverfinder-bind.bin')}
-          :Object.fromEntries(Object.keys(clothingSlots).map(key=>[key,item[key]]));
-        const figure=body?modelUrl('riverfinder-ruby'):light?asset('awakener/tripo/'+url+'-views.webp'):modelUrl(url);
-        viewer.update(figure,mark?{url:modelUrl('lumen-brooch'),place:body?[.17,.029]:[.17,null],label:seal}:null,clothes,url);
+        const clothes={...Object.fromEntries(Object.keys(clothingSlots).map(key=>[key,item[key]])),
+          leaf:modelUrl('leaf-cloak'),shield:modelUrl('shield-bracer')};
+        const figure=light?asset('awakener/tripo/'+url+'-views.webp')+script.search:modelUrl(url);
+        viewer.update(figure,mark?{url:modelUrl('lumen-brooch'),place:[.17,null],label:seal}:null,clothes,url);
         return;
       }
       if(loading)return;
@@ -262,7 +258,7 @@
       function fallback(){
         if(!dialog.open||generation!==modeGeneration)return;
         switchViewer();
-        if(android&&!light){light=true;full=false}else if(fullLook())full=false;else failed=true;
+        if(android&&!light)light=true;else failed=true;
         draw();
       }
       if(light){
@@ -291,8 +287,8 @@
         <p>Select Save look to keep your choices.</p>`;
     }
     function drawFigure(){
-      panel.innerHTML=`<p class="ks-kicker">${demo?'Sample collection':'Collector figure'}</p><h2>${demo?(look===heroes[0]?'Riverfinder':'Moonsong'):A.awakener.name()??'Awakener'}</h2>
-      ${demo?dropdown('hero','Awakener',options(null,{[heroes[0]]:'Riverfinder',[heroes[1]]:'Moonsong'},look)):''}
+      panel.innerHTML=`<p class="ks-kicker">${demo?'Sample collection':'Collector figure'}</p><h2>${demo?samples[look]:A.awakener.name()??'Awakener'}</h2>
+      ${demo?dropdown('hero','Awakener',options(null,samples,look)):''}
       <div class="ks-choices ks-compare">
         ${model()?button('view','toggle',portrait?'Turn figure':'View portrait',portrait):''}
         ${outfitControls()}
@@ -370,7 +366,7 @@
       if(field==='legend'){id=val;draw();panel.scrollTop=0;q('[data-field=legend]').focus({preventScroll:true});return}
       if(el.hasAttribute('data-link')){paired=el.checked?id:null;edit('[data-link]');return}
       if(el.hasAttribute('data-share')){book(id).share=el.checked;edit('[data-share]');return}
-      if(field==='hero'){zoom=false;viewer?.inspect?.(false);portrait=false;look=val;outfit=look===heroes[0]?'dragonscale':'veil'}
+      if(field==='hero'){zoom=false;viewer?.inspect?.(false);portrait=false;look=val;outfit=look===heroes[0]?'dragonscale':realmOf(look)}
       else if(Object.hasOwn(gear,field)){gear[field]=val;compare=false}
       else return;
       const y=panel.scrollTop;draw();panel.scrollTop=y;q(`[data-field="${field}"]`)?.focus({preventScroll:true});
@@ -408,20 +404,13 @@
         el.textContent=zoom?'Full length':'Inspect';return;
       }
       if('salute' in d){viewer?.greet?.();return}
-      if(d.full){
-        zoom=false;
-        full=!fullLook();
-        if(light){light=false;switchViewer()}
-        draw();q('[data-full]')?.focus({preventScroll:true});return;
-      }
       if(d.garment){
-        // The hero swaps its own finish and Steel; the split figure also has Leaf Cloak and Shield.
-        const key=d.garment,styles=fullLook()?Object.keys(variants[key]):['ruby','silver'];
+        const key=d.garment,styles=variants[key];
         gear[key]=styles[(Math.max(0,styles.indexOf(gear[key]))+1)%styles.length];
         compare=false;const y=panel.scrollTop;draw();panel.scrollTop=y;
         q(`[data-garment="${key}"]`)?.focus({preventScroll:true});return;
       }
-      if(d.mode){zoom=false;full=false;light=!light;switchViewer();draw();q('[data-mode]')?.focus({preventScroll:true});return}
+      if(d.mode){zoom=false;light=!light;switchViewer();draw();q('[data-mode]')?.focus({preventScroll:true});return}
       if(d.view){portrait=!portrait;draw();q('[data-view]')?.focus({preventScroll:true});return}
       if(d.turn){viewer?.turn(Number(d.turn)*.58);return}
       if('greet' in d){greet();return}

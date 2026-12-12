@@ -12,7 +12,8 @@ Hver helt er lavet sådan:
 2. Tripo HD v3.5 med detaljeret geometri og 4K-tekstur.
 3. Tripo-opdeling (balanced) af samme model. Den bruges kun som etiketter, fordi dens teksturer er for grove.
 4. I Blender får hver trekant i den skarpe original rollen fra den nærmeste del. Fladerne samles i fem net: slot_fixed, slot_cape, slot_cuffs, slot_belt og slot_boots. Hætter regnes med til kappen, og frakkens forside forbliver fast tøj.
-5. Modellen skæres ned til omkring 90.000 trekanter og 2K-tekstur og pakkes med tools/compress-models.mjs.
+5. Tripo rigger originalen (biped) og lægger to forudindstillede bevægelser på skelettet: idle (løkke) og bow. Den riggede eksport har samme geometri som originalen, så opdelingen kører direkte på den, og animationerne følger med.
+6. Modellen skæres ned til omkring 90.000 trekanter og 2K-tekstur og pakkes med tools/compress-models.mjs.
 
 Kontrollér altid opdelingen forfra og bagfra, før en ny helt tages i brug. Hætte-kapper og frakker, der går ud over ærmerne, skal ofte have bælte- og håndhøjde eller delnumre angivet manuelt.
 
@@ -20,9 +21,9 @@ Kontrollér altid opdelingen forfra og bagfra, før en ny helt tages i brug. Hæ
 
 Kappe, armbeskyttere, bælte og støvler kan hver skifte mellem dragtens egen finish og Steel, hvilket giver 16 kombinationer pr. helt. Steel er en metal-shader oven på Tripo-teksturen, så formen er den samme. Portrættet på det malede kort ændres ikke.
 
-Riverfinder i Dragonscale har også en opdelt figur under “Leaf & Shield”: riverfinder-ruby.glb og riverfinder-silver.glb med samme form og opdeling. Her kan spilleren vælge Dragon eller Steel på alle fire pladser. Kappen har desuden Leaf Cloak (riverfinder-leaf.glb), og armbeskytterne har Shield (riverfinder-shield.glb). De to ekstra dele er selvstændige modeller fra Tripo. De erstatter den tilsvarende del af basisfiguren. Det giver 3 × 3 × 2 × 2 = 36 kombinationer. Det malede kort beholder sin illustration.
+Alle helte kan også bære Leaf Cloak (leaf-cloak.glb) på kappens plads og Shield (shield-bracer.glb) på armbeskytternes plads. De er selvstændige Tripo-modeller. Viseren måler helten i hvilestilling og tilpasser dem: kappen fra nakke til kappens kant, og en armbeskytter fra håndled til albue på hver arm. Derefter hænges de på skelettet (Spine02 og hver Forearm-knogle), så de følger bevægelsen. Den tilsvarende egen del skjules. Det giver 3 × 3 × 2 × 2 = 36 kombinationer pr. helt.
 
-“Greet” bruger skelettet fra Tripos riggede eksport. tools/wardrobe-bind.mjs overfører vægtene til den opdelte figur i riverfinder-bind.bin. “Inspect” henter først de detaljerede UV-koordinater og 2K-teksturen i riverfinder-detail.bin ved zoom. tools/wardrobe-detail.mjs udtrækker dem fra Tripos teksturerede eksport. Gendan begge filer ved ændringer i geometrien. Kontrollér både animation med nyt udstyr og stillestående visning ved reduceret bevægelse.
+Heltene trækker vejret i idle-løkken som legenderne i kamp. “Greet” spiller bow én gang og glider tilbage til idle. Ved reduceret bevægelse står figuren stille, og Greet er skjult. “Inspect” zoomer ind på ansigtet. Kontrollér både bevægelse med nyt udstyr og stillestående visning.
 
 Medaljonerne bruger garments.webp. Arket har fire kolonner (kappe, armbeskyttere, bælte, støvler) og otte rækker: Dragon, Steel, Ember, Tide, Leaf, Star, Shield og Sun.
 

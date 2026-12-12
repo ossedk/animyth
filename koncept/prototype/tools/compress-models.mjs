@@ -22,7 +22,8 @@ const shape = doc => {
     vertices += prim.getAttribute('POSITION').getCount();
     triangles += (prim.getIndices()?.getCount() ?? prim.getAttribute('POSITION').getCount()) / 3;
   }
-  return { vertices, triangles, bones: doc.getRoot().listSkins().reduce((n, s) => n + s.listJoints().length, 0),
+  // Quantizing gives each skinned mesh its own skin over the same joints, so count each joint once.
+  return { vertices, triangles, bones: new Set(doc.getRoot().listSkins().flatMap(s => s.listJoints())).size,
     clips: doc.getRoot().listAnimations().length, pixels: doc.getRoot().listTextures().reduce((n, t) => n + (t.getImage()?.byteLength ?? 0), 0) };
 };
 let before = 0, after = 0, done = 0;

@@ -7,7 +7,8 @@ const url=new URL(process.argv[2]||'http://127.0.0.1:18855/');
 if(!['127.0.0.1','localhost'].includes(url.hostname))throw Error('Use a local build');
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader','--mute-audio']});
 try {
- const p=await browser.newPage({viewport:{width:336,height:400}});
+ // Reduced motion keeps the rigged heroes in their standing pose for every angle.
+ const p=await browser.newPage({viewport:{width:336,height:400},reducedMotion:'reduce'});
  await p.route('**/views',route=>route.fulfill({contentType:'text/html',body:'<style>body{margin:0}canvas{width:336px;height:400px}</style><canvas></canvas><script src="wardrobe.bundle.js"></script>'}));
  await p.goto(new URL('views',url).href);
  await p.evaluate(()=>{
@@ -30,7 +31,7 @@ try {
        await new Promise(requestAnimationFrame);
        ctx.drawImage(src,(i%6)*336,Math.floor(i/6)*400,336,400);
      }
-     if(!ctx.getImageData(168,200,1,1).data[3])throw Error('Blank frame');
+     if(!ctx.getImageData(168,0,1,400).data.some((v,i)=>i%4===3&&v))throw Error('Blank frame');
      return sheet.toDataURL('image/webp',.94);
    },key);
    if(!uri.startsWith('data:image/webp'))throw Error('WebP required');
