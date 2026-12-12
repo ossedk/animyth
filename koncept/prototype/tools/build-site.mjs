@@ -264,7 +264,7 @@ function awakenerPage() {
   const catalogue={cards:Object.fromEntries(all.map(({id,name,art,realm})=>[id,{name,art,faction:realm}])),forge,factions,outfits};
 
   const root = '../../';
-  return `${head({ root, title: 'Your Awakener · Animyth', extra:`<link rel="stylesheet" href="${at(root)}studio.css?v=5">`, about: 'Your hero in Animyth: choose your look and realm, win outfits, learn a Call and forge an artifact that is yours alone. Nothing can be bought.', path: 'awakener/', share: 'awakener', ld: crumbs(['Awakener', 'awakener/']) })}
+  return `${head({ root, title: 'Your Awakener · Animyth', extra:`<link rel="stylesheet" href="${at(root)}studio.css?v=6">`, about: 'Your hero in Animyth: choose your look and realm, win outfits, learn a Call and forge an artifact that is yours alone. Nothing can be bought.', path: 'awakener/', share: 'awakener', ld: crumbs(['Awakener', 'awakener/']) })}
 <body class="page-awakener">${bar(root, 'awakener')}
 <main id="main">
 <section class="page-head"><div class="wrap">
@@ -274,7 +274,7 @@ function awakenerPage() {
 <section id="studio">
   <div class="wrap ks-pitch">
     <div><p class="eyebrow">Wardrobe · 150 legends</p><h2>Wear a memory together</h2>
-      <p>Choose Riverfinder in Dragonscale and select Try pieces. Try Leaf Cloak and Shield bracers, then choose Greet for a bow when motion is on. Drag to turn, or tap Front to start over. Look for the 3D badge on Leaf Cloak and Moonsong’s Star Cloak. Other outfits use painted portraits.</p>
+      <p>All 18 Awakeners stand in 3D in the outfit of their own realm. Tap the cape, bracers, belt or boots to switch each one to Steel. Riverfinder in Dragonscale also has Leaf &amp; Shield: try Leaf Cloak and Shield bracers, then choose Greet for a bow when motion is on. Drag to turn, or tap Front to start over. Other outfits use painted portraits.</p>
       <p>Picture Forgepup holding the bridge with one last point of Health. Pin a silver moon to its card and pick a matching brooch for your Awakener.</p>
       <p>Each legend remembers its first battle with you. Choose a greeting after three battles, uncover more designs at six and pin a favourite memory at ten. Wins and losses both count.</p>
       <button class="ks-open" type="button" data-try-studio>Try the wardrobe</button>
@@ -283,7 +283,7 @@ function awakenerPage() {
   </div>
 </section>
 <script type="application/json" id="studio-catalogue">${JSON.stringify(catalogue).replace(/</g,'\\u003c')}</script>
-<script defer src="${at(root)}studio.js?v=5"></script>
+<script defer src="${at(root)}studio.js?v=6"></script>
 <section class="you" id="you">
   <div class="wrap you-in">
     <div class="you-stage rise">

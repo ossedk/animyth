@@ -1,29 +1,38 @@
 # Animyth · Garderobe
 
-Alle GLB-filer er eksporter fra Tripo Studio. Kun Tripo må bruges til nye modeller og modeldele. Tabellen viser en helfigur og tre buster med faste dragter. Hver figur kræver nøjagtigt match på portræt og dragt. Andre kombinationer viser den valgte kortillustration.
+Alle GLB-filer er eksporter fra Tripo Studio. Kun Tripo må bruges til nye modeller og modeldele.
 
-| Eksport | Reference i assets/awakener/ready | Dragt |
-|---|---|---|
-| riverfinder-hero.glb | tan-curly-chestnut-grove-mossum-o-dragonscale.webp | Dragonscale |
-| riverfinder-dragonscale.glb | (tidligere buste, bruges ikke længere) | Dragonscale |
-| riverfinder-grove.glb | tan-curly-chestnut-grove-mossum.webp | Leaf Cloak |
-| moonsong-veil.glb | beige-long-silver-veil-rillik.webp | Star Cloak |
+## Heltene
 
-Lumen-brochen i lumen-brooch.glb er et separat smykke. I direkte 3D finder viseren kappens overflade med en stråle og placerer smykket der. Det valgte mærke tegnes hen over smykket. På let visning vises mærket uden ekstra GLB. Relikvierne fra smedjen er illustrationer.
+Alle 18 Awakenere står som helfigur i deres eget riges dragt: hero-<portræt>.glb, hvor portrættet er navnet i assets/awakener/ready. Riverfinder har også Dragonscale: hero-tan-curly-chestnut-grove-mossum-o-dragonscale.glb. Andre kombinationer af portræt og dragt viser den malede kortillustration. Listen over figurer står i `figures` i site/studio.js.
 
-## Riverfinder som helt
+Hver helt er lavet sådan:
 
-riverfinder-hero.glb er standardvisningen af Dragonscale. Den er lavet i Tripo HD v3.5 med detaljeret geometri og 4K-tekstur ud fra en ren A-positur fra nano banana. Derefter er den skåret ned i Blender til 89.000 trekanter og 2K-tekstur og pakket med tools/compress-models.mjs. Den står på piedestalen (pedestal.webp). Modellen er ét stykke, så dele kan ikke skiftes på den. Knappen "Try pieces" skifter til den delte helfigur nedenfor.
+1. En ren A-positur fra nano banana ud fra kortets portræt.
+2. Tripo HD v3.5 med detaljeret geometri og 4K-tekstur.
+3. Tripo-opdeling (balanced) af samme model. Den bruges kun som etiketter, fordi dens teksturer er for grove.
+4. I Blender får hver trekant i den skarpe original rollen fra den nærmeste del. Fladerne samles i fem net: slot_fixed, slot_cape, slot_cuffs, slot_belt og slot_boots. Hætter regnes med til kappen, og frakkens forside forbliver fast tøj.
+5. Modellen skæres ned til omkring 90.000 trekanter og 2K-tekstur og pakkes med tools/compress-models.mjs.
 
-Medaljonerne for kappe, armbeskyttere, bælte og støvler bruger garments.webp. Arket har fire kolonner og to rækker: Dragon øverst og Steel nederst.
+Kontrollér altid opdelingen forfra og bagfra, før en ny helt tages i brug. Hætte-kapper og frakker, der går ud over ærmerne, skal ofte have bælte- og håndhøjde eller delnumre angivet manuelt.
 
-## Riverfinder i helfigur
+## Dele og finish
 
-Riverfinder med Mossum i Dragonscale har også en helfigur. Den er lavet i Tripo ud fra en helkropsreference til det samme kort. Tripo har opdelt modellen og pakket to materialesæt, riverfinder-ruby.glb og riverfinder-silver.glb. De har samme form og opdeling. I viseren samles de 100 dele i fem grupper for at holde antallet af tegnekald nede. Brochen tegnes separat. Ændrer man eksporten, skal man kontrollere delnumrene i site/wardrobe.mjs og sikre, at de to eksporter stadig passer sammen.
+Kappe, armbeskyttere, bælte og støvler kan hver skifte mellem dragtens egen finish og Steel, hvilket giver 16 kombinationer pr. helt. Steel er en metal-shader oven på Tripo-teksturen, så formen er den samme. Portrættet på det malede kort ændres ikke.
 
-I “Try pieces” kan spilleren vælge Dragon eller Steel på alle fire pladser. Kappen har desuden Leaf Cloak (riverfinder-leaf.glb), og armbeskytterne har Shield (riverfinder-shield.glb). De to ekstra dele er selvstændige modeller fra Tripo. De erstatter den tilsvarende del af basisfiguren. Det giver 3 × 3 × 2 × 2 = 36 kombinationer. Det malede kort beholder sin illustration.
+Riverfinder i Dragonscale har også en opdelt figur under “Leaf & Shield”: riverfinder-ruby.glb og riverfinder-silver.glb med samme form og opdeling. Her kan spilleren vælge Dragon eller Steel på alle fire pladser. Kappen har desuden Leaf Cloak (riverfinder-leaf.glb), og armbeskytterne har Shield (riverfinder-shield.glb). De to ekstra dele er selvstændige modeller fra Tripo. De erstatter den tilsvarende del af basisfiguren. Det giver 3 × 3 × 2 × 2 = 36 kombinationer. Det malede kort beholder sin illustration.
 
 “Greet” bruger skelettet fra Tripos riggede eksport. tools/wardrobe-bind.mjs overfører vægtene til den opdelte figur i riverfinder-bind.bin. “Inspect” henter først de detaljerede UV-koordinater og 2K-teksturen i riverfinder-detail.bin ved zoom. tools/wardrobe-detail.mjs udtrækker dem fra Tripos teksturerede eksport. Gendan begge filer ved ændringer i geometrien. Kontrollér både animation med nyt udstyr og stillestående visning ved reduceret bevægelse.
+
+Medaljonerne bruger garments.webp. Arket har fire kolonner (kappe, armbeskyttere, bælte, støvler) og otte rækker: Dragon, Steel, Ember, Tide, Leaf, Star, Shield og Sun.
+
+Awakener-kortet bag på kappen tegnes af heroCrest i site/wardrobe-finish.mjs mellem skulderbladene, også i Steel. Lumen-brochen i lumen-brooch.glb er et separat smykke. Viseren finder kappens overflade med en stråle og placerer smykket der. Det valgte mærke tegnes hen over smykket. Relikvierne fra smedjen er illustrationer.
+
+Figuren står på piedestalen (pedestal.webp). Hvor meget plads stenen har under fødderne, styres af --floor i site/studio.css. På telefon er værdien størst, så hele stenen kan ses.
+
+## Let visning
+
+Android starter med vinkelark: hero-<portræt>-views.webp med 24 vinkler. Fuld 3D hentes kun ved aktivt valg.
 
 ## Kontrollér en ændring
 
@@ -32,7 +41,7 @@ Kør kommandoerne fra koncept/prototype med Node, Playwright og Chromium. Start 
     python3 -m http.server 18854 --bind 127.0.0.1
     python3 -m http.server 18855 --bind 127.0.0.1 --directory site
 
-Efter ændring af en Tripo-eksport eller belysningen i garderoben skal kameraarkene gendannes med den opdaterede visning. Kommandoen skriver de tre WebP-filer med 24 vinkler pr. figur.
+Efter ændring af en Tripo-eksport eller belysningen i garderoben skal kameraarkene gendannes med den opdaterede visning. Kommandoen skriver et ark for hver hero-*.glb. Skriv navne efter adressen for kun at lave nogle af dem.
 
     node tools/wardrobe-views.mjs http://127.0.0.1:18855/
 

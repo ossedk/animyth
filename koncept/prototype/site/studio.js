@@ -30,9 +30,12 @@
     const full=2*Math.PI;
     function fit(){
       w=canvas.clientWidth;h=canvas.clientHeight;
-      const scale=Math.min(h/400,w/336);
+      // The camera sheets put the feet 4% above the frame. With --floor the
+      // figure shrinks from the head down so the pedestal shows under it.
+      const floor=Math.min(.4,Math.max(0,parseFloat(getComputedStyle(canvas).getPropertyValue('--floor'))||0));
+      const base=Math.min(h/400,w/336),scale=base*Math.min(1,(1-floor)/.959);
       unit=scale*400/1.09;
-      Object.assign(windowBox.style,{width:336*scale+'px',height:400*scale+'px',left:(w-336*scale)/2+'px',top:(h-400*scale)/2+'px'});
+      Object.assign(windowBox.style,{width:336*scale+'px',height:400*scale+'px',left:(w-336*scale)/2+'px',top:(h-400*base)/2+'px'});
       draw();
     }
     function paint(){
@@ -87,12 +90,20 @@
     const m=book.pinned??book.first;
     return {motif:book.motif,greeting:book.greeting,linked:progress.pair===id,realm:m?.realm??null};
   }
-  // Each Tripo export maps to one exact portrait, including the outfit.
-  const figures=new Map([
-    [heroes[0]+'-o-dragonscale','riverfinder-hero'],
-    [heroes[0],'riverfinder-grove'],
-    [heroes[1],'moonsong-veil']
+  // Each Tripo hero maps to one exact portrait, including the outfit:
+  // assets/awakener/tripo/hero-<portrait>.glb with its camera sheet beside it.
+  // All 18 Awakeners stand in their own realm outfit; Riverfinder also in Dragonscale.
+  const figures=new Set([
+    'brown-puffs-black-ember-ombi','beige-short-copper-ember-ombi','tan-braids-brown-ember-rillik',
+    'olive-long-blue-tide-rillik','ebony-short-black-tide-rillik','porcelain-ponytail-blond-tide-mossum',
+    'tan-curly-chestnut-grove-mossum','ebony-braids-black-grove-mossum','porcelain-bun-copper-grove-ombi',
+    'beige-long-silver-veil-rillik','brown-curly-rose-veil-mossum','olive-scarf-black-veil-ombi',
+    'olive-short-brown-bastion-mossum','porcelain-braids-blond-bastion-ombi','ebony-bun-silver-bastion-rillik',
+    'tan-ponytail-blond-lumen-ombi','brown-scarf-black-lumen-rillik','beige-curly-chestnut-lumen-mossum',
+    heroes[0]+'-o-dragonscale'
   ]);
+  // The painted finish of a hero's own pieces, by outfit; row in garments.webp.
+  const ownFinish={dragonscale:['Dragon',0],ember:['Ember',2],tide:['Tide',3],grove:['Leaf',4],veil:['Star',5],bastion:['Shield',6],lumen:['Sun',7]};
   const heroLook=hero=>(hero?.plain??hero?.portrait)?.match(/ready\/([a-z-]+)\.webp$/)?.[1];
   function open(start,after){
     if(document.querySelector('.ks-dialog[open]'))return;
@@ -169,23 +180,37 @@
     const currentOutfit=()=>compare?original.outfit:outfit;
     const artKey=()=>look && look+(currentOutfit()===base()?'':'-o-'+currentOutfit());
     const modelUrl=key=>asset('awakener/tripo/'+key+'.glb');
-    const model=()=>!failed && figures.get(artKey());
-    const fullLook=()=>full && !light && model()==='riverfinder-hero';
+    const model=()=>!failed && figures.has(artKey()) && 'hero-'+artKey();
+    // Riverfinder in Dragonscale also has the split Tripo figure: extra Leaf
+    // Cloak and Shield pieces, a rigged greeting and a close inspection.
+    const extended=()=>model()==='hero-'+heroes[0]+'-o-dragonscale';
+    const fullLook=()=>full && !light && extended();
     function outfitControls(){
-      if(model()!=='riverfinder-hero'||portrait)return '';
-      return button('full','toggle',fullLook()?'Finished hero':'Try pieces',fullLook())+
+      if(!extended()||portrait)return '';
+      return button('full','toggle',fullLook()?'Finished hero':'Leaf & Shield',fullLook())+
         (fullLook()?button('zoom','toggle',zoom?'Full length':'Inspect',zoom)+'<button type="button" data-salute>Greet</button>':'');
     }
     function garmentControls(){
-      if(!fullLook()||portrait)return '';
+      if(!model()||light||portrait)return '';
       const item=compare?original:gear;
+      if(!fullLook()){
+        // Gold medallions on the hero: tap one to swap its own finish and Steel.
+        const own=ownFinish[currentOutfit()]??['Own',0];
+        return `<div class="ks-garments" role="group" aria-label="${outfits[currentOutfit()]?.name??'Outfit'} pieces">
+          ${Object.entries(clothingSlots).map(([field,label],i)=>{
+            const steel=item[field]==='silver',name=steel?'Steel':own[0];
+            return `<button type="button" data-garment="${field}" data-style="${steel?'silver':'ruby'}" aria-pressed="${steel}" ${compare?'disabled':''} aria-label="${label}: ${name}. Tap to switch">
+              <span class="ks-medal" style="background-position:${i*100/3}% ${(steel?1:own[1])*100/7}%"></span><small>${label}</small><b>${name}</b></button>`;
+          }).join('')}
+          <p>Tap a piece to switch between ${own[0]} and Steel. Your card keeps its original art.</p></div>`;
+      }
       // Each medallion cycles through the finishes and separate Tripo pieces available on this slot.
       return `<div class="ks-garments" role="group" aria-label="Dragonscale pieces">
         ${Object.entries(clothingSlots).map(([field,label],i)=>{
           const value=item[field],name=variants[field][value],steel=value==='silver';
           const extra=value==='leaf'||value==='shield';
           return `<button type="button" data-garment="${field}" data-style="${value}" ${compare?'disabled':''} aria-label="${label}, ${name}. Tap to switch">
-            <span class="ks-medal" style="${extra?'':'background-position:'+i*100/3+'% '+(steel?100:0)+'%'}"></span><small>${label}</small><b>${name}</b></button>`;
+            <span class="ks-medal" style="${extra?'':'background-position:'+i*100/3+'% '+(steel?100/7:0)+'%'}"></span><small>${label}</small><b>${name}</b></button>`;
         }).join('')}
         <p>Tap a medal to change pieces. Try Leaf Cloak or Shield bracers.</p></div>`;
     }
@@ -193,7 +218,7 @@
       const url=model(),show=!!url && !portrait && section==='figure';
       canvas.hidden=!show;q('.ks-turn').hidden=!show;
       q('.ks-fallback').hidden=show||section!=='figure';
-      q('.ks-stage').dataset.figure=fullLook()?'riverfinder-ruby':url||'';q('.ks-stage').dataset.mode=light?'light':'live';
+      q('.ks-stage').dataset.figure=fullLook()?'riverfinder-ruby':url||'';q('.ks-stage').toggleAttribute('data-stand',!!url);q('.ks-stage').dataset.mode=light?'light':'live';
       q('.ks-stage').dataset.realm=section==='bond'?cards[id]?.faction:base();
       q('.ks-stage').style.setProperty('--stage-tone',factions[q('.ks-stage').dataset.realm]?.color??'#84c8a9');
       const waiting=q('.ks-wait');
@@ -222,12 +247,13 @@
       if(viewer){
         const mark=compare?saved?.books[original.paired]?.motif:paired?book(paired).motif:null;
         seal.innerHTML=symbol(mark);
-        const place={'riverfinder-hero':[.17,.029],'riverfinder-dragonscale':[-.064,.068],'riverfinder-grove':[-.052,.011],'moonsong-veil':[-.045,.038]}[url];
+        // Heroes wear the brooch on the chest, centred on the body behind the cape.
         const body=fullLook();
         const clothes=body?{...item,url:modelUrl('riverfinder-silver'),leaf:modelUrl('riverfinder-leaf'),
-          shield:modelUrl('riverfinder-shield'),detail:asset('awakener/tripo/riverfinder-detail.bin'),bind:asset('awakener/tripo/riverfinder-bind.bin')}:null;
+          shield:modelUrl('riverfinder-shield'),detail:asset('awakener/tripo/riverfinder-detail.bin'),bind:asset('awakener/tripo/riverfinder-bind.bin')}
+          :Object.fromEntries(Object.keys(clothingSlots).map(key=>[key,item[key]]));
         const figure=body?modelUrl('riverfinder-ruby'):light?asset('awakener/tripo/'+url+'-views.webp'):modelUrl(url);
-        viewer.update(figure,mark?{url:modelUrl('lumen-brooch'),place:body?[.17,.029]:place,label:seal}:null,clothes,url);
+        viewer.update(figure,mark?{url:modelUrl('lumen-brooch'),place:body?[.17,.029]:[.17,null],label:seal}:null,clothes,url);
         return;
       }
       if(loading)return;
@@ -389,8 +415,9 @@
         draw();q('[data-full]')?.focus({preventScroll:true});return;
       }
       if(d.garment){
-        const key=d.garment,styles=Object.keys(variants[key]);
-        gear[key]=styles[(styles.indexOf(gear[key])+1)%styles.length];
+        // The hero swaps its own finish and Steel; the split figure also has Leaf Cloak and Shield.
+        const key=d.garment,styles=fullLook()?Object.keys(variants[key]):['ruby','silver'];
+        gear[key]=styles[(Math.max(0,styles.indexOf(gear[key]))+1)%styles.length];
         compare=false;const y=panel.scrollTop;draw();panel.scrollTop=y;
         q(`[data-garment="${key}"]`)?.focus({preventScroll:true});return;
       }

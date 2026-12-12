@@ -5,7 +5,7 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const game=new URL(process.argv[2]||'http://127.0.0.1:8080/');
 const site=new URL(process.argv[3]||'site/',game);
 for(const url of [game,site])assert(['localhost','127.0.0.1'].includes(url.hostname));
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader','--mute-audio']});
 try {
  for(const [width,height] of [[390,740],[1366,800],[320,568],[844,390]]){
   const touch=width<1000;
@@ -129,29 +129,40 @@ try {
  assert.equal(await sheet.evaluate(el=>getComputedStyle(el).visibility),'hidden');
  await page.locator('[data-view]').tap();
  await page.locator('[data-cloak=grove]').tap();
- await page.waitForSelector('.ks-window img[src*="riverfinder-grove-views"]');
+ await page.waitForSelector('.ks-window img[src*="hero-tan-curly-chestnut-grove-mossum-views"]');
  assert.deepEqual(models,[]);
  await page.locator('[data-mode=toggle]').tap();
  await page.waitForSelector('.ks-stage[data-mode=live] canvas[data-ready]');
- assert(models.some(url=>url.includes('riverfinder-grove.glb')));
+ assert(models.some(url=>url.includes('hero-tan-curly-chestnut-grove-mossum.glb')));
  assert.equal(await sheet.count(),0);
  await page.locator('[data-mode=toggle]').tap();
  await page.waitForSelector('.ks-stage[data-mode=light] canvas[data-ready]');
  await page.locator('[data-exit]').tap();
  await page.locator('.ks-dialog').waitFor({state:'detached'});
  assert.equal(await page.locator('.ks-window').count(),0);
- // A missing camera sheet must preserve the correct painted outfit.
- await page.route('**/riverfinder-hero-views.webp',r=>r.abort());
- await page.locator('[data-try-studio]').tap();
- const portrait=page.locator('.ks-fallback img:visible');
+ assert.deepEqual(errors,[]);
+ // A missing camera sheet must preserve the correct painted outfit. A fresh
+ // context keeps the sheet from coming out of the image cache instead.
+ const fresh=await browser.newContext({viewport:{width:412,height:784},userAgent:'Mozilla/5.0 (Linux; Android 16)',isMobile:true,hasTouch:true});
+ const lost=await fresh.newPage();
+ lost.setDefaultTimeout(10500);
+ lost.on('pageerror',err=>errors.push(err.message));
+ await lost.route('**/*',r=>{
+   const u=new URL(r.request().url());
+   return u.origin!==site.origin||u.pathname.endsWith('/hero-tan-curly-chestnut-grove-mossum-o-dragonscale-views.webp')?r.abort():r.continue();
+ });
+ await lost.goto(new URL('awakener/',site).href,{waitUntil:'domcontentloaded'});
+ await lost.locator('[data-try-studio]').tap();
+ const portrait=lost.locator('.ks-fallback img:visible');
  await portrait.waitFor();
  assert.match(await portrait.getAttribute('src'),/-o-dragonscale\.webp/);
- await page.locator('[data-cloak=grove]').tap();
+ await lost.locator('[data-cloak=grove]').tap();
  assert.match(await portrait.getAttribute('src'),/grove-mossum\.webp/);
- await page.locator('nav [data-tab=bond]').tap();
- assert.equal(await page.locator('[data-field=legend] option').count(),150);
- await page.locator('[data-exit]').tap();
- await page.locator('.ks-dialog').waitFor({state:'detached'});
+ await lost.locator('nav [data-tab=bond]').tap();
+ assert.equal(await lost.locator('[data-field=legend] option').count(),150);
+ await lost.locator('[data-exit]').tap();
+ await lost.locator('.ks-dialog').waitFor({state:'detached'});
+ await fresh.close();
  assert.deepEqual(errors,[]);
  console.log('Android light, portrait, outfit, live 3D, return and failed download passed');
 } finally { await browser.close(); }

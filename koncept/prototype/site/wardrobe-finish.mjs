@@ -73,3 +73,24 @@ export function finishPortrait(root,key,span){
     };
   }
 }
+
+// The same burnished star on a hero's cape. fit=[z,y,halfWidth,halfHeight] in
+// world units on the back of the cape. Only cape meshes receive it, so hair
+// and companions are never painted. It runs after the steel tint, so the gold
+// stays gold on a steel cape.
+const crest=finish.replace('backUV.z>.35 && diffuseColor.r<diffuseColor.g*1.94','backUV.z>.35');
+export function heroCrest(material,fit){
+  const before=material.onBeforeCompile,key=material.customProgramCacheKey?.()??'';
+  material.customProgramCacheKey=()=>key+'|crest';
+  material.onBeforeCompile=(shader,renderer)=>{
+    before?.call(material,shader,renderer);
+    shader.uniforms.crestFit={value:fit};
+    shader.vertexShader='varying vec3 backUV; uniform vec4 crestFit;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      vec3 crestPosition=(modelMatrix*vec4(transformed,1.)).xyz;
+      backUV.xy=vec2((crestPosition.z-crestFit.x)/crestFit.z,(crestPosition.y-crestFit.y)/crestFit.w);
+      backUV.z=-normalize(mat3(modelMatrix)*objectNormal).x;
+    `);
+    shader.fragmentShader='varying vec3 backUV;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+crest);
+  };
+}

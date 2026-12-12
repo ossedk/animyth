@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const url=new URL(process.argv[2]||'http://127.0.0.1:18854/');
 assert(['localhost','127.0.0.1'].includes(url.hostname));
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--use-angle=metal','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--use-angle=metal','--enable-unsafe-swiftshader','--mute-audio']});
 try {
  for(const [width,height] of [[1440,900],[390,740],[320,568],[844,390]]){
  const touch=width<1000,errors=[],requests=[];
@@ -35,22 +35,29 @@ try {
  await click('.chapter-bond [data-keepsake]');
  await click('.ks-panel nav [data-tab=figure]');
  await p.waitForSelector('canvas[data-ready]');
- assert(!requests.some(r=>r.includes('riverfinder-ruby.glb')));
- await click('[data-full]');
- await p.waitForSelector('[data-figure=riverfinder-ruby] canvas[data-ready]');
- await shot('figure-red');
+ // Android opens the light camera sheet; the pieces live in the full 3D view.
+ if(await p.locator('button[data-mode]').count()){
+   await p.waitForSelector('.ks-window img[src*="hero-tan-curly-chestnut-grove-mossum-o-dragonscale-views"]');
+   await click('button[data-mode]');
+ }
+ await p.waitForSelector('[data-stand] canvas[data-ready]:not([aria-busy])');
+ assert(requests.some(r=>r.includes('hero-tan-curly-chestnut-grove-mossum-o-dragonscale.glb')));
+ assert.equal(await p.locator('[data-garment]').count(),4);
+ await shot('figure-own');
  const slots=['cape','belt','boots','cuffs'];
  for(const field of slots)await click('[data-garment='+field+']');
- await p.waitForSelector('[data-figure=riverfinder-ruby] canvas[data-ready]:not([aria-busy]):not([data-dressing])');
  await p.waitForTimeout(450);
- assert(requests.some(r=>r.includes('riverfinder-silver.glb')));
- assert(await p.locator('[data-full]').getAttribute('aria-pressed')==='true');
+ assert.equal(await p.locator('[data-garment][aria-pressed=true]').count(),4);
  const calls=Number(await p.locator('.ks-stage canvas').getAttribute('data-calls'));
  assert(calls<=8&&calls>=5);
- await shot('figure-blue');
+ await shot('figure-steel');
  for(let i=0;i<5;i++)await click('[data-turn="1"]');
  await shot('figure-rear');
  await click('[data-turn="0"]');
+ // Riverfinder in Dragonscale also opens the split figure with Leaf Cloak and Shield.
+ assert(!requests.some(r=>r.includes('riverfinder-ruby.glb')));
+ await click('[data-full]');
+ await p.waitForSelector('[data-figure=riverfinder-ruby] canvas[data-ready]:not([aria-busy])');
  assert(!requests.some(r=>r.includes('riverfinder-leaf.glb')));
  await click('[data-garment=cape]');
  await click('[data-garment=cuffs]');

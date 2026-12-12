@@ -5,12 +5,14 @@ import {readFile} from 'node:fs/promises';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const site=new URL(process.argv[2]||'http://127.0.0.1:18855/');
 assert(['localhost','127.0.0.1'].includes(site.hostname));
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader','--mute-audio']});
 const errors=[];
 try {
  const p=await browser.newPage({viewport:{width:1440,height:900}});
  await p.route('**/*',r=>new URL(r.request().url()).origin===site.origin?r.continue():r.abort());
- p.on('pageerror',e=>errors.push(e.message));
+ // Chromium may abort a cross-document view transition when automation navigates
+// mid-animation. It carries no stack and does not come from page code.
+p.on('pageerror',e=>{if(!/^Transition was aborted/.test(e.message)||e.stack?.includes('.js'))errors.push(e.message)});
  p.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
  const shot=async label=>{if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/catalogue-'+label+'.jpg',quality:94})};
  await p.goto(site.href,{waitUntil:'domcontentloaded'});
