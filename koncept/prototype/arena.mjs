@@ -3812,6 +3812,9 @@ let lastCamera = 0;
 const sightRay = new T.Raycaster();
 function duelSide(duel,angle,reach,rise) {
   if (duel.side) return duel.side;
+  // Film the Reef Gate from the channel. The wreck can enclose the lens
+  // on the west bank, and its open hull can miss both rays at the marks.
+  if (terrain.place === 'tide') return duel.side = duel.hit.lane === 2 ? -1 : 1;
   // The Moon Court's west orb can surround the lens. Rays cast from inside
   // its single-sided shell miss the rim, so film this bridge from the river.
   if (terrain.place === 'veil' && duel.hit.lane === 0) return duel.side = 1;
@@ -3890,7 +3893,10 @@ function viewCamera() {
   const duelYaw = tune('dyaw',upright ? .46 : .77+.32*wideScreen);
   // Big bodies need a wider frame and a camera that stands further back.
   const bulk = duelTarget ? Math.max(1,...duelists.map(piece => piece.rig?.bulk ?? 1)) : 1;
-  const duelRise = tune('drise',upright ? 5.12 : 3.65-.85*wideScreen)*(.75+.25*bulk), duelReach = tune('dreach',upright ? 7.7 : 7.6)*(.75+.25*bulk);
+  // The reef's coral parapet is taller than the smallest legends. Keep the
+  // lens above its sightline even at the shallowest widescreen angle.
+  const rise = terrain.place === 'tide' ? 5.95 : upright ? 5.12 : 3.65-.85*wideScreen;
+  const duelRise = tune('drise',rise)*(.75+.25*bulk), duelReach = tune('dreach',upright ? 7.7 : 7.6)*(.75+.25*bulk);
   const sweep = close && !observed ? smooth(age/(duel?.length ?? 2.62)) : 0;
   const shotYaw = observed ? orbitYaw
     : duelTarget ? duelYaw*duelSide(duel,duelYaw,duelReach,duelRise)
@@ -3955,7 +3961,10 @@ function viewCamera() {
   const mark = center.x;
   portraitKey.position.set(mark+Math.sin(keyDirection)*3.7,3.8,center.z+Math.cos(keyDirection)*4.4);
   portraitKey.target.position.set(mark,.93,center.z+.18);
-  portraitKey.intensity = 24+(terrain.place==='lumen'?24:48)*shot;
+  // Light coral and pale legends lose their silhouettes when impact light
+  // stacks with the close-up key. Ease both adjustments with the camera.
+  const reef = terrain.place === 'tide';
+  portraitKey.intensity = 24+(terrain.place==='lumen'||reef?24:48)*shot;
   portraitRim.position.set(mark-Math.sin(keyDirection)*3.3,3.4,center.z-Math.cos(keyDirection)*3.4);
   portraitRim.target.position.set(mark,1.12,center.z-.28);
   portraitRim.intensity = 8+38*shot;
@@ -3972,7 +3981,7 @@ function viewCamera() {
     shotFill.color.lerp(endingTint.setHex(win ? 0xffc27a : loss ? 0xe3d3ff : 0xffe0a8),warmth);
     shotFill.intensity += warmth*(win ? 1.7 : loss ? .8 : 1.1);
   }
-  renderer.toneMappingExposure = (1.28+warmth*(ending?.outcome === 1 ? .14 : ending?.outcome === -1 ? -.05 : .06))*(places[terrain.place]?.expose ?? 1);
+  renderer.toneMappingExposure = (1.28-(reef ? .29*shot : 0)+warmth*(ending?.outcome === 1 ? .14 : ending?.outcome === -1 ? -.05 : .06))*(places[terrain.place]?.expose ?? 1);
 }
 
 function animate(timestamp) {
@@ -4377,10 +4386,13 @@ window.Animyth.arena = {
   },
   duration: phase => renderer && !restored ? duration(phase) : phaseFallback[phase.name],
   // Developer aid: stand two legends on a lane and play their duel, to look at one pairing without playing up to it.
-  async rehearse(a,b,{ lane = 1, damage = [2,2], fallen = [false,false] } = {}) {
-    await this.prepare([a,b]);
-    const board = id => [0,1,2].map(index => index === lane ? [{ id, awake:false, life:3, power:2 }] : []);
-    const view = { round:1, rounds:4, outcome:null, sides:[{ board:board(a) },{ board:board(b) }] };
+  async rehearse(a,b,{ lane = 1, damage = [2,2], fallen = [false,false], neighbours = [] } = {}) {
+    await this.prepare([a,b,...neighbours.flat(2)]);
+    const sides = [a,b].map((fighter,side) => ({
+      board:[0,1,2].map(index => (index === lane ? [fighter] : neighbours[side]?.[index] ?? [])
+        .map(id => ({ id, awake:false, life:3, power:2 })))
+    }));
+    const view = { round:1, rounds:4, outcome:null, sides };
     sync(view);
     await new Promise(done => setTimeout(done,700));
     const phase = { name:'clash', events:[{ lane, ids:[a,b], damage, fallen }] };
@@ -4424,7 +4436,7 @@ window.Animyth.arena = {
     return { kind, bones: Boolean(rig.bones), about: rig.about };
   },
   // Developer aid: a contact sheet of one duel, frame by frame, laid over the page until it is clicked.
-  async film(a,b,{ frames = 12, cols = 4, from = .3, to = null, crop = 1, ...options } = {}) {
+  async film(a,b,{ frames = 12, cols = 4, from = .3, to = null, crop = 1, onFrame, ...options } = {}) {
     const told = await this.rehearse(a,b,options);
     const begin = now(), end = to ?? told.plan.length+.5;
     const cell = [Math.round(width/cols),Math.round(height/cols)];
@@ -4437,6 +4449,7 @@ window.Animyth.arena = {
         const at = from+(end-from)*index/(frames-1);
         // A few passes per frame let the camera, which eases by real time, catch up with the jump.
         for (let pass = 0; pass < 5; pass++) { clock = begin+at-(4-pass)*.004; lastCamera = realNow()-.1; draw(performance.now()); }
+        onFrame?.({ camera, scene, duel:currentDuel(), sightRay, at });
         pen.drawImage(canvas,canvas.width*(1-crop)/2,canvas.height*(1-crop)*.62,canvas.width*crop,canvas.height*crop,(index%cols)*cell[0],Math.floor(index/cols)*cell[1],cell[0],cell[1]);
         pen.fillStyle = '#fff'; pen.font = '14px sans-serif'; pen.fillText(at.toFixed(2),(index%cols)*cell[0]+6,Math.floor(index/cols)*cell[1]+16);
       }
