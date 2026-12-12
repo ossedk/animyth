@@ -141,7 +141,7 @@ try {
  await page.locator('.ks-dialog').waitFor({state:'detached'});
  assert.equal(await page.locator('.ks-window').count(),0);
  // A missing camera sheet must preserve the correct painted outfit.
- await page.route('**/riverfinder-dragonscale-views.webp',r=>r.abort());
+ await page.route('**/riverfinder-hero-views.webp',r=>r.abort());
  await page.locator('[data-try-studio]').tap();
  const portrait=page.locator('.ks-fallback img:visible');
  await portrait.waitFor();

@@ -264,7 +264,7 @@ function awakenerPage() {
   const catalogue={cards:Object.fromEntries(all.map(({id,name,art,realm})=>[id,{name,art,faction:realm}])),forge,factions,outfits};
 
   const root = '../../';
-  return `${head({ root, title: 'Your Awakener · Animyth', extra:`<link rel="stylesheet" href="${at(root)}studio.css?v=3">`, about: 'Your hero in Animyth: choose your look and realm, win outfits, learn a Call and forge an artifact that is yours alone. Nothing can be bought.', path: 'awakener/', share: 'awakener', ld: crumbs(['Awakener', 'awakener/']) })}
+  return `${head({ root, title: 'Your Awakener · Animyth', extra:`<link rel="stylesheet" href="${at(root)}studio.css?v=4">`, about: 'Your hero in Animyth: choose your look and realm, win outfits, learn a Call and forge an artifact that is yours alone. Nothing can be bought.', path: 'awakener/', share: 'awakener', ld: crumbs(['Awakener', 'awakener/']) })}
 <body class="page-awakener">${bar(root, 'awakener')}
 <main id="main">
 <section class="page-head"><div class="wrap">
@@ -283,7 +283,7 @@ function awakenerPage() {
   </div>
 </section>
 <script type="application/json" id="studio-catalogue">${JSON.stringify(catalogue).replace(/</g,'\\u003c')}</script>
-<script defer src="${at(root)}studio.js?v=3"></script>
+<script defer src="${at(root)}studio.js?v=4"></script>
 <section class="you" id="you">
   <div class="wrap you-in">
     <div class="you-stage rise">

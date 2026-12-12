@@ -4,11 +4,18 @@ Alle seks GLB-filer er eksporter fra Tripo Studio. Kun Tripo må bruges til nye 
 
 | Eksport | Reference i assets/awakener/ready | Dragt |
 |---|---|---|
-| riverfinder-dragonscale.glb | tan-curly-chestnut-grove-mossum-o-dragonscale.webp | Dragonscale |
+| riverfinder-hero.glb | tan-curly-chestnut-grove-mossum-o-dragonscale.webp | Dragonscale |
+| riverfinder-dragonscale.glb | (tidligere buste, bruges ikke længere) | Dragonscale |
 | riverfinder-grove.glb | tan-curly-chestnut-grove-mossum.webp | Leaf Cloak |
 | moonsong-veil.glb | beige-long-silver-veil-rillik.webp | Star Cloak |
 
 Lumen-brochen i lumen-brooch.glb er et separat smykke. I direkte 3D finder viseren kappens overflade med en stråle og placerer smykket der. Det valgte mærke tegnes hen over smykket. På let visning vises mærket uden ekstra GLB. Relikvierne fra smedjen er illustrationer.
+
+## Riverfinder som helt
+
+riverfinder-hero.glb er standardvisningen af Dragonscale. Den er lavet i Tripo HD v3.5 med detaljeret geometri og 4K-tekstur ud fra en ren A-positur fra nano banana. Derefter er den skåret ned i Blender til 89.000 trekanter og 2K-tekstur og pakket med tools/compress-models.mjs. Den står på piedestalen (pedestal.webp). Modellen er ét stykke, så dele kan ikke skiftes på den. Knappen "Try pieces" skifter til den delte helfigur nedenfor.
+
+Medaljonerne for kappe, armbeskyttere, bælte og støvler bruger garments.webp. Arket har fire kolonner og to rækker: Dragon øverst og Steel nederst.
 
 ## Riverfinder i helfigur
 
