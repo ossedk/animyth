@@ -6,12 +6,12 @@ const engine = process.argv[3] || 'chromium';
 const browser = await createRequire(import.meta.url)('playwright')[engine].launch(engine === 'chromium'
   ? {executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']} : {});
 const names = ['kalyra','ember','grove','bastion','lumen','veil','tide','haven'];
-const counts = [0,12,11,14,13,14,15,10];
+const counts = [0,12,12,14,13,16,16,10];
 try {
   for (const [width,height] of engine==='webkit' ? [[390,844],[1024,768]] : [[320,568],[1366,880]]) {
     const mobile = width<760;
     const page = await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
-    page.setDefaultTimeout(15000);
+    page.setDefaultTimeout(24000);
     const errors = [], movies = [];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('request',req=>{
@@ -47,6 +47,21 @@ try {
     assert.equal(await cc.getAttribute('aria-pressed'),'true');
     await overlay.click();
     await check(5);
+    const companion = mobile?'mossum':'rillik';
+    const friend = mobile?'Mossum':'Rillik';
+    const playBranch = async i=>{
+      await check(i);
+      assert((await film.evaluate(v=>v.currentSrc)).includes(names[i]+'-'+companion));
+      assert(page.url().endsWith('#film-'+names[i]+'-'+companion));
+      await page.locator('.friend-cue').click();
+      await page.waitForFunction(text=>{
+        const v=document.querySelector('.story-film');
+        return !v.paused && v.textTracks[0].activeCues?.[0]?.text.startsWith(text);
+      },i===7?'Two knocks':friend);
+    };
+    await page.locator('[data-film-friend='+companion+']').click();
+    if (await overlay.isVisible()) await overlay.click();
+    await playBranch(5);
     await page.locator('.film-next').click();
     await check(6);
     await page.locator('.film-next').click();
@@ -54,7 +69,18 @@ try {
     assert.match(await overlay.textContent(),/Reveals the ending/);
     assert(!movies.some(m=>m.includes('/haven')));
     await overlay.click();
-    await check(7);
+    await playBranch(7);
+    await select('ember');
+    await playBranch(1);
+    const pausedAt = await film.evaluate(v=>{v.pause();return v.currentTime;});
+    await page.locator('[data-film-friend=ombi]').click();
+    assert.match(await overlay.textContent(),/Resume film/);
+    await overlay.click();
+    await check(1);
+    await page.waitForFunction(at=>{
+      const v=document.querySelector('.story-film');
+      return !v.seeking && !v.paused && v.currentTime>=at-.12 && v.currentTime<at+4;
+    },pausedAt,{timeout:6000});
     for(const i of [1,2,3,4]) {
       await select(names[i]);
       await check(i);
@@ -64,8 +90,13 @@ try {
     await cc.click();
     await page.locator('[data-watch]').first().click();
     await check(0);
+    const sent = movies.length;
+    await page.goto(url.href+'#film-veil-'+companion,{waitUntil:'domcontentloaded'});
+    await page.locator('[data-film-friend='+companion+'][aria-pressed=true]').waitFor();
+    assert.equal(await overlay.isVisible(),true);
+    assert.equal(sent,movies.length);
     assert.deepEqual(errors,[]);
-    console.log(engine,width,'All eight films, captions, sound, loading, direct link, switching and finale confirmation passed.');
+    console.log(engine,width,'All eight films, '+friend+' edits, captions, sound, loading, direct link, switching and finale confirmation passed.');
     await page.close();
   }
 } finally { await browser.close(); }

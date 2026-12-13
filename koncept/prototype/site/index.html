@@ -15,7 +15,7 @@
 <link rel="icon" href="../assets/brand/icon-128.png"><link rel="apple-touch-icon" href="../assets/brand/icon-192.png">
 <script type="application/ld+json">[{"@context":"https://schema.org","@type":"VideoGame","name":"Animyth","url":"https://animyth.gg/","image":"https://animyth.gg/assets/share/home.jpg","description":"A free collectible card battle game in the browser: collect 150 legends and watch them leap out of their cards to battle in 3D.","genre":["Collectible card game","Strategy"],"gamePlatform":["Web browser","Phone","Tablet","Computer"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":0,"priceCurrency":"EUR"},"publisher":{"@type":"Organization","name":"Appointed A/S","url":"https://animyth.gg/","address":{"@type":"PostalAddress","addressLocality":"København","addressCountry":"DK"}},"author":{"@type":"Organization","name":"Appointed A/S","url":"https://animyth.gg/","address":{"@type":"PostalAddress","addressLocality":"København","addressCountry":"DK"}}},{"@context":"https://schema.org","@type":"WebSite","name":"Animyth","url":"https://animyth.gg/site/"},{"@context":"https://schema.org","@type":"VideoObject","name":"The story of Kalyra","description":"How the legends of Animyth fell asleep inside cards, and who wakes them: the two-minute story of the world of Kalyra.","thumbnailUrl":"https://animyth.gg/assets/film/kalyra/poster.webp","uploadDate":"2026-12-10","duration":"PT1M58S","contentUrl":"https://animyth.gg/assets/film/kalyra/kalyra-1080.mp4","inLanguage":"en","isFamilyFriendly":true,"publisher":{"@type":"Organization","name":"Appointed A/S","url":"https://animyth.gg/","address":{"@type":"PostalAddress","addressLocality":"København","addressCountry":"DK"}}}]</script>
 <link rel="preload" href="../assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./living.css?v=27"><link rel="stylesheet" href="./chapter-films.css?v=2">
+<link rel="stylesheet" href="./living.css?v=27"><link rel="stylesheet" href="./chapter-films.css?v=3">
 </head>
 <body class="page-home"><a class="skip" href="#main">Skip to content</a>
 <canvas class="motes" aria-hidden="true"></canvas><div class="glow" aria-hidden="true"></div>
@@ -43,7 +43,18 @@
 
 <section class="story seasons" id="film" aria-labelledby="story-title">
   <div class="wrap">
-    <div class="head rise"><p class="eyebrow">The films of Kalyra</p><h2 id="story-title">The Seven Lights</h2><p>Follow Kes and Ombi across six realms. In the game, you choose who walks beside you.</p></div>
+    <div class="head rise"><p class="eyebrow">The films of Kalyra</p><h2 id="story-title">The Seven Lights</h2><p>Choose who walks beside Kes. Your friend changes the films in Ember, Veil and the finale.</p></div>
+    <div class="film-friends" role="group" aria-label="Choose your first friend for the films">
+      <button type="button" data-film-friend="ombi" aria-pressed="true">
+        <img src="../assets/thumbs/ombi.webp?v=29436275" alt="" width="56" height="56" loading="lazy" decoding="async">
+        <span>Ombi</span></button>
+      <button type="button" data-film-friend="mossum" aria-pressed="false">
+        <img src="../assets/thumbs/mossum.webp?v=2be2fb34" alt="" width="56" height="56" loading="lazy" decoding="async">
+        <span>Mossum</span></button>
+      <button type="button" data-film-friend="rillik" aria-pressed="false">
+        <img src="../assets/thumbs/rillik.webp?v=2450eb40" alt="" width="56" height="56" loading="lazy" decoding="async">
+        <span>Rillik</span></button>
+    </div>
     <div class="screening rise">
       <div class="feature">
         <figure class="cinema" id="kalyra-screen">
@@ -56,6 +67,7 @@
           <button class="film-next" type="button">Next film <span aria-hidden="true">→</span></button>
         </div>
         <div class="film-description" aria-live="polite"><h3 id="film-name">How the Legends Fell Asleep</h3><p>Six realms once shared a single sky. Then the lanterns went dark.</p></div>
+        <button type="button" class="friend-cue" hidden><span aria-hidden="true">▶</span> <span></span></button>
         <p class="film-status" role="status" hidden></p>
       </div>
       <div class="reels" role="group" aria-label="Choose a film">
@@ -72,7 +84,7 @@
       <button type="button" class="reel" data-reel="grove" data-label="Chapter 2 · Grove" data-copy="A letter from Ember has a drawing of a house where the address should be." data-still="../assets/film/chapters/grove.jpg" aria-pressed="false" aria-controls="kalyra-screen" style="--tint:#b0cd83">
         <img alt="" src="../assets/film/chapters/grove-tile.jpg" width="360" height="180" loading="lazy" decoding="async">
         <span class="reel-copy"><small>02 · Grove</small><strong>The Hundred and First Door</strong></span>
-        <span class="reel-time">1:01</span>
+        <span class="reel-time">1:04</span>
       </button>
       <button type="button" class="reel" data-reel="bastion" data-label="Chapter 3 · Bastion" data-copy="Aegisaur remembers opening the Great Gate. What came next?" data-still="../assets/film/chapters/bastion.jpg" aria-pressed="false" aria-controls="kalyra-screen" style="--tint:#b0cbdf">
         <img alt="" src="../assets/film/chapters/bastion-tile.jpg" width="360" height="180" loading="lazy" decoding="async">
@@ -87,12 +99,12 @@
       <button type="button" class="reel" data-reel="veil" data-label="Chapter 5 · Veil" data-copy="Two taps on a lantern used to bring a third. Can Ombi find the missing voice?" data-still="../assets/film/chapters/veil.jpg" aria-pressed="false" aria-controls="kalyra-screen" style="--tint:#c4a0e3">
         <img alt="" src="../assets/film/chapters/veil-tile.jpg" width="360" height="180" loading="lazy" decoding="async">
         <span class="reel-copy"><small>05 · Veil</small><strong>Through the Mist</strong></span>
-        <span class="reel-time">1:12</span>
+        <span class="reel-time">1:20</span>
       </button>
       <button type="button" class="reel" data-reel="tide" data-label="Chapter 6 · Tide" data-copy="Bulo carries a village on his back. The sea has forgotten every street." data-still="../assets/film/chapters/tide.jpg" aria-pressed="false" aria-controls="kalyra-screen" style="--tint:#81cdc5">
         <img alt="" src="../assets/film/chapters/tide-tile.jpg" width="360" height="180" loading="lazy" decoding="async">
         <span class="reel-copy"><small>06 · Tide</small><strong>A Place to Land</strong></span>
-        <span class="reel-time">1:12</span>
+        <span class="reel-time">1:17</span>
       </button>
       <button type="button" class="reel" data-reel="haven" data-label="Finale" data-copy="Six boats answer the bell. Kes stays on the shore with her lantern." data-still="../assets/film/chapters/haven.jpg" aria-pressed="false" aria-controls="kalyra-screen" style="--tint:#efc77d">
         <img alt="" src="../assets/film/chapters/haven-tile.jpg" width="360" height="180" loading="lazy" decoding="async">
@@ -290,6 +302,6 @@
   <p>Animyth · Every legend wakes.</p>
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
-<script src="./living.js?v=27-film2" data-root="../"></script>
+<script src="./living.js?v=27-film3" data-root="../"></script>
 </body>
 </html>

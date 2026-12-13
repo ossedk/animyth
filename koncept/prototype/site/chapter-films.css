@@ -76,3 +76,34 @@
   .seasons .cinema-play i {width:48px}
 }
 @media(prefers-reduced-motion:reduce) {.seasons .cinema-play i,.reel {animation:none;transition:none}}
+
+/* The first friend is a choice inside the cinema. No account or save required. */
+.seasons .head {margin-bottom:20px}
+.film-friends {display:flex;justify-content:center;align-items:center;gap:clamp(7px,1.8vw,22px);margin:0 auto clamp(23px,2.4vw,36px)}
+.film-friends button,.friend-cue {
+  color:#fff0ca;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;
+  min-height:46px;border:1px solid #d5b47670;border-radius:48px;
+  background:linear-gradient(135deg,#0d1620ee,#111723ec);font:700 clamp(14px,1.5vw,19px)/1.1 var(--title);
+}
+.film-friends button {position:relative;padding:4px 20px 4px 4px}
+.film-friends img {border-radius:50%;height:50px;width:50px;object-fit:cover;object-position:50% 32%;border:1px solid #ffdc945e}
+.film-friends button[aria-pressed=true] {
+  background:linear-gradient(105deg,#62451f,#291b0f);border-color:#ffe1a3;
+  box-shadow:inset 0 0 0 2px #141011,inset 0 0 0 3px #ffd57b70,0 0 22px #ffae4729;
+}
+.film-friends button[aria-pressed=true]::after {
+  content:'✓';position:absolute;bottom:-4px;left:36px;width:19px;height:19px;
+  display:grid;place-items:center;border-radius:50%;border:1px solid #ffe6af;
+  font:800 13px/1 system-ui;color:#1b1005;background:linear-gradient(#ffebae,#e2a353);
+}
+.friend-cue {font-size:14px;padding:0 16px;margin-top:8px;min-height:44px}
+.friend-cue span:first-child {color:#ffd27f;font-size:12px}
+.film-friends button:hover,.friend-cue:hover {border-color:#ffd17f;color:#ffd579}
+@media (max-width:560px) {
+  .film-friends {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .film-friends button {flex-direction:column;border-radius:15px;gap:6px;padding:7px 2px 9px;font-size:clamp(12px,3.7vw,16px)}
+  .film-friends button[aria-pressed=true]::after {left:calc(50% + 8px);bottom:auto;top:31px}
+  .film-friends img {width:44px;height:44px}
+  .seasons .head {margin-bottom:14px}
+  .friend-cue {width:100%;margin-top:12px}
+}

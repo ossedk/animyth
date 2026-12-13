@@ -229,12 +229,12 @@
   function dispose(d) {
     d.close(); d.remove(); active = null;
   }
-  function show(step, done, { replay = false, outcome = 1, souvenir = false } = {}) {
+  function show(step, done, { replay = false, outcome = 1, souvenir = false, playlist, returnLabel = 'Chapters' } = {}) {
     if (active) return;
     const d = dialog(), r = step.realm;
     let place = remembered();
-    const slides = souvenir ? [page(['bulo'],'Choose a sign to keep on Bulo’s house.','choose')]
-      : pages(step,outcome,place ?? (replay && step.realm === 'tide' ? 'harbour' : undefined));
+    const slides = playlist || (souvenir ? [page(['bulo'],'Choose a sign to keep on Bulo’s house.','choose')]
+      : pages(step,outcome,place ?? (replay && step.realm === 'tide' ? 'harbour' : undefined)));
     let at = !replay && step.ending ? Math.min(slides.length-1, Math.max(0, C.progress().finalePage | 0)) : 0;
     // Ordinary shots can play like a short film. Every choice and the final picture wait for the player.
     let timed = !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData;
@@ -267,11 +267,11 @@
       const current = slides[at], fx = current.effect;
       const prepared = cinema?.close(current);
       const preface = step.ending && !at && place ? `Bulo’s sign reads “${sign(place)}”.` : '';
-      const restored = step.kind === 'warden' && at > 0;
+      const restored = current.restored ?? (step.kind === 'warden' && at > 0);
       const scene = step.ending ? (at < 2 ? 'story/lantern-boats' : 'story/ending') :
         restored && r !== 'veil' ? skyline(r) : 'story/' + r;
       const choice = fx === 'choose', back = at > 0 && slides[at-1].effect !== 'choose';
-      const action = replay && at === slides.length-1 ? 'Chapters' : current.action || (at < slides.length-1 ? 'Next' : 'Continue');
+      const action = replay && at === slides.length-1 ? returnLabel : current.action || (at < slides.length-1 ? 'Next' : 'Continue');
       if (step.ending && !replay) C.bookmark(at);
       d.dataset.effect = fx;
       d.dataset.realm = r;
@@ -281,14 +281,14 @@
       d.innerHTML = `<div class="ch-shell">
         <header><span>${replay ? 'Story' : step.ending ? 'Kalyra' : factions[r].name} · ${at+1} / ${slides.length}</span>
           ${auto ? `<button type="button" class="ch-quiet" data-timed aria-label="Advance automatically" aria-pressed="${timed}">Auto</button>` : ''}
-          <button type="button" class="ch-quiet" data-skip ${choice && !replay && !souvenir ? 'hidden' : ''}>${replay || souvenir ? 'Chapters' : 'Skip'}</button></header>
+          <button type="button" class="ch-quiet" data-skip ${choice && !replay && !souvenir ? 'hidden' : ''}>${replay || souvenir ? returnLabel : 'Skip'}</button></header>
         <div class="ch-stage">
         ${choice ? `<div class="ch-choices">${C.order.slice(0,5).map(id => `<button type="button" data-place="${id}" style="--local:url(assets/${skyline(id)}.webp)">${crest(id)}<span>${sign(id)}</span></button>`).join('')}</div>`
           : `<div class="ch-cast">${fx === 'first' ? `<button class="ch-first" type="button" data-next aria-label="${action}">${A.cardFace(hero(),{alive:false})}</button>` : current.cast.map(actor).join('')}</div>
           ${['call','gate','coal','leaf'].includes(fx) ? `<button type="button" data-next class="ch-token" aria-label="${action}">${fx === 'call' ? crest('light') : motif(fx,r,place)}</button>` : `<div class="ch-token">${motif(fx,r,place)}</div>`}`}
         </div>
         <section aria-live="polite" aria-atomic="true">
-          <h2 id="chronicle-title">${current.speaker || label(step)}</h2>
+          <h2 id="chronicle-title">${current.speaker || current.heading || label(step)}</h2>
           <p>${preface ? preface + ' ' : ''}${current.text}</p>
         </section>
         <footer>${back ? '<button type="button" data-before class="ch-quiet" aria-label="Previous page">‹</button>' : ''}
@@ -334,13 +334,21 @@
     d.classList.add('ch-book');
     const sections = C.order.filter(id => saved[id] > 0);
     const latest = sections.at(-1);
+    const portraits = {ember:'forgepup',grove:'oldbough',bastion:'aegisaur',lumen:'prismew',veil:'lunessa',tide:'bulo'};
     d.innerHTML = `<div class="ch-shelf">
       <header><h2 id="chronicle-title">Story</h2><button class="ch-quiet" type="button" data-close>Close</button></header>
-      <p>Cards keep memories safe. Awaken a legend for strength in battle. Help a Warden on the last bridge to heal its realm.</p>
+      <div class="ch-companion"><img alt="" src="assets/thumbs/${hero()}.webp">
+        <p><strong>${cards[hero()].name}’s journey</strong>Watch the scenes you’ve found together.</p>
+      </div>
       ${!sections.length ? '<p>Your first chapter will appear here after your first win.</p>' : ''}
-      ${saved.ended ? '<button type="button" class="ch-ending" data-scene="ending">Haven · The Seventh Realm</button>' : ''}
+      ${saved.ended ? '<button type="button" class="ch-ending" data-scene="ending"><span><small>Finale · Haven</small>The Seventh Realm</span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 7L25 16L11 25Z" fill="currentColor"/></svg></button>' : ''}
       ${sections.map(id => `<details ${id === (focus.split('-')[0] || latest) ? 'open' : ''} style="--local:url(assets/${C.healed(id) ? skyline(id) : 'story/' + id}.webp)">
-        <summary>${crest(id)} ${factions[id].name} <small>${saved[id]} / 7</small></summary>
+        <summary>${crest(id)}<span>${factions[id].name}</span><small>${saved[id]} / 7</small></summary>
+        <button type="button" class="ch-watch" data-watch-realm="${id}">
+          <img alt="" loading="lazy" src="assets/thumbs/${portraits[id]}.webp">
+          <span><small>${C.healed(id) ? 'Watch chapter' : 'Watch so far'}</small>${titles[id]}</span>
+          <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M11 7L25 16L11 25Z" fill="currentColor"/></svg>
+        </button>
         ${C.healed(id) ? `<p>${landmark(id)}</p>` : ''}
         ${id === 'tide' && C.healed(id) && !remembered() ? '<button type="button" data-sign>Choose a sign for Bulo</button>' : ''}
         ${C.healed(id) && id === 'grove' ? `<p>Heartwood · ${C.ended() ? 'The ring is back. Oldbough was just a twig the year they met.' : 'The missing year was the year Heartwood first met Oldbough.'}</p>` : ''}
@@ -358,6 +366,21 @@
         show(chapter('tide',6), () => library('tide-6'), { souvenir:true });
         return;
       }
+      const realm = e.target.closest('[data-watch-realm]')?.dataset.watchRealm;
+      if (realm) {
+        // Only include unlocked memories. Keep the chosen route and the sign,
+        // and never clear a step, grant a reward or write a campaign bookmark.
+        const playlist = C.paths[realm].slice(0,saved[realm]).flatMap((_,i) => {
+          const stop = chapter(realm,i);
+          return pages(stop,1,remembered() || 'harbour').map((beat,j)=>({
+            ...beat,heading:label(stop),restored:stop.kind==='warden' && j>0,
+          }));
+        });
+        if (!playlist.length) return;
+        dispose(d);
+        show(chapter(realm,0), () => library(realm+'-watch'), {replay:true,playlist});
+        return;
+      }
       const key = e.target.closest('[data-scene]')?.dataset.scene;
       if (!key) return;
       const [id,index] = key.split('-');
@@ -365,7 +388,8 @@
       show(id === 'ending' ? {realm:'tide',ending:true} : chapter(id,Number(index)), () => library(key), {replay:true});
     });
     d.showModal();
-    [...d.querySelectorAll('[data-scene]')].find(b => b.dataset.scene === focus)?.focus();
+    if (focus.endsWith('-watch')) d.querySelector(`[data-watch-realm="${focus.split('-')[0]}"]`)?.focus();
+    else [...d.querySelectorAll('[data-scene]')].find(b => b.dataset.scene === focus)?.focus();
   }
   function resume(done) {
     const s = C.progress().pendingScene;
@@ -449,6 +473,22 @@
     if (!restoring) A.soundscape.storyCue('leaf');
     return line;
   }
+  function memoryButton(step) {
+    const current = chapter(step.realm,step.index);
+    const [,after] = trail[step.realm][step.index];
+    const image = after==='kes' ? src(after) : 'thumbs/'+after+'.webp';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ch-memory';
+    button.style.setProperty('--ch-colour',factions[step.realm].color);
+    button.innerHTML = `<img alt="" src="assets/${image}">
+      <span><small>Watch scene</small>${label(current)}</span>
+      <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M11 7L25 16L11 25Z" fill="currentColor"/></svg>`;
+    button.addEventListener('click',()=>show(current,()=>{
+      if (button.isConnected) button.focus({preventScroll:true});
+    },{replay:true, returnLabel:'Back'}));
+    return button;
+  }
   function result(step,outcome) {
     witness?.remove(); witness = null;
     if (!step || step.kind === 'story') return '';
@@ -459,5 +499,5 @@
     }
     return outcome === 1 ? landmark(step.realm) : 'The bridges are still here. Your cards are safe.';
   }
-  A.chronicle = { show, library, resume, start, react, result, landmark, crest };
+  A.chronicle = { show, library, resume, start, react, result, memoryButton, landmark, crest };
 })();

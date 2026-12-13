@@ -40,9 +40,25 @@
     clip.load();
     clip.remove();
   }
+  // Timecodes in the source shot, independent of screen size and playback speed.
+  const accents = {
+    vigil:[[1.3,'timber']],crossing:[[2.35,'cinder']],missing:[[2.2,'heartbeat'],[3.5,'heartbeat']],
+    bud:[[3.6,'kindle']],choir:[[3.8,'north']],threshold:[[3.1,'flurry']],snowbound:[[3.8,'flurry']],
+    silver:[[2.4,'heartbeat']],unwritten:[[4.1,'drop']],counting:[[6.4,'drop']],
+    names:[[2.1,'updraft']],message:[[2.9,'kindle']],sheltered:[[6.9,'heartbeat'],[8.3,'heartbeat']],
+    coal:[[1.6,'cinder'],[2.12,'cinder'],[3.58,'updraft'],[5.85,'north']],
+    boat:[[.86,'timber'],[1.23,'timber'],[2.05,'timber'],[3.14,'reply'],[3.8,'drop']],
+  };
+  function take(page) {
+    const line = A.chapterScore?.get(page.text);
+    if (page.effect !== 'seven' || !line) return line;
+    // The pair in the boat is the same one that answered Kes at the lake.
+    const pal = ['mossum','rillik'].includes(page.cast[0]) ? page.cast[0] : 'ombi';
+    return [line[0],line[1],'answer-'+pal];
+  }
   function mount(dialog, page, preface, advance, following, prepared) {
     const shell = dialog.querySelector('.ch-shell'), stage = shell.querySelector('.ch-stage');
-    const lines = [preface, page.text].filter(Boolean).map(t => A.chapterScore?.get(t));
+    const lines = preface ? [A.chapterScore?.get(preface),take(page)] : [take(page)];
     const known = lines.every(Boolean);
     const [,, film, from = 0, to] = lines.at(-1) || [];
     const readTime = Math.max(3150, 1000 + [preface,page.text].filter(Boolean).join(' ').split(/\s+/).length * 245);
@@ -57,7 +73,7 @@
     icon(restart, 'restart', 'Replay this page');
     if (canSpeak) shell.querySelector('header span').after(voice);
     (page.effect === 'choose' ? shell.querySelector('footer') : stage).append(tools);
-    if (['rillik','murkit','welcome','stripe','race','home','shelter','dust','friends','letter','hinge','lamp'].includes(film)) {
+    if (film?.startsWith('answer-') || ['ombi','silver','threshold','vigil','sheltered','haven','seven','counting','choir','rillik','murkit','welcome','stripe','race','home','shelter','dust','friends','letter','hinge','lamp'].includes(film)) {
       stage.classList.add('ch-pair');
     }
 
@@ -65,6 +81,13 @@
     meter.className = 'ch-time';
     meter.setAttribute('aria-hidden','true');
     shell.append(meter);
+    const boat = page.effect==='seven' && stage.querySelector('.ch-boats');
+    function lantern(lit) {
+      if (!boat) return;
+      boat.classList.toggle('ch-unlit',!lit);
+      boat.setAttribute('aria-label',lit ? 'All seven boats lit' : 'Six boats lit, one dark');
+    }
+    const timings = accents[film?.startsWith('coal-')?'coal':film?.startsWith('answer-')?'boat':film] || [];
     let controller, video, narration, stopVoice, timeout, preview, timer, retry, progress;
     // Only the next automatic cut may buffer. Nothing plays offscreen and
     // we never fetch past a decision, a manual page or a metered connection.
@@ -77,7 +100,7 @@
     }
     function queueCut() {
       if (!following || queued || !video || !filmAllowed() || /2g/.test(navigator.connection?.effectiveType)) return;
-      const cue = A.chapterScore?.get(following.text);
+      const cue = take(following);
       if (!cue?.[2]) return;
       const controller = new AbortController();
       const clip = newFilm(cue[2],stage.clientWidth < 740,cue[3],controller.signal);
@@ -118,7 +141,7 @@
     function run() {
       if (!ready || paused || started != null || document.hidden || !dialog.open) return;
       started = performance.now();
-      if (!elapsed) sound?.storyCue?.(page.effect);
+      if (!elapsed && !(video && ['seven','smoke'].includes(page.effect))) sound?.storyCue?.(page.effect);
       if (!finished) {
         stopVoice = narration?.(elapsed / 1000);
         if (narration && !stopVoice && !elapsed) {
@@ -128,7 +151,10 @@
         if (video && !video.ended && (!to || video.currentTime < to)) {
           const {signal} = controller;
           video.play().catch(() => {
-            if (started != null && !signal.aborted) stage.classList.remove('ch-playing','ch-waiting');
+            if (started != null && !signal.aborted) {
+              stage.classList.remove('ch-playing','ch-waiting');
+              lantern(true);
+            }
           });
         }
       }
@@ -158,12 +184,22 @@
       return new Promise(resolve => {
         clip.addEventListener('error', () => {
           stage.classList.remove('ch-playing','ch-waiting');
+          lantern(true);
           resolve();
         }, {signal});
         clip.addEventListener('canplay', () => resolve(clip), {signal,once:true});
         clip.addEventListener('playing', () => {
           stage.classList.add('ch-playing');
           stage.classList.remove('ch-waiting');
+        }, {signal});
+        let hit = 0;
+        if (timings.length) clip.addEventListener('timeupdate', () => {
+          if (started==null || clip.paused || document.hidden) return;
+          if (boat && clip.currentTime>=3.14 && boat.classList.contains('ch-unlit')) lantern(true);
+          while (hit<timings.length && clip.currentTime>=timings[hit][0]) {
+            const [at,fx] = timings[hit++];
+            if (at>=from && clip.currentTime-at<.5) sound?.storyCue?.(fx);
+          }
         }, {signal});
         if (to) clip.addEventListener('timeupdate', () => {
           if (clip.currentTime >= to) clip.pause();
@@ -189,6 +225,7 @@
       icon(voice, spoken ? 'voice' : 'muted', spoken ? 'Mute narration' : 'Play narration');
       const shouldSpeak = canSpeak && spoken;
       const moving = film && filmAllowed();
+      lantern(!moving);
       if (primed && !moving) disposeFilm(primed.clip);
       tools.hidden = !moving && !shouldSpeak;
       let playLine, picture;
@@ -200,6 +237,7 @@
         narration = playLine;
         retry = shouldSpeak && !narration;
         if (retry) icon(voice,'muted','Retry narration');
+        if (!picture) lantern(true);
         if (!picture && video) {
           stage.classList.remove('ch-waiting');
           disposeFilm(video);
@@ -209,9 +247,12 @@
         const speechTime = narration ? lines.reduce((ms,l) => ms + l[1] + 180, 0) + 540 : 0;
         const length = Number.isFinite(picture?.duration) ? picture.duration : 6;
         const filmTime = picture ? Math.max(0, Math.min(to ?? length, length) - from) * 1000 : 0;
-        duration = Math.max(readTime, speechTime, filmTime);
+        // Let reactions breathe, but don't leave a short line hanging for the
+        // length of an entire master. Never cut a spoken word.
+        const beat = Math.max(readTime, speechTime);
+        duration = Math.max(beat, Math.min(filmTime,beat+1150));
         if (!narration && !picture) paused = false;
-        if (picture) picture.playbackRate = Math.max(.8, Math.min(1, filmTime / (duration - 300)));
+        if (picture) picture.playbackRate = Math.max(.65, Math.min(1, filmTime / Math.max(1,duration - 180)));
         run();
       }
       // A cold decoder may need a few seconds, even after the bytes arrived.

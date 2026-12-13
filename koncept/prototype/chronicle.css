@@ -52,8 +52,8 @@ body:has(.chronicle[open]) {overflow:hidden}
 :is([data-effect="silence"],[data-effect="call"]) .ch-cast img:last-child {filter:grayscale(.86) brightness(.6)}
 [data-effect="rainbow"] .ch-cast img {box-shadow:-10px 0 34px #ff706e,0 -10px 35px #fadc56,12px 0 40px #4debf5,0 10px 30px #b25af4}
 [data-effect="stripe"] .ch-cast img:last-child {filter:grayscale(.9);border-left:6px solid #ff4731}
-[data-effect="boats"] .ch-boats svg:last-child {color:#766b65}
-[data-effect="seven"] .ch-boats svg:last-child {animation:ch-tap .65s .82s both;filter:drop-shadow(0 0 6px #fede79);color:#fffde9}
+[data-effect="boats"] .ch-boats svg:last-child,.ch-boats.ch-unlit svg:last-child {color:#766b65}
+[data-effect="seven"] .ch-boats:not(.ch-unlit) svg:last-child {animation:ch-tap .55s both;filter:drop-shadow(0 0 6px #fede79);color:#fffde9}
 .chronicle h2 {font:700 clamp(24px,3.8vw,42px)/1.1 var(--title); color:var(--gold);text-wrap:balance;text-shadow:0 3px 6px #000}
 .ch-shell section {padding-top:8px}
 .ch-shell p {font:500 clamp(20px,2.15vw,26px)/1.32 var(--reading);max-width:51ch;margin:12px auto 0;min-height:2.7em;text-wrap:balance;text-shadow:0 2px 4px #000}
@@ -289,4 +289,61 @@ body:is(.opening,.world-open,.intro-open,:has(.cinema-label:not(:empty),.result-
   .ch-stage:has(.ch-boats,.ch-sign,.ch-rings) .ch-transport {top:0;bottom:auto}
   .ch-stage.ch-pair .ch-film {height:min(100%,26vw);top:50%;transform:translateY(-50%);mask-image:linear-gradient(transparent,#000 8%,#000 90%,transparent)}
   .ch-shell:has(.ch-film) h2::after,.ch-shell:has(.ch-film) h2::before {display:none}
+}
+
+/* A chapter and a scene use the same play mark as the public cinema. */
+.ch-shelf details .ch-watch,#resultDialog .ch-memory {
+  display:flex;align-items:center;text-align:left;gap:14px;min-height:62px;width:100%;margin:0;
+  background:linear-gradient(105deg,#142731,#091420 70%,#1e2c32);
+  border:0;border-block:1px solid #af96535e;box-shadow:none;padding:0 16px 0 0;
+  color:#ffedc7;font:700 clamp(16px,2.1vw,21px)/1.14 var(--reading);
+}
+#resultDialog .ch-memory {
+  border:1px solid color-mix(in srgb,var(--ch-colour) 55%,#191b20);border-radius:12px;
+  max-width:410px;overflow:hidden;margin:10px auto 0;gap:10px;
+  background:linear-gradient(105deg,color-mix(in srgb,var(--ch-colour) 18%,#09101a),#09121e);
+}
+.ch-watch img,.ch-memory img {width:76px;height:68px;object-fit:cover;object-position:50% 32%;mask-image:linear-gradient(90deg,black 68%,transparent)}
+.ch-watch span,.ch-memory span {min-width:0;flex:1;padding:7px 0}
+.ch-shelf details .ch-watch small,#resultDialog .ch-memory small {
+  display:block;color:#e6c17f;font:700 12px/1.2 var(--title);letter-spacing:.08em;margin-bottom:4px;
+}
+.ch-shelf details .ch-watch svg,#resultDialog .ch-memory svg {
+  width:36px;height:36px;border-radius:50%;border:1px solid #ffe4a8;color:#28180b;
+  background:radial-gradient(circle at 35% 20%,#fff5ce,#ecb85c 60%,#a76227);
+  box-shadow:0 0 18px #eea43644,0 0 0 4px #d4942b1f;
+}
+.ch-shelf details .ch-watch:is(:hover,:focus-visible),#resultDialog .ch-memory:is(:hover,:focus-visible) {
+  outline:2px solid #ffe2a1;outline-offset:-3px;background-color:#312215;
+}
+@media (max-width:480px) {
+  .ch-watch img,.ch-memory img {width:56px;height:58px}
+  .ch-shelf details .ch-watch,#resultDialog .ch-memory {gap:8px;min-height:58px;padding-right:10px}
+  .ch-shelf details .ch-watch svg,#resultDialog .ch-memory svg {width:30px;height:30px}
+}
+
+
+.ch-companion {display:flex;align-items:center;gap:14px;margin:18px 0}
+.ch-companion img {
+  flex:none;width:56px;height:56px;object-fit:cover;object-position:center 32%;border-radius:50%;
+  border:2px solid #e3b96c;box-shadow:0 0 0 3px #241709,0 0 24px #fbc67244;
+}
+.ch-shelf .ch-companion p {font:500 clamp(16px,2.1vw,19px)/1.28 var(--reading);margin:0;color:#eadabe}
+.ch-companion strong,.ch-shelf .ch-ending small {display:block;color:#ffdd91;font:700 15px/1.3 var(--title);letter-spacing:.04em}
+.ch-shelf .ch-ending {
+  gap:10px;text-align:left;justify-content:space-between;padding:18px 20px;
+  background:linear-gradient(100deg,#050c18ee 4%,#06112591 73%,#112236a3),url(assets/film/chapters/haven.jpg) center 60%/cover;
+  line-height:1.15;font-size:clamp(18px,3vw,26px);border-color:#e4ba74;min-height:88px;
+}
+.ch-shelf .ch-ending small {color:#ebc175;font-size:12px;letter-spacing:.13em;margin-bottom:4px}
+.ch-shelf .ch-ending svg {width:38px;height:38px;border:1px solid #ffe6aa;border-radius:50%;background:#140f0bd1;box-shadow:0 0 16px #f4c3685e}
+.ch-shelf summary {gap:12px;text-shadow:0 2px 6px #000}
+.ch-shelf summary::after {content:'';border-right:2px solid currentColor;border-bottom:2px solid currentColor;width:7px;height:7px;transform:rotate(45deg);margin:0 4px 4px}
+.ch-shelf details[open] summary::after {transform:rotate(225deg);margin-block:5px 0}
+.ch-shelf details[open] {border-color:#edc988}
+.ch-shelf details p {font:500 clamp(16px,2vw,19px)/1.3 var(--reading)}
+@media(max-width:374px) {
+  .ch-shelf .ch-ending {padding:12px}
+  .ch-shelf summary {gap:8px;padding:12px}
+  .ch-companion img {width:44px;height:44px}
 }

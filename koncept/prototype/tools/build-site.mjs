@@ -160,11 +160,11 @@ const awakeners = ['beige-short-copper-ember-ombi', 'ebony-braids-black-grove-mo
 const chapterFilms = [
   ['kalyra','Prologue','How the Legends Fell Asleep','1:58','Six realms once shared a single sky. Then the lanterns went dark.'],
   ['ember','Ember','One Warm Breath','1:05','Forgepup has kept the hammer warm. Who is he waiting for?'],
-  ['grove','Grove','The Hundred and First Door','1:01','A letter from Ember has a drawing of a house where the address should be.'],
+  ['grove','Grove','The Hundred and First Door','1:04','A letter from Ember has a drawing of a house where the address should be.'],
   ['bastion','Bastion','A Willing Gate','1:09','Aegisaur remembers opening the Great Gate. What came next?'],
   ['lumen','Lumen','The First Stripe','1:04','Prismane hasn’t moved in days. A striped tail flicks beneath the silver mane.'],
-  ['veil','Veil','Through the Mist','1:12','Two taps on a lantern used to bring a third. Can Ombi find the missing voice?'],
-  ['tide','Tide','A Place to Land','1:12','Bulo carries a village on his back. The sea has forgotten every street.'],
+  ['veil','Veil','Through the Mist','1:20','Two taps on a lantern used to bring a third. Can Ombi find the missing voice?'],
+  ['tide','Tide','A Place to Land','1:17','Bulo carries a village on his back. The sea has forgotten every street.'],
   ['haven','Finale','The Seventh Light','1:02','Six boats answer the bell. Kes stays on the shore with her lantern.'],
 ];
 function filmLibrary(root) {
@@ -182,7 +182,12 @@ function filmLibrary(root) {
   }).join('\n      ');
   return `<section class="story seasons" id="film" aria-labelledby="story-title">
   <div class="wrap">
-    <div class="head rise"><p class="eyebrow">The films of Kalyra</p><h2 id="story-title">The Seven Lights</h2><p>Follow Kes and Ombi across six realms. In the game, you choose who walks beside you.</p></div>
+    <div class="head rise"><p class="eyebrow">The films of Kalyra</p><h2 id="story-title">The Seven Lights</h2><p>Choose who walks beside Kes. Your friend changes the films in Ember, Veil and the finale.</p></div>
+    <div class="film-friends" role="group" aria-label="Choose your first friend for the films">
+      ${['ombi','mossum','rillik'].map(id=>`<button type="button" data-film-friend="${id}" aria-pressed="${id==='ombi'}">
+        <img src="${root}assets/${thumb(id)}" alt="" width="56" height="56" loading="lazy" decoding="async">
+        <span>${by[id].name}</span></button>`).join('\n      ')}
+    </div>
     <div class="screening rise">
       <div class="feature">
         <figure class="cinema" id="kalyra-screen">
@@ -195,6 +200,7 @@ function filmLibrary(root) {
           <button class="film-next" type="button">Next film <span aria-hidden="true">→</span></button>
         </div>
         <div class="film-description" aria-live="polite"><h3 id="film-name">${title}</h3><p>${blurb}</p></div>
+        <button type="button" class="friend-cue" hidden><span aria-hidden="true">▶</span> <span></span></button>
         <p class="film-status" role="status" hidden></p>
       </div>
       <div class="reels" role="group" aria-label="Choose a film">
@@ -228,7 +234,7 @@ function home() {
   const handIds = ['kazrith', 'calderon', 'lunessa'].filter(id => by[id]);
   const castIds = all.filter(item => item.rarity === 'legendary' || item.rarity === 'epic').sort((x, y) => rank[x.rarity] - rank[y.rarity] || x.no - y.no).slice(0, 12).map(item => item.id);
   const sleepers = ['ombi', 'mossum', 'rillik', 'plumm', 'tuffel', 'olumo', 'kazrith', 'lunessa', 'aegisaur', 'bulo', 'cindrel', 'pipple', 'vexara', 'agerly', 'brontik', 'yggrum'].filter(id => by[id]);
-  return `${head({ root, extra:'<link rel="stylesheet" href="./chapter-films.css?v=2">', title: 'Animyth · Collect 150 legends, battle in 3D', about: 'A free card battle game in your browser. Collect 150 legends, play a card and watch your legend leap out of it to battle across three bridges. Nothing to install, nothing to buy.', path: '', share: 'home', ld: [{ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Animyth', url: SITE, image: `${SITE}assets/share/home.jpg`, description: 'A free collectible card battle game in the browser: collect 150 legends and watch them leap out of their cards to battle in 3D.', genre: ['Collectible card game', 'Strategy'], gamePlatform: ['Web browser', 'Phone', 'Tablet', 'Computer'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, publisher: maker, author: maker }, { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Animyth', url: `${SITE}site/` }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'The story of Kalyra', description: 'How the legends of Animyth fell asleep inside cards, and who wakes them: the two-minute story of the world of Kalyra.', thumbnailUrl: `${SITE}assets/film/kalyra/poster.webp`, uploadDate: '2026-12-10', duration: 'PT1M58S', contentUrl: `${SITE}assets/film/kalyra/kalyra-1080.mp4`, inLanguage: 'en', isFamilyFriendly: true, publisher: maker }] })}
+  return `${head({ root, extra:'<link rel="stylesheet" href="./chapter-films.css?v=3">', title: 'Animyth · Collect 150 legends, battle in 3D', about: 'A free card battle game in your browser. Collect 150 legends, play a card and watch your legend leap out of it to battle across three bridges. Nothing to install, nothing to buy.', path: '', share: 'home', ld: [{ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Animyth', url: SITE, image: `${SITE}assets/share/home.jpg`, description: 'A free collectible card battle game in the browser: collect 150 legends and watch them leap out of their cards to battle in 3D.', genre: ['Collectible card game', 'Strategy'], gamePlatform: ['Web browser', 'Phone', 'Tablet', 'Computer'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, publisher: maker, author: maker }, { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Animyth', url: `${SITE}site/` }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'The story of Kalyra', description: 'How the legends of Animyth fell asleep inside cards, and who wakes them: the two-minute story of the world of Kalyra.', thumbnailUrl: `${SITE}assets/film/kalyra/poster.webp`, uploadDate: '2026-12-10', duration: 'PT1M58S', contentUrl: `${SITE}assets/film/kalyra/kalyra-1080.mp4`, inLanguage: 'en', isFamilyFriendly: true, publisher: maker }] })}
 <body class="page-home">${bar(root, 'world')}
 <main id="main">
 <section class="hero">
@@ -319,7 +325,7 @@ ${filmLibrary(root)}
   </div>
 </section>
 </main>
-${foot(root, V + "-film2")}`;
+${foot(root, V + "-film3")}`;
 }
 
 // ---- Your Awakener: the hero, the looks, the Call, the Forge and the outfit leagues ------------------------------------

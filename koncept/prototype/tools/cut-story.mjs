@@ -1,7 +1,7 @@
 // Run from prototype with ffmpeg, the signed-off chapter takes and Kalyra's original music masters.
 // The offline masters live in ../story-films/kalyra/audio (music-1.mp3 through music-4.mp3).
 // Example: node tools/cut-story.mjs opening veil
-// Each web film follows Ombi's path. No player save or game engine is used on the site.
+// Ember, Veil and Haven follow the chosen first friend. No player save or game engine is used on the site.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,28 +18,31 @@ const ff = (...args) => execFileSync('ffmpeg',['-hide_banner','-v','error','-y',
 // Tuples are [shot, line numbers, source in, source out, optional sound cue].
 const films = {
   ember: [3,65, 'wait', 1.7, [
-    4, ['wait',[0],0,4], 3, 5, 6, ['listen',[7],0,5,'reply'], ['wait',[8]], 12, 13, 14, ['home',[15,16]] ]],
+    4, 0, 3, 5, 6, ['listen',[7],0,5,'reply'], ['wait',[8]], 12, 13, 14, ['home',[15,16]] ]],
   grove: [4,2, 'door', 4.1, [
-    17, ['door',[18],0,2.7], 19, 24, ['letter',[21,22]], 23, ['listen',[25],0,5,'early'], 31, 32, 33 ]],
+    17, ['bud',[18],0,3.3], 19, 24, ['letter',[21,22]], 23, ['friends',[25],1,6,'early'], 27, 31, 32, 33 ]],
   bastion: [2,35, 'keeper', 1.9, [
-    34, ['gate',[35],0,1.9], ['name',[36,37]], ['bastion',[38],1,6,'knock'], ['gate',[39],0,2.1], 40, 41, 42,
+    34, 35, ['name',[36,37]], ['threshold',[38],0,6,'knock'], 39, 40, 41, 42,
     ['hinge',[45,46]], 48, ['welcome',[49],0,6,'reply'], ['keeper',[50],3] ]],
   lumen: [3,9, 'stripe', 3.2, [
-    ['shelter',[55]], 53, ['shelter',[56,57],1], ['hush',[58,59],0,6,'quiet'], ['give',[61,62]], 63, 64, 66, 67, ['hush',[68],2.2] ]],
+    55, 53, ['silver',[56,57]], ['hush',[58,59],0,6,'quiet'], ['give',[61,62]], 63, 64, 66, 67, ['hush',[68],2.2] ]],
   veil: [1,30, 'call', 1.6, [
-    ['key',[69,70]], 72, 73, 74, 75, ['call',[76],0,4.7,'quiet'], 77, ['laugh',[78],0,5.6,'early'], 79, 80, 81, 84, 85 ]],
+    ['key',[69,70]], 71, 72, 73, 74, 75, ['call',[76],0,4.7,'quiet'], 77, ['laugh',[78],0,5.6,'early'], 79, ['unwritten',[80],0,3.1], 81, ['unwritten',[82],3.1], 84, 85 ]],
   tide: [4,46, 'bulo', 2.2, [
-    86, 87, 88, 90, 91, 92, 93, ['fifth',[94,95]], 96, 97, 98, 100, ['bell',[101],0,6,'bell'], ['shore',[102],0,3.8] ]],
+    86, 87, 88, 89, 90, 91, 92, 93, ['fifth',[94,95]], 96, 97, 98, 100, ['bell',[101],0,6,'bell'], ['shore',[102],0,3.8] ]],
   haven: [4,62, 'seven', 4.3, [
-    ['shore',[119],2.9], 120, 121, 122, ['hollow',[123],2.2,4.6], 124, 125,
-    ['found',[126]], ['seven',[127],0,6,'reply'], 128 ]],
+    ['shore',[119],3.65], 120, 121, 122, ['hollow',[123],2.2,4.6], 124, 125,
+    ['found',[126]], ['answer-ombi',[127],0,6,'answer'], 128 ]],
 };
 const seconds = file => Number(execFileSync('ffprobe',['-v','error','-show_entries','format=duration','-of','csv=p=0',file]));
 const pad = n => String(n).padStart(3,'0');
 const timestamp = t => new Date(Math.round(t*1000)).toISOString().slice(11,23);
 const frameRate = 24;
 const shotPath = shot => shot==='found' ? 'assets/intro/film/found-wide.mp4' : 'assets/story/film/hd/'+shot+'.mp4';
-function makeChapter(name,[score,offset,cover,posterTime,edits]) {
+function makeChapter(name,[score,offset,cover,posterTime,edits],friend) {
+  // Select matching dialogue as well as the character acting in that shot.
+  const path = {ombi:[14,77],mossum:[117,118],rillik:[115,116]}[friend];
+  const alternate = friend!=='ombi';
   const sources=[], filters=[], audio=[], shots=[], captions=[];
   function input(src,...options) {
     sources.push([...options,'-i',src]);
@@ -61,7 +64,9 @@ function makeChapter(name,[score,offset,cover,posterTime,edits]) {
   }
   let frames=0;
   for(const [i,edit] of edits.entries()) {
-    const [shot,ids,start=0,end,cue] = typeof edit==='number' ? [lines.get(edit).shot,[edit]] : edit;
+    const n = edit===14 ? path[0] : edit===77 ? path[1] : edit;
+    const [shot,ids,start=0,end,cue] = typeof n==='number' ? [lines.get(n).shot,[n]] :
+      n[0]==='answer-ombi' ? ['answer-'+friend,...n.slice(1)] : n;
     const source=shotPath(shot), t=frames/frameRate;
     let at=t+(i===0?.52:.16);
     for(const n of ids){
@@ -80,7 +85,7 @@ function makeChapter(name,[score,offset,cover,posterTime,edits]) {
     const key='v'+i;
     filters.push(`[${clip}:v]setpts=(PTS-STARTPTS)*${stretch},fps=24,scale=1152:576:force_original_aspect_ratio=increase:flags=lanczos,crop=1152:576,setsar=1,tpad=stop_mode=clone:stop_duration=0.25,trim=end_frame=${count},setpts=PTS-STARTPTS[${key}]`);
     shots.push('['+key+']');
-    if(cue) chime(cue,t+(cue==='bell'?3.02:cue==='quiet'?1.3:.24));
+    if(cue) chime(cue,t+(cue==='bell'?3.02:cue==='answer'?1.65:cue==='quiet'?1.3:.24));
     frames+=count;
   }
   const total=frames/frameRate;
@@ -93,12 +98,12 @@ function makeChapter(name,[score,offset,cover,posterTime,edits]) {
   filters.push('[base]scale=672:336:flags=lanczos[small]');
   filters.push(audio.join('')+`amix=inputs=${audio.length}:normalize=0,alimiter=limit=0.89:latency=1,aresample=44100,asplit[mix][compact]`);
   const enc=(v,a,crf,rate,file)=>['-map','['+v+']','-map','['+a+']','-t',total,'-pix_fmt','yuv420p','-c:v','libx264','-preset','fast','-threads','3','-profile:v','main','-crf',crf,'-maxrate',rate+'k','-bufsize',rate*2+'k','-g',48,'-c:a','aac','-ac',2,'-b:a','112k','-movflags','+faststart',file];
-  const base=dir+'/'+name;
+  const base=dir+'/'+name+(alternate?'-'+friend:'');
   ff('-filter_complex_threads',3,...sources.flat(),'-filter_complex',filters.join(';'),...enc('large','mix',20,1950,base+'.mp4'),...enc('small','compact',23,675,base+'-sm.mp4'));
-  ff('-ss',posterTime,'-i',shotPath(cover),'-frames:v',1,'-vf','scale=1080:540:force_original_aspect_ratio=increase,crop=1080:540','-q:v',3,base+'.jpg');
-  ff('-ss',posterTime,'-i',shotPath(cover),'-frames:v',1,'-vf','scale=360:180:force_original_aspect_ratio=increase,crop=360:180','-q:v',4,base+'-tile.jpg');
+  if (!alternate) ff('-ss',posterTime,'-i',shotPath(cover),'-frames:v',1,'-vf','scale=1080:540:force_original_aspect_ratio=increase,crop=1080:540','-q:v',3,base+'.jpg');
+  if (!alternate) ff('-ss',posterTime,'-i',shotPath(cover),'-frames:v',1,'-vf','scale=360:180:force_original_aspect_ratio=increase,crop=360:180','-q:v',4,base+'-tile.jpg');
   writeFileSync(base+'.vtt','WEBVTT\n\n'+captions.map(([a,b,text])=>timestamp(a)+' --> '+timestamp(b)+'\n'+text+'\n').join('\n'));
-  console.log(name,total,seconds(base+'.mp4'),captions.length);
+  console.log(name,friend,total,seconds(base+'.mp4'),captions.length);
 }
 function opening() {
   const dir='assets/intro/film', names=['whole','shatter','asleep','found'];
@@ -113,6 +118,8 @@ function opening() {
 try {
   mkdirSync(dir,{recursive:true});
   for (const name of process.argv.length>2 ? process.argv.slice(2) : ['opening',...Object.keys(films)]) {
-    if(name==='opening') opening(); else makeChapter(name,films[name]);
+    if(name==='opening') { opening(); continue; }
+    const friends=['ember','veil','haven'].includes(name) ? ['ombi','mossum','rillik'] : ['ombi'];
+    for(const friend of friends) makeChapter(name,films[name],friend);
   }
 } finally { rmSync(work,{recursive:true,force:true}); }

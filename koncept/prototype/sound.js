@@ -820,7 +820,25 @@
 
   function storyCue(fx) {
     if (!context || !sound) return;
+    // Small accents under the dialogue. The film clock schedules each contact,
+    // so the hand, breath and answering knock can stop with the picture.
+    if (fx==='cinder') {
+      grit({pitch:3600,end:1400,duration:.19,volume:.055,pan:-.12});
+      tone({wave:'triangle',pitch:790,end:1140,duration:.28,volume:.028});
+    } else if (fx==='updraft' || fx==='flurry') {
+      grit({pitch:fx==='updraft'?270:1150,end:fx==='updraft'?1450:360,duration:1.04,volume:.12,pan:.15});
+      tone({pitch:101,end:fx==='updraft'?176:77,duration:.87,volume:.065,attack:.16});
+    } else if (fx==='drop') {
+      tone({pitch:545,end:948,duration:.13,volume:.048,pan:-.22});
+      tone({pitch:831,end:1030,duration:.26,volume:.024,after:.095,pan:.25});
+    } else if (fx==='heartbeat') {
+      tone({wave:'triangle',pitch:122,end:60,duration:.26,volume:.063,attack:.014});
+    } else if (fx==='timber') {
+      grit({pitch:615,end:250,duration:.115,volume:.14,pan:-.16});
+      tone({wave:'triangle',pitch:330,end:130,duration:.12,volume:.094,attack:.006});
+    }
     const tunes = {
+      reply:[494,660,988], north:[220,329,523], kindle:[659,988,1318],
       knock:[330,330,494], seven:[330,330,494,660,988], silence:[330,330],
       early:[330,660,330], answer:[440,660,880], leaf:[659,988],
       smoke:[147,220,294], hammer:[392,784], bell:[196,392,588,784],

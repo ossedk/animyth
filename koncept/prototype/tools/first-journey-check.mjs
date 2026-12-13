@@ -45,6 +45,15 @@ try {
   }
   await page.waitForSelector('#resultDialog[open]');
   assert.deepEqual(await profile(),[1,'reserved',1,1,1,'The Two Gates']);
+  const progressBefore = await profile();
+  await tap('#resultDialog .ch-memory');
+  await page.waitForSelector('.chronicle .ch-go');
+  assert.match(await page.locator('.ch-shell p').textContent(),/Stay/);
+  await tap('.chronicle .ch-go');
+  await tap('.chronicle .ch-go');
+  await page.waitForSelector('#resultDialog[open]');
+  assert.equal(await page.locator('.chronicle').count(),0);
+  assert.deepEqual(await profile(),progressBefore);
   const first=await page.evaluate(()=>Animyth.collection.read().books.mossum?.first);
   assert.ok(first && first.round>=1 && first.round<=3 && first.lane>=0 && first.lane<3,JSON.stringify(first));
   await tap('#rematch');

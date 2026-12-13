@@ -272,7 +272,25 @@ void main() {
     const status = $('.film-status');
     const original = { poster: innerWidth<760 ? story.dataset.posterSmall : story.poster, captions: track.src };
     const chapters = assets+'film/chapters/';
-    let current = 0, selection = 0, fed = false, captions = false;
+    const friends = $$('[data-film-friend]'), cue = $('.friend-cue');
+    // These are edit points in all three character cuts, just before the line.
+    const encounters = {ember:49.96,veil:37.75,haven:48.75};
+    let current = 0, selection = 0, fed = false, captions = false, friend = 'ombi', resumeAt = 0;
+    const name = () => friends.find(b=>b.dataset.filmFriend===friend)?.textContent.trim() || 'Ombi';
+    const filmFile = key => chapters+key+(encounters[key] && friend!=='ombi' ? '-'+friend : '');
+    function linkFilm() {
+      const part = current ? '-'+reels[current].dataset.reel : '';
+      const suffix = friend==='ombi' ? '' : '-'+friend;
+      try { history.replaceState(history.state,'','#film'+part+suffix); } catch {}
+    }
+    function credit() {
+      const {reel,copy} = reels[current].dataset;
+      friends.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filmFriend===friend)));
+      $('.film-description p').textContent = copy.replace('Ombi',name());
+      if (!cue) return;
+      cue.hidden = !encounters[reel] || !fed;
+      cue.lastElementChild.textContent = 'Jump to '+name()+'’s scene';
+    }
     function message(text) {
       status.hidden = !text;
       status.textContent = text;
@@ -282,13 +300,18 @@ void main() {
       cc.setAttribute('aria-pressed',String(show));
       track.track.mode = show ? 'showing' : 'disabled';
     }
-    function reveal() {
+    function reveal(frameTitle = false) {
       const area = cinema.getBoundingClientRect();
       // Move the screen into view in the click itself. A smooth scroll from
       // the last row can otherwise trigger the offscreen pause on small phones.
       // Leave space for the sticky header, subtitles switch and chapter title.
-      const offset = Math.max(82, (innerHeight-area.height-(innerWidth<=980 ? 180 : 60))/2);
-      if (area.top<74 || area.bottom>innerHeight-86) {
+      const heading = $('#film .head').getBoundingClientRect();
+      const withTitle = area.top - heading.top + 88;
+      const withFriends = area.top - ($('.film-friends') || cinema).getBoundingClientRect().top + 84;
+      const offset = withTitle+area.height+132<innerHeight ? withTitle :
+        withFriends+area.height+120<innerHeight ? withFriends :
+        Math.max(82, (innerHeight-area.height-60)/2);
+      if (frameTitle || area.top<74 || area.bottom>innerHeight-86) {
         window.scrollTo({top:scrollY+area.top-offset,behavior:'instant'});
       }
     }
@@ -305,6 +328,7 @@ void main() {
       if (!reels[i]) return;
       selection++;
       current = i;
+      resumeAt = 0;
       fed = false;
       story.pause();
       story.controls = false;
@@ -318,14 +342,14 @@ void main() {
       reels.forEach((card,j)=>card.setAttribute('aria-pressed',String(i===j)));
       $('.reel-label').textContent = item.dataset.label;
       $('#film-name').textContent = $('strong',item).textContent;
-      $('.film-description p').textContent = item.dataset.copy;
+      credit();
       story.poster = i ? item.dataset.still : original.poster;
       // A loaded TextTrack can retain its cues when only src changes.
       const fresh = document.createElement('track');
       fresh.kind = 'subtitles';
       fresh.srclang = 'en';
       fresh.label = 'English';
-      fresh.src = i ? chapters+key+'.vtt' : original.captions;
+      fresh.src = i ? filmFile(key)+'.vtt?v=haven1' : original.captions;
       track.replaceWith(fresh);
       track = fresh;
       track.onerror = captionError;
@@ -334,29 +358,35 @@ void main() {
       message('');
       overlay(finale?'Watch the finale':i?'Play chapter':'Play the story',
         $('.reel-time',item).textContent+(finale?' · Reveals the ending':' · Sound on'));
-      if (link) {
-        try { history.replaceState(history.state,'',i?'#film-'+key:'#film'); } catch {}
-      }
+      if (link) linkFilm();
       if (scroll) reveal();
     }
     function failed() {
       fed = false;
+      credit();
       story.controls = false;
       sound.hold(false);
       message('The film couldn’t load. Try again or choose another chapter.');
       overlay('Try again','Play with sound');
     }
-    function start() {
+    function start(position = resumeAt) {
+      resumeAt = 0;
       const turn = ++selection;
       const key = reels[current].dataset.reel;
       if (!fed) {
         const small = light || innerWidth < 760;
         const prologue = story.canPlayType('application/vnd.apple.mpegurl') ? story.dataset.hls :
           (small ? story.dataset.mp4Small : story.dataset.mp4);
-        story.src = current ? chapters+key+(small?'-sm':'')+'.mp4' : prologue;
+        story.src = current ? filmFile(key)+(small?'-sm':'')+'.mp4?v=haven1' : prologue;
         fed = true;
+        credit();
       }
-      if (story.ended) story.currentTime = 0;
+      if (position) {
+        if (story.readyState) story.currentTime = position;
+        else story.addEventListener('loadedmetadata',()=>{
+          if (selection===turn) story.currentTime = position;
+        },{once:true});
+      } else if (story.ended) story.currentTime = 0;
       message('');
       button.hidden = true;
       cinema.toggleAttribute('data-playing',true);
@@ -377,6 +407,33 @@ void main() {
       if (i===reels.length-1) button.focus({preventScroll:true});
       else start();
     }
+    friends.forEach(b=>b.addEventListener('click',()=>{
+      if (friend===b.dataset.filmFriend) return;
+      friend=b.dataset.filmFriend;
+      // Only replace the stream for a film in which this friend appears.
+      if (encounters[reels[current].dataset.reel]) {
+        const restart = fed && !story.paused;
+        const position = fed ? (story.ended ? 0 : story.currentTime) : resumeAt;
+        select(current,false,true);
+        if (restart) start(position);
+        else if (position) {
+          resumeAt = position;
+          overlay('Resume film','With '+name()+' · Sound on');
+        }
+      } else { credit(); linkFilm(); }
+    }));
+    cue?.addEventListener('click',()=>{
+      const at = encounters[reels[current].dataset.reel];
+      if (!fed || !at) return;
+      reveal();
+      if (story.readyState) {
+        story.currentTime = at;
+        story.controls = true;
+        button.hidden = true;
+        cinema.toggleAttribute('data-playing',true);
+        story.play().catch(()=>message('Press play to continue.'));
+      } else start(at);
+    });
     reels.forEach((item,i)=>item.addEventListener('click',()=>choose(i)));
     button.addEventListener('click',()=>{ reveal(); start(); story.focus({preventScroll:true}); });
     next.addEventListener('click',()=>choose((current+1)%reels.length));
@@ -413,11 +470,14 @@ void main() {
       if (rect.bottom<=0 || rect.top>=innerHeight) story.pause();
     }).observe(story);
     function fromLink() {
-      const index=reels.findIndex(item=>'#film-'+item.dataset.reel===location.hash);
-      if (index>=0) {
+      const parts = /^#film(?:-(kalyra|ember|grove|bastion|lumen|veil|tide|haven))?(?:-(ombi|mossum|rillik))?$/.exec(location.hash);
+      if (!parts) return;
+      const index=reels.findIndex(item=>item.dataset.reel===(parts[1]||'kalyra'));
+      friend = parts[2] || 'ombi';
+      if (index>=0 && location.hash!=='#film') {
         select(index,false,false);
         cinema.closest('.screening').classList.add('seen');
-        requestAnimationFrame(reveal);
+        requestAnimationFrame(()=>reveal(true));
       } else if (location.hash==='#film') select(0,false,false);
     }
     story.poster = original.poster;

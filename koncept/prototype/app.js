@@ -1182,6 +1182,9 @@
       note.className = 'ch-note';
       note.textContent = memory;
       $('resultPath').prepend(note);
+      if (cleared?.kind === 'battle' && !rivalRun) {
+        $('resultPath').append(Animyth.chronicle.memoryButton(step));
+      }
     }
     if (rivalRun?.result) $('resultPath').innerHTML = Animyth.rival.resultLine(rivalRun.result, state.outcome);
     const near = Animyth.daily?.nudge();
