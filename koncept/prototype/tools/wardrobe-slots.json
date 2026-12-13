@@ -226,7 +226,8 @@
   "outer": 0.03,
   "mend": 0.08,
   "noHair": true,
-  "top": 0
+  "top": 0.04,
+  "wrap": 1.45
  },
  "hero-olive-scarf-black-veil-ombi-o-tide": {
   "whole": [
@@ -279,9 +280,7 @@
   "outer": 0.03,
   "mend": 0.08,
   "noHair": true,
-  "top": 0.04,
-  "forearm": 0.02,
-  "handBy": 3
+  "top": 0.04
  },
  "hero-porcelain-ponytail-blond-tide-mossum-o-starborn": {
   "whole": [
@@ -317,9 +316,9 @@
   "outer": 0.03,
   "mend": 0.08,
   "noHair": true,
-  "top": -0.03,
-  "forearm": 0.02,
-  "handBy": 3
+  "top": 0.02,
+  "mantle": 0,
+  "wrap": 1.4
  },
  "hero-tan-braids-brown-ember-rillik-o-tide": {
   "calm": true,

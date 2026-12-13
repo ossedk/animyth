@@ -114,8 +114,6 @@
   ];
   const awaited=new Set([
     'olive-scarf-black-veil-ombi-o-lumen',
-    'porcelain-bun-copper-grove-ombi-o-ember',
-    'porcelain-bun-copper-grove-ombi-o-veil',
   ]);
   const figures={has(key){
     const [look,worn]=String(key??'').split('-o-');
