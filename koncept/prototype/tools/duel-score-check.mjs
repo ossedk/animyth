@@ -1,5 +1,6 @@
 // Exercise the rendered duel timeline in Moon Court. REEF=1 checks the camera
 // in Rising Tide with Pebblo, Skimmit and occupied neighbouring bridges.
+// ARENAS=1 checks every bridge and includes Leviarch vs Aegisaur on the east bridge.
 import {score} from '../combat-score.mjs';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
@@ -13,7 +14,8 @@ try {
  const all=process.env.ALL_DUELS==='1';
  const roster=require('../site/legends.json');
  // Keep each batch short so the exercise itself doesn't retain 150 models.
- const batches=process.env.REEF==='1'?[[390,740,0],[1440,840,0],[844,390,0],[1920,850,0]]:all?Array.from({length:10},(_,i)=>[i%2?1440:390,i%2?900:740,i]):[[390,740,0],[1440,900,0]];
+ const arenas=process.env.ARENAS==='1';
+ const batches=arenas?[[390,740,0],[1440,840,0]]:process.env.REEF==='1'?[[390,740,0],[1440,840,0],[844,390,0],[1920,850,0]]:all?Array.from({length:10},(_,i)=>[i%2?1440:390,i%2?900:740,i]):[[390,740,0],[1440,900,0]];
  for(const [width,height,batch] of batches){
   if(all && process.env.WIDTH && width!==Number(process.env.WIDTH))continue;
   const touch=width<500,errors=[];
@@ -48,52 +50,59 @@ try {
       return played;
     };
   });
-  if(process.env.REEF==='1'){
-   const loaded=p.waitForResponse(r=>r.url().includes('/places/tide-mid.glb')&&r.ok());
-   await p.evaluate(()=>Animyth.arena.setPlace('tide'));
-   await (await loaded).finished();
-   await p.waitForTimeout(1450);
-   for(const lane of [0,1,2]){
-    const audit=await p.evaluate(async lane=>{
-      const neighbours=[
-        [['forgepup'],['leviarch','mossum'],['tuffel']],
-        [['tuffel'],['lunessa','forgepup'],['mossum']]
-      ];
-      const blocked=[];
-      let frames=0;
-      await Animyth.arena.film('pebblo','skimmit',{lane,frames:12,cols:4,neighbours,
-        onFrame({camera,scene,duel,sightRay,at}){
-          if(!duel)return;
-          frames++;
-          // Sample both bodies against the visible scenery and occupied neighbouring lanes.
-          const skip=new Set(duel.pieces.flatMap(p=>[p.rig.root,p.card.group,p.contact]));
-          const solids=[];
-          scene.traverseVisible(mesh=>{
-            if(!mesh.isMesh||mesh.material?.transparent)return;
-            for(let obj=mesh;obj;obj=obj.parent)if(skip.has(obj))return;
-            solids.push(mesh);
-          });
-          for(const piece of duel.pieces)for(const lift of [.32,.74]){
-            const mark=piece.current.clone();mark.y+=lift;
-            const ray=mark.clone().sub(camera.position);
-            sightRay.camera=camera;
-            sightRay.far=ray.length()-.22;
-            sightRay.set(camera.position,ray.normalize());
-            const hit=sightRay.intersectObjects(solids,false)[0];
-            if(hit)blocked.push([at.toFixed(2),piece.id,lift,hit.object.name,hit.distance.toFixed(2)]);
-          }
-        }
-      });
-      return {frames,blocked};
-    },lane);
-    console.log(width,lane,audit.frames,JSON.stringify(audit.blocked));
-    if(process.env.SHOTS){
-      const data=await p.locator('#filmSheet').getAttribute('src');
-      (await import('node:fs')).writeFileSync(process.env.SHOTS+'/reef-'+lane+'-'+width+'.jpg',Buffer.from(data.split(',')[1],'base64'));
+  if(arenas||process.env.REEF==='1'){
+   // The restored match already loaded Veil. Ember is the base scenery.
+   for(const realm of arenas?['ember','veil','grove','bastion','lumen','tide']:['tide']){
+    const loaded=realm==='ember'||realm==='veil'?null:p.waitForResponse(r=>r.url().includes('/places/'+realm+'-bridge.glb')&&r.ok());
+    await p.evaluate(id=>Animyth.arena.setPlace(id),realm);
+    if(loaded)await (await loaded).finished();
+    await p.waitForTimeout(1450);
+    for(const lane of [2,0,1]){
+     const audit=await p.evaluate(async ({lane,large})=>{
+       const neighbours=[
+         [['forgepup'],[large?'oldbough':'leviarch','mossum'],['tuffel']],
+         [['tuffel'],['lunessa','forgepup'],['mossum']]
+       ];
+       const blocked=[];
+       let frames=0;
+       const pair=large?['leviarch','aegisaur']:['pebblo','skimmit'];
+       await Animyth.arena.film(...pair,{lane,frames:12,cols:4,neighbours,fallen:large?[true,false]:[false,false],
+         onFrame({camera,scene,duel,sightRay,at}){
+           if(!duel)return;
+           frames++;
+           // A single-sided arch can wrap around the camera without producing a hit.
+           if(lane!==1 && (lane-1)*(camera.position.x-duel.middle.x)>0)
+             blocked.push([at.toFixed(2),'camera outside bridge']);
+           // Sample both bodies against the visible scenery and occupied neighbouring lanes.
+           const skip=new Set(duel.pieces.flatMap(p=>[p.rig.root,p.card.group,p.contact]));
+           const solids=[];
+           scene.traverseVisible(mesh=>{
+             if(!mesh.isMesh||mesh.material?.transparent)return;
+             for(let obj=mesh;obj;obj=obj.parent)if(skip.has(obj))return;
+             solids.push(mesh);
+           });
+           for(const piece of duel.pieces)for(const lift of [.32,.74]){
+             const mark=piece.current.clone();mark.y+=lift;
+             const ray=mark.clone().sub(camera.position);
+             sightRay.camera=camera;
+             sightRay.far=ray.length()-.22;
+             sightRay.set(camera.position,ray.normalize());
+             const hit=sightRay.intersectObjects(solids,false)[0];
+             if(hit)blocked.push([at.toFixed(2),piece.id,lift,hit.object.name,hit.distance.toFixed(2)]);
+           }
+         }
+       });
+       return {frames,blocked};
+     },{lane,large:arenas && lane===2});
+     console.log(width,realm,lane,audit.frames,JSON.stringify(audit.blocked));
+     if(process.env.SHOTS){
+       const data=await p.locator('#filmSheet').getAttribute('src');
+       (await import('node:fs')).writeFileSync(process.env.SHOTS+'/'+(arenas?realm:'reef')+'-'+lane+'-'+width+'.jpg',Buffer.from(data.split(',')[1],'base64'));
+     }
+     await p.evaluate(()=>document.getElementById('filmSheet')?.remove());
+     assert(audit.frames>=9);
+     assert.deepEqual(audit.blocked,[]);
     }
-    await p.evaluate(()=>document.getElementById('filmSheet')?.remove());
-    assert(audit.frames>=9);
-    assert.deepEqual(audit.blocked,[]);
    }
    assert.deepEqual(errors,[]);
    await p.close();

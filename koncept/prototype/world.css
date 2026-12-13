@@ -74,13 +74,17 @@ body.world-open #openWorld { display: none; }
 .world-label .icon { width: 1.25em; height: 1.25em; color: var(--faction); filter: drop-shadow(0 0 5px var(--faction)); }
 .world-label:hover, .world-label[data-current] { color: #fff; box-shadow: 0 4px 14px #000a, 0 0 22px var(--faction), inset 0 0 12px color-mix(in srgb,var(--faction),transparent 70%); }
 .world[data-focused] .world-label:not([data-current]) { filter: saturate(.6) brightness(.8); }
+/* Measure from the top of the action stack, including the taller Haven button. */
 .world-hint {
-  position: absolute; left: 50%; bottom: clamp(98px,15.5vh,150px); translate: -50% 0; margin: 0; white-space: nowrap; pointer-events: none;
-  font: 500 clamp(12px,1vw,15px)/1 var(--display); font-style: italic; color: #d9c7a3; text-shadow: 0 1px 6px #000;
-  animation: world-hint 3.2s ease-in-out 2s infinite both; transition: opacity .6s;
+  position: absolute; left: 50%; bottom: calc(100% + 6px); translate: -50% 0; margin: 0; pointer-events: none;
+  width: max-content; max-width: min(420px, 100vw - 676px); padding: 5px 16px;
+  font: italic 500 clamp(13px,1vw,15px)/1.24 var(--display); color: #f2dfb6;
+  text-align: center; text-wrap: balance; text-shadow: 0 1px 4px #000, 0 1px 2px #000;
+  background: linear-gradient(90deg, transparent, #070c13ba 12% 88%, transparent);
+  transition: opacity .6s;
 }
 @keyframes world-hint { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
-.world[data-touched] .world-hint, .world[data-focused] .world-hint { opacity: 0; animation: none; }
+.world[data-touched] .world-hint, .world[data-focused] .world-hint { opacity: 0; }
 .world-actions { position: absolute; left: 50%; bottom: clamp(26px,5.2vh,56px); translate: -50% 0; width: min(300px,72vw); margin: 0; }
 .world-actions .primary {
   width: 100%; min-height: clamp(52px,7.6vh,68px);
@@ -133,11 +137,10 @@ body.world-open #openWorld { display: none; }
 .world-creatures .unknown span { color: #8d8271; letter-spacing: .2em; }
 .world-creatures .found img { border-color: var(--faction); }
 
-@media (max-width: 860px) {
+@media (max-width: 900px) {
   .world-realm { right: 50%; translate: 50% 0; top: auto; bottom: clamp(92px,15vh,130px); width: min(94vw,460px); max-height: 44vh; padding: 16px 16px 12px; animation: none; }
   .world-realm-line { display: none; }
   .world-creatures { grid-template-columns: repeat(6,minmax(0,1fr)); }
-  .world-hint { white-space: normal; width: 86vw; text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) { .world, .world.leaving, .world-realm, .world-hint { animation: none; } }
 
@@ -212,7 +215,7 @@ body.world-open #openWorld { display: none; }
   .world-journey dl { display: none; }
   .world-rank > img { width: 44px; height: 44px; }
   .world[data-focused] .world-journey { opacity: 0; pointer-events: none; }
-  .world-hint { top: auto; bottom: calc(clamp(96px,15vh,132px) + 104px); }
+  .world-hint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .world[data-first] .world-play { animation: none; } }
 
@@ -256,7 +259,6 @@ body.world-open #openWorld { display: none; }
 .world-links { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
 .world-today { all: unset; margin-top: 8px; cursor: pointer; font: 700 10px/1 var(--title); letter-spacing: .2em; text-transform: uppercase; color: #ffd98a; padding: 6px 10px; border: 1px solid #ffd98a66; border-radius: 99px; }
 .world-today:hover, .world-today:focus-visible { background: #ffd98a22; color: #fff3d2; }
-@media (max-width: 860px) { .world-hint { display: none; } }
 
 .world-homecoming { position: fixed; left: 0; top: 0; z-index: 30; width: 56px; height: 56px; border-radius: 12px; object-fit: cover; border: 2px solid var(--faction); box-shadow: 0 0 18px var(--faction), 0 6px 14px #000a; pointer-events: none; }
 

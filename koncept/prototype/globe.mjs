@@ -196,8 +196,11 @@ function build(root) {
     <div class="world-labels"></div>
     <aside class="world-realm" hidden></aside>
     <aside class="world-journey" aria-label="Your journey"></aside>
-    <p class="world-hint">Drag to turn the world · Scroll to fly closer · Choose a realm</p>
-    <div class="world-actions opening-actions"><button type="button" class="primary world-play">Play</button></div>`;
+    <div class="world-actions opening-actions">
+      <p class="world-hint">Drag to turn the world · Scroll to fly closer · Choose a realm</p>
+      <span class="destination"></span>
+      <button type="button" class="primary world-play">Play</button>
+    </div>`;
   const canvas = root.querySelector('canvas'), life = new AbortController();
   let renderer;
   try {
@@ -506,6 +509,7 @@ function build(root) {
   // The journey panel: where the player stands and the next thing within reach.
   const ranks = [[0, 'New Awakener'], [1, 'Spark-Bearer'], [3, 'Kindler'], [6, 'Lantern-Keeper'], [10, 'Realm-Walker'], [16, 'Warden of Kalyra'], [25, 'Legend-Waker']];
   const journey = root.querySelector('.world-journey');
+  const destination = root.querySelector('.destination');
   // Two small pictures the icon sheet does not have: a quest scroll and a save mark.
   const glyph = {
     quests: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="m8.5 9 1.4 1.4L12.4 8M14.5 9.2h2M8.5 14.2l1.4 1.4 2.5-2.4M14.5 14.4h2"/></svg>',
@@ -549,9 +553,6 @@ function build(root) {
     }
     for (const realm of realms) if (campaign?.healed(realm.id)) heal(realm);
     root.dataset.next = now?.kind === 'story' ? 'Continue' : 'Play';
-    const actions = root.querySelector('.world-actions');
-    let destination = actions.querySelector('.destination');
-    if (!destination) { destination = document.createElement('span'); destination.className='destination'; actions.prepend(destination); }
     for (const realm of realms) realm.label.toggleAttribute('data-route', realm.id === now?.realm);
     destination.textContent = now ? (now.ending ? 'The Seventh Realm' : factions[now.realm].name + ' · ' + now.name) : 'Free battle';
     lantern.hidden = !saved.ended;

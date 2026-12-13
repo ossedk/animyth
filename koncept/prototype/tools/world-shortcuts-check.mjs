@@ -16,6 +16,7 @@ try {
   await page.route('**/*',r=>new URL(r.request().url()).origin===url.origin?r.continue():r.abort());
   await page.addInitScript(()=>{
     for(const key of ['intro','cardLesson','packLesson'])localStorage.setItem('animyth.'+key+'.v1','1');
+    localStorage.setItem('animyth.campaign.v1',JSON.stringify({ember:7,grove:7,bastion:7,lumen:7,veil:7,tide:7,ended:true,place:'grove'}));
     localStorage.setItem('animyth.collection.v3',JSON.stringify({starterOpened:6,matches:32,wins:52,packs:2}));
     localStorage.setItem('animyth.awakener.v1',JSON.stringify({name:[3,10],outfit:'dragonscale',realm:'grove',call:'twin',sigil:'star',companion:'mossum',portrait:'assets/awakener/ready/tan-curly-chestnut-grove-mossum.webp'}));
   });
@@ -27,6 +28,16 @@ try {
   if(!await page.locator(legends).isVisible())await click('.journey-toggle');
   await page.waitForSelector(packs);
   await page.evaluate(()=>document.fonts.ready);
+  const haven=await page.locator('.ch-haven').boundingBox();
+  const hint=await page.locator('.world-hint').boundingBox();
+  const panel=await page.locator('.world-journey').boundingBox();
+  const play=await page.locator('.world-play').boundingBox();
+  if(!touch)assert(hint && hint.y+hint.height+6<=haven.y,'Globe hint is covered');
+  if(panel.x+panel.width>haven.x)assert(panel.y+panel.height+6<=haven.y,'Journey covers Haven');
+  assert(haven.y+haven.height+4<=play.y && play.y+play.height<=height);
+  await click('.ch-haven');
+  await page.waitForSelector('.ch-book [data-scene=ending]');
+  await click('.ch-book [data-close]');
   if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/shortcuts-'+width+'.png'});
   for(const key of [legends,packs]){
     const rect=await page.locator(key).boundingBox();

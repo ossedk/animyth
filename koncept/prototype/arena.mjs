@@ -212,6 +212,11 @@ function pairedClashes(phase) {
     .sort((a,b)=>priority(a)-priority(b));
 }
 
+// Film the outer bridges from the channel. From the bank, the camera can
+// start inside an arch or pass behind it as it follows a lunge or a winner.
+// Use the same side for the preceding awakening and the whole exchange.
+const bridgeSide = lane => lane === 2 ? -1 : 1;
+
 function currentDuel() {
   if (!cinematic || time>=cinematic.until || reduce.matches) return null;
   return cinematic.duels.findLast(item => time>=item.start);
@@ -3446,7 +3451,7 @@ function processPhase(phase,score) {
     hurried = 0;
     markMeetings(phase);
     duels = (reduce.matches ? [] : pairedClashes(phase)).map(hit => {
-      const plan = duelPlan(hit), duel = { hit, plan, start:opens, length:plan.length,
+      const plan = duelPlan(hit), duel = { hit, plan, side:bridgeSide(hit.lane), start:opens, length:plan.length,
         pieces:hit.ids.map((id,side)=>pieces.get(side+'-'+id)).filter(Boolean) };
       opens += plan.length;
       if (duel.pieces.length === 2) {
@@ -3810,38 +3815,6 @@ function projectOverlay(lane = focusedLane()) {
 const tuneQuery = new URLSearchParams(location.search);
 const tune = (key,value) => tuneQuery.has(key) ? Number(tuneQuery.get(key)) : value;
 let lastCamera = 0;
-// Which side of the bridge the duel is watched from. Each arena has its own towers and rocks, so the camera
-// looks from both sides once and takes the one with a clear view of both fighters.
-const sightRay = new T.Raycaster();
-function duelSide(duel,angle,reach,rise) {
-  if (duel.side) return duel.side;
-  // Film the Reef Gate from the channel. The wreck can enclose the lens
-  // on the west bank, and its open hull can miss both rays at the marks.
-  if (terrain.place === 'tide') return duel.side = duel.hit.lane === 2 ? -1 : 1;
-  // The Moon Court's west orb can surround the lens. Rays cast from inside
-  // its single-sided shell miss the rim, so film this bridge from the river.
-  if (terrain.place === 'veil' && duel.hit.lane === 0) return duel.side = 1;
-  const mine = new Set(duel.pieces.flatMap(piece => [piece.rig?.root,piece.card.group,piece.contact]).filter(Boolean));
-  const own = object => { for (let at = object; at; at = at.parent) if (mine.has(at)) return true; return false; };
-  const blocked = sign => {
-    const eye = v(duel.middle.x+Math.sin(angle*sign)*reach,duel.middle.y+rise,duel.middle.z+Math.cos(angle*sign)*reach);
-    let count = 0;
-    for (const piece of duel.pieces) for (const lift of [.25,.9]) {
-      const mark = piece.stance.mark.clone().add(v(0,lift,0)), way = mark.clone().sub(eye);
-      sightRay.set(eye,way.clone().normalize());
-      sightRay.far = way.length()-.35;
-      sightRay.camera = camera;
-      count += sightRay.intersectObjects(scene.children,true).filter(hit => hit.object.isMesh && hit.object.visible
-        && !hit.object.material?.transparent && !own(hit.object)).length ? 1 : 0;
-    }
-    return count;
-  };
-  // Outside the board first on the side bridges, where nothing stands between; the middle bridge takes either.
-  const first = duel.hit.lane === 0 ? -1 : 1;
-  let pick = first;
-  try { const a = blocked(first); if (a && blocked(-first) < a) pick = -first; } catch { /* a view is still chosen */ }
-  return duel.side = pick;
-}
 function viewCamera() {
   const aspect = width/height;
   const narrow = width < 900 || aspect < .85;
@@ -3896,16 +3869,15 @@ function viewCamera() {
   const duelYaw = tune('dyaw',upright ? .46 : .77+.32*wideScreen);
   // Big bodies need a wider frame and a camera that stands further back.
   const bulk = duelTarget ? Math.max(1,...duelists.map(piece => piece.rig?.bulk ?? 1)) : 1;
-  // The reef's coral parapet is taller than the smallest legends. Keep the
-  // lens above its sightline even at the shallowest widescreen angle.
-  const rise = terrain.place === 'tide' ? 5.95 : upright ? 5.12 : 3.65-.85*wideScreen;
+  // Clear the bridge rails and the front rank on the neighbouring bridge.
+  const rise = terrain.place === 'tide' ? 5.95 : upright ? 5.12 : terrain.place === 'veil' ? 5.1 : 3.85;
   const duelRise = tune('drise',rise)*(.75+.25*bulk), duelReach = tune('dreach',upright ? 7.7 : 7.6)*(.75+.25*bulk);
   const sweep = close && !observed ? smooth(age/(duel?.length ?? 2.62)) : 0;
   const shotYaw = observed ? orbitYaw
-    : duelTarget ? duelYaw*duelSide(duel,duelYaw,duelReach,duelRise)
+    : duelTarget ? duelYaw*duel.side
     : close ? (bridgeDuel ? -1.39-.16*sweep : lane===2 ? -1.01-.32*sweep : .80+.69*sweep)
     : focusNow && cinematic.phase==='clash' ? (lane === 2 ? -.53 : .58)
-    : focusNow ? .56 : (upright && width <= 700 ? tune('oyaw',.028) : overviewYaw)+endK*(.24+.028*Math.min(14,endAge))+sweepK*.42;
+    : focusNow ? bridgeSide(lane)*.56 : (upright && width <= 700 ? tune('oyaw',.028) : overviewYaw)+endK*(.24+.028*Math.min(14,endAge))+sweepK*.42;
   yaw += Math.atan2(Math.sin(shotYaw-yaw),Math.cos(shotYaw-yaw))*response;
   const realT = realNow(), shakeStep = Math.min(.1,realT-lastShake);
   lastShake = realT;
@@ -4441,6 +4413,7 @@ window.Animyth.arena = {
   // Developer aid: a contact sheet of one duel, frame by frame, laid over the page until it is clicked.
   async film(a,b,{ frames = 12, cols = 4, from = .3, to = null, crop = 1, onFrame, ...options } = {}) {
     const told = await this.rehearse(a,b,options);
+    const sightRay = onFrame && new T.Raycaster();
     const begin = now(), end = to ?? told.plan.length+.5;
     const cell = [Math.round(width/cols),Math.round(height/cols)];
     const sheet = document.createElement('canvas');
