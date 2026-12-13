@@ -274,7 +274,7 @@ void main() {
     const chapters = assets+'film/chapters/';
     const friends = $$('[data-film-friend]'), cue = $('.friend-cue');
     // These are edit points in all three character cuts, just before the line.
-    const encounters = {ember:49.96,veil:37.75,haven:48.75};
+    const encounters = {ember:105.19,veil:77.81,haven:129.16};
     let current = 0, selection = 0, fed = false, captions = false, friend = 'ombi', resumeAt = 0;
     let stallTimer;
     // A mobile connection can stop sending bytes without raising a media error.
@@ -360,7 +360,7 @@ void main() {
       fresh.kind = 'subtitles';
       fresh.srclang = 'en';
       fresh.label = 'English';
-      fresh.src = i ? filmFile(key)+'.vtt?v=haven1' : original.captions;
+      fresh.src = i ? filmFile(key)+'.vtt?v=seven2' : original.captions;
       track.replaceWith(fresh);
       track = fresh;
       track.onerror = captionError;
@@ -395,7 +395,7 @@ void main() {
       if (!fed || compact) {
         const small = compact || light || innerWidth < 760;
         const prologue = small ? story.dataset.mp4Small : story.dataset.mp4;
-        story.src = current ? filmFile(key)+(small?'-sm':'')+'.mp4?v=haven1' : prologue;
+        story.src = current ? filmFile(key)+(small?'-sm':'')+'.mp4?v=seven2' : prologue;
         fed = true;
         credit();
       }

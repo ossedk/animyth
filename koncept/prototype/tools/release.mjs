@@ -59,6 +59,10 @@ try {
   for (const file of readdirSync('assets/film/third-tap')) {
     if (file.endsWith('.webp')) copy('assets/film/third-tap/'+file);
   }
+  // Keep the chapter picker and native captions same-origin when streaming the films.
+  for (const file of readdirSync('assets/film/chapters')) {
+    if (file.endsWith('.vtt') || file.endsWith('-tile.jpg')) copy('assets/film/chapters/'+file);
+  }
   visit('assets');
   assert(local.has('stage.js') && local.has('app.js') && local.has('portal.js'));
   assert.equal((html.match(/crazygames-sdk-v3/g)||[]).length,1);

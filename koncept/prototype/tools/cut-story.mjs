@@ -10,7 +10,9 @@ import { createRequire } from 'node:module';
 globalThis.Animyth = {};
 createRequire(import.meta.url)('../chapter-score.js');
 const lines = new Map([...Animyth.chapterScore].map(([text,[id,ms,shot]])=>[Number(id),{text,id,ms,shot}]));
-const dir = 'assets/film/chapters';
+// Preserve the original short edits for comparison. The longer films that ship
+// are mastered in ../story-films/seven-lights (see README.md and publish.py).
+const dir = '../story-films/chapters/legacy-edits';
 const work = mkdtempSync(join(tmpdir(),'animyth-'));
 const ff = (...args) => execFileSync('ffmpeg',['-hide_banner','-v','error','-y',...args.map(String)],{stdio:'inherit'});
 // A number selects a recorded line and its corresponding shot. Where a character

@@ -233,7 +233,7 @@
     if (active) return;
     const d = dialog(), r = step.realm;
     let place = remembered();
-    const slides = playlist || (souvenir ? [page(['bulo'],'Choose a sign to keep on Bulo’s house.','choose')]
+    const slides = playlist || (souvenir ? [page(['bulo'],'Which place shall Bulo remember?','choose')]
       : pages(step,outcome,place ?? (replay && step.realm === 'tide' ? 'harbour' : undefined)));
     let at = !replay && step.ending ? Math.min(slides.length-1, Math.max(0, C.progress().finalePage | 0)) : 0;
     // Ordinary shots can play like a short film. Every choice and the final picture wait for the player.
@@ -328,6 +328,118 @@
     render();
   }
 
+  // A film unlocks with its last stop. Replays never go through the campaign's
+  // win, bookmark or choice handlers. Keep the open shelf and its scroll position.
+  const films = {
+    ember:['One Warm Breath','2:24'], grove:['The Hundred and First Door','2:28'],
+    bastion:['A Willing Gate','2:26'], lumen:['The First Stripe','2:26'],
+    veil:['Through the Mist','2:35'], tide:['A Place to Land','2:33'],
+    haven:['The Seventh Light','2:37'],
+  };
+  function filmButton(id) {
+    const [title,time] = films[id];
+    return `<button type="button" class="ch-feature" data-chapter-film="${id}" aria-haspopup="dialog">
+      <img alt="" loading="lazy" src="assets/film/chapters/${id}-tile.jpg?v=seven2">
+      <span><small>Watch film · ${time}</small>${title}</span>
+      <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><circle cx="16" cy="16" r="15" stroke="currentColor" fill="none"/><path fill="currentColor" d="M12 9L23 16L12 23Z"/></svg>
+    </button>`;
+  }
+  function watchFilm(id) {
+    if (!films[id] || !(id==='haven' ? C.ended() : C.healed(id))) return;
+    const pal = hero();
+    const cut = ['ember','veil','haven'].includes(id) && pal!=='ombi' ? id+'-'+pal : id;
+    const base = 'assets/film/chapters/'+cut;
+    const cinema = document.createElement('dialog');
+    cinema.className = 'chronicle ch-player';
+    cinema.setAttribute('aria-labelledby','ch-film-title');
+    cinema.innerHTML = `<header><button type="button" class="ch-quiet" aria-label="Back to story" data-leave autofocus>
+        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <h2 id="ch-film-title"><small>${id==='haven' ? 'Finale' : factions[id].name} · ${films[id][1]}</small>${films[id][0]}</h2>
+      <button type="button" class="ch-quiet" data-cc aria-label="English subtitles" aria-pressed="false">CC</button></header>
+      <video playsinline controls preload="none" aria-labelledby="ch-film-title">
+        <track kind="subtitles" srclang="en" label="English" src="${base}.vtt?v=seven2">
+      </video><div role="status" hidden><span></span> <button type="button" class="ch-quiet" data-retry>Try again</button></div>`;
+    const video = cinema.querySelector('video');
+    const status = cinema.querySelector('[role=status]');
+    let small = matchMedia('(max-width:760px)').matches || !!navigator.connection?.saveData;
+    let timer, attempt=0, retryAt=0;
+    const stopTimer = () => clearTimeout(timer);
+    const hide = () => { if (document.hidden) video.pause(); };
+    function leave() {
+      if (!cinema.isConnected) return;
+      ++attempt;
+      stopTimer();
+      document.removeEventListener('visibilitychange',hide);
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      cinema.close();
+      cinema.remove();
+      A.soundscape?.hush?.(false,'chapter-film');
+    }
+    function failed() {
+      if (!cinema.open || !status.hidden) return;
+      retryAt = Math.max(retryAt, video.currentTime || 0);
+      stopTimer();
+      if (!small) { small = true; play(); return; }
+      video.pause();
+      status.querySelector('span').textContent = 'The film couldn’t load. You can still read the scenes in Story.';
+      status.hidden = false;
+    }
+    function waiting() {
+      stopTimer();
+      timer = setTimeout(()=>{ if (!document.hidden && video.readyState < 3) failed(); },16000);
+    }
+    function play() {
+      const current = ++attempt;
+      status.hidden = true;
+      const path = base + (small ? '-sm' : '') + '.mp4?v=seven2';
+      video.src = A.portal?.movie?.(path) ?? path;
+      waiting();
+      video.play().catch(e=>{
+        if (current!==attempt || e.name==='AbortError') return;
+        // A browser can require a second gesture on the native controls.
+        if (e.name==='NotAllowedError') stopTimer();
+        else failed();
+      });
+    }
+    cinema.querySelector('[data-leave]').onclick = leave;
+    cinema.querySelector('[data-retry]').onclick = play;
+    cinema.oncancel = e=>{ e.preventDefault(); leave(); };
+    cinema.onkeydown = e=>e.stopPropagation();
+    video.onloadedmetadata = () => {
+      if (retryAt && retryAt<video.duration) video.currentTime = retryAt;
+      retryAt = 0;
+    };
+    video.onerror = failed;
+    video.onwaiting = video.onplay = waiting;
+    video.onplaying = () => { stopTimer(); status.hidden = true; };
+    video.onpause = () => { if (!video.error) stopTimer(); };
+    video.onended = stopTimer;
+    video.onvolumechange = () => {
+      if (A.portal?.muted && !video.muted) video.muted = true;
+      else if (!A.portal?.muted) video.dataset.quiet = video.muted ? '1' : '0';
+    };
+    document.addEventListener('visibilitychange',hide);
+    document.body.append(cinema);
+    cinema.showModal();
+    A.soundscape?.hush?.(true,'chapter-film');
+    video.muted = A.soundscape?.on?.() === false || !!A.portal?.muted;
+    const cc = cinema.querySelector('[data-cc]');
+    const captions = video.textTracks[0];
+    const sync = () => cc.setAttribute('aria-pressed',String(captions.mode==='showing'));
+    if (captions) {
+      if (video.muted) captions.mode = 'showing';
+      video.textTracks.addEventListener('change',sync);
+      cc.onclick = () => {
+        captions.mode = captions.mode==='showing' ? 'disabled' : 'showing';
+        sync();
+      };
+      sync();
+    } else cc.hidden = true;
+    play();
+  }
+
   function library(focus = '') {
     if (active) return;
     const d = dialog(), saved = C.progress();
@@ -338,15 +450,17 @@
     d.innerHTML = `<div class="ch-shelf">
       <header><h2 id="chronicle-title">Story</h2><button class="ch-quiet" type="button" data-close>Close</button></header>
       <div class="ch-companion"><img alt="" src="assets/thumbs/${hero()}.webp">
-        <p><strong>${cards[hero()].name}’s journey</strong>Watch the scenes you’ve found together.</p>
+        <p><strong>${cards[hero()].name}’s journey</strong>${sections.some(id=>C.healed(id)) ? 'Watch a film or revisit a scene.' : 'Finish a realm to unlock its film.'}</p>
       </div>
       ${!sections.length ? '<p>Your first chapter will appear here after your first win.</p>' : ''}
-      ${saved.ended ? '<button type="button" class="ch-ending" data-scene="ending"><span><small>Finale · Haven</small>The Seventh Realm</span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 7L25 16L11 25Z" fill="currentColor"/></svg></button>' : ''}
+      ${saved.ended ? filmButton('haven') : ''}
+      ${saved.ended ? '<button type="button" class="ch-ending" data-scene="ending"><span><small>Replay scenes · Haven</small>The Seventh Realm</span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 7L25 16L11 25Z" fill="currentColor"/></svg></button>' : ''}
       ${sections.map(id => `<details ${id === (focus.split('-')[0] || latest) ? 'open' : ''} style="--local:url(assets/${C.healed(id) ? skyline(id) : 'story/' + id}.webp)">
         <summary>${crest(id)}<span>${factions[id].name}</span><small>${saved[id]} / 7</small></summary>
+        ${C.healed(id) ? filmButton(id) : ''}
         <button type="button" class="ch-watch" data-watch-realm="${id}">
           <img alt="" loading="lazy" src="assets/thumbs/${portraits[id]}.webp">
-          <span><small>${C.healed(id) ? 'Watch chapter' : 'Watch so far'}</small>${titles[id]}</span>
+          <span><small>${C.healed(id) ? 'Replay scenes' : 'Watch so far'}</small>${titles[id]}</span>
           <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M11 7L25 16L11 25Z" fill="currentColor"/></svg>
         </button>
         ${C.healed(id) ? `<p>${landmark(id)}</p>` : ''}
@@ -366,6 +480,8 @@
         show(chapter('tide',6), () => library('tide-6'), { souvenir:true });
         return;
       }
+      const movie = e.target.closest('[data-chapter-film]')?.dataset.chapterFilm;
+      if (movie) { watchFilm(movie); return; }
       const realm = e.target.closest('[data-watch-realm]')?.dataset.watchRealm;
       if (realm) {
         // Only include unlocked memories. Keep the chosen route and the sign,

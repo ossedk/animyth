@@ -55,7 +55,7 @@ const realms = {
   veil: { place: 'The Moon Court', warden: 'lunessa', about: 'Moonlight, mist and wisteria over a lake that never ripples. Dreams are kept here, carefully, like pressed flowers.',
     hollow: ['By the still lake sits Lunessa, who counted every sleeping thing.', 'The Hollow asked to be counted too. As she paused, it stole her number.'] },
   tide: { place: 'The Reef Gate', warden: 'bulo', about: 'Coral towers, pearl gates and currents that carry songs between the reefs. The sea here keeps what it is given.',
-    hollow: ['Bulo once carried a village beside the whirlpool.', 'The Hollow took the street names. One by one the houses slipped away.'] },
+    hollow: ['A single tree grows on Bulo’s back. Each leaf holds the memory of a place.', 'The Hollow took the street names. One by one the houses slipped away.'] },
 };
 const rarities = { common: ['Common', '#b9b4a8'], rare: ['Rare', '#6fb4ff'], epic: ['Epic', '#c48bff'], legendary: ['Legendary', '#ffc861'] };
 const rank = { legendary: 0, epic: 1, rare: 2, common: 3 };
@@ -160,20 +160,20 @@ const awakeners = ['beige-short-copper-ember-ombi', 'ebony-braids-black-grove-mo
 // to the game and is never read, written or required by the film library.
 const chapterFilms = [
   ['kalyra','Prologue','The Third Tap','3:21','Two taps mean “Are you there?” When the bridge breaks, how can Forgepup answer his friend?'],
-  ['ember','Ember','One Warm Breath','1:05','Forgepup can hear Furnax. Can you get the smith back across the broken bridge?'],
-  ['grove','Grove','The Hundred and First Door','1:04','A letter from Ember has a drawing of a house where the address should be.'],
-  ['bastion','Bastion','A Willing Gate','1:09','Aegisaur remembers opening the Great Gate. What came next?'],
-  ['lumen','Lumen','The First Stripe','1:04','Prismane hasn’t moved in days. A striped tail flicks beneath the silver mane.'],
-  ['veil','Veil','Through the Mist','1:20','Two taps on a lantern used to bring a third. Can Ombi find the missing voice?'],
-  ['tide','Tide','A Place to Land','1:17','Bulo carries a village on his back. The sea has forgotten every street.'],
-  ['haven','Finale','The Seventh Light','1:02','Six boats answer the bell. Kes stays on the shore with her lantern.'],
+  ['ember','Ember','One Warm Breath','2:24','The bridge is gone. Can Forgepup get the last coal across before the wind blows it out?'],
+  ['grove','Grove','The Hundred and First Door','2:28','A letter from Ember has a drawing of a house where the address should be.'],
+  ['bastion','Bastion','A Willing Gate','2:26','Aegisaur remembers opening the Great Gate. What came next?'],
+  ['lumen','Lumen','The First Stripe','2:26','Prismane stands perfectly still. A striped tail flicks beneath the silver mane.'],
+  ['veil','Veil','Through the Mist','2:35','Two taps on a lantern used to bring a third. Can Ombi find the missing voice?'],
+  ['tide','Tide','A Place to Land','2:33','Every leaf Bulo loses is a place forgotten. Who is the second bowl of soup for?'],
+  ['haven','Finale','The Seventh Light','2:37','Six boats answer the bell. Kes stays on the shore with her lantern.'],
 ];
 function filmLibrary(root) {
   const film = root+'assets/film/';
   const [,,title,duration,blurb] = chapterFilms[0];
   const cards = chapterFilms.map(([key,realm,name,length,copy],i)=>{
-    const poster = i ? film+'chapters/'+key+'.jpg' : film+'third-tap/poster.webp';
-    const thumb = i ? film+'chapters/'+key+'-tile.jpg' : poster;
+    const poster = i ? film+'chapters/'+key+'.jpg?v=seven2' : film+'third-tap/poster.webp';
+    const thumb = i ? film+'chapters/'+key+'-tile.jpg?v=seven2' : poster;
     const label = i && i<7 ? 'Chapter '+i+' · '+realm : realm;
     return `<button type="button" class="reel" data-reel="${key}" data-label="${label}" data-copy="${esc(copy)}" data-still="${poster}" aria-pressed="${i===0}" aria-controls="kalyra-screen" style="--tint:${factions[key]?.color||'#efc77d'}">
         <img alt="" src="${thumb}" width="360" height="180" loading="lazy" decoding="async">
@@ -326,7 +326,7 @@ ${filmLibrary(root)}
   </div>
 </section>
 </main>
-${foot(root, V + "-tap1")}`;
+${foot(root, V + "-seven2")}`;
 }
 
 // ---- Your Awakener: the hero, the looks, the Call, the Forge and the outfit leagues ------------------------------------

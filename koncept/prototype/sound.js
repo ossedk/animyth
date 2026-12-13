@@ -790,7 +790,8 @@
     if (!sound || !Audio || !files.length) return;
     start();
     const buffers = await Promise.all(files.map(async file => {
-      const response = await fetch('assets/audio/chapters/' + file + '.mp3', {signal});
+      const version = ['090','091','092','134'].includes(file) ? '?v=seven2' : '';
+      const response = await fetch('assets/audio/chapters/' + file + '.mp3' + version, {signal});
       if (!response.ok) throw new Error('Chapter audio unavailable');
       const bytes = await response.arrayBuffer();
       if (!signal.aborted) return context.decodeAudioData(bytes);

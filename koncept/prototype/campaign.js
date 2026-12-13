@@ -105,7 +105,7 @@
       ruleText: 'The tide is rising: Bulo gains 1 Power at the start of every round. Try taking both side lanes.',
       steps: ['The Lantern Boats', 'The Shallow Reef', 'What the Sea Remembers', 'Kes', 'The Hungry Whirlpool', 'High Tide'],
       tips: ['Veil beats Tide. Shadows slip under the water.', 'Small legends are strong in the Narrow Pass. Play wide.', 'One last race. She is as good as you now.', 'Clear Spring heals 2 each round. Park your toughest legend there.', 'Guard the sides if the middle is too strong.'],
-      story: ["Bulo carried a village. The sea knew every street by name.", "I took the names. One by one the houses slipped away.", "Now the wave grows taller every round. Where can a village land?"],
+      story: ["High on his little island grew a single tree. One leaf for every place he remembered.", "Then the Hollow took the names of the streets. The letters washed off the signs.", "A wave rose so high that it hid the sky."],
       hollow: ["I left a way to knock. I didn’t think anyone would knock back."],
     },
   };

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 const root = '../story-films/chapters/encore/';
 const base = 'assets/story/film/';
-const originals = ['crossing','missing','threshold','silver','unwritten','names','goodnight','vigil','bud','snowbound','message'];
+const originals = ['crossing','missing','threshold','silver','unwritten','goodnight','vigil','bud','snowbound','message'];
 const edits = Object.fromEntries(originals.map(name=>[name,[[name]]]));
 // Respect the voice takes. Each array is [source, in, out, length on screen].
 // We cut to the warden's reaction at the end of the companion's movement.

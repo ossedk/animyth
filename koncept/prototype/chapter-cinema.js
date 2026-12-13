@@ -32,7 +32,8 @@
       clip.currentTime = from;
     }, {signal,once:true});
     const path = `assets/story/film/${small ? 'sm' : 'hd'}/${film}.mp4`;
-    clip.src = A.portal?.movie?.(path) ?? path;
+    const url = ['bulo','drift','names'].includes(film) ? path+'?v=seven2' : path;
+    clip.src = A.portal?.movie?.(url) ?? url;
     return clip;
   }
   function disposeFilm(clip) {

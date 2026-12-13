@@ -6,7 +6,7 @@ const engine = process.argv[3] || 'chromium';
 const browser = await createRequire(import.meta.url)('playwright')[engine].launch(engine === 'chromium'
   ? {executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']} : {});
 const names = ['kalyra','ember','grove','bastion','lumen','veil','tide','haven'];
-const counts = [31,12,12,14,13,16,16,10];
+const counts = [31,32,29,31,30,32,30,37];
 try {
   for (const [width,height] of engine==='webkit' ? [[390,844],[1024,768]] : [[320,568],[1366,880]]) {
     const mobile = width<760;
@@ -23,13 +23,15 @@ try {
     const select=key=>page.locator('[data-reel="'+key+'"]').click();
     const check = async i=>{
       const key = names[i];
+      const route = await page.locator('[data-film-friend][aria-pressed=true]').getAttribute('data-film-friend');
+      const count = i===5 && route!=='ombi' ? 31 : counts[i];
       try {
         await page.waitForFunction(({key,count})=>{
           const v=document.querySelector('.story-film');
           return v.currentSrc.includes('/'+key) && !v.paused && !v.muted && v.currentTime>.2 &&
             v.textTracks[0].mode==='showing' && v.textTracks[0].cues?.length===count;
-        },{key,count:counts[i]});
-        if(i) assert.equal(await film.evaluate(v=>v.videoWidth),mobile?672:1152);
+        },{key,count});
+        if(i) assert.equal(await film.evaluate(v=>v.videoWidth),mobile?832:1280);
         else {
           assert.match(await film.evaluate(v=>v.currentSrc),/\/third-tap\/kalyra(-small)?\.mp4/);
           assert(Math.abs(await film.evaluate(v=>v.duration) - 201.208)<.1);
@@ -95,6 +97,9 @@ try {
     await cc.click();
     await page.locator('[data-watch]').first().click();
     await check(0);
+    // Leave the active prologue before measuring cold navigation. WebKit
+    // can still request a byte range of it during a hash-only navigation.
+    await page.goto('about:blank');
     const sent = movies.length;
     await page.goto(url.href+'#film-veil-'+companion,{waitUntil:'domcontentloaded'});
     await page.locator('[data-film-friend='+companion+'][aria-pressed=true]').waitFor();

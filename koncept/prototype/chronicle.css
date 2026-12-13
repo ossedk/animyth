@@ -347,3 +347,40 @@ body:is(.opening,.world-open,.intro-open,:has(.cinema-label:not(:empty),.result-
   .ch-shelf summary {gap:8px;padding:12px}
   .ch-companion img {width:44px;height:44px}
 }
+
+/* Unlocked films share the story shelf but play in their own native player. */
+.chronicle .ch-shelf button.ch-feature {
+  display:flex; align-items:center; gap:clamp(10px,2vw,20px); width:100%; min-height:84px;
+  padding:0 12px 0 0; overflow:hidden; border:1px solid #d5ab61; border-radius:11px;
+  background:linear-gradient(115deg,#322119,#172632 52%,#102631); color:#fff1ca;
+  font:700 clamp(16px,2.4vw,23px)/1.16 var(--title); text-align:left;
+}
+.ch-shelf .ch-feature img { width:32%; height:96px; object-fit:cover; mask-image:linear-gradient(90deg,#000 70%,transparent) }
+.ch-shelf .ch-feature span { min-width:0; flex:1; padding-block:8px }
+.ch-shelf .ch-feature small { display:block; font:700 14px/1.35 var(--reading); color:#ffd27c; margin-bottom:4px }
+.ch-shelf .ch-feature svg { flex:none; color:#ffde9a }
+.ch-shelf .ch-feature + .ch-ending { margin-top:4px }
+.ch-shelf details .ch-feature {border-radius:0}
+dialog.chronicle.ch-player {
+  background:#03070b; padding:0; width:min(96vw,1280px); height:fit-content; max-height:96dvh;
+  overflow:auto; border-radius:14px;
+}
+.ch-player header {box-sizing:border-box; min-height:66px; padding:9px clamp(10px,2vw,22px); background:linear-gradient(#1b2b35,#09121b)}
+.ch-player h2 {margin:0; color:#ffe4a8; font:700 clamp(16px,3vw,26px)/1.1 var(--title); text-align:center}
+.ch-player h2 small {display:block; font:600 14px/1.3 var(--reading); color:#ddb772; margin-bottom:2px;letter-spacing:.07em}
+.ch-player [data-cc][aria-pressed=true] {color:#261706;background:#ffdb89; text-shadow:none}
+.ch-player button.ch-quiet {flex:none; display:grid;place-items:center; width:46px; padding:0; font-size:clamp(14px,2vw,17px); min-height:44px}
+.ch-player video {display:block; width:100%; height:auto; max-height:calc(96dvh - 86px); aspect-ratio:16/9; background:#000; object-fit:contain}
+.ch-player [role=status] {padding:8px 16px 14px; font:16px/1.3 var(--reading); color:#fff1ca}
+.ch-player [role=status] button {margin:6px}
+@media (max-width:480px) {
+  .ch-player video::cue {font-size:14px}
+  .ch-shelf .ch-feature img {height:86px;width:26%}
+  .ch-shelf .ch-feature svg {width:25px;height:25px}
+}
+@media (max-height:480px) and (orientation:landscape) {
+  .ch-player h2 small {display:none}
+  .ch-player header {min-height:48px; padding-block:2px}
+  .ch-player h2 {font-size:17px}
+  .ch-player video {max-height:calc(96dvh - 52px)}
+}
