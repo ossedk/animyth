@@ -5,16 +5,40 @@
 (() => {
   const A = window.Animyth, KEY = 'animyth.rival.v1', ME = 'animyth.rival.me', OPENED = 'animyth.rival.opened';
   // On a developer's own machine another local server can be named, for tests.
-  const BASE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? (() => { try { return localStorage.getItem('animyth.rival.base'); } catch { return null; } })() ?? 'http://127.0.0.1:8766/rival' : '/painter/rival';
-  const store = { get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }, set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} } };
-  // On a game portal the game cannot reach our own server, so rival matches stay closed there.
-  const ready = () => !A.portal?.active && Boolean(A.awakener?.get?.()) && (A.collection?.read().matches ?? 0) >= 3;
+  const portal = A.portal?.storage;
+  const BASE = portal ? 'https://play.animyth.gg/painter/rival' : /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? (() => { try { return localStorage.getItem('animyth.rival.base'); } catch { return null; } })() ?? 'http://127.0.0.1:8766/rival' : '/painter/rival';
+  // The SDK save holds a random namespace only. Anonymous arena credentials stay on
+  // this device, isolated between profiles. A blocked third-party store lasts one tab.
+  const slot = 'animyth.arena.slot', memory = new Map();
+  function localKey(key, create = false) {
+    if (!portal) return key;
+    let id = portal.getItem(slot);
+    if (!id && create) { id = crypto.randomUUID(); portal.setItem(slot, id); }
+    return id ? key + '.' + id : null;
+  }
+  const store = {
+    get(key) {
+      const id = localKey(key);
+      if (!id) return null;
+      if (memory.has(id)) return memory.get(id);
+      try { return JSON.parse(localStorage.getItem(id)); } catch { return null; }
+    },
+    set(key, value) {
+      const id = localKey(key, true);
+      try { localStorage.setItem(id, JSON.stringify(value)); memory.delete(id); } catch { memory.set(id, value); }
+    },
+    remove(key) {
+      const id = localKey(key);
+      if (id) { memory.delete(id); try { localStorage.removeItem(id); } catch {} }
+    },
+  };
+  const ready = () => (!A.portal?.active || (portal && A.portal.state.mirror)) && Boolean(A.awakener?.get?.()) && (A.collection?.read().matches ?? 0) >= 3;
   const roman = ['I', 'II', 'III'];
   const place = me => me.tier ? `${me.leagueName} ${roman[me.tier - 1]}` : `${me.leagueName} · ${me.into} points`;
   let streakHere = 0;
 
   async function ask(path, body = {}, account = store.get(KEY)) {
-    const response = await fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(account ? { authorization: `Bearer ${account.id}.${account.secret}` } : {}) }, body: JSON.stringify(body) });
+    const response = await fetch(BASE + path, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'content-type': 'application/json', ...(account ? { authorization: `Bearer ${account.id}.${account.secret}` } : {}) }, body: JSON.stringify(body) });
     const answer = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(answer.error ?? 'server'), { status: response.status, answer });
     return answer;
@@ -73,7 +97,10 @@
   }
   const outfitName = id => A.outfits?.[id]?.name ?? 'chapter';
   let wonOutfit = null;
-  const face = rival => rival.training ? 'assets/voices/ani.webp' : rival.look ? `assets/awakener/ready/${rival.look}.webp` : 'assets/brand/emblem.webp';
+  const face = rival => {
+    const path = rival.training ? 'assets/voices/ani.webp' : rival.look ? `assets/awakener/ready/${rival.look}.webp` : 'assets/brand/emblem.webp';
+    return A.portal?.asset?.(path) ?? path;
+  };
   const title = rival => rival.training ? 'Training rival' : rival.name ? A.awakener.nameOf({ name: rival.name }) : 'A hidden rival';
 
   function resultLine(result, outcome) {
@@ -193,7 +220,7 @@
         <p class="rival-how">You meet another Awakener's deck, played by the computer. You never talk to anyone, and you can never fall out of a league you reached${league < 2 ? '. In this league a loss costs nothing' : ''}.</p>
         <details class="arena-record"><summary>Privacy and my record</summary>
           <label class="rival-hide"><input type="checkbox" data-hide ${me.hidden ? 'checked' : ''}> Hide my name and look from other players</label>
-          <p class="rival-small">The arena remembers this device's deck and league, never who you are. <a href="site/privacy/" target="_blank" rel="noopener">What is stored</a> · <button type="button" class="rival-forget" data-forget>Delete my rival record</button></p></details>
+          <p class="rival-small">The arena remembers this device's deck and league. ${portal ? 'Your campaign saves separately on CrazyGames.' : '<a href="site/privacy/" target="_blank" rel="noopener">What is stored</a>'} · <button type="button" class="rival-forget" data-forget>Delete my rival record</button></p></details>
       </footer>`, 'league');
   }
   // The chapter's outfit: three pieces, one for each week with three matches. Each piece keeps the colour of the league it was won in.
@@ -262,7 +289,8 @@
   async function forget(button) {
     if (!button.dataset.sure) { button.dataset.sure = '1'; button.textContent = 'Press again to delete league and deck'; return; }
     try { await ask('/forget'); } catch (error) { if (error.status !== 401) { button.textContent = 'Could not reach the arena. Try again.'; delete button.dataset.sure; return; } }
-    try { for (const key of [KEY, ME, OPENED, 'animyth.save.v1']) localStorage.removeItem(key); } catch {}
+    for (const key of [KEY, ME, OPENED]) store.remove(key);
+    if (!portal) store.remove('animyth.save.v1');
     waiting = [];
     panel().innerHTML = shell('<p class="rival-kicker">Rival matches</p><p class="rival-wait" role="status">Your rival record is deleted. Opening rival matches again starts a new one in Spark.</p>');
   }
@@ -301,6 +329,7 @@
         <p class="rival-how">A small group of Awakeners in your league, new every week. There are no prizes for a place here: it is just for looking.</p>
         <div class="arena-public"><label class="rival-hide"><input type="checkbox" data-public ${answer.publicName ? 'checked' : ''}> Show my name and hero on the Arena page</label>
           <p class="rival-small">Anyone can see the Arena page. Your friend code and matches are never shown.${answer.hidden ? ' While "Hide my name and look" is on, you stay hidden there too.' : ''}</p></div>`, 'board');
+      if (portal) dialog.querySelector('.arena-public')?.remove();
       dialog.querySelector('.rival-board .is-me')?.scrollIntoView({ block: 'center' });
     } catch { panel().innerHTML = shell('<p class="rival-wait" role="status">The arena is resting right now. Try again a little later.</p>', 'board'); }
   }
@@ -394,7 +423,7 @@
     const answer = Object.keys(A.factions).find(id => A.factions[id].beats === rival.faction);
     return `<span class="rival-element" style="--faction:${lead.color}"><svg class="icon" aria-hidden="true"><use href="#i-${lead.mark}"/></svg>Mostly ${lead.name}${answer ? ` · <b style="color:${A.factions[answer].color}">${A.factions[answer].name} beats it</b>` : ''}</span>`;
   }
-  A.rival = { api: { ask, account, key: KEY, base: BASE }, ui: { shell, crest, panel, place, face, title, element, storeDeck, withAccount }, open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, calls: () => store.get(KEY) ? store.get(ME)?.calls ?? [] : [], callProgress: id => { const at = store.get(KEY) ? store.get(ME)?.callProgress : null; return at?.id === id ? at : null; }, chapter: () => store.get(ME)?.chapter ?? 1, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
+  A.rival = { api: { ask, account, hasAccount: () => Boolean(store.get(KEY)), key: KEY, base: BASE }, ui: { shell, crest, panel, place, face, title, element, storeDeck, withAccount }, open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, calls: () => store.get(KEY) ? store.get(ME)?.calls ?? [] : [], callProgress: id => { const at = store.get(KEY) ? store.get(ME)?.callProgress : null; return at?.id === id ? at : null; }, chapter: () => store.get(ME)?.chapter ?? 1, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
   document.addEventListener('click', event => { if (event.target.closest('[data-rival]')) show(); });
   // The world hub's arena card: this chapter, my league and the outfit pieces, one tap from the arena.
   const monday = time => { const day = new Date(time); day.setUTCHours(0, 0, 0, 0); day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7); return day.getTime(); };

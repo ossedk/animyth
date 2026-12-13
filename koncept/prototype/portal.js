@@ -1,7 +1,7 @@
 // The bridge to a game portal (CrazyGames, SDK v3). On our own site this file does nothing and loads nothing:
 // the portal's script is only on the page in the portal build (tools/release.sh puts it there), or on localhost
-// with ?useLocalSdk=true for testing. Everything the portal is told: loading began and ended, a battle is being
-// played or not, a win happened. Everything it tells us: mute the sound. A signed-in portal player's save is
+// with ?useLocalSdk=true for testing. Reports gameplay, loading, wins and room availability.
+// Only a temporary room code travels in invites. A signed-in portal player's campaign is
 // kept with their portal account so the collection follows them between devices.
 (() => {
   const Animyth = globalThis.Animyth ??= {};
@@ -60,6 +60,63 @@
   });
 
   let sdk = null, playing = false, loaded = false, muted = false, mirror = false, profile = null;
+  let guestDeck = false, party = false, room = null;
+  const codeOf = value => typeof value === 'string' && /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{5}$/.test(value) ? value : null;
+  const exitParty = () => {
+    // The portal's launch flags survive a frame reload. Consume this exit exactly once.
+    safe(() => sessionStorage.setItem('animyth.party.exit', '1'));
+    location.reload();
+  };
+  function reportRoom(id, open = false) {
+    if (!sdk || !packaged) return;
+    if (room?.open) safe(() => sdk.game.hideInviteButton());
+    if (room && !id) safe(() => sdk.game.leftRoom());
+    room = id ? { id, open } : null;
+    if (!room) return;
+    const inviteParams = open ? { room: id } : {};
+    safe(() => sdk.game.updateRoom({ roomId: id, isJoinable: open, inviteParams }));
+    if (open) safe(() => sdk.game.showInviteButton(inviteParams));
+  }
+  function prepareParty() {
+    const Animyth = globalThis.Animyth;
+    if (!sdk || !packaged || !mirror || !Animyth.live) return;
+    const { live, rooms } = Animyth.live.settings();
+    if (!live || !rooms) return;
+    const invited = codeOf(safe(() => sdk.game.inviteParams?.room ?? sdk.game.getInviteParam('room')));
+    const skip = safe(() => sessionStorage.getItem('animyth.party.exit'));
+    safe(() => sessionStorage.removeItem('animyth.party.exit'));
+    const launch = code => {
+      if (Animyth.live.session()) return;
+      party = true;
+      // Lend a legal deck for an instant invitation. A new player's first story,
+      // first packs, unfinished solo battle and campaign progress remain intact.
+      if (!guestDeck && (!Animyth.awakener.get() || Animyth.collection.read().firstJourney || !Animyth.collection.deck())) {
+        if (!values.has('animyth.arena.slot')) storage.setItem('animyth.arena.slot', crypto.randomUUID());
+        guestDeck = true;
+        const deck = Animyth.starterDeck;
+        const cards = Object.fromEntries(deck.map(id => [id, { copies: 1, finish: 'standard' }]));
+        values.set('animyth.collection.v3', JSON.stringify({ deck, cards, starterOpened: Animyth.collection.starterPackCount }));
+        if (!Animyth.awakener.get()) values.set('animyth.awakener.v1', JSON.stringify({
+          name: code ? [3, 10] : [1, 2], realm: 'grove', companion: 'mossum',
+          portrait: 'assets/awakener/ready/tan-curly-chestnut-grove-mossum.webp',
+        }));
+      }
+      Animyth.stage.revealWorld();
+      Animyth.live.instant(code);
+    };
+    safe(() => sdk.game.addJoinRoomListener(params => {
+      const code = codeOf(params?.room);
+      if (code && code !== room?.id && !Animyth.live.session()) {
+        if (document.querySelector('.first-hand, .intro, dialog[open]:not(.rival-panel)') || playing) {
+          // A fresh boot clears the lesson UI while preserving the saved solo round.
+          try { sessionStorage.setItem('animyth.party.next', code); location.reload(); } catch {}
+        } else launch(code);
+      }
+    }));
+    const next = codeOf(safe(() => sessionStorage.getItem('animyth.party.next')));
+    safe(() => sessionStorage.removeItem('animyth.party.next'));
+    if (next || (!skip && (invited || safe(() => sdk.game.isInstantMultiplayer)))) launch(next || invited);
+  }
   const media = new Set();
 
   // Sound: the portal's mute wins over the game's own sound button.
@@ -94,7 +151,7 @@
     if (!sdk) return;
     const battle = document.body.classList.contains('battle-live') || Boolean(document.querySelector('.first-hand [data-starter]'));
     const playable = battle && !document.querySelector(blocked);
-    if (!loaded && (playable || document.body.classList.contains('world-open'))) {
+    if (!loaded && (playable || party || document.body.classList.contains('world-open'))) {
       loaded = true;
       safe(() => sdk.game.loadingStop());
     }
@@ -113,7 +170,7 @@
   // The SDK handles guest storage, account changes, debouncing and cross-device sync.
   // Never mix a different player's browser snapshot into an empty SDK account.
   function persist() {
-    if (!mirror) return;
+    if (!mirror || guestDeck) return;
     try { sdk.data.setItem(SAVE, JSON.stringify(Object.fromEntries(values))); }
     catch { mirror = false; warnSave(); }
   }
@@ -173,7 +230,8 @@
       document.head.append(tag);
     })));
     if (muted) hush(true);
-    window.dispatchEvent(new Event('animyth:boot'));
+    prepareParty();
+    if (!party) window.dispatchEvent(new Event('animyth:boot'));
     judge();
   }
 
@@ -181,6 +239,10 @@
     active: true, ready, asset,
     ...(packaged && {storage}),
     get profile() { return profile; },
+    get party() { return party; },
+    get disableChat() { return Boolean(safe(() => sdk.game.settings.disableChat)); },
+    reportRoom, exitParty,
+    inviteLink: room => safe(() => sdk.game.inviteLink({ room })),
     movie: path => packaged ? 'https://play.animyth.gg/' + path : path,
     get muted() { return muted; },
     setMediaMuted(element, quiet) {

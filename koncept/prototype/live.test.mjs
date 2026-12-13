@@ -264,6 +264,17 @@ test('a room code is short, has no look-alike characters, and seats two friends 
   while (seat.views[0].outcome === null) decided = round(seat, [a, b]);
   assert.equal(decided[0].result.friendly, true); assert.equal(decided[0].result.change, 0);
   assert.equal(ok('/me', {}, a).me.matches, 0); assert.equal(ok('/me', {}, b).me.points, 0);
+  const stranger = account();
+  assert.equal(ask('/live/replay', { match: seat.id }, stranger)[0], 404);
+  assert.equal(ok('/live/replay', { match: seat.id }, a).waiting, true);
+  assert.equal(ok('/live/join', {}, stranger).waiting, true);
+  assert.equal(ok('/live/poll', { view: true }, a).waiting, true);
+  const next = ok('/live/replay', { match: seat.id }, b);
+  assert.ok(next.friendly && next.match !== seat.id);
+  assert.equal(ok('/live/poll', { view: true }, a).match, next.match);
+  assert.equal(ask('/live/replay', { match: seat.id }, a)[0], 404);
+  ok('/live/leave', {}, stranger);
+  for (const player of [a, b]) ok('/live/leave', { match: next.match }, player);
 });
 
 test('a room closes by itself, cannot be entered by its host, and wrong codes run out', () => {

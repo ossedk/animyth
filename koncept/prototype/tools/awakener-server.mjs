@@ -22,6 +22,8 @@ import { dressedTrue, outfits } from './outfits.mjs';
 const PORT = Number(process.env.PAINTER_PORT) || 8766, CACHE = 'assets/awakener/cache', DAILY_LIMIT = 200, EACH_LIMIT = 8, HOSTED = Boolean(process.env.PAINTER_HOSTED);
 const art = { ombi: 'assets/duel-ombi-art.webp', mossum: 'assets/mossum.webp', rillik: 'assets/rillik.webp' };
 const allowed = origin => (HOSTED ? /^https:\/\/((play\.)?animyth\.gg|animyth\.wecode\.dev)$/ : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/).test(origin ?? '');
+// Only the anonymous game API. No mail, recovery, cross-device saves, admin or portrait generation.
+const portalRoute = /^\/rival\/(?:account|collection|deck|me|packs\/(?:seal|open)|board|friends|friend\/(?:add|remove|match)|match|round|pick|hide|forget|live\/(?:room|join|enter|leave|poll|plan|invites|emote|replay))$/;
 const visits = new Map();
 mkdirSync(CACHE, { recursive: true });
 const running = new Map();
@@ -48,7 +50,9 @@ async function paint(choice, variant, who) {
 
 createServer(async (request, response) => {
   const origin = request.headers.origin;
-  const headers = { 'access-control-allow-origin': allowed(origin) ? origin : 'http://localhost:8765', 'access-control-allow-headers': 'content-type, authorization', vary: 'origin' };
+  const portal = HOSTED && /^https:\/\/(?:[a-z0-9-]+\.)*crazygames\.com$/i.test(origin ?? '') && portalRoute.test(request.url);
+  const headers = { 'access-control-allow-origin': allowed(origin) || portal ? origin : 'http://localhost:8765', 'access-control-allow-headers': 'content-type, authorization', vary: 'origin' };
+  if (portal) Object.assign(headers, { 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-max-age': '600' });
   if (request.method === 'OPTIONS') { response.writeHead(204, headers).end(); return; }
   // Read-only public art for the portal. No generated private portraits, application
   // files, user input, credentials or write requests share this cross-origin policy.
@@ -80,9 +84,9 @@ createServer(async (request, response) => {
   if (request.method === 'GET' && request.url === '/health') { response.writeHead(200, { ...headers, 'content-type': 'application/json' }).end('{"ok":true}'); return; }
   // Rival matches live in their own small service (tools/rival-server.mjs); this door passes them through.
   if (request.method === 'POST' && request.url.startsWith('/rival/')) {
-    // The anonymous counts come from wherever the game is played, a portal's own pages included; everything else only from our own pages.
+    // The counts allow any origin. Game calls require an allowed site and normal server authentication.
     const open = request.url === '/rival/count';
-    if (!open && (HOSTED ? !allowed(origin) : origin && !allowed(origin))) { response.writeHead(404, headers).end(); return; }
+    if (!open && !portal && (HOSTED ? !allowed(origin) : origin && !allowed(origin))) { response.writeHead(404, headers).end(); return; }
     if (open) headers['access-control-allow-origin'] = '*';
     let sent = '';
     for await (const chunk of request) { sent += chunk; if (sent.length > (request.url.startsWith('/rival/save/put') ? 1_810_000 : 20000)) { response.writeHead(413, headers).end(); return; } }

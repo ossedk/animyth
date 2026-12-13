@@ -172,8 +172,8 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   function meet(player) {
     const mine = queue.get(player.id);
     // Whoever waits in a room is found by its code and by nothing else.
-    if (!mine || mine.room) return null;
-    const waiting = [...queue.entries()].filter(([id, entry]) => id !== player.id && !entry.room && now() - entry.polled <= QUEUE_MS && !seat.has(id));
+    if (!mine || mine.room || mine.replay) return null;
+    const waiting = [...queue.entries()].filter(([id, entry]) => id !== player.id && !entry.room && !entry.replay && now() - entry.polled <= QUEUE_MS && !seat.has(id));
     if (mine.friend) {
       const pair = waiting.find(([id, entry]) => id === mine.friend && entry.friend === player.id);
       return pair ? begin(pair[0], player.id, true) : null;
@@ -225,6 +225,21 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   }
 
   return {
+    // Both original seats must opt in. Never match a waiting pair against strangers.
+    'POST /live/replay': (body, request, player) => {
+      const last = current(player);
+      if (!last || !last.done || last.id !== body?.match || !last.friendly) return [404, { error: 'closed' }];
+      const [a, b] = last.players, other = a === player.id ? b : a;
+      if (seat.get(other) !== last.id || !deckOf(a) || !deckOf(b)) return [404, { error: 'closed' }];
+      if (!allowed('replay:' + player.id, 12, 600e3)) return [429, { error: 'slow' }];
+      const waiting = queue.get(other);
+      if (waiting?.replay === last.id && now() - waiting.polled <= QUEUE_MS) {
+        const next = last.coop ? beginCoop(a, b, last.faces[0].realm) : begin(a, b, true);
+        return tell(next, player, { view: true });
+      }
+      queue.set(player.id, { at: now(), polled: now(), replay: last.id });
+      return [200, { waiting: true }];
+    },
     // Wait for a live match: with a friend (their code), or with anyone near my strength.
     'POST /live/join': (body, request, player) => {
       const match = current(player);

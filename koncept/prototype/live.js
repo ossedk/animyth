@@ -8,8 +8,14 @@
   const { ask } = A.rival.api, ui = A.rival.ui;
   const $ = id => document.getElementById(id);
   const t = (key, args) => window.AnimythLocale?.t(key, args) ?? key;
-  const settings = () => { try { return { live: true, emotes: true, rooms: true, ...JSON.parse(localStorage.getItem(SET)) }; } catch { return { live: true, emotes: true, rooms: true }; } };
-  const setSetting = (name, on) => { try { localStorage.setItem(SET, JSON.stringify({ ...settings(), [name]: on })); } catch {} };
+  const portal = A.portal?.storage ? A.portal : null;
+  const settings = () => {
+    const data = { live: true, emotes: true, rooms: true };
+    try { Object.assign(data, JSON.parse((portal?.storage ?? localStorage).getItem(SET))); } catch {}
+    if (portal?.disableChat) data.emotes = false;
+    return data;
+  };
+  const setSetting = (name, on) => { try { (portal?.storage ?? localStorage).setItem(SET, JSON.stringify({ ...settings(), [name]: on })); } catch {} };
   // The eight emotes. A picture and a word or two each, the words from the locale file; there is no way to send anything else.
   const EMOTES = ['👋', '👍', '😮', '😄', '🤔', '🤝', '🙏', '💪'].map((icon, id) => [icon, t(`emote${id}`)]);
   // A room code is typed by a child: only these letters and digits exist in one, whatever the keyboard sends.
@@ -18,6 +24,7 @@
   // The six Wardens two friends can face, in the order of the realms.
   const WARDENS = { ember: 'kazrith', grove: 'cindervale', bastion: 'aegisaur', lumen: 'prismane', veil: 'lunessa', tide: 'bulo' };
   const nameOf = who => who?.name ? A.awakener.nameOf({ name: who.name }) : t('coopVersusFriend');
+  const myName = () => /^[a-z0-9._]{1,24}$/i.test(portal?.profile?.name ?? '') ? portal.profile.name : A.awakener.name();
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   // On the board, with the round button in view (the globe keeps the battle's own class while it is open).
   const fighting = () => !document.body.classList.contains('world-open') && Boolean($('commit')?.offsetParent);
@@ -30,7 +37,7 @@
     const mine = ++search, limit = friend ? WAIT_FRIEND : WAIT_OPEN;
     const draw = waited => {
       dialog.innerHTML = ui.shell(`<div class="live-wait" role="status">
-        <div class="live-radar" aria-hidden="true"><i></i><i></i><i></i><img alt="" src="${A.awakener.get().portrait}"></div>
+        <div class="live-radar" aria-hidden="true"><i></i><i></i><i></i><img alt="" src="${A.farArt(A.awakener.get().portrait)}"></div>
         <p class="rival-kicker">Live match</p>
         <h2 id="rivalTitle" class="live-title">${friend ? `Waiting for ${friendName || 'your friend'}` : 'Looking for an Awakener who is here right now'}</h2>
         <p class="rival-how">${friend ? 'Ask your friend to open Friends and press <strong>Live</strong> on your name. The match starts as soon as you both wait for each other.' : 'You will play another player, round by round, at the same time. You each get 40 seconds a round.'}</p>
@@ -66,11 +73,18 @@
         <div class="rival-actions"><button type="button" class="quiet" data-back>Back</button></div>`);
     }
   }
-  function cancel() { search += 1; ask('/live/leave').catch(() => {}); A.rival.open(); }
+  function cancel() {
+    search += 1;
+    portal?.reportRoom(null);
+    ask('/live/leave').catch(() => {});
+    if (portal?.party) { dialog.close(); return; }
+    A.rival.open();
+  }
 
   // ---- A room: one friend makes it and reads the code aloud, the other types it. No friend list, no words ----
   const roomError = error => t(error?.status === 404 ? 'roomNoSuch' : error?.status === 429 ? 'roomSlow' : error?.status === 400 || error?.status === 409 ? 'roomNoDeck' : 'roomResting');
   function roomHub(note = '', typed = '') {
+    portal?.reportRoom(null);
     search += 1;
     dialog.innerHTML = ui.shell(`<div class="room-hub">
       <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>${t('roomKicker')}</p>
@@ -109,12 +123,13 @@
       if (mine !== search) return;
       if (answer.match) { versus(answer, true); return; }
       const code = answer.room, warden = realm ? A.cards[WARDENS[realm]].name : '';
+      portal?.reportRoom(code, true);
       dialog.innerHTML = ui.shell(`<div class="live-wait room-wait">
         <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>${t(mode === 'coop' ? 'coopKicker' : 'roomKicker')}</p>
-        <h2 id="rivalTitle" class="live-title">${t('roomWaitTitle')}</h2>
+        <h2 id="rivalTitle" class="live-title">${portal ? 'Invite a friend' : t('roomWaitTitle')}</h2>
         <div class="room-code"><span>${t('roomYourCode')}</span><b aria-label="${code.split('').join(' ')}">${code.split('').map(letter => `<i>${letter}</i>`).join('')}</b></div>
-        <button type="button" class="quiet" data-room-copy>Copy room code</button>
-        <p class="rival-how">${mode === 'coop' ? t('roomWaitCoop', { warden }) : t('roomWaitDuel')}</p>
+        <button type="button" class="quiet" data-room-copy>${portal ? 'Copy invite link' : 'Copy room code'}</button>
+        <p class="rival-how">${portal ? 'Send the invite link or share the code. ' + (mode === 'coop' ? 'Face ' + warden + ' together.' : 'Your duel starts when your friend joins.') : mode === 'coop' ? t('roomWaitCoop', { warden }) : t('roomWaitDuel')}</p>
         <p class="live-count" role="status">${ring(ROOM_SECONDS, ROOM_SECONDS).replace(/<b>.*?<\/b>/, '<b></b>')}<span>${t('roomWaiting')}</span></p>
         <p class="rival-small room-closes">${t('roomCloses')}</p>
         <div class="rival-actions"><button type="button" class="quiet" data-live-cancel>${t('roomCancel')}</button></div></div>`);
@@ -127,13 +142,14 @@
       }
       if (mine !== search) return;
       if (answer.match) { versus(answer); return; }
+      portal?.reportRoom(null);
       dialog.innerHTML = ui.shell(`<div class="live-wait"><p class="rival-kicker">${t('roomKicker')}</p><h2 id="rivalTitle" class="live-title">${t('roomClosedTitle')}</h2>
         <p class="rival-how">${t('roomClosedHow')}</p>
         <div class="rival-actions"><button type="button" class="primary" data-room>${t('roomAgain')}</button><button type="button" class="quiet" data-back>${t('roomBack')}</button></div></div>`);
     } catch (error) { if (mine === search) roomHub(roomError(error)); }
   }
-  async function roomJoin() {
-    const typed = roomTidy(dialog.querySelector('[data-room-code]')?.value);
+  async function roomJoin(invite) {
+    const typed = roomTidy(invite ?? dialog.querySelector('[data-room-code]')?.value);
     if (typed.length < ROOM_LENGTH) { roomHub(t('roomShort'), typed); dialog.querySelector('[data-room-code]')?.focus(); return; }
     const mine = ++search;
     dialog.innerHTML = ui.shell(`<p class="rival-wait" role="status"><i class="arena-spin" aria-hidden="true"></i>${t('roomEntering')}</p>`);
@@ -155,7 +171,7 @@
     dialog.innerHTML = ui.shell(`
       <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>${t('coopKicker')}</p>
       <div class="rival-versus live-versus room-versus" style="--realm:${A.factions[realm]?.color ?? '#ffd98a'}">
-        <figure class="room-team"><div><img alt="" src="${A.awakener.get().portrait}"><img alt="" src="${ui.face(team.mate)}"></div><figcaption><strong>${A.awakener.name()} &amp; ${friend}</strong><span>${t('coopVersusYou')} · ${t('coopVersusFriend')}</span></figcaption></figure>
+        <figure class="room-team"><div><img alt="" src="${A.farArt(A.awakener.get().portrait)}"><img alt="" src="${ui.face(team.mate)}"></div><figcaption><strong>${myName()} &amp; ${friend}</strong><span>${t('coopVersusYou')} · ${t('coopVersusFriend')}</span></figcaption></figure>
         <b aria-hidden="true"><i></i>VS</b>
         <figure class="room-boss"><img alt="" src="assets/${boss}.webp"><figcaption><strong>${A.cards[boss].name}</strong><span>${t('coopVersusWarden')}</span></figcaption></figure></div>
       <p class="rival-how">${back ? `${t('coopStill')} ` : ''}${t('coopHow', { friend, home: side(team.home), other: side(2 - team.home) })}</p>
@@ -175,11 +191,18 @@
 
   // Both are here: a short look at each other, and the match begins by itself.
   async function versus(answer, back = false) {
+    portal?.reportRoom(answer.match);
+    // Use the countdown to prepare the actual terrain and hand. On phones the
+    // globe must release its context before we start the arena renderer.
+    if (portal) {
+      A.world?.close?.();
+      A.stage.arena().then(() => A.arena?.prepare(answer.state.sides[0].hand)).catch(() => {});
+    }
     if (answer.coop) return versusWarden(answer, back);
     const mine = ++search, rival = answer.rival;
     dialog.innerHTML = ui.shell(`
       <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>Live${answer.friendly ? ' · friendly' : ''}</p>
-      <div class="rival-versus live-versus"><figure><img alt="" src="${A.awakener.get().portrait}"><figcaption><strong>${A.awakener.name()}</strong><span>You</span></figcaption></figure>
+      <div class="rival-versus live-versus"><figure><img alt="" src="${A.farArt(A.awakener.get().portrait)}"><figcaption><strong>${myName()}</strong><span>You</span></figcaption></figure>
         <b aria-hidden="true"><i></i>VS</b>
         <figure><img alt="" src="${ui.face(rival)}"><figcaption><strong>${ui.title(rival)}</strong><span><em class="live-here">Here now</em> · ${ui.place(rival)}</span>${ui.element?.(rival) ?? ''}</figcaption></figure></div>
       <p class="rival-how">${back ? 'Your live match is still going.' : `${rival.name ? ui.title(rival) : 'Another Awakener'} is here right now and plays their own cards.`} You each have 40 seconds a round. ${settings().emotes ? 'You can send eight emotes, and nobody can write to anybody.' : 'Emotes are switched off on this device.'}${answer.friendly ? ' Nothing changes in your league.' : ''}</p>
@@ -201,7 +224,7 @@
     const rival = answer.rival, match = answer.match, team = answer.coop ?? null;
     const run = {
       live: true, state: answer.state, copies: answer.copies, result: null, forced: false, ...(team ? { place: rival.realm } : {}),
-      rival: team ? { ...rival, title: A.cards[rival.warden].name, line: t('coopLine', { title: `${A.awakener.name()} & ${nameOf(team.mate)}` }) }
+      rival: team ? { ...rival, title: A.cards[rival.warden].name, line: t('coopLine', { title: `${myName()} & ${nameOf(team.mate)}` }) }
         : { ...rival, title: ui.title(rival), line: answer.friendly ? 'Live · friendly' : `Live · ${ui.place(rival)}` },
       // My plan goes up, and the answer comes when both have chosen or the time is up.
       async round(plan) {
@@ -278,13 +301,14 @@
       await wait(mine.sent ? 700 : 1000);
     }
   }
-  function stop() { session = null; hud().hidden = true; $('liveBubbles')?.replaceChildren(); unmark(); }
+  function stop() { session = null; portal?.reportRoom(null); hud().hidden = true; $('liveBubbles')?.replaceChildren(); unmark(); }
   // Giving up a live match hands my side to the computer, and the game goes back to the arena.
   document.addEventListener('click', event => {
     if (!session || !event.target.closest('#giveUpConfirm')) return;
     const mine = session;
     ask('/live/leave', { match: mine.match }).catch(() => {});
     A.rivalRun = null; stop();
+    if (portal?.party) { event.stopImmediatePropagation(); portal.exitParty(); return; }
     setTimeout(() => { A.world?.open?.(); A.rival.open(); }, 60);
   }, true);
 
@@ -418,7 +442,7 @@
       const record = foot.querySelector('.arena-record');
       if (record && !record.querySelector('[data-live-set]')) record.querySelector('.rival-hide')?.insertAdjacentHTML('afterend', `
         <label class="rival-hide"><input type="checkbox" data-live-set="live" ${on.live ? 'checked' : ''}> Allow live matches against players who are here now</label>
-        <label class="rival-hide"><input type="checkbox" data-live-set="emotes" ${on.emotes ? 'checked' : ''}> Allow the eight emotes in live matches</label>
+        <label class="rival-hide"><input type="checkbox" data-live-set="emotes" ${on.emotes ? 'checked' : ''} ${portal?.disableChat ? 'disabled' : ''}> Allow the eight emotes in live matches</label>
         <label class="rival-hide"><input type="checkbox" data-live-set="rooms" ${on.rooms ? 'checked' : ''}> ${t('roomAllow')}</label>`);
     }
     if (dialog.querySelector('.arena-body[data-view="friends"]') && on.live) {
@@ -451,10 +475,12 @@
     const copy = event.target.closest('[data-room-copy]');
     if (copy) {
       const code=dialog.querySelector('.room-code b').textContent.trim();
-      Promise.resolve().then(()=>navigator.clipboard.writeText(code))
+      const link = portal?.inviteLink(code);
+      Promise.resolve().then(()=>navigator.clipboard.writeText(link || code))
         .then(()=>{copy.textContent='Copied';},()=>{copy.textContent='Read the code above to your friend';});
       return;
     }
+    if (portal?.party && event.target.closest('[data-back]')) { event.stopImmediatePropagation(); dialog.close(); return; }
     const friend = event.target.closest('[data-live-friend]');
     if (friend) look(friend.dataset.liveFriend, friend.closest('li').querySelector('strong')?.textContent ?? '');
     else if (event.target.closest('[data-live-cancel]')) cancel();
@@ -467,7 +493,13 @@
     // Leaving the waiting view by any other door ends the wait.
     else if (event.target.closest('[data-close], [data-back], [data-friends], [data-board], [data-find]') && dialog.querySelector('.live-wait [data-live-cancel]')) { search += 1; ask('/live/leave').catch(() => {}); }
   }, true);
-  dialog.addEventListener('close', () => { if (dialog.querySelector('.live-wait [data-live-cancel]')) { search += 1; ask('/live/leave').catch(() => {}); } });
+  dialog.addEventListener('close', () => {
+    if (session || dialog.open) return;
+    search += 1;
+    portal?.reportRoom(null);
+    if (dialog.querySelector('.live-wait [data-live-cancel]')) ask('/live/leave').catch(() => {});
+    if (portal?.party) portal.exitParty();
+  });
   dialog.addEventListener('change', event => {
     const box = event.target.closest('[data-live-set]');
     if (!box) return;
@@ -479,9 +511,7 @@
   let returning = null;
   const calm = () => document.body.classList.contains('world-open') && !['intro-open', 'lesson-open', 'awk-open'].some(name => document.body.classList.contains(name)) && !document.querySelector('dialog[open]');
   async function comeBack(tries = 40) {
-    let hasKey = false;
-    try { hasKey = Boolean(localStorage.getItem(A.rival.api.key)); } catch {}
-    if (!hasKey || !A.rival.ready() || session) return;
+    if (!A.rival.api.hasAccount() || !A.rival.ready() || session || portal?.party) return;
     try {
       const answer = await ask('/live/poll', { view: true });
       if (!answer.match || answer.over || answer.taken || !answer.state) return;
@@ -497,11 +527,39 @@
       offer(tries);
     } catch {}
   }
-  addEventListener('load', () => setTimeout(comeBack, 2500));
+  if (document.readyState === 'complete') setTimeout(comeBack, 2500);
+  else addEventListener('load', () => setTimeout(comeBack, 2500));
   // Leaving the returning offer by Cancel hands the match over.
   dialog.addEventListener('click', event => { if (returning && event.target.closest('[data-live-cancel]')) { ask('/live/leave', { match: returning.match }).catch(() => {}); returning = null; } }, true);
 
   // The line under a finished co-op match: won, drawn or lost together.
   const coopLine = outcome => t(outcome === 1 ? 'coopWon' : outcome === 0 ? 'coopDraw' : 'coopLost');
-  A.live = { settings, look, room: roomHub, coopLine, emotes: EMOTES, session: () => session };
+  function instant(code) {
+    if (!portal || !settings().live || !settings().rooms || session) return;
+    if (!dialog.open) dialog.showModal();
+    if (code) roomJoin(code); else roomHost('duel');
+  }
+  async function replay() {
+    if (!session?.friendly || !session.over) return;
+    const match = session.match, mine = ++search;
+    stop();
+    A.rivalRun = null;
+    dialog.innerHTML = ui.shell(`<div class="live-wait"><p class="rival-kicker">Friendly match</p>
+      <h2 class="live-title" id="rivalTitle">Play again together</h2>
+      <p class="rival-how" role="status">Waiting for your friend to choose Play again…</p>
+      <button type="button" class="quiet" data-live-cancel>Leave room</button></div>`);
+    if (!dialog.open) dialog.showModal();
+    try {
+      let next = await ask('/live/replay', { match });
+      for (let left = WAIT_FRIEND; mine === search && next.waiting && left; left--) {
+        await wait(1000);
+        if (mine !== search) return;
+        next = await ask('/live/poll', { view: true });
+      }
+      if (mine !== search) return;
+      if (next.match) { versus(next); return; }
+    } catch {}
+    if (mine === search) { ask('/live/leave').catch(() => {}); roomHub(t('roomNoSuch')); }
+  }
+  A.live = { settings, look, room: roomHub, coopLine, emotes: EMOTES, session: () => session, instant, replay };
 })();

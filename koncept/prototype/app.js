@@ -1053,6 +1053,7 @@
 
   // Before the first battle that needs them, the spoken lessons on elements and on Awakening (card-lesson.js).
   function teachBeforeBattle(tries = 0) {
+    if (rivalRun?.live) return;
     const lesson = Animyth.cardLesson;
     if (!lesson || state.lesson || state.outcome !== null) return;
     const which = !lesson.elementsSeen() && !state.openLanes ? 'elements' : lesson.elementsSeen() && !lesson.awakeningSeen() && state.sides[0].wakes > 0 ? 'awakening' : null;
@@ -1263,7 +1264,9 @@
       $('rematch').firstElementChild.textContent = 'Open my first pack';
       $('resultDialog').querySelector('.result-reward').hidden = true;
     } else $('resultDialog').querySelector('.result-reward').hidden = false;
-    $('resultHome').hidden = firstPrize || Boolean(rivalRun);
+    const friendly = rivalRun?.live && Animyth.live?.session()?.friendly;
+    if (friendly) $('rematch').firstElementChild.textContent = 'Play again';
+    $('resultHome').hidden = firstPrize || Boolean(rivalRun && !friendly);
     $('rematch').dataset.unlock = unlock ? 'builder' : '';
     // The board's own button says the same as the result card, so 'Try again' never reads 'Next match'.
     $('rematch').dataset.label = $('commit').textContent = $('rematch').firstElementChild.textContent;
@@ -1482,6 +1485,7 @@
       resolving = false; $('commit').disabled = false;
       if (!answer?.bot) {
         announce(answer?.gone ? 'This rival match has ended.' : 'No answer from the rival server. Try again in a moment.');
+        if (answer?.gone && Animyth.portal?.party) { Animyth.portal.exitParty(); return; }
         if (answer?.gone) { Animyth.rivalRun = rivalRun = null; reset(true); Animyth.world?.open?.(); }
         return;
       }
@@ -1718,6 +1722,7 @@
   $('placeRule').addEventListener('click', e => { if (e.target.closest('[data-bulo]')) showBulo(); });
   $('tidePlan').addEventListener('click',()=>Animyth.book.show('deck'));
   $('resultHome').addEventListener('click', () => {
+    if (Animyth.portal?.party) { Animyth.portal.exitParty(); return; }
     if (rivalRun) { Animyth.rivalRun = rivalRun = null; }
     $('resultDialog').close();
     Animyth.world?.open();
@@ -1744,6 +1749,7 @@
     const unlock = $('rematch').dataset.unlock === 'builder';
     $('rematch').dataset.unlock = '';
     if ($('resultDialog').open) $('resultDialog').close();
+    if (rivalRun?.live && Animyth.live?.session()?.friendly) { Animyth.live.replay(); return; }
     if (rivalRun) { Animyth.rivalRun = null; reset(true); Animyth.world?.open?.(); Animyth.rival?.open?.(); return; }
     if (healed) { Animyth.world?.open?.(); return; }
     throughStory(() => {
