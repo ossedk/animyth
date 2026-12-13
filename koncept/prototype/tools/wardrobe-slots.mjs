@@ -207,7 +207,11 @@ async function build(key,file){
   const hairy=unlike(t=>bone[t]==='Head'&&cx[t*3+1]>head[1]+.1*height&&cx[t*3]<head[0]+.02*height,t=>cx[t*3+1]>hairZone&&Math.abs(cx[t*3+2]-head[2])<.2*height,hairZone,note.hairBy??1.2);
   const petty=unlike(t=>onPerch(t)&&bone[t]!=='Head',t=>cx[t*3+1]>petZone,petZone,note.petBy??.6,note.petNear??.13);
   const onHair=t=>hairy(t)||petty(t);
-  const behind=t=>!onLeg(t)&&!onPerch(t)&&!onArm(t)&&!onHair(t)&&(cx[t*3+1]>shoulder||Math.abs(Math.atan2(cx[t*3+2]-spine[2],spine[0]-cx[t*3]))<(cx[t*3+1]<low[0]*height?low[1]:wrap));
+  // Nor the middle of the chest: a mantle closes there, and hiding it would open the chest, which has no
+  // skin under it. The leaf collar covers the shoulders, not the breastbone.
+  const chestX=(note.chest??.03)*height,chestZ=(note.chestWide??.07)*height;
+  const onChest=t=>legs.length>0&&cx[t*3+1]<neck[1]&&cx[t*3]>spine[0]+chestX&&Math.abs(cx[t*3+2]-spine[2])<chestZ;
+  const behind=t=>!onLeg(t)&&!onPerch(t)&&!onArm(t)&&!onHair(t)&&!onChest(t)&&(cx[t*3+1]>shoulder||Math.abs(Math.atan2(cx[t*3+2]-spine[2],spine[0]-cx[t*3]))<(cx[t*3+1]<low[0]*height?low[1]:wrap));
   // A cuff sits on the arm. Where the previous file's cuff took cloth hanging beside the wrist, a
   // hero's notes give the cuff's width and that cloth goes back to the cape.
   if(note.cuffWidth){const arms=['L','R'].map(s=>[joint(s+'_Forearm'),joint(s+'_Hand')]);let back=0;
@@ -320,7 +324,7 @@ async function build(key,file){
     after=0;for(const t of roi)if(inside[t])after+=area[t];
     const ratio=after/(before||1);
     // a belt found by its own ring is taken whole: strap and buckle differ in colour, and a colour cut keeps only one
-    if(name==='belt'&&report.some(r=>r.startsWith('belt found'))){report.push('belt whole');for(const t of roi)inside[t]=prior[t]===s?1:0}
+    if(name==='belt'&&report.some(r=>r.startsWith('belt found'))||note.whole?.includes(name)){report.push(name+' whole');for(const t of roi)inside[t]=prior[t]===s&&(name!=='cape'||behind(t)&&!hand(t)&&shell(t))?1:0}
     else if(!(ratio>.3&&ratio<1.7)&&!note.accept?.includes(name)){report.push(`${name} kept (${ratio.toFixed(2)})`);for(const t of roi)inside[t]=prior[t]===s?1:0}
     else report.push(`${name} ${ratio.toFixed(2)}`);
     for(const t of roi){if(inside[t])label[t]=s;else if(label[t]===s)label[t]=-1}

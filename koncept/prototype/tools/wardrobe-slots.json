@@ -50,5 +50,221 @@
  },
  "hero-beige-short-copper-ember-ombi": {
   "grow": "^$"
+ },
+ "beige-long-silver-veil-rillik-o-ember": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "beige-long-silver-veil-rillik-o-starborn": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "beige-long-silver-veil-rillik-o-stormfeather": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "beige-short-copper-ember-ombi-o-starborn": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "beige-short-copper-ember-ombi-o-stormfeather": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "beige-short-copper-ember-ombi-o-wavecrest": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "brown-curly-rose-veil-mossum-o-bastion": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "brown-curly-rose-veil-mossum-o-dragonscale": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "brown-curly-rose-veil-mossum-o-ember": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "brown-curly-rose-veil-mossum-o-tide": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "brown-curly-rose-veil-mossum-o-wavecrest": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "brown-puffs-black-ember-ombi-o-bastion": {
+  "whole": [
+   "cape"
+  ],
+  "petNear": 0.2,
+  "petBy": 1.5,
+  "petLow": 0.17
+ },
+ "brown-puffs-black-ember-ombi-o-dragonscale": {
+  "whole": [
+   "cape"
+  ],
+  "petNear": 0.2,
+  "petBy": 1.5,
+  "petLow": 0.17
+ },
+ "brown-puffs-black-ember-ombi-o-grove": {
+  "whole": [
+   "cape"
+  ],
+  "petNear": 0.2,
+  "petBy": 1.5,
+  "petLow": 0.17
+ },
+ "brown-puffs-black-ember-ombi-o-stormfeather": {
+  "whole": [
+   "cape"
+  ],
+  "petNear": 0.2,
+  "petBy": 1.5,
+  "petLow": 0.17
+ },
+ "brown-puffs-black-ember-ombi-o-tide": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "brown-scarf-black-lumen-rillik-o-stormfeather": {
+  "whole": [
+   "cape"
+  ],
+  "petNear": 0.2,
+  "petBy": 1.5,
+  "petLow": 0.17
+ },
+ "brown-scarf-black-lumen-rillik-o-tide": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "brown-scarf-black-lumen-rillik-o-veil": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "olive-long-blue-tide-rillik-o-bastion": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "olive-long-blue-tide-rillik-o-ember": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "olive-long-blue-tide-rillik-o-grove": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "olive-long-blue-tide-rillik-o-lumen": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "olive-long-blue-tide-rillik-o-starborn": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "olive-long-blue-tide-rillik-o-veil": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "olive-scarf-black-veil-ombi-o-ember": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "olive-scarf-black-veil-ombi-o-lumen": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "olive-scarf-black-veil-ombi-o-tide": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "olive-short-brown-bastion-mossum-o-dragonscale": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "olive-short-brown-bastion-mossum-o-ember": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "porcelain-braids-blond-bastion-ombi-o-tide": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "porcelain-braids-blond-bastion-ombi-o-veil": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "porcelain-braids-blond-bastion-ombi-o-wavecrest": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "porcelain-bun-copper-grove-ombi-o-dragonscale": {
+  "whole": [
+   "cape"
+  ],
+  "petNear": 0.2,
+  "petBy": 1.5,
+  "petLow": 0.17
+ },
+ "porcelain-bun-copper-grove-ombi-o-ember": {
+  "whole": [
+   "cape"
+  ],
+  "petNear": 0.2,
+  "petBy": 1.5,
+  "petLow": 0.17
+ },
+ "porcelain-ponytail-blond-tide-mossum-o-starborn": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "tan-braids-brown-ember-rillik-o-grove": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "tan-curly-chestnut-grove-mossum-o-lumen": {
+  "whole": [
+   "cape"
+  ]
+ },
+ "tan-curly-chestnut-grove-mossum-o-tide": {
+  "whole": [
+   "cape"
+  ]
  }
 }
