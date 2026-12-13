@@ -1,4 +1,4 @@
-/* One painted backdrop, one or two original portraits, no second renderer. */
+/* The illustrated book doubles as the motion-free and offline film fallback. */
 dialog.chronicle {
   --ink:#080e15; --gold:#ffe5a0; --ch-colour:#f9ba57;
   position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(1024px,95vw); max-width:none;
@@ -158,7 +158,7 @@ body:is(.opening,.world-open,.intro-open,:has(.cinema-label:not(:empty),.result-
   #world .world-healed {top:30%;max-width:52vw}
 }
 
-.ch-shell [data-timed] {margin-left:auto}
+.ch-shell [data-timed] {white-space:nowrap}
 .chronicle button.ch-token {
   pointer-events:auto; left:50%;right:auto;translate:-50% 0;bottom:-4px;
   min-height:56px;padding:4px;box-shadow:none;background:none;border:0;border-radius:50%
@@ -225,3 +225,67 @@ body:is(.opening,.world-open,.intro-open,:has(.cinema-label:not(:empty),.result-
 .ch-witness .ch-pulse i {width:7px;height:7px}
 .ch-witness[data-effect=early] .ch-pulse i:last-child {animation-delay:.16s}
 .ch-witness[style*="--swell"] img {box-shadow:0 0 var(--swell) #7bdcfc}
+
+/* The storybook's frame stays fixed. The negative space under the film is
+   reserved for captions, so text size never depends on the shot. */
+.ch-shell {--inset:clamp(14px,2.4vw,30px);--edge:calc(-1 * var(--inset));overflow:hidden}
+.ch-shell header {position:relative;z-index:2;gap:8px}
+.ch-shell header span:first-child {margin-right:auto;white-space:nowrap}
+.ch-shell [data-timed][aria-pressed=true] {border-color:#ffe594;color:#ffe599;background:linear-gradient(#60421d,#261a0e)}
+.ch-shell [data-timed]::before {content:'';display:inline-block;width:6px;height:6px;border:1px solid currentColor;vertical-align:middle;border-radius:50%;margin-right:6px}
+.ch-shell [data-timed][aria-pressed=true]::before {background:currentColor;box-shadow:0 0 8px #fff0ae}
+.ch-shell .ch-media {padding:0;width:44px;height:44px;min-width:44px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(#1a2934eb,#08111bf2)}
+.ch-shell .ch-media svg {width:20px;height:20px}
+.ch-shell .ch-media[hidden],.ch-transport[hidden] {display:none}
+.ch-time {position:absolute;bottom:2px;left:4%;width:92%;height:2px;transform:scaleX(0);transform-origin:left;
+  pointer-events:none;background:linear-gradient(90deg,#9b6e33,#f7d994 92%,#fff5cf);box-shadow:0 0 8px #f4c3688c}
+.ch-transport {position:absolute;bottom:0;right:0;display:flex;gap:8px;z-index:1}
+.ch-film {
+  position:absolute;display:block;max-width:none;pointer-events:none;object-fit:cover;
+  width:calc(100% + 2 * var(--inset));left:var(--edge);top:calc(-52px - var(--inset));height:calc(100% + 94px + var(--inset));
+  opacity:0;transition:opacity .28s ease-out;
+  mask-image:linear-gradient(#0006,#000 22%,#000 73%,transparent);
+}
+.ch-playing .ch-film {opacity:1}
+:is(.ch-waiting,.ch-playing) .ch-cast {visibility:hidden}
+.ch-playing div.ch-token:has(.ch-seal:not(.ch-door),.ch-gates) {visibility:hidden}
+.ch-playing .ch-token {bottom:2px}
+.ch-playing button.ch-token {z-index:1}
+.ch-shell footer .ch-transport {position:static}
+.ch-shell:has(.ch-film) {background:linear-gradient(#040b14a6,#07101c5e 42%,#060e19 72%),var(--ch-art) center 38%/cover}
+.ch-shell:has(.ch-film) section {position:relative}
+.ch-shell:has(.ch-film) h2 {display:flex;justify-content:center;align-items:center;gap:14px}
+.ch-shell:has(.ch-film) h2::before,.ch-shell:has(.ch-film) h2::after {content:'';height:1px;width:min(10vw,112px);background:linear-gradient(90deg,transparent,#e1b466)}
+.ch-shell:has(.ch-film) h2::after {transform:scaleX(-1)}
+@media(max-width:720px) and (orientation:portrait) {
+  .ch-shell header {letter-spacing:.04em;gap:6px}
+  .ch-shell header button.ch-quiet {padding:6px 11px;font-size:14px}
+  .ch-shell:has(.ch-film) {
+    background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--ch-colour) 19%,transparent),transparent 55%),
+      linear-gradient(#06101af2,#0a1422e6 45%,#060d18 72%),var(--ch-art) center top/cover
+  }
+  .ch-film {top:50%;transform:translateY(-50%);height:min(84vw,100% + 18px);mask-image:linear-gradient(transparent,#000 15%,#000 80%,transparent)}
+  .ch-stage.ch-pair .ch-film {height:min(60vw,100% + 8px);mask-image:linear-gradient(transparent,#000 13%,#000 82%,transparent)}
+  .ch-shell .ch-transport {gap:5px}
+  .ch-stage:has(.ch-boats,.ch-sign) .ch-transport {top:0;bottom:auto}
+  .ch-shell:has(.ch-film) h2 {gap:8px}
+  .ch-shell:has(.ch-film) h2::before,.ch-shell:has(.ch-film) h2::after {width:6vw}
+}
+@media(max-width:374px) {
+  .ch-shell header {font-size:12px;letter-spacing:0;gap:4px}
+  .ch-shell header button.ch-quiet {padding-inline:6px;font-size:12px}
+  .ch-shell header [data-timed]::before {margin-right:3px;width:4px;height:4px}
+  .ch-shell header span:first-child {font-size:11px}
+  .ch-shell:has(.ch-film) h2 {font-size:21px}
+  .ch-shell .ch-token:has(.ch-rings) {right:48px}
+  .ch-stage:has(.ch-door,.ch-gates,.ch-first) .ch-transport {top:0;bottom:auto}
+  .ch-shell .ch-transport {right:-5px}
+  .ch-shell .ch-token:has(.ch-pulse) {right:44px}
+}
+@media(max-height:500px) and (orientation:landscape) {
+  .ch-shell {--inset:16px}
+  .ch-film {top:0;left:var(--edge);width:calc(100% + 16px);height:100%;mask-image:linear-gradient(90deg,#000 82%,transparent)}
+  .ch-stage:has(.ch-boats,.ch-sign,.ch-rings) .ch-transport {top:0;bottom:auto}
+  .ch-stage.ch-pair .ch-film {height:min(100%,26vw);top:50%;transform:translateY(-50%);mask-image:linear-gradient(transparent,#000 8%,#000 90%,transparent)}
+  .ch-shell:has(.ch-film) h2::after,.ch-shell:has(.ch-film) h2::before {display:none}
+}

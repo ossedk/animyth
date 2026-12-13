@@ -238,16 +238,13 @@
     let at = !replay && step.ending ? Math.min(slides.length-1, Math.max(0, C.progress().finalePage | 0)) : 0;
     // Ordinary shots can play like a short film. Every choice and the final picture wait for the player.
     let timed = !replay && (step.kind === 'warden' || step.ending) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let timer;
+    let cinema;
     function schedule() {
-      clearTimeout(timer);
-      const slide = slides[at];
-      if (!timed || document.hidden || !d.open || slide.action || slide.effect === 'choose' || at === slides.length-1) return;
-      timer = setTimeout(next, Math.max(3150, 1000 + slide.text.split(/\s+/).length * 245));
+      const current = slides[at];
+      cinema?.schedule(timed && !current.action && current.effect !== 'choose' && at < slides.length-1);
     }
     const ending = () => {
-      clearTimeout(timer);
-      document.removeEventListener('visibilitychange',schedule);
+      cinema?.close();
       if (!d.isConnected) return;
       dispose(d);
       if (!replay && !souvenir && outcome === 1 && !step.ending && step.kind !== 'story') C.finishScene(step);
@@ -267,7 +264,9 @@
       ending();
     }
     function render() {
+      cinema?.close();
       const current = slides[at], fx = current.effect;
+      const preface = step.ending && !at && place ? `Bulo’s sign reads “${sign(place)}”.` : '';
       const restored = step.kind === 'warden' && at > 0;
       const scene = step.ending ? (at < 2 ? 'story/lantern-boats' : 'story/ending') :
         restored && r !== 'veil' ? skyline(r) : 'story/' + r;
@@ -276,12 +275,12 @@
       if (step.ending && !replay) C.bookmark(at);
       d.dataset.effect = fx;
       d.dataset.realm = r;
-      const auto = (step.kind === 'warden' || step.ending) && !choice && !current.action && at < slides.length-1;
+      const auto = A.chapterCinema && !choice && !current.action && at < slides.length-1;
       d.style.setProperty('--ch-colour',factions[r].color);
       d.style.setProperty('--ch-art', `url("assets/${scene}.webp")`);
       d.innerHTML = `<div class="ch-shell">
         <header><span>${replay ? 'Story' : step.ending ? 'Kalyra' : factions[r].name} · ${at+1} / ${slides.length}</span>
-          ${auto ? `<button type="button" class="ch-quiet" data-timed>${timed ? 'Pause' : 'Auto'}</button>` : ''}
+          ${auto ? `<button type="button" class="ch-quiet" data-timed aria-label="Advance automatically" aria-pressed="${timed}">Auto</button>` : ''}
           <button type="button" class="ch-quiet" data-skip ${choice && !replay && !souvenir ? 'hidden' : ''}>${replay || souvenir ? 'Chapters' : 'Skip'}</button></header>
         <div class="ch-stage">
         ${choice ? `<div class="ch-choices">${C.order.slice(0,5).map(id => `<button type="button" data-place="${id}" style="--local:url(assets/${skyline(id)}.webp)">${crest(id)}<span>${sign(id)}</span></button>`).join('')}</div>`
@@ -290,7 +289,7 @@
         </div>
         <section aria-live="polite" aria-atomic="true">
           <h2 id="chronicle-title">${current.speaker || label(step)}</h2>
-          <p>${step.ending && !at && place ? `Bulo’s sign reads “${sign(place)}”. ` : ''}${current.text}</p>
+          <p>${preface ? preface + ' ' : ''}${current.text}</p>
         </section>
         <footer>${back ? '<button type="button" data-before class="ch-quiet" aria-label="Previous page">‹</button>' : ''}
           ${choice ? '' : `<button type="button" class="ch-go" data-next>${['gate','call'].includes(fx) ? crest(fx === 'gate' ? 'bastion' : 'light') : ''}${action}</button>`}
@@ -299,10 +298,10 @@
       if (!d.open) d.showModal();
       d.querySelector('[data-place], .ch-go')?.focus({preventScroll:true});
       d.scrollTop = 0;
-      A.soundscape?.storyCue?.(fx);
+      cinema = A.chapterCinema?.mount(d, current, preface, next);
+      if (!cinema) A.soundscape?.storyCue?.(fx);
       schedule();
     }
-    document.addEventListener('visibilitychange',schedule);
     d.addEventListener('cancel',e => { e.preventDefault(); skip(); });
     d.addEventListener('keydown',e => {
       e.stopPropagation();
@@ -316,7 +315,7 @@
       if (b.hasAttribute('data-next')) next();
       else if (b.hasAttribute('data-before')) { timed = false; at--; render(); }
       else if (b.hasAttribute('data-timed')) {
-        timed = !timed; b.textContent = timed ? 'Pause' : 'Auto'; schedule();
+        timed = !timed; b.setAttribute('aria-pressed',String(timed)); schedule();
       }
       else if (b.hasAttribute('data-skip')) skip();
       else if (b.dataset.place) {

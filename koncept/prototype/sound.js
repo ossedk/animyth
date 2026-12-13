@@ -7,7 +7,7 @@
   let sound = true;
   const quietSources = new Set();
   let noiseBuffer;
-  let musicBus;
+  let musicBus, score;
   const musicLevel = 0.42;
 
   function start() {
@@ -25,7 +25,11 @@
       output.connect(limiter).connect(context.destination);
       musicBus = context.createGain();
       musicBus.gain.value = musicLevel;
-      musicBus.connect(output);
+      // Lower music and ambience together under dialogue. Keep game cues and the
+      // portal mute on the shared master, independent of the current chapter.
+      score = context.createGain();
+      score.connect(output);
+      musicBus.connect(score);
       loadSamples();
       startMusic();
 
@@ -43,7 +47,7 @@
       wind.loop = true;
       windGain = context.createGain();
       windGain.gain.value = 0.22;
-      wind.connect(filter).connect(windGain).connect(output);
+      wind.connect(filter).connect(windGain).connect(score);
       wind.start();
     }
     if (context.state === 'suspended') context.resume().catch(() => {});
@@ -188,7 +192,7 @@
     if (!name) return;
     const state = bed = { name, gain: context.createGain() };
     state.gain.gain.value = 0;
-    state.gain.connect(output);
+    state.gain.connect(score);
     if (handheld) for (const other of [...beds.keys()]) if (other !== name) beds.delete(other);
     if (!beds.has(name)) beds.set(name, fetch('assets/audio/realm-' + name + '.mp3')
       .then(response => response.arrayBuffer()).then(data => context.decodeAudioData(data)));
@@ -220,7 +224,7 @@
     const filter = context.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = 520;
-    bus.connect(filter).connect(output);
+    bus.connect(filter).connect(score);
     const voices = [0, 1, 2].map(() => {
       const pair = [-4, 4].map(detune => {
         const oscillator = context.createOscillator();
@@ -772,6 +776,48 @@
   }
 
   // The missing third note is intentional. The same rhythm is visible on the lantern.
+  // Only the active page is decoded. A sign chosen in Tide can precede
+  // Kes's line, with both takes scheduled on the same audio clock.
+  async function chapterVoice(files, signal) {
+    if (!sound || !Audio || !files.length) return;
+    start();
+    const buffers = await Promise.all(files.map(async file => {
+      const response = await fetch('assets/audio/chapters/' + file + '.mp3', {signal});
+      if (!response.ok) throw new Error('Chapter audio unavailable');
+      const bytes = await response.arrayBuffer();
+      if (!signal.aborted) return context.decodeAudioData(bytes);
+    }));
+    if (signal.aborted) return;
+    return function play(offset) {
+      if (!sound || signal.aborted || context.state !== 'running') return;
+      const nodes = [];
+      let at = 0;
+      for (const buffer of buffers) {
+        if (at + buffer.duration > offset) {
+          const node = context.createBufferSource();
+          node.buffer = buffer;
+          node.connect(output);
+          node.start(context.currentTime + Math.max(0,at-offset), Math.max(0,offset-at));
+          nodes.push(node);
+        }
+        at += buffer.duration + .18;
+      }
+      if (!nodes.length) return;
+      score.gain.setTargetAtTime(.32, context.currentTime, .06);
+      function stop() {
+        if (!nodes.length) return;
+        for (const node of nodes.splice(0)) {
+          node.onended = null;
+          node.stop();
+          node.disconnect();
+        }
+        score.gain.setTargetAtTime(1, context.currentTime, .28);
+      }
+      nodes.at(-1).onended = stop;
+      return stop;
+    };
+  }
+
   function storyCue(fx) {
     if (!context || !sound) return;
     const tunes = {
@@ -789,5 +835,5 @@
         after, attack:.006, duration:short?.12:fx==='bell'?1.9:.64});
     });
   }
-  Animyth.soundscape = { storyCue, on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue: (name, options) => sample([name], options), supported: Boolean(Audio), laneScore, tally, roundCue, finalRound };
+  Animyth.soundscape = { chapterVoice, storyCue, on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue: (name, options) => sample([name], options), supported: Boolean(Audio), laneScore, tally, roundCue, finalRound };
 })();
