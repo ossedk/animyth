@@ -247,6 +247,7 @@ body:is(.opening,.world-open,.intro-open,:has(.cinema-label:not(:empty),.result-
   mask-image:linear-gradient(#0006,#000 22%,#000 73%,transparent);
 }
 .ch-playing .ch-film {opacity:1}
+.ch-cut .ch-film {transition:none}
 :is(.ch-waiting,.ch-playing) .ch-cast {visibility:hidden}
 .ch-playing div.ch-token:has(.ch-seal:not(.ch-door),.ch-gates) {visibility:hidden}
 .ch-playing .ch-token {bottom:2px}

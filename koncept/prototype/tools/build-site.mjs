@@ -137,13 +137,13 @@ const bar = (root, here) => `<a class="skip" href="#main">Skip to content</a>
     <a class="play needs-play" href="${PLAY}">Play</a>
   </nav>
 </header>`;
-const foot = root => `<footer>
+const foot = (root, version = V) => `<footer>
   <img src="${root}assets/brand/emblem.webp" alt="" width="56" height="56" loading="lazy">
   <nav aria-label="More"><a href="${at(root)}">The world</a><a href="${at(root)}legends/">All legends</a><a href="${at(root)}parents/">For parents</a><a href="${at(root)}privacy/">Privacy</a><a class="needs-play" href="${PLAY}">Play</a></nav>
   <p>Animyth · Every legend wakes.</p>
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
-<script src="${at(root)}living.js?v=${V}" data-root="${root}"></script>
+<script src="${at(root)}living.js?v=${version}" data-root="${root}"></script>
 </body>
 </html>`;
 const gem = item => `<i class="gem" style="--rarity:${rarities[item.rarity][1]}" aria-hidden="true"></i>`;
@@ -155,6 +155,57 @@ const portrait = (root, item, cls = '', lazy = false) => `<div class="alive ${cl
 // ---- The home page ------------------------------------------------------------------------------------------------
 const awakeners = ['beige-short-copper-ember-ombi', 'ebony-braids-black-grove-mossum', 'beige-long-silver-veil-rillik', 'brown-puffs-black-ember-ombi', 'brown-scarf-black-lumen-rillik', 'ebony-bun-silver-bastion-rillik']
   .filter(name => existsSync(join(here, 'assets', 'awakener', 'ready', `${name}.webp`)));
+// Public edits follow one complete, spoiler-marked route. Player progress belongs
+// to the game and is never read, written or required by the film library.
+const chapterFilms = [
+  ['kalyra','Prologue','How the Legends Fell Asleep','1:58','Six realms once shared a single sky. Then the lanterns went dark.'],
+  ['ember','Ember','One Warm Breath','1:05','Forgepup has kept the hammer warm. Who is he waiting for?'],
+  ['grove','Grove','The Hundred and First Door','1:01','A letter from Ember has a drawing of a house where the address should be.'],
+  ['bastion','Bastion','A Willing Gate','1:09','Aegisaur remembers opening the Great Gate. What came next?'],
+  ['lumen','Lumen','The First Stripe','1:04','Prismane hasn’t moved in days. A striped tail flicks beneath the silver mane.'],
+  ['veil','Veil','Through the Mist','1:12','Two taps on a lantern used to bring a third. Can Ombi find the missing voice?'],
+  ['tide','Tide','A Place to Land','1:12','Bulo carries a village on his back. The sea has forgotten every street.'],
+  ['haven','Finale','The Seventh Light','1:02','Six boats answer the bell. Kes stays on the shore with her lantern.'],
+];
+function filmLibrary(root) {
+  const film = root+'assets/film/';
+  const [,,title,duration,blurb] = chapterFilms[0];
+  const cards = chapterFilms.map(([key,realm,name,length,copy],i)=>{
+    const poster = i ? film+'chapters/'+key+'.jpg' : film+'kalyra/poster-960.webp';
+    const thumb = i ? film+'chapters/'+key+'-tile.jpg' : poster;
+    const label = i && i<7 ? 'Chapter '+i+' · '+realm : realm;
+    return `<button type="button" class="reel" data-reel="${key}" data-label="${label}" data-copy="${esc(copy)}" data-still="${poster}" aria-pressed="${i===0}" aria-controls="kalyra-screen" style="--tint:${factions[key]?.color||'#efc77d'}">
+        <img alt="" src="${thumb}" width="360" height="180" loading="lazy" decoding="async">
+        <span class="reel-copy"><small>${i && i<7 ? '0'+i+' · ' : ''}${realm}</small><strong>${esc(name)}</strong></span>
+        <span class="reel-time">${length}</span>
+      </button>`;
+  }).join('\n      ');
+  return `<section class="story seasons" id="film" aria-labelledby="story-title">
+  <div class="wrap">
+    <div class="head rise"><p class="eyebrow">The films of Kalyra</p><h2 id="story-title">The Seven Lights</h2><p>Follow Kes and Ombi across six realms. In the game, you choose who walks beside you.</p></div>
+    <div class="screening rise">
+      <div class="feature">
+        <figure class="cinema" id="kalyra-screen">
+          <video class="story-film" playsinline preload="none" aria-labelledby="film-name" poster="${film}kalyra/poster.webp" data-poster-small="${film}kalyra/poster-960.webp" data-hls="${film}kalyra/hls/master.m3u8" data-mp4="${film}kalyra/kalyra-1080.mp4" data-mp4-small="${film}kalyra/kalyra-720.mp4"><track kind="subtitles" srclang="en" label="English" src="${film}kalyra/kalyra-en.vtt"></video>
+          <button type="button" class="cinema-play" aria-label="Play the story of Kalyra"><i aria-hidden="true"></i><span>Play the story<small>${duration} · sound on</small></span></button>
+        </figure>
+        <div class="film-bar">
+          <span class="reel-label">Prologue</span>
+          <button class="film-cc" type="button" aria-pressed="false" aria-label="English subtitles" title="English subtitles">CC</button>
+          <button class="film-next" type="button">Next film <span aria-hidden="true">→</span></button>
+        </div>
+        <div class="film-description" aria-live="polite"><h3 id="film-name">${title}</h3><p>${blurb}</p></div>
+        <p class="film-status" role="status" hidden></p>
+      </div>
+      <div class="reels" role="group" aria-label="Choose a film">
+      ${cards}
+      </div>
+    </div>
+  </div>
+</section>`;
+}
+
+
 function home() {
   const root = '../';
   const realmBlock = (realm, index) => {
@@ -177,7 +228,7 @@ function home() {
   const handIds = ['kazrith', 'calderon', 'lunessa'].filter(id => by[id]);
   const castIds = all.filter(item => item.rarity === 'legendary' || item.rarity === 'epic').sort((x, y) => rank[x.rarity] - rank[y.rarity] || x.no - y.no).slice(0, 12).map(item => item.id);
   const sleepers = ['ombi', 'mossum', 'rillik', 'plumm', 'tuffel', 'olumo', 'kazrith', 'lunessa', 'aegisaur', 'bulo', 'cindrel', 'pipple', 'vexara', 'agerly', 'brontik', 'yggrum'].filter(id => by[id]);
-  return `${head({ root, title: 'Animyth · Collect 150 legends, battle in 3D', about: 'A free card battle game in your browser. Collect 150 legends, play a card and watch your legend leap out of it to battle across three bridges. Nothing to install, nothing to buy.', path: '', share: 'home', ld: [{ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Animyth', url: SITE, image: `${SITE}assets/share/home.jpg`, description: 'A free collectible card battle game in the browser: collect 150 legends and watch them leap out of their cards to battle in 3D.', genre: ['Collectible card game', 'Strategy'], gamePlatform: ['Web browser', 'Phone', 'Tablet', 'Computer'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, publisher: maker, author: maker }, { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Animyth', url: `${SITE}site/` }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'The story of Kalyra', description: 'How the legends of Animyth fell asleep inside cards, and who wakes them: the two-minute story of the world of Kalyra.', thumbnailUrl: `${SITE}assets/film/kalyra/poster.webp`, uploadDate: '2026-12-10', duration: 'PT1M58S', contentUrl: `${SITE}assets/film/kalyra/kalyra-1080.mp4`, inLanguage: 'en', isFamilyFriendly: true, publisher: maker }] })}
+  return `${head({ root, extra:'<link rel="stylesheet" href="./chapter-films.css?v=1">', title: 'Animyth · Collect 150 legends, battle in 3D', about: 'A free card battle game in your browser. Collect 150 legends, play a card and watch your legend leap out of it to battle across three bridges. Nothing to install, nothing to buy.', path: '', share: 'home', ld: [{ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Animyth', url: SITE, image: `${SITE}assets/share/home.jpg`, description: 'A free collectible card battle game in the browser: collect 150 legends and watch them leap out of their cards to battle in 3D.', genre: ['Collectible card game', 'Strategy'], gamePlatform: ['Web browser', 'Phone', 'Tablet', 'Computer'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, publisher: maker, author: maker }, { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Animyth', url: `${SITE}site/` }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'The story of Kalyra', description: 'How the legends of Animyth fell asleep inside cards, and who wakes them: the two-minute story of the world of Kalyra.', thumbnailUrl: `${SITE}assets/film/kalyra/poster.webp`, uploadDate: '2026-12-10', duration: 'PT1M58S', contentUrl: `${SITE}assets/film/kalyra/kalyra-1080.mp4`, inLanguage: 'en', isFamilyFriendly: true, publisher: maker }] })}
 <body class="page-home">${bar(root, 'world')}
 <main id="main">
 <section class="hero">
@@ -186,21 +237,13 @@ function home() {
     <img class="mark" src="${root}assets/brand/wordmark-560.webp" srcset="${root}assets/brand/wordmark-560.webp 560w, ${root}assets/brand/wordmark.webp 1400w" sizes="min(760px, 88vw)" alt="Animyth" width="1400" height="394" fetchpriority="high">
     <h1>Every legend wakes</h1>
     <p class="lede">Collect 150 legends. Play a card, and watch your legend leap out of it to battle.</p>
-    <div class="actions"><a class="play big needs-play" href="${PLAY}">Play free</a><a class="ghost watch" href="#film" data-watch><i aria-hidden="true"></i>Watch the story</a></div>
+    <div class="actions"><a class="play big needs-play" href="${PLAY}">Play free</a><a class="ghost watch" href="#film" data-watch><i aria-hidden="true"></i>Watch the films</a></div>
     <p class="note">A card battle game in your browser. Phone, tablet or computer. Nothing to install, nothing to buy.</p>
     <div class="hero-hand" aria-hidden="true">${handIds.map((id, index) => `<a class="hand-card" href="legends/${id}/" tabindex="-1" style="--i:${index - 1};--rarity:${rarities[by[id].rarity][1]}"><img src="${root}assets/${thumb(id)}" alt="" width="420" height="525" decoding="async"></a>`).join('')}</div>
   </div>
 </section>
 
-<section class="story" id="film" aria-labelledby="story-title">
-  <div class="wrap">
-    <div class="head rise"><p class="eyebrow">The story of Kalyra · 2 minutes</p><h2 id="story-title">How the legends fell asleep</h2><p>A world woven out of stories, a hunger with no shape, and the one who wakes them again. Turn the sound on.</p></div>
-    <figure class="cinema rise">
-      <video class="story-film" playsinline preload="none" poster="${root}assets/film/kalyra/poster.webp" data-poster-small="${root}assets/film/kalyra/poster-960.webp" data-hls="${root}assets/film/kalyra/hls/master.m3u8" data-mp4="${root}assets/film/kalyra/kalyra-1080.mp4" data-mp4-small="${root}assets/film/kalyra/kalyra-720.mp4"><track kind="subtitles" srclang="en" label="English" src="${root}assets/film/kalyra/kalyra-en.vtt"></video>
-      <button type="button" class="cinema-play" aria-label="Play the story of Kalyra, two minutes, with sound"><i aria-hidden="true"></i><span>Play the story<small>2:00 · sound on</small></span></button>
-    </figure>
-  </div>
-</section>
+${filmLibrary(root)}
 
 <section class="battle" id="battle">
   <div class="wrap">
@@ -276,7 +319,7 @@ function home() {
   </div>
 </section>
 </main>
-${foot(root)}`;
+${foot(root, V + "-film1")}`;
 }
 
 // ---- Your Awakener: the hero, the looks, the Call, the Forge and the outfit leagues ------------------------------------
@@ -544,6 +587,7 @@ ${foot(root)}`;
 // ---- Write everything ---------------------------------------------------------------------------------------------
 const put = (path, text) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); };
 put(join(site, 'index.html'), home());
+if (process.argv.includes('--home-only')) process.exit(0);
 put(join(site, 'awakener', 'index.html'), awakenerPage());
 put(join(site, 'arena', 'index.html'), arenaPage());
 rmSync(join(site, 'legends'), { recursive: true, force: true });

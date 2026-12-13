@@ -130,6 +130,23 @@ try {
   await playing();
   await close();
   assert.equal(await page.locator('.ch-film').count(),0);
+  // A replay of an ordinary chapter should roll through the dialogue by
+  // itself. Next and Back are still available and Back stops auto advance.
+  await page.evaluate(()=>{
+    const realm='grove', paths=Animyth.campaign.paths[realm];
+    const index=paths.findIndex(s=>s.kind==='story');
+    Animyth.chronicle.show({...paths[index],realm,index},()=>{},{replay:true});
+  });
+  await playing();
+  assert.equal(await button('[data-timed]').getAttribute('aria-pressed'),'true');
+  const first = await button('.ch-shell p').textContent();
+  await page.waitForFunction(text=>document.querySelector('.ch-shell p').textContent!==text,first,{timeout:16000});
+  await playing();
+  assert.equal(await button('video').count(),1);
+  await button('[data-before]').tap();
+  assert.equal(await button('.ch-shell p').textContent(),first);
+  assert.equal(await button('[data-timed]').getAttribute('aria-pressed'),'false');
+  await close();
   await page.setViewportSize({width:1366,height:768});
   await open();
   await playing();

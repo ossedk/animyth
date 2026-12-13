@@ -262,36 +262,164 @@ void main() {
     } else { addEventListener('scroll', place, { passive: true }); addEventListener('resize', place); showing = 0; place(); }
   }
 
-  // ---- Home: the story film. Nothing is fetched until it is asked for. Then it streams: HLS where the browser plays it
-  // (every iPhone and iPad, Safari, Android), otherwise a progressive MP4 matched to the screen. On a phone it goes full screen.
+  // One native player for the prologue and the seven chapter films. A link can
+  // select a chapter, but only a viewer gesture can fetch the movie or play sound.
   const story = $('.story-film');
   if (story) {
     const cinema = story.closest('.cinema'), button = $('.cinema-play', cinema);
-    if (innerWidth < 760 && story.dataset.posterSmall) story.poster = story.dataset.posterSmall;
-    let fed = false;
-    const start = () => {
+    const reels = $$('.reel[data-reel]'), next = $('.film-next'), cc = $('.film-cc');
+    let track = $('track',story);
+    const status = $('.film-status');
+    const original = { poster: innerWidth<760 ? story.dataset.posterSmall : story.poster, captions: track.src };
+    const chapters = assets+'film/chapters/';
+    let current = 0, selection = 0, fed = false, captions = false;
+    function message(text) {
+      status.hidden = !text;
+      status.textContent = text;
+    }
+    function subtitleMode(show) {
+      captions = show;
+      cc.setAttribute('aria-pressed',String(show));
+      track.track.mode = show ? 'showing' : 'disabled';
+    }
+    function reveal() {
+      const area = cinema.getBoundingClientRect();
+      // Move the screen into view in the click itself. A smooth scroll from
+      // the last row can otherwise trigger the offscreen pause on small phones.
+      // Leave space for the sticky header, subtitles switch and chapter title.
+      const offset = Math.max(82, (innerHeight-area.height-(innerWidth<=980 ? 180 : 60))/2);
+      if (area.top<74 || area.bottom>innerHeight-86) {
+        window.scrollTo({top:scrollY+area.top-offset,behavior:'instant'});
+      }
+    }
+    function overlay(heading,subline) {
+      const words = $('span',button);
+      const note = document.createElement('small');
+      note.textContent = subline;
+      words.replaceChildren(heading,note);
+      button.setAttribute('aria-label',heading+' · '+$('#film-name').textContent+' · '+subline);
+      cinema.removeAttribute('data-playing');
+      button.hidden = false;
+    }
+    function select(i,scroll,link) {
+      if (!reels[i]) return;
+      selection++;
+      current = i;
+      fed = false;
+      story.pause();
+      story.controls = false;
+      if (story.hasAttribute('src')) {
+        story.removeAttribute('src');
+        story.load();
+      }
+      sound.hold(false);
+      const item = reels[i], key = item.dataset.reel;
+      const finale = key==='haven';
+      reels.forEach((card,j)=>card.setAttribute('aria-pressed',String(i===j)));
+      $('.reel-label').textContent = item.dataset.label;
+      $('#film-name').textContent = $('strong',item).textContent;
+      $('.film-description p').textContent = item.dataset.copy;
+      story.poster = i ? item.dataset.still : original.poster;
+      // A loaded TextTrack can retain its cues when only src changes.
+      const fresh = document.createElement('track');
+      fresh.kind = 'subtitles';
+      fresh.srclang = 'en';
+      fresh.label = 'English';
+      fresh.src = i ? chapters+key+'.vtt' : original.captions;
+      track.replaceWith(fresh);
+      track = fresh;
+      track.onerror = captionError;
+      next.innerHTML = (finale?'Prologue':'Next film')+' <span aria-hidden="true">'+(finale?'↺':'→')+'</span>';
+      next.title = $('strong',reels[(i+1)%reels.length]).textContent;
+      message('');
+      overlay(finale?'Watch the finale':i?'Play chapter':'Play the story',
+        $('.reel-time',item).textContent+(finale?' · Reveals the ending':' · Sound on'));
+      if (link) {
+        try { history.replaceState(history.state,'',i?'#film-'+key:'#film'); } catch {}
+      }
+      if (scroll) reveal();
+    }
+    function failed() {
+      fed = false;
+      story.controls = false;
+      sound.hold(false);
+      message('The film couldn’t load. Try again or choose another chapter.');
+      overlay('Try again','Play with sound');
+    }
+    function start() {
+      const turn = ++selection;
+      const key = reels[current].dataset.reel;
       if (!fed) {
+        const small = light || innerWidth < 760;
+        const prologue = story.canPlayType('application/vnd.apple.mpegurl') ? story.dataset.hls :
+          (small ? story.dataset.mp4Small : story.dataset.mp4);
+        story.src = current ? chapters+key+(small?'-sm':'')+'.mp4' : prologue;
         fed = true;
-        const big = innerWidth * (devicePixelRatio || 1) > 1400 && !light;
-        story.src = story.canPlayType('application/vnd.apple.mpegurl') ? story.dataset.hls : big ? story.dataset.mp4 : story.dataset.mp4Small;
       }
-      story.controls = true; story.muted = false; cinema.toggleAttribute('data-playing', true); sound.hold(true);
-      story.play().catch(() => { story.muted = true; story.play().catch(() => {}); });
-      if (matchMedia('(pointer: coarse)').matches && innerWidth < 900) {
-        const full = story.requestFullscreen ?? story.webkitRequestFullscreen;
-        if (full) Promise.resolve(full.call(story)).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
-        else try { story.webkitEnterFullscreen?.(); } catch {}
-      }
-    };
-    button.addEventListener('click', start);
-    $$('[data-watch]').forEach(link => link.addEventListener('click', event => { event.preventDefault(); cinema.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' }); start(); }));
-    story.addEventListener('play', () => sound.hold(true));
-    story.addEventListener('pause', () => sound.hold(false));
-    story.addEventListener('ended', () => { cinema.removeAttribute('data-playing'); story.controls = false; if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); });
-    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) screen.orientation?.unlock?.(); });
-    // Scrolled away while it plays inline: the film waits for you.
-    new IntersectionObserver(([entry]) => { if (!entry.isIntersecting && !story.paused && !document.fullscreenElement && !story.webkitDisplayingFullscreen) story.pause(); }, { threshold: .2 }).observe(story);
+      if (story.ended) story.currentTime = 0;
+      message('');
+      button.hidden = true;
+      cinema.toggleAttribute('data-playing',true);
+      story.controls = true;
+      story.muted = false;
+      subtitleMode(captions);
+      story.play().catch(err=>{
+        if (turn!==selection || err.name==='AbortError') return;
+        if (err.name==='NotAllowedError') {
+          story.controls=false;
+          overlay('Play with sound','Tap to begin');
+        } else failed();
+      });
+    }
+    function choose(i) {
+      select(i,true,true);
+      // The ending always takes a separate, deliberate tap.
+      if (i===reels.length-1) button.focus({preventScroll:true});
+      else start();
+    }
+    reels.forEach((item,i)=>item.addEventListener('click',()=>choose(i)));
+    button.addEventListener('click',()=>{ reveal(); start(); story.focus({preventScroll:true}); });
+    next.addEventListener('click',()=>choose((current+1)%reels.length));
+    cc.addEventListener('click',()=>subtitleMode(!captions));
+    function captionError(e) {
+      if (captions && e.target===track) message('Subtitles are temporarily unavailable.');
+    }
+    track.onerror = captionError;
+    // Keep our CC switch in sync with the browser's own fullscreen menu.
+    story.textTracks.addEventListener('change',()=>{
+      if (!fed || !story.controls) return;
+      captions = track.track.mode==='showing';
+      cc.setAttribute('aria-pressed',String(captions));
+    });
+    $$('[data-watch]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();choose(0);}));
+    story.addEventListener('play',()=>sound.hold(true));
+    story.addEventListener('pause',()=>sound.hold(false));
+    story.addEventListener('error',()=>{ if (fed && story.hasAttribute('src')) failed(); });
+    story.addEventListener('ended',()=>{
+      story.controls=false;
+      sound.hold(false);
+      overlay('Watch again',$('.reel-time',reels[current]).textContent+' · '+$('#film-name').textContent);
+      if (document.fullscreenElement===story) document.exitFullscreen?.().catch(()=>{});
+    });
+    document.addEventListener('visibilitychange',()=>{ if (document.hidden) story.pause(); });
+    new IntersectionObserver(([entry])=>{
+      if (entry.isIntersecting || story.paused || document.fullscreenElement || story.webkitDisplayingFullscreen) return;
+      const rect = story.getBoundingClientRect();
+      if (rect.bottom<=0 || rect.top>=innerHeight) story.pause();
+    }).observe(story);
+    function fromLink() {
+      const index=reels.findIndex(item=>'#film-'+item.dataset.reel===location.hash);
+      if (index>=0) {
+        select(index,false,false);
+        cinema.closest('.screening').classList.add('seen');
+        requestAnimationFrame(reveal);
+      } else if (location.hash==='#film') select(0,false,false);
+    }
+    story.poster = original.poster;
+    fromLink();
+    addEventListener('hashchange',fromLink);
   }
+
 
   // ---- Home: press and hold a card to wake a legend ----
   const sleeper = $('.sleeper');

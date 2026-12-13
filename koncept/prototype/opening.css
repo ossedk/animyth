@@ -668,3 +668,20 @@ body.intro-open .topbar { visibility: hidden; }
   .awk .awk-panel { height: 100%; gap: 3px; }
   .awk .awk-actions { margin-top: 0; padding-block: 4px; }
 }
+
+/* Pause shares the navigation rail. The captions stay above it, including small iPhones. */
+.intro .intro-pause {position:absolute;z-index:7;left:50%;translate:-50% 0;bottom:clamp(14px,3.2vh,34px);display:grid;place-items:center;
+  height:46px;width:46px;min-width:0;padding:0;cursor:pointer;border:1px solid #e7bb72;border-radius:50%;background:#08111cd9;color:#ffe1a3}
+.intro .intro-pause::before {content:'';box-sizing:border-box;width:12px;height:16px;border-inline:4px solid currentColor}
+.intro .intro-pause[aria-label="Resume film"]::before {width:15px;height:17px;border:none;background:currentColor;clip-path:polygon(10% 0,100% 50%,10% 100%)}
+.intro:not([data-stage=film]) .intro-pause,.intro .intro-pause[hidden] {display:none}
+.intro[data-stage=film] .intro-dots {bottom:calc(clamp(14px,3.2vh,34px) + 60px)}
+.intro[data-stage=film] .intro-line {bottom:max(12vh,calc(clamp(14px,3.2vh,34px) + 78px))}
+@media(max-height:460px){
+  .intro[data-stage=film] .intro-dots {display:none}
+  .intro[data-stage=film] .intro-line {font-size:clamp(18px,4.7vh,22px);bottom:68px}
+}
+@media(max-width:370px){
+  .intro .intro-nav button {padding-inline:10px;font-size:12px}
+  .intro .intro-skip {padding-inline:9px;font-size:12px}
+}

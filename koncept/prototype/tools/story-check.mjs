@@ -39,7 +39,22 @@ try {
       assert(await page.locator('#battleMenu').evaluate(el => el===document.activeElement && !el.closest('[inert]')));
       assert.deepEqual(await snapshot(),before);
     };
-    await watch(); await click('.intro-skip'); await returned();
+    await watch();
+    const movie = page.locator('.intro-film video');
+    assert.equal(await movie.count(),1);
+    if (mobile) {
+      assert.equal(await movie.getAttribute('src'),null);
+    } else {
+      await page.waitForFunction(()=>document.querySelector('.intro-film video').currentTime>.2);
+      assert.match(await movie.getAttribute('src'),/opening-wide\.mp4$/);
+      await click('.intro-pause');
+      assert(await movie.evaluate(v=>v.paused));
+      await click('.intro-pause');
+      await click('.intro-fwd');
+      await page.waitForFunction(()=>document.querySelector('.intro-film video').currentTime>=8);
+      assert.match(await page.locator('.intro-line').textContent(),/Hollow/);
+    }
+    await click('.intro-skip'); await returned();
     await watch(); await page.keyboard.press('Escape'); await returned();
     await watch(); await click('.intro-fwd'); await click('.intro-prev'); await click('.intro-prev'); await returned();
     await watch();

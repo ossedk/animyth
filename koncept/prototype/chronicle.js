@@ -237,7 +237,7 @@
       : pages(step,outcome,place ?? (replay && step.realm === 'tide' ? 'harbour' : undefined));
     let at = !replay && step.ending ? Math.min(slides.length-1, Math.max(0, C.progress().finalePage | 0)) : 0;
     // Ordinary shots can play like a short film. Every choice and the final picture wait for the player.
-    let timed = !replay && (step.kind === 'warden' || step.ending) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let timed = !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData;
     let cinema;
     function schedule() {
       const current = slides[at];
@@ -264,8 +264,8 @@
       ending();
     }
     function render() {
-      cinema?.close();
       const current = slides[at], fx = current.effect;
+      const prepared = cinema?.close(current);
       const preface = step.ending && !at && place ? `Bulo’s sign reads “${sign(place)}”.` : '';
       const restored = step.kind === 'warden' && at > 0;
       const scene = step.ending ? (at < 2 ? 'story/lantern-boats' : 'story/ending') :
@@ -298,7 +298,7 @@
       if (!d.open) d.showModal();
       d.querySelector('[data-place], .ch-go')?.focus({preventScroll:true});
       d.scrollTop = 0;
-      cinema = A.chapterCinema?.mount(d, current, preface, next);
+      cinema = A.chapterCinema?.mount(d, current, preface, next, slides[at+1], prepared);
       if (!cinema) A.soundscape?.storyCue?.(fx);
       schedule();
     }

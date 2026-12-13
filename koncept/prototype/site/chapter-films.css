@@ -1,0 +1,75 @@
+/* One screening room, shared with the existing Kalyra prologue. */
+.seasons {isolation:isolate;padding:clamp(54px,6vw,92px) 0;background:radial-gradient(ellipse at 38% 38%,#13314388,transparent 58%),linear-gradient(#07090d,#0a121b 55%,#07090d)}
+.seasons::before {content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(#07090d,transparent 30%,#07090d),url(../assets/story/lantern-boats.webp) center/cover;opacity:.13;pointer-events:none}
+.seasons .head {margin-bottom:clamp(22px,3vw,42px)}
+.seasons .head h2 {text-wrap:balance}
+.seasons .head p:last-child {margin-inline:auto;text-wrap:balance}
+.screening {display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,29vw,372px);align-items:center;gap:clamp(22px,3vw,42px)}
+.feature {min-width:0}
+.seasons .cinema {width:100%;margin:0;isolation:isolate;overflow:hidden;border-radius:14px;box-shadow:0 0 0 2px #15181b,0 0 0 3px #8f6c3e,0 0 0 6px #050b10,0 0 0 7px #d39e5047,0 15px 50px #000b}
+.seasons .story-film {object-fit:contain}
+.seasons .cinema:not([data-playing]) video {object-fit:cover}
+.seasons .cinema-play {background:linear-gradient(transparent 25%,#03070b11 40%,#03070bc9 100%);gap:14px}
+.seasons .cinema-play i {width:clamp(55px,6vw,84px)}
+.seasons .cinema-play span {font-size:clamp(17px,2vw,24px)}
+.seasons .cinema-play[hidden],.seasons [hidden] {display:none}
+.seasons button:focus-visible {outline:3px solid #fff4bf;outline-offset:3px}
+.seasons .film-bar {display:flex;align-items:center;gap:10px;margin-top:22px}
+.reel-label {color:var(--gold);font:700 clamp(12px,1.2vw,15px)/1.2 var(--title);letter-spacing:.13em;text-transform:uppercase;flex:1}
+.film-bar button {appearance:none;display:flex;align-items:center;justify-content:center;cursor:pointer;background:linear-gradient(#21304188,#090f19bd);
+  border:1px solid #ba925c80;border-radius:40px;color:#ffdea0;min-width:44px;min-height:44px;padding:0 17px;font:700 14px/1.1 var(--title)}
+.film-bar .film-cc {font:700 14px/1 system-ui;padding:0}
+.film-cc[aria-pressed=true],.film-bar button:hover {color:#261d11;background:linear-gradient(#ffe8ad,#d5a155)}
+.film-next span {margin-left:10px;font:20px/1 var(--text)}
+.film-description {text-align:left;margin-top:9px}
+.film-description h3 {font:700 clamp(24px,2.4vw,36px)/1.18 var(--title);color:#fff0c8;letter-spacing:.015em;text-wrap:balance;margin:0}
+.film-description p,.film-status {color:#e1d4bc;font:500 clamp(17px,1.42vw,21px)/1.32 var(--text);margin:8px 0 0;text-wrap:pretty;min-height:2.65em}
+.film-status {color:#ffdc95}
+.reels {display:grid;gap:7px;min-width:0}
+.reel {appearance:none;display:grid;grid-template-columns:clamp(74px,6.8vw,95px) 1fr auto;align-items:center;position:relative;cursor:pointer;
+  border:1px solid #e7c08432;background:linear-gradient(105deg,#1326349c,#0f1721 56%,#0a1119);color:#f7ecd9;text-align:left;
+  min-height:64px;border-radius:10px;overflow:hidden;padding:0 11px 0 0;gap:10px;transition:border-color .2s,background-color .2s;isolation:isolate}
+.reel img {width:100%;height:100%;min-height:62px;object-fit:cover;mask-image:linear-gradient(90deg,black 65%,transparent)}
+.reel-copy {display:grid;gap:3px;padding-block:6px;min-width:0}
+.reel-copy small {color:var(--tint);font:700 11px/1.2 var(--title);letter-spacing:.12em;text-transform:uppercase}
+.reel-copy strong {font:600 clamp(16px,1.35vw,19px)/1.08 var(--text);text-wrap:balance}
+.reel-time {font:500 14px/1 var(--text);color:#cbbb9d;font-variant-numeric:tabular-nums}
+.reel[aria-pressed=true],.reel:hover {border-color:#e4ba74;background:linear-gradient(105deg,#263141,#312314 85%);color:#fff2c8}
+.reel[aria-pressed=true] {box-shadow:0 0 18px #ffa72b24,inset 0 0 0 2px #111,inset 0 0 0 3px #e1b06373}
+.reel[aria-pressed=true]::after {content:'';position:absolute;left:8px;top:50%;width:7px;height:7px;transform:translateY(-50%) rotate(45deg);background:#fff3c6;border:2px solid #ca9545;box-shadow:0 0 16px 3px #ffbf5b}
+@media(max-width:980px) {
+  .screening {display:block}
+  .reels {grid-template-columns:repeat(2,minmax(0,1fr));margin-top:22px}
+  .film-description p {min-height:0}
+  .feature {max-width:780px;margin:auto}
+}
+@media(max-width:650px) {
+  .seasons .head h2 {font-size:clamp(26px,7vw,39px)}
+  .seasons .head p:last-child {font-size:17px}
+  .seasons .cinema {border-radius:8px}
+  .seasons .cinema-play i {width:48px;box-shadow:0 0 0 6px #ffe2aa3d,0 0 28px #ffa53691}
+  .seasons .cinema-play {gap:12px}
+  .seasons .film-bar {margin-top:15px;gap:7px}
+  .film-bar button {font-size:12px;padding-inline:12px}
+  .film-bar .film-cc {padding:0}
+  .reel-label {font-size:11px;letter-spacing:.06em}
+  .film-description h3 {font-size:clamp(21px,5.4vw,27px)}
+  .film-description p {margin-top:5px;font-size:17px}
+  .reels {gap:10px;margin-top:18px}
+  .reel {display:flex;align-items:flex-end;padding:0;min-height:105px;isolation:isolate}
+  .reel img {position:absolute;inset:0;z-index:-2;mask-image:none;object-position:center 38%}
+  .reel::before {content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(#0206110a 10%,#060b1360 36%,#050910f5 96%)}
+  .reel-copy {padding:40px 10px 9px;text-shadow:0 1px 5px #000}
+  .reel-copy small {letter-spacing:.08em;font-size:10px}
+  .reel-copy strong {font-size:16px;line-height:1.04}
+  .reel-time {position:absolute;right:5px;top:5px;background:#060a12db;padding:3px 6px;border-radius:5px;font-size:12px;color:#fff4d7}
+  .reel[aria-pressed=true]::after {top:14px;left:10px}
+  .reel[aria-pressed=true] {outline:1px solid #ffc45f;outline-offset:2px}
+  .reel[aria-pressed=true]:focus-visible {outline:3px solid #fff4bf}
+}
+@media(orientation:landscape) and (max-height:540px) {
+  .seasons .cinema {width:min(100%,(100dvh - 96px) * 16 / 9);margin-inline:auto}
+  .seasons .cinema-play {gap:8px}
+  .seasons .cinema-play i {width:48px}
+}
+@media(prefers-reduced-motion:reduce) {.seasons .cinema-play i,.reel {animation:none;transition:none}}

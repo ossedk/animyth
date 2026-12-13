@@ -20,7 +20,27 @@
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const filmAllowed = () => !reduced() && !navigator.connection?.saveData;
 
-  function mount(dialog, page, preface, advance) {
+  function newFilm(film, small, from, signal) {
+    const clip = document.createElement('video');
+    clip.muted = clip.defaultMuted = clip.playsInline = clip.disablePictureInPicture = true;
+    clip.setAttribute('aria-hidden','true');
+    clip.setAttribute('disableRemotePlayback','');
+    clip.preload = 'auto';
+    clip.className = 'ch-film';
+    clip.setAttribute('playsinline','');
+    if (from) clip.addEventListener('loadedmetadata', () => {
+      clip.currentTime = from;
+    }, {signal,once:true});
+    clip.src = `assets/story/film/${small ? 'sm' : 'hd'}/${film}.mp4`;
+    return clip;
+  }
+  function disposeFilm(clip) {
+    clip.pause();
+    clip.removeAttribute('src');
+    clip.load();
+    clip.remove();
+  }
+  function mount(dialog, page, preface, advance, following, prepared) {
     const shell = dialog.querySelector('.ch-shell'), stage = shell.querySelector('.ch-stage');
     const lines = [preface, page.text].filter(Boolean).map(t => A.chapterScore?.get(t));
     const known = lines.every(Boolean);
@@ -46,13 +66,34 @@
     meter.setAttribute('aria-hidden','true');
     shell.append(meter);
     let controller, video, narration, stopVoice, timeout, timer, retry, progress;
+    // Only the next automatic cut may buffer. Nothing plays offscreen and
+    // we never fetch past a decision, a manual page or a metered connection.
+    let queued;
+    function discard() {
+      if (!queued) return;
+      queued.controller.abort();
+      disposeFilm(queued.clip);
+      queued = null;
+    }
+    function queueCut() {
+      if (!following || queued || !video || !filmAllowed() || /2g/.test(navigator.connection?.effectiveType)) return;
+      const cue = A.chapterScore?.get(following.text);
+      if (!cue?.[2]) return;
+      const controller = new AbortController();
+      const clip = newFilm(cue[2],stage.clientWidth < 740,cue[3],controller.signal);
+      const line = spoken && canSpeak && sound.on()
+        ? sound.chapterVoice([cue[0]],controller.signal).catch(()=>undefined) : null;
+      queued = {page:following,controller,clip,line};
+    }
     let timed = false, paused = false, ready = false, elapsed = 0, started, duration, finished;
     const time = () => elapsed + (started == null ? 0 : performance.now() - started);
     function schedule(auto = timed) {
       timed = auto;
       clearTimeout(timer);
       progress?.cancel();
+      if (!timed) discard();
       if (started == null) return;
+      if (timed) queueCut();
       if (timed && !reduced() && meter.animate) {
         progress = meter.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration,fill:'both'});
         progress.currentTime = Math.min(duration,time());
@@ -98,28 +139,19 @@
       else run();
     }
     function release() {
+      discard();
       controller?.abort();
       progress?.cancel();
       progress = null;
       clearTimeout(timeout);
       hold();
       narration = null;
-      if (video) {
-        video.removeAttribute('src');
-        video.load();
-        video.remove();
-        video = null;
-      }
-      stage.classList.remove('ch-playing','ch-waiting');
+      if (video) disposeFilm(video);
+      video = null;
+      stage.classList.remove('ch-playing','ch-waiting','ch-cut');
     }
-    function loadFilm(signal, small) {
-      const clip = video = document.createElement('video');
-      clip.muted = clip.defaultMuted = clip.playsInline = clip.disablePictureInPicture = true;
-      clip.setAttribute('aria-hidden','true');
-      clip.setAttribute('disableRemotePlayback','');
-      clip.preload = 'auto';
-      clip.className = 'ch-film';
-      clip.setAttribute('playsinline','');
+    function loadFilm(signal, small, primed) {
+      const clip = video = primed || newFilm(film,small,from,signal);
       stage.prepend(clip);
       stage.classList.add('ch-waiting');
       return new Promise(resolve => {
@@ -127,9 +159,6 @@
           stage.classList.remove('ch-playing','ch-waiting');
           resolve();
         }, {signal});
-        clip.addEventListener('loadedmetadata', () => {
-          if (from) clip.currentTime = from;
-        }, {signal,once:true});
         clip.addEventListener('canplay', () => resolve(clip), {signal,once:true});
         clip.addEventListener('playing', () => {
           stage.classList.add('ch-playing');
@@ -138,12 +167,19 @@
         if (to) clip.addEventListener('timeupdate', () => {
           if (clip.currentTime >= to) clip.pause();
         }, {signal});
-        clip.src = `assets/story/film/${small ? 'sm' : 'hd'}/${film}.mp4`;
+        if (clip.error) resolve();
+        else if (primed && clip.readyState >= 2 && !clip.seeking) {
+          stage.classList.add('ch-cut','ch-playing');
+          stage.classList.remove('ch-waiting');
+          resolve(clip);
+        }
       });
     }
     function start() {
       release();
-      controller = new AbortController();
+      const primed = prepared;
+      prepared = null;
+      controller = primed?.controller || new AbortController();
       const {signal} = controller;
       retry = paused = ready = finished = false;
       elapsed = 0;
@@ -152,6 +188,7 @@
       icon(voice, spoken ? 'voice' : 'muted', spoken ? 'Mute narration' : 'Play narration');
       const shouldSpeak = canSpeak && spoken;
       const moving = film && filmAllowed();
+      if (primed && !moving) disposeFilm(primed.clip);
       tools.hidden = !moving && !shouldSpeak;
       let playLine, picture;
       function begin() {
@@ -163,9 +200,7 @@
         if (retry) icon(voice,'muted','Retry narration');
         if (!picture && video) {
           stage.classList.remove('ch-waiting');
-          video.removeAttribute('src');
-          video.load();
-          video.remove();
+          disposeFilm(video);
           video = null;
         }
         tools.hidden = !narration && !picture;
@@ -180,13 +215,14 @@
       // Never block a choice or auto mode on an unavailable decoder/network.
       timeout = setTimeout(begin, 2300);
       Promise.allSettled([
-        shouldSpeak && sound.chapterVoice(lines.map(l => l[0]),signal).then(fn => { playLine = fn; }),
-        moving && loadFilm(signal, stage.clientWidth < 740).then(clip => { picture = clip; }),
+        shouldSpeak && (primed?.line || sound.chapterVoice(lines.map(l => l[0]),signal)).then(fn => { playLine = fn; }),
+        moving && loadFilm(signal, stage.clientWidth < 740, primed?.clip).then(clip => { picture = clip; }),
       ]).then(begin);
     }
     voice.onclick = () => {
       spoken = !spoken || retry;
       if (spoken || !ready) { start(); return; }
+      discard();
       // Muting a line mid-scene must not rewind the picture or the cues.
       stopVoice?.();
       stopVoice = narration = null;
@@ -203,9 +239,12 @@
     };
     document.addEventListener('visibilitychange',visibility);
     start();
-    return { schedule, close() {
+    return { schedule, close(target) {
       document.removeEventListener('visibilitychange',visibility);
+      const transfer = queued && queued.page === target ? queued : null;
+      if (transfer) queued = null;
       release();
+      return transfer;
     }};
   }
   A.chapterCinema = { mount };
