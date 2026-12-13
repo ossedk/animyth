@@ -159,8 +159,8 @@ const awakeners = ['beige-short-copper-ember-ombi', 'ebony-braids-black-grove-mo
 // Public edits follow one complete, spoiler-marked route. Player progress belongs
 // to the game and is never read, written or required by the film library.
 const chapterFilms = [
-  ['kalyra','Prologue','How the Legends Fell Asleep','1:58','Six realms once shared a single sky. Then the lanterns went dark.'],
-  ['ember','Ember','One Warm Breath','1:05','Forgepup has kept the hammer warm. Who is he waiting for?'],
+  ['kalyra','Prologue','The Third Tap','3:21','Two taps mean “Are you there?” When the bridge breaks, how can Forgepup answer his friend?'],
+  ['ember','Ember','One Warm Breath','1:05','Forgepup can hear Furnax. Can you get the smith back across the broken bridge?'],
   ['grove','Grove','The Hundred and First Door','1:04','A letter from Ember has a drawing of a house where the address should be.'],
   ['bastion','Bastion','A Willing Gate','1:09','Aegisaur remembers opening the Great Gate. What came next?'],
   ['lumen','Lumen','The First Stripe','1:04','Prismane hasn’t moved in days. A striped tail flicks beneath the silver mane.'],
@@ -172,7 +172,7 @@ function filmLibrary(root) {
   const film = root+'assets/film/';
   const [,,title,duration,blurb] = chapterFilms[0];
   const cards = chapterFilms.map(([key,realm,name,length,copy],i)=>{
-    const poster = i ? film+'chapters/'+key+'.jpg' : film+'kalyra/poster-960.webp';
+    const poster = i ? film+'chapters/'+key+'.jpg' : film+'third-tap/poster.webp';
     const thumb = i ? film+'chapters/'+key+'-tile.jpg' : poster;
     const label = i && i<7 ? 'Chapter '+i+' · '+realm : realm;
     return `<button type="button" class="reel" data-reel="${key}" data-label="${label}" data-copy="${esc(copy)}" data-still="${poster}" aria-pressed="${i===0}" aria-controls="kalyra-screen" style="--tint:${factions[key]?.color||'#efc77d'}">
@@ -192,8 +192,8 @@ function filmLibrary(root) {
     <div class="screening rise">
       <div class="feature">
         <figure class="cinema" id="kalyra-screen">
-          <video class="story-film" playsinline preload="none" aria-labelledby="film-name" poster="${film}kalyra/poster.webp" data-poster-small="${film}kalyra/poster-960.webp" data-hls="${film}kalyra/hls/master.m3u8" data-mp4="${film}kalyra/kalyra-1080.mp4" data-mp4-small="${film}kalyra/kalyra-720.mp4"><track kind="subtitles" srclang="en" label="English" src="${film}kalyra/kalyra-en.vtt"></video>
-          <button type="button" class="cinema-play" aria-label="Play the story of Kalyra"><i aria-hidden="true"></i><span>Play the story<small>${duration} · sound on</small></span></button>
+          <video class="story-film" playsinline preload="none" aria-labelledby="film-name" poster="${film}third-tap/poster.webp" data-mp4="${film}third-tap/kalyra.mp4" data-mp4-small="${film}third-tap/kalyra-small.mp4"><track kind="subtitles" srclang="en" label="English" src="${film}third-tap/kalyra.vtt"></video>
+          <button type="button" class="cinema-play" aria-label="Play The Third Tap"><i aria-hidden="true"></i><span>Play the film<small>${duration} · sound on</small></span></button>
         </figure>
         <div class="film-bar">
           <span class="reel-label">Prologue</span>
@@ -235,7 +235,7 @@ function home() {
   const handIds = ['kazrith', 'calderon', 'lunessa'].filter(id => by[id]);
   const castIds = all.filter(item => item.rarity === 'legendary' || item.rarity === 'epic').sort((x, y) => rank[x.rarity] - rank[y.rarity] || x.no - y.no).slice(0, 12).map(item => item.id);
   const sleepers = ['ombi', 'mossum', 'rillik', 'plumm', 'tuffel', 'olumo', 'kazrith', 'lunessa', 'aegisaur', 'bulo', 'cindrel', 'pipple', 'vexara', 'agerly', 'brontik', 'yggrum'].filter(id => by[id]);
-  return `${head({ root, extra:'<link rel="stylesheet" href="./chapter-films.css?v=3">', title: 'Animyth · Collect 150 legends, battle in 3D', about: 'A free card battle game in your browser. Collect 150 legends, play a card and watch your legend leap out of it to battle across three bridges. Nothing to install, nothing to buy.', path: '', share: 'home', ld: [{ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Animyth', url: SITE, image: `${SITE}assets/share/home.jpg`, description: 'A free collectible card battle game in the browser: collect 150 legends and watch them leap out of their cards to battle in 3D.', genre: ['Collectible card game', 'Strategy'], gamePlatform: ['Web browser', 'Phone', 'Tablet', 'Computer'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, publisher: maker, author: maker }, { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Animyth', url: `${SITE}site/` }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'The story of Kalyra', description: 'How the legends of Animyth fell asleep inside cards, and who wakes them: the two-minute story of the world of Kalyra.', thumbnailUrl: `${SITE}assets/film/kalyra/poster.webp`, uploadDate: '2026-12-10', duration: 'PT1M58S', contentUrl: `${SITE}assets/film/kalyra/kalyra-1080.mp4`, inLanguage: 'en', isFamilyFriendly: true, publisher: maker }] })}
+  return `${head({ root, extra:'<link rel="stylesheet" href="./chapter-films.css?v=3">', title: 'Animyth · Collect 150 legends, battle in 3D', about: 'A free card battle game in your browser. Collect 150 legends, play a card and watch your legend leap out of it to battle across three bridges. Nothing to install, nothing to buy.', path: '', share: 'home', ld: [{ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Animyth', url: SITE, image: `${SITE}assets/share/home.jpg`, description: 'A free collectible card battle game in the browser: collect 150 legends and watch them leap out of their cards to battle in 3D.', genre: ['Collectible card game', 'Strategy'], gamePlatform: ['Web browser', 'Phone', 'Tablet', 'Computer'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, publisher: maker, author: maker }, { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Animyth', url: `${SITE}site/` }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'The Third Tap', description: 'The bridge is gone. Can a little iron puppy send a message across the gap? The prologue to The Seven Lights.', thumbnailUrl: `${SITE}assets/film/third-tap/poster.webp`, uploadDate: '2026-12-13', duration: 'PT3M21S', contentUrl: `${SITE}assets/film/third-tap/kalyra.mp4`, inLanguage: 'en', isFamilyFriendly: true, publisher: maker }] })}
 <body class="page-home">${bar(root, 'world')}
 <main id="main">
 <section class="hero">
@@ -326,7 +326,7 @@ ${filmLibrary(root)}
   </div>
 </section>
 </main>
-${foot(root, V + "-film3")}`;
+${foot(root, V + "-tap1")}`;
 }
 
 // ---- Your Awakener: the hero, the looks, the Call, the Forge and the outfit leagues ------------------------------------

@@ -6,7 +6,7 @@ const engine = process.argv[3] || 'chromium';
 const browser = await createRequire(import.meta.url)('playwright')[engine].launch(engine === 'chromium'
   ? {executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']} : {});
 const names = ['kalyra','ember','grove','bastion','lumen','veil','tide','haven'];
-const counts = [0,12,12,14,13,16,16,10];
+const counts = [31,12,12,14,13,16,16,10];
 try {
   for (const [width,height] of engine==='webkit' ? [[390,844],[1024,768]] : [[320,568],[1366,880]]) {
     const mobile = width<760;
@@ -15,7 +15,7 @@ try {
     const errors = [], movies = [];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('request',req=>{
-      if (/\/film\/(chapters|kalyra)\/.*\.(mp4|m3u8)/.test(req.url())) movies.push(req.url());
+      if (/\/film\/(chapters|kalyra|third-tap)\/.*\.(mp4|m3u8)/.test(req.url())) movies.push(req.url());
     });
     if (url.protocol==='https:') await page.route('**/*',r=>
       new URL(r.request().url()).origin===url.origin && ['GET','HEAD'].includes(r.request().method()) ? r.continue() : r.abort());
@@ -27,9 +27,14 @@ try {
         await page.waitForFunction(({key,count})=>{
           const v=document.querySelector('.story-film');
           return v.currentSrc.includes('/'+key) && !v.paused && !v.muted && v.currentTime>.2 &&
-            v.textTracks[0].mode==='showing' && (count?v.textTracks[0].cues?.length===count:v.textTracks[0].cues?.length>0);
+            v.textTracks[0].mode==='showing' && v.textTracks[0].cues?.length===count;
         },{key,count:counts[i]});
         if(i) assert.equal(await film.evaluate(v=>v.videoWidth),mobile?672:1152);
+        else {
+          assert.match(await film.evaluate(v=>v.currentSrc),/\/third-tap\/kalyra(-small)?\.mp4/);
+          assert(Math.abs(await film.evaluate(v=>v.duration) - 201.208)<.1);
+          assert.equal(await page.locator('#film-name').textContent(),'The Third Tap');
+        }
         assert.equal(await page.locator('.reel[aria-pressed=true]').getAttribute('data-reel'),key);
         assert(await film.evaluate(v=>v.getBoundingClientRect().bottom<=innerHeight+1 && v.getBoundingClientRect().top>=0));
         assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));

@@ -270,12 +270,23 @@ void main() {
     const reels = $$('.reel[data-reel]'), next = $('.film-next'), cc = $('.film-cc');
     let track = $('track',story);
     const status = $('.film-status');
-    const original = { poster: innerWidth<760 ? story.dataset.posterSmall : story.poster, captions: track.src };
+    const original = { poster: story.poster, captions: track.src };
     const chapters = assets+'film/chapters/';
     const friends = $$('[data-film-friend]'), cue = $('.friend-cue');
     // These are edit points in all three character cuts, just before the line.
     const encounters = {ember:49.96,veil:37.75,haven:48.75};
     let current = 0, selection = 0, fed = false, captions = false, friend = 'ombi', resumeAt = 0;
+    let stallTimer;
+    // A mobile connection can stop sending bytes without raising a media error.
+    // A paused or superseded film must never be restarted by the timer.
+    function watchBuffer() {
+      clearTimeout(stallTimer);
+      if (!fed || story.paused || document.hidden) return;
+      const turn = selection;
+      stallTimer = setTimeout(()=>{
+        if (turn===selection && fed && !story.paused && !document.hidden && story.readyState<3) failed();
+      }, 16000);
+    }
     const name = () => friends.find(b=>b.dataset.filmFriend===friend)?.textContent.trim() || 'Ombi';
     const filmFile = key => chapters+key+(encounters[key] && friend!=='ombi' ? '-'+friend : '');
     function linkFilm() {
@@ -356,12 +367,20 @@ void main() {
       next.innerHTML = (finale?'Prologue':'Next film')+' <span aria-hidden="true">'+(finale?'↺':'→')+'</span>';
       next.title = $('strong',reels[(i+1)%reels.length]).textContent;
       message('');
-      overlay(finale?'Watch the finale':i?'Play chapter':'Play the story',
+      overlay(finale?'Watch the finale':i?'Play chapter':'Play the film',
         $('.reel-time',item).textContent+(finale?' · Reveals the ending':' · Sound on'));
       if (link) linkFilm();
       if (scroll) reveal();
     }
     function failed() {
+      clearTimeout(stallTimer);
+      if (!current && fed && story.getAttribute('src') === story.dataset.mp4) {
+        start(story.currentTime || 0, true);
+        return;
+      }
+      selection++;
+      resumeAt = story.currentTime || 0;
+      story.pause();
       fed = false;
       credit();
       story.controls = false;
@@ -369,14 +388,13 @@ void main() {
       message('The film couldn’t load. Try again or choose another chapter.');
       overlay('Try again','Play with sound');
     }
-    function start(position = resumeAt) {
+    function start(position = resumeAt, compact = false) {
       resumeAt = 0;
       const turn = ++selection;
       const key = reels[current].dataset.reel;
-      if (!fed) {
-        const small = light || innerWidth < 760;
-        const prologue = story.canPlayType('application/vnd.apple.mpegurl') ? story.dataset.hls :
-          (small ? story.dataset.mp4Small : story.dataset.mp4);
+      if (!fed || compact) {
+        const small = compact || light || innerWidth < 760;
+        const prologue = small ? story.dataset.mp4Small : story.dataset.mp4;
         story.src = current ? filmFile(key)+(small?'-sm':'')+'.mp4?v=haven1' : prologue;
         fed = true;
         credit();
@@ -455,8 +473,11 @@ void main() {
     });
     $$('[data-watch]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();choose(0);}));
     story.addEventListener('play',()=>sound.hold(true));
+    story.addEventListener('play',watchBuffer);
+    story.addEventListener('waiting',watchBuffer);
+    for (const type of ['playing','pause','ended']) story.addEventListener(type,()=>clearTimeout(stallTimer));
     story.addEventListener('pause',()=>sound.hold(false));
-    story.addEventListener('error',()=>{ if (fed && story.hasAttribute('src')) failed(); });
+    story.addEventListener('error',()=>{ if (fed && story.error && story.hasAttribute('src')) failed(); });
     story.addEventListener('ended',()=>{
       story.controls=false;
       sound.hold(false);

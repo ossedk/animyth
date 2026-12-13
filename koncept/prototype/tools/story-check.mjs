@@ -31,7 +31,8 @@ try {
       await click('#battleMenu'); await click('#openStory');
       await page.waitForSelector('.intro[data-stage=film]');
       assert.equal(await page.locator('.intro-title,.intro-wake,.awk').count(),0);
-      assert.match(await page.locator('.intro-line').textContent(),/Kalyra was whole/);
+      if (mobile) assert.match(await page.locator('.intro-line').textContent(),/Two taps from Furnax/);
+      else await page.waitForFunction(()=>document.querySelector('.intro-film video').readyState>=1);
     };
     const returned = async () => {
       await page.waitForSelector('.intro',{state:'detached',timeout:12000});
@@ -46,24 +47,36 @@ try {
       assert.equal(await movie.getAttribute('src'),null);
     } else {
       await page.waitForFunction(()=>document.querySelector('.intro-film video').currentTime>.2);
-      assert.match(await movie.getAttribute('src'),/opening-wide\.mp4$/);
+      assert.match(await movie.getAttribute('src'),/third-tap\/kalyra\.mp4$/);
+      assert(Math.abs(await movie.evaluate(v=>v.duration) - 201.208)<.1);
+      await page.waitForSelector('.intro[data-watching]');
+      await page.mouse.move(110,100);
+      await page.waitForSelector('.intro:not([data-watching])');
+      assert(!await movie.evaluate(v=>v.paused));
       await click('.intro-pause');
       assert(await movie.evaluate(v=>v.paused));
       await click('.intro-pause');
       await click('.intro-fwd');
-      await page.waitForFunction(()=>document.querySelector('.intro-film video').currentTime>=8);
-      assert.match(await page.locator('.intro-line').textContent(),/Hollow/);
+      await page.waitForFunction(()=>document.querySelector('.intro-film video').currentTime>=32);
+      await click('.intro-fwd');
+      await page.waitForFunction(()=>document.querySelector('.intro-line').textContent.includes('Hollow'));
     }
     await click('.intro-skip'); await returned();
     await watch(); await page.keyboard.press('Escape'); await returned();
     await watch(); await click('.intro-fwd'); await click('.intro-prev'); await click('.intro-prev'); await returned();
     await watch();
-    for(let i=0;i<3;i++) await click('.intro-fwd');
+    for(let i=0;i<5;i++) await click('.intro-fwd');
     assert.match(await page.locator('.intro-fwd').textContent(),/Done/);
     await click('.intro-fwd'); await returned();
     await watch();
-    // Let the entire film run without interacting, including its final transition.
-    await page.waitForSelector('.intro',{state:'detached',timeout:48000});
+    // Reduced motion defaults to self-paced reading. Opt in, then let the media clock end the story.
+    if (mobile) {
+      await click('.intro-retry');
+      await page.waitForFunction(()=>document.querySelector('.intro-film video').currentTime>.2);
+      assert.match(await movie.getAttribute('src'),/third-tap\/kalyra-portrait\.mp4$/);
+    }
+    await page.waitForFunction(()=>document.querySelector('.intro-film video').readyState>=2);
+    await movie.evaluate(v=>v.currentTime=v.duration-.6);
     await returned();
     assert.deepEqual(errors,[]);
     console.log(mobile?'Mobile':'Desktop', 'Story replay, navigation, automatic ending, focus and saved progress passed.');

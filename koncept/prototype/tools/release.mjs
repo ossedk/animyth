@@ -55,6 +55,10 @@ try {
     return '<link rel="preload" as="script" data-game-script href="'+src+'">';
   });
   for (const file of ['arena.bundle.js','globe.bundle.js','site/wardrobe.bundle.js','vendor/basis/basis_transcoder.js','vendor/basis/basis_transcoder.wasm','assets/film/chapters/haven.jpg']) copy(file);
+  // Keep the readable prologue local even if the streaming host is unavailable.
+  for (const file of readdirSync('assets/film/third-tap')) {
+    if (file.endsWith('.webp')) copy('assets/film/third-tap/'+file);
+  }
   visit('assets');
   assert(local.has('stage.js') && local.has('app.js') && local.has('portal.js'));
   assert.equal((html.match(/crazygames-sdk-v3/g)||[]).length,1);
