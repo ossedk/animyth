@@ -69,6 +69,7 @@ try {
     await tap('#commit');
     if (round<3) await page.waitForFunction(n => document.querySelector('#rounds').textContent.includes(n+'/3')
       && !document.querySelector('#commit').disabled, round+1);
+    if (round<3) assert.ok((await page.textContent('#announcement')).includes('Round '+(round+1)+' of 3.'));
   }
   await page.waitForSelector('#resultDialog[open]');
   assert.deepEqual(await profile(),[1,'reserved',1,1,1,'The Two Gates']);

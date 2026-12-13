@@ -310,7 +310,7 @@ ${filmLibrary(root)}
     </a>
     <a class="tease-card rise" href="arena/" style="--hue:#7fd0ff">
       <div class="tease-art arena-art"><img src="${root}assets/awakener/ready/${growHeroes[0]}-o-wavecrest.webp" alt="" width="640" height="960" loading="lazy" decoding="async"></div>
-      <div class="tease-words"><p class="eyebrow">The Arena</p><h2>Climb the leagues</h2><p>Meet other players' decks, win a piece of this chapter's outfit every week, and see the top decks of the week.</p><span class="ghost">Open the Arena</span></div>
+      <div class="tease-words"><p class="eyebrow">The Arena</p><h2>Climb the leagues</h2><p>Challenge a live rival, test your deck against a friend or team up to face a Warden together.</p><span class="ghost">Open the Arena</span></div>
     </a>
   </div>
 </section>
@@ -327,7 +327,7 @@ ${filmLibrary(root)}
     <div class="head rise"><p class="eyebrow">Made for families</p><h2>What we promise</h2></div>
     <div class="vows">
       <div class="vow rise" style="--i:0"><h3>Earned, never bought</h3><p>Card packs come from playing. There is nothing to buy in the game.</p></div>
-      <div class="vow rise" style="--i:1"><h3>No chat</h3><p>Nobody can write to your child. Most rival decks are played by the computer; in a live match the other player can only send six fixed emotes.</p></div>
+      <div class="vow rise" style="--i:1"><h3>No chat</h3><p>Players can send eight fixed emotes during live battles. You can turn off emotes or live play in the Arena.</p></div>
       <div class="vow rise" style="--i:2"><h3>No account</h3><p>No sign-up and no name. The game never asks your child for an e-mail. Progress is saved in the browser on your own device.</p></div>
       <div class="vow rise" style="--i:3"><h3>No pressure to return</h3><p>Missing a day costs nothing. There are no streaks to lose and nothing is ever taken away.</p></div>
     </div>
@@ -451,7 +451,7 @@ function arenaPrizes(root) {
 function arenaPage() {
   const root = '../../';
   const callNames = Object.fromEntries(Object.entries(calls).map(([id, item]) => [id, item.name]));
-  return `${head({ root, title: 'The Arena · Animyth', about: 'Rival matches in Animyth: climb five leagues, win a piece of the chapter outfit every week and play the top decks of the week. No chat: other players can only send six fixed emotes.', path: 'arena/', share: 'arena', ld: crumbs(['Arena', 'arena/']) })}
+  return `${head({ root, title: 'The Arena · Animyth', about: 'Battle live across five leagues in Animyth. Invite a friend to a private duel or join forces against a Warden. Players can use eight fixed emotes.', path: 'arena/', share: 'arena', ld: crumbs(['Arena', 'arena/']) })}
 <body class="page-arena">${bar(root, 'arena')}
 <main id="main" class="arena" data-api="/painter/rival" data-calls='${JSON.stringify(callNames)}'>
 <section class="page-head arena-hero"><picture class="arena-hero-art" aria-hidden="true"><source media="(max-width: 900px)" srcset="${root}assets/arena/site-hero-1200.webp"><img alt="" src="${root}assets/arena/site-hero.webp" fetchpriority="high"></picture><div class="wrap">
@@ -489,8 +489,9 @@ function arenaPage() {
       <img alt="A young Awakener in the sea-blue Wavecrest outfit" loading="lazy" src="${root}assets/awakener/ready/${growHeroes[0]}-o-wavecrest.webp">
       <div>
         <p>When the cards turn, look for a matching mark on a legend and its Awakener. At ten battles with that legend, you can choose to share your mark, greeting, link and realm in live play. Your memory stays private. <a href="../awakener/?legend=forgepup#studio">Try a pair with Forgepup</a></p>
-        <p class="eyebrow">Rival matches</p><h3>Meet another player's deck</h3>
-        <p>When you have played three battles, the rival arena opens. You meet a deck another child built, and the computer plays it for them. Nobody talks to anybody, a lost match takes nothing from your collection, and you can never fall out of a league you reached.</p>
+        <p class="eyebrow">Rival matches</p><h3>Choose your opponent</h3>
+        <p>After three battles and creating your Awakener, open Rivals to face a live opponent or let the computer play another player's deck. Your cards are safe either way.</p>
+        <p>For a private duel or a Warden battle together, choose <b>Play a friend</b>. Share the five-character room code with your friend. On CrazyGames, an invitation can take you straight into the room with a starter deck. Private games leave your league unchanged.</p>
         <ul>
           <li><span class="grow-pieces" aria-hidden="true"><i></i><i></i><i></i></span><b>A piece a week.</b> Three matches in a week win one piece of the chapter's outfit. Three pieces make it yours: this chapter, the Wavecrest.</li>
           <li><b>Friends and a league board.</b> Swap six-letter friend codes to play a friendly match against a friend's deck, and see a small group from your own league. No chat, no searching for strangers.</li>

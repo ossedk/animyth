@@ -260,7 +260,7 @@ AnimythLocale.register('en', {
     selectedAnnounce: '{card} selected. Choose a lane.',
     planAnnounce: '{card} planned in {lane}.',
     newMatch: 'New match. Round 1 of 6.',
-    roundComplete: 'Round {round} complete. {score}. Round {next} of 6.',
+    roundComplete: 'Round {round} complete. {score}. Round {next} of {count}.',
     sideAngle: 'Side view',
     rearAngle: 'Rear three-quarter view',
     backAngle: 'Rear view',

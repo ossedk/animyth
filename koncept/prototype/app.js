@@ -1607,9 +1607,9 @@
     if (state.outcome !== null) {
       showResult();
     } else {
-      announce(t('roundComplete', { round: round.round, score: roundSummary(round), next: state.round }));
-      // The next round is called: what a lane is worth now, and in the last round what it will take.
       const rounds = state.rounds ?? battle.energyByRound.length;
+      announce(t('roundComplete', { round: round.round, score: roundSummary(round), next: state.round, count: rounds }));
+      // The next round is called: what a lane is worth now, and in the last round what it will take.
       // Round two's guide doubles as a persistent round call. Players who skipped it still get the usual call.
       if ($('roundCoach').hidden || state.round >= rounds) Animyth.arena?.roundCall?.({ round: state.round, rounds, ...battle.roundStakes(state), lead: state.sides[0].points - state.sides[1].points });
       if (reactionLine) say(step.kind === 'rival' ? 'rival' : 'pal', reactionLine);
