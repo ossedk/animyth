@@ -1,0 +1,83 @@
+// node tools/portal-live-check.mjs http://127.0.0.1:8080/
+// Serve the unpacked portal build at that URL. Use real SDK local mode. Rival
+// messages go only to this in-memory server, including on a failed assertion.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+process.env.RIVAL_DB = ':memory:';
+process.env.RIVAL_MAIL = 'off';
+const {handle} = await import('./rival-server.mjs');
+const {chromium, webkit} = createRequire(import.meta.url)('playwright');
+const url = new URL(process.argv[2]);
+assert(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
+url.searchParams.set('useLocalSdk','true');
+const desktop = await chromium.launch({executablePath:process.env.CHROMIUM_PATH, args:['--enable-unsafe-swiftshader']});
+const errors = [];
+let mobile;
+try {
+  mobile = await webkit.launch();
+  const host = await desktop.newPage({viewport:{width:1366,height:768}, reducedMotion:'reduce'});
+  const guest = await mobile.newPage({viewport:{width:402,height:714}, isMobile:true, hasTouch:true, reducedMotion:'reduce'});
+  const both = fn => Promise.all([host,guest].map(fn));
+  const hit = async (p,selector) => {
+    const target = p.locator(selector).first();
+    if (p === guest) await target.tap(); else await target.click();
+  };
+  await both(async (p,i) => {
+    p.on('pageerror',err => errors.push(err.message));
+    await p.route('**/painter/rival/**',async route => {
+      const req = route.request(), path = new URL(req.url()).pathname.slice('/painter/rival'.length);
+      const [status,data] = handle(req.method(),path,req.postDataJSON(),{
+        headers:{authorization:req.headers().authorization, 'x-forwarded-for':'test-seat-'+i}, socket:{},
+      });
+      if (status !== 200) errors.push([path,status]);
+      await route.fulfill({status,json:data,headers:{'access-control-allow-origin':'*',
+        'access-control-allow-headers':'content-type, authorization'}});
+    });
+  });
+  const ready = p => p.waitForFunction(() => window.Animyth?.live?.session() && Animyth.portal.state.playing &&
+    document.querySelector('#commit')?.offsetWidth && !document.querySelector('#commit').disabled);
+  const state = p => p.evaluate(async () => {
+    const session = Animyth.live.session(), sdk = await Animyth.portal.ready;
+    const saved = JSON.parse(sdk.data.getItem('animyth.save'));
+    return {match:session.match, round:session.have, friendly:session.friendly,
+      emotes:Animyth.live.settings().emotes, untouched:!saved['animyth.collection.v3'] &&
+        !saved['animyth.awakener.v1'] && !JSON.stringify(saved).includes('secret')};
+  });
+  await host.goto(url.href+'&instantJoin=true');
+  const code = (await host.locator('.room-code b').textContent()).trim();
+  const invite = new URL(await host.evaluate(room => Animyth.portal.inviteLink(room),code));
+  assert.equal(new URLSearchParams(invite.searchParams.get('czy_invite_params')).get('room'),code);
+  await guest.goto(url.href+'&disableChat=true&'+invite.searchParams.toString());
+  await both(ready);
+  const [a,b] = await both(state);
+  assert(a.match && a.match === b.match && a.friendly && b.friendly && a.untouched && b.untouched && !b.emotes);
+  await both(async p => {
+    await hit(p,'#hand button:not([aria-disabled])');
+    await hit(p,'.placement-target');
+    await p.waitForSelector('.is-planned');
+    await hit(p,'#commit');
+  });
+  const round = (p,number) => p.waitForFunction(n => Animyth.live.session()?.have === n && !document.querySelector('#commit').disabled, number);
+  await both(p => round(p,2));
+  await guest.reload({waitUntil:'domcontentloaded'});
+  await ready(guest);
+  const back = await state(guest);
+  assert.equal(back.match,a.match);
+  assert.equal(back.round,2);
+  for (let n=2; n<=6; n++) {
+    await both(async p => {
+      await hit(p,'#commit');
+      if (await p.locator('#passConfirm').isVisible()) await hit(p,'#passConfirm');
+    });
+    if (n<6) await both(p => round(p,n+1));
+  }
+  await both(p => hit(p,'#resultDialog[open] #rematch'));
+  await both(ready);
+  const [next,other] = await both(state);
+  assert(next.match && next.match !== a.match && next.match === other.match && next.untouched && other.untouched);
+  assert.deepEqual(errors,[]);
+  console.log('PASS instant lobby, SDK invite, cards, reload, six rounds, rematch, chat setting and save isolation');
+} finally {
+  await desktop.close();
+  await mobile?.close();
+}

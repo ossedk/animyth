@@ -69,7 +69,9 @@
       <button id="out">Lås</button>
     </header>
     <main>
-      <section><h2>Spillere med konto <small>kun animyth.gg – CrazyGames-spillere har ingen konto hos os</small></h2><div class="tiles" id="totals"></div></section>
+      <section><h2>Spilprofiler på serveren <small>inklusive anonyme rivalprofiler fra CrazyGames</small></h2><div class="tiles" id="totals"></div>
+        <p class="dim">En spiller kan have flere profiler. Besøg fra CrazyGames måles særskilt nedenfor.</p>
+      </section>
       <section>
         <h2>Fra CrazyGames til animyth.gg</h2>
         <div class="tiles" id="referrals"></div>
@@ -113,7 +115,7 @@
     function draw() {
       const t = data.totals;
       $('stamp').textContent = `Hentet ${when(data.at)}`;
-      $('totals').innerHTML = [[t.players, 'Konti i alt'], [t.today, 'Aktive i dag'], [t.week, 'Aktive 7 dage'], [t.month, 'Aktive 30 dage'], [t.newWeek, 'Nye 7 dage'], [t.withCode, 'Med gemmekode'], [t.parents, 'Forældre bekræftet'],
+      $('totals').innerHTML = [[t.players, 'Profiler i alt'], [t.today, 'Aktive seneste døgn'], [t.week, 'Aktive 7 dage'], [t.month, 'Aktive 30 dage'], [t.newWeek, 'Nye 7 dage'], [t.withCode, 'Med gemmekode'], [t.parents, 'Forældre bekræftet'],
         [t.matches, 'Rivalkampe'], [t.liveRunning, 'Live-kampe i gang'], [t.packsOpened, 'Pakker åbnet'], [t.crashesWeek, 'Nedbrud 7 dage', t.crashesWeek > 0], [t.errorsWeek, 'Fejl 7 dage', t.errorsWeek > 0]]
         .map(([value, label, warn]) => `<div class="tile${warn ? ' warn' : ''}"><b>${number(value)}</b><span>${label}</span></div>`).join('');
 
