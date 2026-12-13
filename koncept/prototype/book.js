@@ -130,7 +130,10 @@
   function detail(id) {
     const progress = collection.read(), level = collection.bondLevel(id), next = collection.bondNext(id), have = progress.bond[id] ?? 0;
     const lines = memories[id] ?? [];
-    const moment = progress.moments[id];
+    const book = progress.books[id], moment = book?.pinned ?? book?.recent[0] ?? book?.first;
+    const crossing = Animyth.crossings[id];
+    const warden = Animyth.campaign.wardens[cards[id].faction] === id;
+    const restored = warden && Animyth.campaign.healed(cards[id].faction);
     const memory = lines.map((line, index) => index < level
       ? `<li class="open">${line}</li>` : `<li class="shut">${icon('heart')} Fight ${collection.bondSteps[index] - have} more ${collection.bondSteps[index] - have === 1 ? 'battle' : 'battles'} together</li>`).join('');
     return `<div class="atlas-bond"><button type="button" class="term" data-term="bond">Bond</button>
@@ -140,7 +143,10 @@
       <button type="button" data-keepsake="${id}">${icon('heart')} Memories</button>
       ${have ? `<button type="button" class="quiet" data-bond-album="${id}">${icon('spark')} View bond</button>` : ''}
       </div>
-      ${moment ? `<p class="saved-moment">Round ${moment.round} · ${cards[id].name} ${moment.helped?'helped '+cards[moment.helped].name+' gain 1 Power':'joined the '+['left','middle','right'][moment.lane]+' bridge in the round you took it'}.</p>` : ''}
+      ${warden ? `<p class="saved-moment">${restored ? Animyth.chronicle.landmark(cards[id].faction) : 'A playable memory. Awaken it for strength here. Win its Warden battle to heal ' + factions[cards[id].faction].name + '.'}</p>` : ''}
+      ${moment ? `<p class="saved-moment">Our battle · ${Animyth.studio.describe(moment)}</p>` : ''}
+      ${crossing ? `<details class="ch-road"><summary>Across the bridge · ${cards[crossing.friend].name}</summary>
+        <p>${crossing.text}</p>${progress.cards[crossing.friend] ? `<button type="button" class="quiet" data-action="archive" data-card="${crossing.friend}">Visit ${cards[crossing.friend].name} ›</button>` : ''}</details>` : ''}
       ${lines.length ? `<ol class="atlas-memories" aria-label="Memories">${memory}</ol>` : ''}
       <div class="legend-tools">
         <button type="button" class="quiet favorite" data-favorite="${id}" aria-pressed="${progress.favorite===id}">${progress.favorite===id?'★ Favourite':'☆ Favourite'}</button>

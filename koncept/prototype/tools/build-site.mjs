@@ -45,17 +45,17 @@ const oldLine = id => (words.match(new RegExp(`\\n\\s*${id}: \\{ lore: '((?:[^'\
 const order = ['ember', 'grove', 'bastion', 'lumen', 'veil', 'tide'];
 const realms = {
   ember: { place: 'The Ash Chamber', warden: 'kazrith', about: 'Forges, warm stone and stubborn little flames. Everything here was made by hand and by heat, and nothing stays cold for long.',
-    hollow: ['Under the forge sleeps Kazrith, Warden of Ember.', 'The Hollow took its fire. It left the rest.'] },
+    hollow: ['Under the forge sleeps Kazrith, Warden of Ember.', 'Without its fire, the sky sits on the chimneys. A pup waits in the ash.'] },
   grove: { place: 'The Rootway', warden: 'cindervale', about: 'Roots as wide as roads, moss that remembers footsteps, and lanterns hung in trees older than the realm.',
-    hollow: ['High in the oldest tree sleeps Cindervale, the last warm glow of the Grove.', 'The Hollow asked what it was guarding. It had forgotten the word for home.'] },
+    hollow: ['High in the oldest tree sleeps Cindervale, the last warm glow of the Grove.', 'A letter has lost its address. Who can remember the word for home?'] },
   bastion: { place: 'The High Wall', warden: 'aegisaur', about: 'Blue stone, tall towers and gates that take their job very seriously. The legends here are patient, and they do not move first.',
-    hollow: ['Across the great gate lies Aegisaur, who let nothing through for a thousand years.', 'The Hollow knocked so politely that it opened.'] },
+    hollow: ['Across the great gate lies Aegisaur, who let nothing through for a thousand years.', 'Three polite knocks. It opened. Now it cannot remember how to close.'] },
   lumen: { place: 'The Sun Stair', warden: 'prismane', about: 'Marble steps, gold rails and star domes along the Sun Stair. By day the crystals drink the noon light, and by night the legends of Lumen read the sky.',
-    hollow: ['Among the dark crystals kneels Prismane, whose mane once held every colour.', 'The Hollow has no colour. It only wanted to borrow one.'] },
+    hollow: ['Among the dark crystals kneels Prismane, whose mane once held every colour.', 'The Hollow took them one by one. Under the mane, a striped tail moved.'] },
   veil: { place: 'The Moon Court', warden: 'lunessa', about: 'Moonlight, mist and wisteria over a lake that never ripples. Dreams are kept here, carefully, like pressed flowers.',
-    hollow: ['By the still lake sits Lunessa, who counted every sleeping thing.', 'The Hollow asked to be counted too. She had no number for it.'] },
+    hollow: ['By the still lake sits Lunessa, who counted every sleeping thing.', 'The Hollow asked to be counted too. As she paused, it stole her number.'] },
   tide: { place: 'The Reef Gate', warden: 'bulo', about: 'Coral towers, pearl gates and currents that carry songs between the reefs. The sea here keeps what it is given.',
-    hollow: ['Beside the whirlpool drifts Bulo, with a village asleep on its back.', 'The Hollow fell into the sea. The sea could not swallow it.'] },
+    hollow: ['Bulo once carried a village beside the whirlpool.', 'The Hollow took the street names. One by one the houses slipped away.'] },
 };
 const rarities = { common: ['Common', '#b9b4a8'], rare: ['Rare', '#6fb4ff'], epic: ['Epic', '#c48bff'], legendary: ['Legendary', '#ffc861'] };
 const rank = { legendary: 0, epic: 1, rare: 2, common: 3 };
@@ -68,6 +68,26 @@ for (const realm of order) {
 // The in-game bond album reads just these short details, even when the site is hosted separately.
 const bonds = Object.fromEntries(Object.entries(stories).map(([id, { line, home, loves, secret }]) => [id, { line, home, loves, secret }]));
 writeFileSync(join(here, 'assets/story/bonds.json'), JSON.stringify(bonds, null, 2) + '\n');
+// Keep the game independent of the site host. No long stories or audio in the opening download.
+const crossings = [
+  ['cindervale','furnax','The smith draws a little house on the letters. The moth knows where to fly.'],
+  ['gatelin','revenor','A button rolls out of the gate. Across the mist, a coil catches it.'],
+  ['thalmora','loamy','Thalmora sends one small cloud inland. Two mushrooms tip their caps.'],
+  ['glintor','wardstone','A piece of the old gate is still on duty. Look at the dent in Glintor’s armour.'],
+  ['lullamoth','solette','A jar of daylight stays open for the fifth line. “You belong here.”'],
+  ['skimmit','scoriax','The spark crosses the sea in a ring of ripples. Someone is saving it a place.'],
+];
+const roads = {};
+for (const [a,b,text] of crossings) {
+  if (cards[a].faction === cards[b].faction || roads[a] || roads[b]) throw new Error('Bad story crossing ' + a);
+  roads[a] = {friend:b,text}; roads[b] = {friend:a,text};
+}
+const lines = Object.fromEntries(Object.keys(cards).map(id => {
+  if (!stories[id]?.line || /[<>]/.test(stories[id].line)) throw new Error('Missing or unsafe card line ' + id);
+  return [id, stories[id].line];
+}));
+writeFileSync(join(here,'legend-lines.js'), '// Generated by tools/build-site.mjs from the illustrated stories.\nAnimyth.legendLines = ' +
+  JSON.stringify(lines,null,2) + ';\nAnimyth.crossings = ' + JSON.stringify(roads,null,2) + ';\n');
 const living = id => existsSync(join(here, 'assets', 'living', `${id}-depth.webp`));
 const all = Object.entries(cards).map(([id, card], index) => {
   const story = stories[id] ?? {};
@@ -238,7 +258,7 @@ function home() {
 
 
 
-<div class="realms-head wrap"><div class="head rise"><p class="eyebrow">Six realms</p><h2>A world in six pieces</h2><p>The Hollow took something from every realm. Travel through all six, wake the Warden at the end of each path, and watch the realm heal.</p></div>
+<div class="realms-head wrap"><div class="head rise"><p class="eyebrow">Six realms</p><h2>A world in six pieces</h2><p>A card keeps a memory safe. Awaken it for strength in battle. Win the Warden battle to give a realm back what it lost.</p></div>
   <nav class="realm-jump rise" aria-label="Realms">${order.map(realm => `<a href="#${realm}" style="--hue:${factions[realm].color}">${factions[realm].name}</a>`).join('')}</nav></div>
 <div class="realms">${order.map(realmBlock).join('\n')}</div>
 <p class="realms-swipe" aria-hidden="true">Swipe for the next realm</p>
@@ -453,6 +473,7 @@ ${foot(root)}`;
 function legend(item) {
   const root = '../../../', realm = item.realm, hue = factions[realm].color, [rarity, tone] = rarities[item.rarity];
   const kin = ofRealm(realm), at = kin.findIndex(entry => entry.id === item.id), before = kin.at(at - 1), after = kin[(at + 1) % kin.length];
+  const road = roads[item.id], traveller = by[road?.friend];
   const friend = by[item.friend], numerals = ['1', '2', '3'];
   const isWarden = realms[realm].warden === item.id;
   const facts = [['Home', item.home], ['Loves', item.loves], ['A little afraid of', item.fears], ['Secret', item.secret]].filter(([, text]) => text);
@@ -489,7 +510,8 @@ function legend(item) {
 </section>
 
 ${item.story.length ? `<section class="lg-story" id="story">
-  <div class="wrap"><div class="head rise"><p class="eyebrow">The story of ${esc(item.name)}</p><h2>${esc(item.title || item.name)}</h2>${existsSync(join(here, 'assets', 'audio', 'tales', `${taleFile(item)}.mp3`)) ? `<button type="button" class="ghost listen" data-tale="${root}assets/audio/tales/${taleFile(item)}.mp3" aria-pressed="false"><i aria-hidden="true"></i><span>Listen to the story</span></button>` : ''}</div></div>
+  <div class="wrap"><div class="head rise"><p class="eyebrow">The story of ${esc(item.name)}</p><h2>${esc(item.title || item.name)}</h2>${existsSync(join(here, 'assets', 'audio', 'tales', `${taleFile(item)}.mp3`)) ? `<button type="button" class="ghost listen" data-tale="${root}assets/audio/tales/${taleFile(item)}.mp3" aria-pressed="false"><i aria-hidden="true"></i><span>Listen to the story</span></button>` : ''}</div></div>${isWarden || item.id === 'heartwood' ? `
+  <div class="wrap"><p class="lede rise">${isWarden ? 'The card remembers the day its Warden returns. Play that memory in any battle. At the end of the realm’s path, help it come true.' : 'The card holds a glimpse of a year still to come. Watch for the missing ring on your journey through Kalyra.'}</p></div>` : ''}
   <div class="wrap tale">
     <aside class="keepsake" data-part="0" aria-hidden="true"><div class="keepsake-card"><img src="${root}assets/${thumb(item.id)}" alt="" width="420" height="525" loading="lazy"><i></i></div><p><span>Awake in Kalyra</span><span>Asleep in a card</span><span>Awake again</span></p></aside>
     <div class="chapters">
@@ -507,7 +529,8 @@ ${facts.length || item.ability ? `<section class="lg-facts">
 
 <section class="lg-kin">
   <div class="wrap">
-    ${friend ? `<a class="friend rise" href="../${friend.id}/" style="--hue:${factions[friend.realm].color}"><img src="${root}assets/${thumb(friend.id)}" alt="" width="420" height="525" loading="lazy"><span><em>${esc(item.name)}'s best friend</em><b>${esc(friend.name)}</b>${friend.title ? `<i>${esc(friend.title)}</i>` : ''}<u>Read ${esc(friend.name)}'s story</u></span></a>` : ''}
+    ${friend ? `<a class="friend rise" href="../${friend.id}/" style="--hue:${factions[friend.realm].color}"><img src="${root}assets/${thumb(friend.id)}" alt="" width="420" height="525" loading="lazy"><span><em>${esc(item.name)}'s best friend</em><b>${esc(friend.name)}</b>${friend.title ? `<i>${esc(friend.title)}</i>` : ''}<u>Read ${esc(friend.name)}'s story</u></span></a>` : ''}${traveller ? `
+    <a class="friend rise" href="../${traveller.id}/" style="--hue:${factions[traveller.realm].color}"><img src="${root}assets/${thumb(traveller.id)}" alt="" width="420" height="525" loading="lazy"><span><em>Across the bridge · ${factions[traveller.realm].name}</em><b>${esc(traveller.name)}</b><i>${esc(road.text)}</i><u>Read ${esc(traveller.name)}’s story</u></span></a>` : ''}
     <div class="head rise"><p class="eyebrow">Also from ${factions[realm].name}</p><h2>Who sleeps nearby</h2></div>
     <div class="grid small">${kin.filter(entry => entry.id !== item.id).slice(0, 12).map(entry => tile(root, entry)).join('\n')}</div>
     <nav class="pager rise" aria-label="More legends"><a href="../${before.id}/"><span>Before</span>${esc(before.name)}</a><a href="../?realm=${realm}">All of ${factions[realm].name}</a><a href="../${after.id}/"><span>Next</span>${esc(after.name)}</a></nav>

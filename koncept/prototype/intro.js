@@ -42,6 +42,7 @@
       </div>`}
       <p class="intro-line" aria-live="polite"></p>
       <div class="intro-dots" aria-hidden="true">${shots.map(() => '<i></i>').join('')}</div>
+      ${replay ? '<button type="button" class="quiet ch-open">Chapters</button>' : ''}
       <button type="button" class="quiet intro-skip">${replay ? 'Close ' + icon('close') : 'Skip ' + icon('fast')}</button>
       <button type="button" class="quiet intro-mute" aria-label="Sound" aria-pressed="true">${icon('volume')}</button>
       <nav class="intro-nav" aria-label="Steps"><button type="button" class="intro-prev">${icon('arrow')}<span>Back</span></button><button type="button" class="intro-fwd"><span>Next</span>${icon('arrow')}</button></nav>`;
@@ -109,6 +110,7 @@
     }
 
     // Replaying the film never enters the first-visit flow or writes to the player's save.
+    root.querySelector('.ch-open')?.addEventListener('click', () => { endFilm(); A.chronicle.library(); });
     function endFilm() {
       if (!replay) { wakeStage(); return; }
       if (stage !== 'film') return;
@@ -264,6 +266,7 @@
       view.innerHTML = `<p class="intro-kicker">${A.awakener.name?.() ?? 'Awakener'}, this is only the beginning</p><h2>See who you can become</h2>
         <div class="promise-row"><figure class="promise-now"><span class="promise-art"><img alt="" src="${hero.portrait}"></span><figcaption><strong>You, today</strong></figcaption></figure>
         ${steps.map(([kind, art, title, words], index) => `<figure class="promise-step${ready || kind === 'forge' ? '' : ' is-dream'}" data-kind="${kind}" style="--at:${index}"><span class="promise-art"><img alt="" src="${art}"><i aria-hidden="true"></i></span><figcaption><strong>${title}</strong><span>${words}</span></figcaption></figure>`).join('')}</div>
+        <div class="ch-promise"><img alt="Forgepup" src="assets/${cards.forgepup.art}"><span>A pup sits in the ash, guarding a hammer.<br><b>${cards[companion()].name} · “Who’s he waiting for?”</b></span></div>
         <button type="button" class="intro-begin intro-next promise-go">Start my journey</button>`;
       root.append(view);
       setTimeout(() => say('become'), 500);

@@ -1,7 +1,7 @@
 // The campaign: one path of seven steps through each of the six realms. Each battle opens one more rule, a rival
 // returns in every realm, and the realm's Warden waits at the end. Waking a Warden heals the realm on the globe.
 (() => {
-  const { cards, factions, keepers, playable } = Animyth;
+  const { cards, factions, playable } = Animyth;
   const KEY = 'animyth.campaign.v1';
   const store = {
     get() { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } },
@@ -24,9 +24,22 @@
   // Kes travels with small legends at first and gathers one from each realm she has crossed.
   const rivalDeck = (crossed = 0) => {
     const pal = rivalPal(), kin = ofRealm(cards[pal].faction).filter(id => id !== pal);
-    const picked = order.slice(0, crossed + 1).flatMap(realm => ofRealm(realm).sort((a, b) => cards[b].cost - cards[a].cost).slice(0, crossed ? 2 : 0));
-    return [...new Set([pal, ...kin, ...picked, ...keepers[0].deck])]
-      .filter(id => !bosses.includes(id) && id !== companion() && cards[id].cost <= (crossed ? 5 : 4)).slice(0, 12);
+    const deck = [pal, ...kin].filter(id => !bosses.includes(id) && id !== companion() && cards[id].cost <= 4).slice(0, 12);
+    // Exchange one slot per crossing, never the companion or a previous travelling friend.
+    const visitors = ['forgepup', 'fernwick', 'gatelin', 'prismew', 'lullamoth'];
+    const reserved = new Set([0]);
+    for (const guest of visitors.slice(0, crossed)) {
+      const realm = cards[guest].faction;
+      const candidates = [...new Set([guest, ...ofRealm(realm)])].filter(id => !deck.includes(id) && !kin.slice(0,11).includes(id) && !bosses.includes(id) && id !== companion());
+      const options = candidates.flatMap(id => deck.map((old, i) => {
+        const a = cards[id], b = cards[old];
+        if (reserved.has(i) || a.cost !== b.cost) return null;
+        return { i, id, rank: (id === guest ? 0 : 10) + Math.abs(a.power - b.power) + Math.abs(a.life - b.life) };
+      }).filter(Boolean));
+      const swap = options.sort((a,b) => a.rank - b.rank)[0];
+      if (swap) { deck[swap.i] = swap.id; reserved.add(swap.i); }
+    }
+    return deck;
   };
   // Hollowed legends of a realm: its own five and the neighbours that stand beside them.
   const realmDeck = realm => {
@@ -42,7 +55,7 @@
     { kind: 'battle', name: 'The Two Gates', teach: 'Two lanes now. Win a lane to score its points.',
       match: () => ({ stage: { lanes: [0, 1], rounds: 4, wakes: 0, traits: false }, gentle: true, foeName: 'Hollowed legends' }) },
     { kind: 'story', name: 'What the Ash Remembers', art: 'story/ember.webp',
-      lines: ['Under the forge sleeps Kazrith, Warden of Ember.', 'The Hollow took its fire. It left the rest.', 'Wake the Warden, and Ember burns again.'] },
+      lines: ["The smoke goes sideways. The sky has sunk right down to the chimneys.", "Furnax crossed to fetch a coal for Kazrith. His hammer stayed with the pup.", "One breath from the mountain could lift the sky. But its fire is low."] },
     { kind: 'rival', name: 'Kes', teach: 'All three lanes. Their element beats yours: put a different legend in front of it.',
       match: () => ({ stage: { rounds: 5, wakes: 0, traits: false }, gentle: true, foe: rivalDeck(), foeName: 'Kes' }) },
     { kind: 'battle', name: 'Embers Awake', teach: 'Awaken a legend on the board: +2 Power and +2 Health.',
@@ -60,50 +73,40 @@
       ruleText: 'Cindervale regrows 2 Health at the start of every round. Hit it hard in one round, or win the other lanes.',
       steps: ['The Root Road', 'Lantern Branches', 'What the Roots Remember', 'Kes', 'The Old Crossing', 'Heart of the Grove'],
       tips: ['Ember beats Grove. Put an Ember legend in front.', 'A healing lane rewards tough legends. Look for Clear Spring.', 'Kes has crossed Ember too. She carries its legends now.', 'Two legends of one element stand stronger on Kindred Ground.', 'Save an Awakening for the last round. It is worth three points a lane.'],
-      story: ['High in the oldest tree sleeps Cindervale, the last warm glow of the Grove.', 'The Hollow asked what it was guarding. It had forgotten the word for home.', 'Wake the Warden, and the lanterns light again.'],
-      hollow: ['It carried letters between friends. I only asked what they said.', 'You are still coming. Good.', 'Show me what remembering looks like.'],
-      woke: 'Cindervale opens its wings. Every lantern in the Grove lights at once.',
-      kes: { start: ['{rival}: You healed Ember? I heard the mountain from here.', '{rival}: I got here first. I just had not won yet.'], won: ['{rival}: Okay, that was a good one. Bastion next. Bring a coat.'], lost: ['{rival}: Still faster! Go again, I have snacks.'] },
+      story: ["A letter from Ember. A little house where the address should be.", "Cindervale traced the roof with a wing. “There was a word for this.”", "Heartwood’s rings have a gap. The very year I met Oldbough is gone."],
+      hollow: ["I took a word. Why did the lights go out?"],
     },
     bastion: {
       traits: ['highground', 'crown', 'lonewolf'], rule: 'gate', title: 'Warden of the Bastion',
       ruleText: 'While Aegisaur stands, the lane it guards is worth 2 extra points. Break the gate or outscore it elsewhere.',
-      steps: ['The Lower Wall', 'Snowbound Stairs', 'What the Stones Remember', 'Kes', 'The Long Rampart', 'The Shut Gate'],
-      tips: ['Grove beats Bastion. Bring your Grove legends forward.', 'On High Ground the front legend hits harder. Choose who leads.', 'Kes plays more cards now. Do not leave a lane empty.', 'A legend alone has +2 Power on Lone Watch. Sometimes one is enough.', 'Tough walls fall to many small hits. Keep attacking the same lane.'],
-      story: ['Across the great gate lies Aegisaur, who let nothing through for a thousand years.', 'The Hollow knocked so politely that it opened.', 'Wake the Warden, and the gate learns to open for friends.'],
-      hollow: ['It never asked who was outside. I only wanted to come in.', 'You knock louder than I did.', 'Go on. It is heavier than it looks.'],
-      woke: 'The great gate swings open. Light pours down the mountain.',
-      kes: { start: ['{rival}: Three realms! I have been counting. Mostly mine.', '{rival}: Loser carries the lanterns up the stairs.'], won: ['{rival}: Fine, I carry them. Lumen is next. I hear the crystals sing.'], lost: ['{rival}: Ha! Lantern duty for you. Again?'] },
+      steps: ['The Lower Wall', 'Snowbound Stairs', 'What the Stones Remember', 'Kes', 'The Long Rampart', 'The Gate That Wouldn’t Close'],
+      tips: ['Grove beats Bastion. Bring your Grove legends forward.', 'On High Ground the front legend hits harder. Choose who leads.', 'Kes brought a new friend. Do not leave a lane empty.', 'A legend alone has +2 Power on Lone Watch. Sometimes one is enough.', 'Tough walls fall to many small hits. Keep attacking the same lane.'],
+      story: ["Three soft knocks. A pause. Aegisaur let the stranger in.", "When the stranger left, the Great Gate stayed open. So did the wind.", "I still know how to open it. What did I do next?"],
+      hollow: ["I took the way to close it. I was afraid of being left outside."],
     },
     lumen: {
       traits: ['echo', 'crown', 'smallfolk'], rule: 'noon', title: 'Warden of Lumen',
       ruleText: 'At noon the light is on its side: Prismane’s side has 1 extra energy every round. Make every card count.',
       steps: ['The Pale Dunes', 'Singing Crystals', 'What the Light Remembers', 'Kes', 'The Glass Road', 'Noon'],
       tips: ['Bastion beats Lumen. Walls stand well against light.', 'Awakened legends shine in Echo Hall: +2 Power more.', 'Something is wrong with Kes’s companion. Watch it.', 'Crown Stone is worth an extra point. Fight for that lane.', 'They will have more energy than you. Trade cheap cards for their big ones.'],
-      story: ['Among the dark crystals kneels Prismane, whose mane once held every colour.', 'The Hollow has no colour. It only wanted to borrow one.', 'Wake the Warden, and the crystals sing at noon again.'],
-      hollow: ['It ran through the light and came out bright. I ran through and came out the same.', 'You are nearly through. Three are awake.', 'I will not stop you. I never could.'],
-      woke: 'Colour runs back along every crystal. The dunes sing.',
-      kes: { start: ['{rival}: Do not laugh. My companion keeps staring at the sky.', '{rival}: Quick one. I need to keep it busy.'], won: ['{rival}: It did not even look at the cards. Something is wrong.'], lost: ['{rival}: We won, and it did not cheer. It always cheers.'] },
+      story: ["The Hollow took one colour. Then another. Prismane never moved.", "A small ear flicks beneath the grey mane. A kitten is hiding there.", "If I ran, it would see her stripes."],
+      hollow: ["I wanted a colour of my own. I never thought to ask."],
     },
     veil: {
       traits: ['lonewolf', 'echo', 'ashfall'], rule: 'shadow', title: 'Warden of the Veil',
-      ruleText: 'The first time Lunessa falls, it was only her shadow. She steps back out of the mist next round at half Health.',
+      ruleText: 'The first time Lunessa falls, it was only her shadow. If another round remains, she returns at half Health.',
       steps: ['The Mist Road', 'Lake of Buttons', 'What the Mist Remembers', 'Help Kes', 'The Night Court', 'Moonrise'],
-      tips: ['Lumen beats Veil. Light finds what hides.', 'A legend alone has +2 Power on Lone Watch. Veil legends like to be alone.', 'Her companion has gone hollow. Win, and it will remember her.', 'In Ashfall every hit hurts 1 more. Strike first.', 'Count on beating her twice. Keep a strong card for the second time.'],
-      story: ['By the still lake sits Lunessa, who counted every sleeping thing.', 'The Hollow asked to be counted too. She had no number for it.', 'Wake the Warden, and the mist gives back the names it kept.'],
-      hollow: ['She would not count me. So I counted her.', 'Your friend’s little one looked at me too long. I did not mean it.', 'Wake them both. Please.'],
-      woke: 'The moon comes out. The mist lifts, and every name comes back.',
-      kes: { start: ['{rival}: It does not know me. Please. You have done this before.', '{rival}: I will hold the lantern. You wake it.'], won: ['{rival}: It knows me! It KNOWS me. Thank you. I owe you a realm.'], lost: ['{rival}: Not yet. Please, again. It flinched. That means it heard.'] },
+      tips: ['Lumen beats Veil. Light finds what hides.', 'A legend alone has +2 Power on Lone Watch. Veil legends like to be alone.', 'Win on points to clear the mist. Your friend is here even without a card.', 'In Ashfall every hit hurts 1 more. Strike first.', 'Her shadow can return. Keep a strong card in reserve.'],
+      story: ["Lunessa counted every sleeper round the lake. Then the mist spoke.", "“Do I count?” She paused, just for a breath. I took her number.", "One … one … Why can’t I get past one?"],
+      hollow: ["I took the answers too. Even the little one’s. I’m sorry."],
     },
     tide: {
       traits: ['spring', 'smallfolk', 'crown'], rule: 'tide', title: 'Warden of the Tide', late: 1.5,
-      ruleText: 'The tide is rising: Bulo gains 1 Power at the start of every round. End it early, or it carries the lane away.',
+      ruleText: 'The tide is rising: Bulo gains 1 Power at the start of every round. Try taking both side lanes.',
       steps: ['The Lantern Boats', 'The Shallow Reef', 'What the Sea Remembers', 'Kes', 'The Hungry Whirlpool', 'High Tide'],
-      tips: ['Veil beats Tide. Shadows slip under the water.', 'Small legends are strong in the Narrow Pass. Play wide.', 'One last race. She is as good as you now.', 'Clear Spring heals 2 each round. Park your toughest legend there.', 'It grows every round. Beat it early, before the tide comes in.'],
-      story: ['Beside the whirlpool drifts Bulo, with a village asleep on its back.', 'The Hollow fell into the sea. The sea could not swallow it.', 'Wake the last Warden, and see what the Hollow really is.'],
-      hollow: ['This is the last one. After this there is only me.', 'I left yours awake. Did you never wonder why?', 'Come and see.'],
-      woke: 'The bell on Bulo’s back rings. Every lantern boat answers.',
-      kes: { start: ['{rival}: One last race. Then we go in together.', '{rival}: No holding back. I would know.'], won: ['{rival}: That is my rival. Go on. I am right behind you.'], lost: ['{rival}: Come on. You woke five Wardens. Again!'] },
+      tips: ['Veil beats Tide. Shadows slip under the water.', 'Small legends are strong in the Narrow Pass. Play wide.', 'One last race. She is as good as you now.', 'Clear Spring heals 2 each round. Park your toughest legend there.', 'Guard the sides if the middle is too strong.'],
+      story: ["Bulo carried a village. The sea knew every street by name.", "I took the names. One by one the houses slipped away.", "Now the wave grows taller every round. Where can a village land?"],
+      hollow: ["I left a way to knock. I didn’t think anyone would knock back."],
     },
   };
   const paths = { ember };
@@ -123,51 +126,15 @@
         match: () => ({ boss: { id: boss, rule: chapter.rule }, pace: chapter.pace ?? 1, traits: chapter.traits, foe: realmDeck(realm), foeName: `${cards[boss].name}, ${chapter.title}` }) },
     ];
   }
-  // After the last Warden: what the Hollow is, and why it left one legend awake.
-  const ending = { kind: 'story', name: 'The Seventh Realm', art: 'story/ending.webp', lines: [
-    'Six realms awake. The hole in the sky grows small.',
-    'The Hollow was never hungry. It was the seventh realm, and it had forgotten its own name.',
-    'It left your companion awake so that someone would come looking.',
-    'You did. Now it remembers. And so does Kalyra.'] };
+  const ending = { kind: 'story', name: 'The Seventh Realm', art: 'story/ending.webp' };
 
-  // Short lines. Each voice says one thing at a time.
+  // The essential dialogue lives in the replayable scenes, outside the bark queue.
   const lines = {
-    start: {
-      battle: ['Ready when you are.', 'I can feel them. Hollowed, but still in there.', 'Stay close. I will go first.', 'I know this place. I think I was here before.', 'They are not angry. They are lost.'],
-      rival: ['{rival}: Oh! You woke one too? Mine is faster.', '{rival}: Race you to the Warden.'],
-      warden: ['It kept its shape. It lost its fire.', 'Why do you wake them, little one?', 'Go on, then. Show me.'],
-    },
-    roundWon: ['Yes! That lane is ours.', 'Did you see that?', 'They are waking up. Keep going.', 'That one blinked. It is coming back.', 'More of that, please.'],
-    roundLost: ['It is fine. Later rounds are worth more.', 'I am still here.', 'Try the other lane.', 'We can take that back.', 'Breathe. Then the next card.'],
-    won: {
-      battle: ['We did it. They remember now.', 'One more light on the path.', 'They are following us. Look.', 'I like winning with you.'],
-      rival: ['{rival}: Fine. FINE. You were good. See you further up the road.'],
-      warden: ['...Oh. It is warm again.', 'Kazrith is awake. Ember burns.'],
-    },
-    lost: {
-      battle: ['We learned how they fight. Again?', 'Not yet. But nearly.', 'Nothing is lost. I promise.'],
-      rival: ['{rival}: Ha! Told you. Go again, I will wait.'],
-      warden: ['Sleep is easier. Come back when you are sure.', 'You came close. I felt it.', 'Rest. I am not going anywhere.'],
-    },
-    // What the Hollow or Kes says as a session ends on a cleared step.
-    teaser: {
-      battle: ['{rival}: Do not stop now. I am only one step ahead.', 'The path goes on. It will be there tomorrow.'],
-      rival: ['{rival}: Next time I bring my best legend.'],
-      story: ['The Warden is waiting. It has waited a long time. It can wait for you.'],
-      warden: ['One realm awake. I wonder if you will wake them all.'],
-    },
+    roundWon: ['Yes! That lane is ours.', 'Did you see that?', 'They are waking up. Keep going.', 'That one blinked. It is coming back.'],
+    roundLost: ['I am still here.', 'Try the other lane.', 'We can take that back.', 'Breathe. Then the next card.'],
   };
-  const pick = list => list[Math.floor(Math.random() * list.length)].replaceAll('{rival}', rival.name);
-  // Lines for one step: the realm's own where it has them, the shared ones otherwise.
-  function voice(step, moment) {
-    const chapter = chapters[step.realm];
-    if (chapter && step.kind === 'rival' && chapter.kes[moment]) return chapter.kes[moment];
-    if (chapter && step.kind === 'warden') {
-      if (moment === 'start') return chapter.hollow;
-      if (moment === 'won') return ['...Oh.', chapter.woke];
-    }
-    return lines[moment][step.kind] ?? lines[moment].battle;
-  }
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+  const voice = step => chapters[step.realm]?.hollow ?? ['I took the forge fire. The sky came down.'];
 
   function progress() {
     const saved = store.get();
@@ -182,21 +149,47 @@
     return saved.ended ? null : { ...ending, realm: order.at(-1), index: 7, total: 7, chapter: order.length, ending: true };
   }
   // `step` is the step that was just played (from node()). Passing it keeps a first win from skipping a step.
-  function clear(step) {
-    const saved = progress();
-    if (step && !step.ending && paths[step.realm]) saved[step.realm] = step.index;
-    const id = order.find(name => saved[name] < paths[name].length) ?? null;
-    if (!id) { if (!saved.ended) { saved.ended = true; saved.fresh = 'kalyra'; store.set(saved); return ending; } return null; }
-    const done = paths[id][saved[id]];
-    saved[id] += 1;
-    if (saved[id] === paths[id].length) saved.fresh = id;
+  // Read an explicit zero for a fresh campaign before recordMatch makes the player a veteran.
+  function begin() {
+    const saved = store.get();
+    if (saved.ember === undefined) store.set(progress());
+  }
+  function clear(step, finalState) {
+    const saved = progress(), current = node();
+    if (!current || !step || current.realm !== step.realm || current.index !== step.index) return null;
+    if (step.ending) {
+      saved.ended = true; saved.fresh = 'kalyra'; delete saved.finalePage;
+    } else {
+      const id = current.realm;
+      saved[id] += 1;
+      if (current.kind === 'warden') {
+        saved.fresh = id;
+        const stood = Boolean(finalState?.sides[1].board.flat().some(unit => unit.boss));
+        saved.routes = { ...saved.routes, [id]: stood ? 'bridges' : 'card' };
+      }
+      if (['warden', 'rival'].includes(current.kind)) saved.pendingScene = { realm: id, index: current.index };
+    }
     store.set(saved);
-    return done;
+    return current;
+  }
+  function finishScene(step) {
+    const saved = progress();
+    if (saved.pendingScene?.realm !== step.realm || saved.pendingScene.index !== step.index) return;
+    delete saved.pendingScene;
+    store.set(saved);
+  }
+  function choosePlace(place) {
+    const saved = progress();
+    if (order.slice(0,5).includes(place) && !saved.place && saved.tide >= 7) store.set({ ...saved, place });
+  }
+  function bookmark(page) {
+    const saved = progress();
+    if (node()?.ending) store.set({ ...saved, finalePage: page });
   }
 
   Animyth.campaign = {
     paths, order, wardens, rival, lines, pick, voice, node, clear, progress,
-    companion, rivalPal,
+    companion, rivalPal, begin, finishScene, choosePlace, bookmark,
     healed: id => progress()[id] >= (paths[id]?.length ?? Infinity),
     healedCount: () => order.filter(id => progress()[id] >= paths[id].length).length,
     ended: () => Boolean(progress().ended),

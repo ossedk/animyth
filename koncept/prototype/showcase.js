@@ -142,9 +142,7 @@
     const line = A.memories[id]?.[index];
     if (line) { node.textContent = '“' + line + '”'; return; }
     if (index === 3 && moment) {
-      const deed = moment.helped ? 'helped ' + cards[moment.helped].name + ' gain 1 Power'
-        : 'joined the ' + ['left','middle','right'][moment.lane] + ' bridge the round you took it';
-      node.textContent = 'Round ' + moment.round + ' · ' + cards[id].name + ' ' + deed + '.';
+      node.textContent = 'Our battle · ' + A.studio.describe(moment);
       return;
     }
     const story = (await (album ??= fetch('assets/story/bonds.json').then(r => r.json()).catch(() => ({}))))[id];
@@ -217,7 +215,8 @@
           ${tier < 4 ? `<span>Next bond at ${collection.bondSteps[tier]} battles</span>` : ''}</section>` : ''}`}`;
       // Keep the same rig and pose as its memory changes.
       if (figure && figure.dataset.figure === id) view.querySelector('.rp-figure').replaceWith(figure);
-      if (reading) void memoryLine(view.querySelector('.rp-story p'), id, memory, local?.moments[id]);
+      const past = local?.books[id];
+      if (reading) void memoryLine(view.querySelector('.rp-story p'), id, memory, past?.pinned ?? past?.recent[0] ?? past?.first);
     }
     sheet.addEventListener('click', event => {
       const button = event.target.closest('button');

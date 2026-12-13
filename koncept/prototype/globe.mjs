@@ -391,6 +391,13 @@ function build(root) {
   }
   index.addEventListener('click', () => showRealms(!root.hasAttribute('data-map')));
   const labels = root.querySelector('.world-labels');
+  // The seventh light is a keepsake at sea, independent of the six playable routes.
+  const harbour = onSphere(.306, .451, 1.03), lantern = document.createElement('span');
+  lantern.className = 'ch-harbour';
+  lantern.setAttribute('aria-hidden','true');
+  lantern.innerHTML = window.Animyth.chronicle.crest('light');
+  lantern.hidden = true;
+  labels.append(lantern);
   let labelTick = 0, panelBox = null, heroBox = null;
   for (const realm of realms) {
     const faction = factions[realm.id];
@@ -479,6 +486,11 @@ function build(root) {
     realm.glow = { holder, light, sparks, seeds, born: clock.elapsedTime };
     glows.push(realm);
     realm.label.toggleAttribute('data-healed', true);
+    const seal = document.createElement('i');
+    seal.className = 'ch-landmark';
+    seal.innerHTML = window.Animyth.chronicle.crest(realm.id);
+    realm.label.prepend(seal);
+    realm.wide = null;
   }
 
   const state = { dive: null, shift: 0, yaw: 0, pitch: .18, distance: 9, spin: 0, lift: 0, dragging: false, focused: null,
@@ -541,7 +553,16 @@ function build(root) {
     let destination = actions.querySelector('.destination');
     if (!destination) { destination = document.createElement('span'); destination.className='destination'; actions.prepend(destination); }
     for (const realm of realms) realm.label.toggleAttribute('data-route', realm.id === now?.realm);
-    destination.textContent = now ? factions[now.realm].name + ' · ' + now.name : 'Free battle';
+    destination.textContent = now ? (now.ending ? 'The Seventh Realm' : factions[now.realm].name + ' · ' + now.name) : 'Free battle';
+    lantern.hidden = !saved.ended;
+    if (saved.ended) {
+      const haven = document.createElement('button');
+      haven.type = 'button'; haven.className = 'ch-haven';
+      haven.innerHTML = window.Animyth.chronicle.crest('light') + ' Haven';
+      haven.setAttribute('aria-label','Haven · Open the completed story');
+      haven.onclick = () => window.Animyth.chronicle.library('ending');
+      destination.replaceChildren(haven);
+    }
     const rival = now ? '' : window.Animyth.keepers?.[Math.min(wins, (window.Animyth.keepers?.length ?? 1) - 1)]?.name;
     const fresh = !(progress.matches > 0);
     let hero = null;
@@ -625,12 +646,18 @@ function build(root) {
       <button type="button" class="close world-back" aria-label="Back to the whole world">${icon('close')}</button>
       <p class="world-realm-kicker">Realm of</p>
       <h2>${icon(faction.mark)}${faction.name}</h2>
-      <p class="world-realm-line">${realm.line}</p>
+      ${campaign.healed(realm.id)
+        ? `<button type="button" class="ch-visit">${window.Animyth.chronicle.crest(realm.id)}<span>${window.Animyth.chronicle.landmark(realm.id)} <b>Revisit ›</b></span></button>`
+        : `<p class="world-realm-line">${realm.line}</p>`}
       <p class="world-realm-count"><strong>${found}</strong> of ${list.length} creatures found</p>
       <div class="world-creatures">${list.map(id => `<button type="button" data-creature="${id}" class="${have[id] ? 'found' : 'unknown'}" title="${have[id] ? cards[id].name : 'Not found yet'}">
         <img alt="" loading="lazy" src="assets/${cards[id].art}"><span>${have[id] ? cards[id].name : '???'}</span></button>`).join('')}</div>`;
     panel.hidden = false;
     panel.querySelector('.world-back').addEventListener('click', overview);
+    panel.querySelector('.ch-visit')?.addEventListener('click', () => {
+      window.Animyth.soundscape?.storyCue?.(({ember:'hammer',grove:'door',bastion:'knock',lumen:'rainbow',veil:'count',tide:'bell'})[realm.id]);
+      window.Animyth.chronicle.library(realm.id + '-6');
+    });
     panel.querySelector('.world-creatures').addEventListener('click', event => { const id = event.target.closest('[data-creature]')?.dataset.creature; if (id) inspect(id); });
     root.toggleAttribute('data-focused', true);
     window.Animyth.soundscape?.cry?.(list.find(id => have[id]) ?? list[0]);
@@ -910,6 +937,15 @@ function build(root) {
       realm.label.style.opacity = shown.toFixed(2); realm.at = [x, y, shown];
       realm.label.style.pointerEvents = front > .25 && shown > .5 ? 'auto' : 'none';
     }
+    if (!lantern.hidden) {
+      projected.copy(harbour).applyMatrix4(globe.matrixWorld);
+      normal.copy(projected).sub(pivot.position).normalize();
+      const front = normal.dot(eye.copy(camera.position).sub(projected).normalize());
+      projected.project(camera);
+      const x = (1 + projected.x) * .5 * root.clientWidth, y = (1 - projected.y) * .5 * root.clientHeight;
+      lantern.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      lantern.style.opacity = T.MathUtils.smoothstep(front, .15, .55).toFixed(2);
+    }
     standHero(delta, time);
     for (const step of steps) {
       if (step.mark.hidden) continue;
@@ -1046,8 +1082,8 @@ function build(root) {
       const left = realms.length - (campaign?.healedCount() ?? 0);
       const banner = document.createElement('div');
       banner.className = 'world-healed'; banner.setAttribute('role', 'status'); banner.style.setProperty('--faction', whole ? '#ffd98a' : factions[id].color);
-      banner.innerHTML = whole ? '<small>Six realms awake</small><strong>Kalyra is whole</strong><span>The hole in the sky is a small light now. It remembers its name. So do they all.</span>'
-        : `<small>The Warden is awake</small><strong>${factions[id].name} is healed</strong><span>Light returns to the realm. ${left ? `${left} ${left === 1 ? 'realm still sleeps' : 'realms still sleep'}.` : 'Every realm is awake.'}</span>`;
+      banner.innerHTML = whole ? '<small>Six realms awake</small><strong>Kalyra is whole</strong><span>Haven shines again. Seven lights on the water. A pack is waiting in Legends.</span>'
+        : `<small>The Warden is awake</small><strong>${factions[id].name} is healed</strong><span>${window.Animyth.chronicle.landmark(id)} ${left ? `${left} ${left === 1 ? 'realm still sleeps' : 'realms still sleep'}.` : 'Every realm is awake.'}</span>`;
       root.append(banner);
       window.Animyth.soundscape?.cue?.('victory', { volume: .8 });
       setTimeout(() => banner.classList.add('leaving'), 5200);
@@ -1095,13 +1131,17 @@ function open(backToBattle = false) {
   if (root.dataset.still) window.Animyth.stage?.revealWorld();
   root.querySelector('.world-play').textContent = resume ? 'Back to battle' : root.dataset.next || document.getElementById('skipOpening')?.textContent || 'Play';
   if (resume) { window.Animyth.soundscape?.scene?.('menu'); return true; }
-  const healed = window.Animyth.campaign?.fresh(true);
-  if (healed) world?.celebrate(healed);
+  const welcome = () => {
+    const healed = window.Animyth.campaign?.fresh(true);
+    if (healed) { world?.refresh(); world?.celebrate(healed); }
+  };
+  const healed = window.Animyth.campaign?.fresh();
+  if (!window.Animyth.chronicle.resume(welcome)) welcome();
   world?.homecoming();
   // The first visit of a new day brings a welcome-back gift and a short recap. There is no streak to lose.
   const back = window.Animyth.daily?.welcome();
   if (back?.returning && !healed) setTimeout(() => {
-    if (root.hidden || leaving || entering || resume) return;
+    if (root.hidden || leaving || entering || resume || document.querySelector('dialog[open],.intro')) return;
     world?.refresh();
     window.Animyth.daily.show({ back: true, gift: back.gift });
   }, 1400);

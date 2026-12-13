@@ -17,7 +17,7 @@
         `<span class="rules-coin"><b>${energy}</b><small>Round ${round + 1}</small></span>`).join('')}</div>`,
       fine: 'rule1' },
     { key: 'awaken', icon: 'awaken', tab: 'Awaken', title: 'Awaken a legend',
-      text: 'Tap Awaken beside a legend that is already on the board. It wakes up stronger.',
+      text: 'A card holds a memory. Tap Awaken on the board to make it stronger for this battle. Win the Warden battle to heal its realm.',
       chips: [['sword', '+2 Power'], ['heart', '+2 Health'], ['check', 'Once each round']],
       ribbon: () => `<strong>Awakenings in a battle</strong><div class="rules-row"><span class="rules-coin wake">${icon('awaken')}</span><span class="rules-coin wake">${icon('awaken')}</span>
         <small class="rules-same">The same for both sides</small></div>`,

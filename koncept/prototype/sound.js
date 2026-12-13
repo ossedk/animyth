@@ -771,5 +771,23 @@
     grit({ pitch: 3200, end: 9000, after: 0.92, duration: 0.6, volume: 0.05 });
   }
 
-  Animyth.soundscape = { on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue: (name, options) => sample([name], options), supported: Boolean(Audio), laneScore, tally, roundCue, finalRound };
+  // The missing third note is intentional. The same rhythm is visible on the lantern.
+  function storyCue(fx) {
+    if (!context || !sound) return;
+    const tunes = {
+      knock:[330,330,494], seven:[330,330,494,660,988], silence:[330,330],
+      early:[330,660,330], answer:[440,660,880], leaf:[659,988],
+      smoke:[147,220,294], hammer:[392,784], bell:[196,392,588,784],
+      rainbow:[440,554,659,880,1109], ring:[220,330,440], haven:[330,494,660],
+      gate:[110,73], door:[523,784], count:[294,370,440,588],
+    };
+    const taps = ['knock','silence','early','seven'].includes(fx);
+    tunes[fx]?.forEach((pitch,i) => {
+      const after = taps ? (fx === 'early' ? [0,.16,.34] : [0,.29,.82,1,1.18])[i] : i * (fx === 'bell' ? .025 : .15);
+      const short = taps && pitch === 330;
+      tone({pitch, end: short ? 130 : pitch, wave:short?'triangle':'sine', volume:short?.13:.056,
+        after, attack:.006, duration:short?.12:fx==='bell'?1.9:.64});
+    });
+  }
+  Animyth.soundscape = { storyCue, on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue: (name, options) => sample([name], options), supported: Boolean(Audio), laneScore, tally, roundCue, finalRound };
 })();

@@ -90,7 +90,9 @@
     get lanes() { return packs[active].lanes; },
     short,
     card(id) {
-      return packs[active].cards[id] ?? packs[fallback].cards[id] ?? generated(id);
+      const entry = packs[active].cards[id] ?? packs[fallback].cards[id] ?? generated(id);
+      const line = active === 'en' && globalThis.Animyth?.legendLines?.[id];
+      return line ? { ...entry, lore:line } : entry;
     },
     move(id, move) {
       return packs[active].moves[id]?.[move] ?? packs[fallback].moves[id]?.[move];

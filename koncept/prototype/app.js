@@ -111,6 +111,7 @@
   // two rounds running. A live rival is a real child, so nobody speaks for them; the lesson keeps its own guide.
   let foeSpoke = -9;
   function foeReact(kind, round) {
+    if (step?.kind === 'rival' || (step && ['lumen','veil','tide'].includes(step.realm))) return;
     if (round <= foeSpoke) foeSpoke = -9;
     if (!kind || Animyth.rivalRun || state.lesson || round - foeSpoke < 2 || barkQueue.length) return;
     const voice = step?.kind === 'rival' && step.realm !== 'veil' ? 'rival' : step ? 'hollow' : 'foe';
@@ -123,22 +124,17 @@
     barkTimer = 0;
     $('bark').hidden = true;
   }
-  // A campaign line is the rival's when it starts with their name.
-  function sayLine(text, voice = 'pal') {
-    const tag = campaign.rival.name + ': ';
-    if (text.startsWith(tag)) say('rival', text.slice(tag.length));
-    else say(voice, text);
-  }
   function openingLines() {
     hush();
     // In the first lesson the guide panel does the talking.
     if (!step || state.lesson) return;
-    const set = campaign.voice(step, 'start');
+    const clue = Animyth.chronicle.start(step,state);
     if (step.kind === 'warden') {
-      for (const text of set) say('hollow', text, 3400);
+      for (const text of campaign.voice(step)) say('hollow', text, 3400);
       say('ani', journey.advice(state) ?? step.rule, 5200);
       return;
     }
+    say(step.kind === 'rival' ? 'rival' : 'pal',clue);
     if (step.realm==='tide' && step.index===4) {
       say('ani','Optional challenge: retake a bridge after losing it. Watch the points change.',6500);
       return;
@@ -147,54 +143,7 @@
       say('ani','Bulo grows stronger every round in the next battle. Try taking both sides here.',6500);
       return;
     }
-    if (step.kind === 'rival') sayLine(campaign.pick(set));
     if (step.teach && !state.lesson) say('ani', step.teach, 5600);
-    if (step.kind === 'battle') say('pal', campaign.pick(set));
-  }
-  function closingLines(outcome) {
-    hush();
-    if (!step) return;
-    const set = campaign.voice(step, outcome === 1 ? 'won' : 'lost');
-    if (step.kind === 'warden') {
-      say('hollow', outcome === 1 ? set[0] : campaign.pick(set));
-      if (outcome === 1 && set[1]) say('ani', set[1], 5200);
-    } else sayLine(campaign.pick(set));
-    // A cleared step ends on a small promise of what comes next. Nothing is lost by stopping here.
-    if (outcome === 1 && campaign.node()) sayLine(campaign.pick(campaign.lines.teaser[step.kind] ?? campaign.lines.teaser.battle), 'hollow');
-  }
-
-  // A story step: one painting, a few lines, then a pack and the next step on the path.
-  function storyBeat(node, done) {
-    const root = document.createElement('section');
-    root.className = 'intro story-beat'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', node.name); root.tabIndex = -1;
-    root.innerHTML = `<div class="intro-art"><img alt="" class="on" src="assets/${node.art}"></div>
-      <div class="intro-shade" aria-hidden="true"></div>
-      <p class="intro-kicker story-kicker">${node.name}</p>
-      <p class="intro-line" aria-live="polite"></p>
-      <div class="intro-dots" aria-hidden="true">${node.lines.map(() => '<i></i>').join('')}</div>
-      <p class="intro-tap" aria-hidden="true">Tap to continue</p>`;
-    document.body.append(root);
-    document.body.classList.add('intro-open');
-    const line = root.querySelector('.intro-line'), dots = [...root.querySelectorAll('.intro-dots i')];
-    let index = -1;
-    const show = () => {
-      index += 1;
-      if (index >= node.lines.length) {
-        if (root.classList.contains('leaving')) return;
-        root.classList.add('leaving');
-        document.body.classList.remove('intro-open');
-        setTimeout(() => root.remove(), 700);
-        done();
-        return;
-      }
-      dots.forEach((dot, at) => dot.classList.toggle('on', at <= index));
-      line.classList.remove('on'); void line.offsetWidth;
-      line.textContent = node.lines[index]; line.classList.add('on');
-    };
-    root.addEventListener('click', show);
-    root.addEventListener('keydown', event => { if (['Enter', ' ', 'ArrowRight', 'Escape'].includes(event.key)) { event.preventDefault(); show(); } });
-    root.focus({ preventScroll: true });
-    show();
   }
   // Story steps play before the next battle and hand over a pack.
   function throughStory(then) {
@@ -202,12 +151,16 @@
     if (node?.kind !== 'story') { then(); return; }
     track('story', { step: node.name });
     hush();
-    storyBeat(node, () => {
-      campaign.clear(node);
-      collection.award(1);
+    Animyth.chronicle.show(node, () => {
+      const completed = campaign.clear(node);
+      if (completed) collection.award(1);
       refreshCollection();
+      if (node.ending) {
+        Animyth.world?.open();
+        return;
+      }
       then();
-      say('ani', 'A pack for the road. It is waiting in Legends.', 4600);
+      if (completed) say('ani', 'A pack for the road. It is waiting in Legends.', 4600);
     });
   }
   let cleared = null;
@@ -912,6 +865,7 @@
             <small>${inDeck ? t('sheetInDeck') : full ? t('deckFull') : t('sheetDeckRoom', { count: 12 - progress.deck.length })}</small>
           </div>
           ${about.lore ? `<p class="sheet-lore">“${about.lore}”</p>` : ''}
+          ${card.look ? `<details class="ch-look"><summary>Picture description</summary><p>${card.look}.</p></details>` : ''}
           ${Animyth.book.detail(archiveId)}
         </section>`;
     }
@@ -1197,7 +1151,9 @@
     unbox.open({title:t('firstPackTitle'), total:1, locked:true, doneLabel:'Create my Awakener',
       remaining: ()=> Number(sealed), next: ()=> { sealed=false;return collection.firstPulls(); }, onDone:createHero});
   };
+  let presentingResult = false;
   function showResult() {
+    presentingResult = true;
     Animyth.arena?.finale?.(state.outcome);
     if (state.outcome === 1) Animyth.portal?.cheer();
     const [you, opponent] = state.sides;
@@ -1210,16 +1166,23 @@
     renderCollectionBadge();
     renderResultReward();
     renderRecap();
-    closingLines(state.outcome);
+    hush();
+    const memory = Animyth.chronicle.result(step,state.outcome);
     const ahead = campaign.node(), healed = campaign.fresh();
     $('tideDemo').hidden = !(ahead?.realm==='tide' && ahead.index===5 && !rivalRun);
     $('tidePlan').hidden = !(ahead?.realm==='tide' && ahead.index===1 && !rivalRun);
     $('resultPath').hidden = !step && !rivalRun?.result;
     const unlock = cleared?.gift === 'builder' && !collection.read().builder;
     $('resultPath').innerHTML = !step ? '' : healed
-      ? `<strong>${cleared.name} is awake.</strong> ${factions[healed].name} is healed. Two packs, and ${cleared.name} now shines in gold.`
+      ? `<strong>${cleared.name} is awake.</strong> ${factions[healed].name} is healed. Two packs.${collection.read().cards[campaign.wardens[step.realm]]?.finish === 'gold' ? ' Your Warden card shines in gold.' : ''}`
       : cleared ? `<strong>${cleared.name}</strong> cleared · ${factions[step.realm].name} ${step.index + 1} of ${step.total}${unlock ? ' · <strong>The deck builder is open</strong>' : ahead ? ` · Next: ${ahead.name}` : ''}`
       : `Still ahead: <strong>${step.name}</strong>. Nothing is lost. Try again.`;
+    if (memory) {
+      const note = document.createElement('span');
+      note.className = 'ch-note';
+      note.textContent = memory;
+      $('resultPath').prepend(note);
+    }
     if (rivalRun?.result) $('resultPath').innerHTML = Animyth.rival.resultLine(rivalRun.result, state.outcome);
     const near = Animyth.daily?.nudge();
     $('resultToday').hidden = !(today?.finished.length || today?.expedition || today?.soft || near);
@@ -1260,14 +1223,23 @@
     document.body.append(banner);
     setTimeout(() => {
       banner.remove();
-      if (state.outcome === null || $('resultDialog').open) return;
+      presentingResult = false;
+      if (!document.getElementById("world").hidden || state.outcome === null || $('resultDialog').open) return;
       $('resultScore').textContent = rivalRun ? `You ${you.points} · ${rivalRun.rival.title} ${opponent.points}` : $('resultScore').textContent;
       const dialog = $('resultDialog'), reward = dialog.querySelector('.result-reward');
       const actions = dialog.querySelector('.result-actions');
       reward.before(actions);
-      dialog.showModal();
-      $('resultHeading').focus({ preventScroll:true });
-      dialog.scrollTop = 0;
+      const present = () => {
+        if (state.outcome === null || dialog.open) return;
+        // The Tide sign is chosen in the scene above this result.
+        if (step?.realm === 'tide' && cleared?.kind === 'warden') $('resultPath').querySelector('.ch-note').textContent = Animyth.chronicle.landmark('tide');
+        dialog.showModal();
+        $('resultHeading').focus({ preventScroll:true });
+        dialog.scrollTop = 0;
+      };
+      if ((step?.kind === 'rival' && (state.outcome === 1 || ['ember','grove','lumen'].includes(step.realm))) || cleared?.kind === 'warden') {
+        Animyth.chronicle.show(step,present,{outcome:state.outcome});
+      } else present();
     }, reduceMotion.matches ? 300 : 1900);
     announce(t('announcedScore', { result, you: you.points, bot: opponent.points }));
   }
@@ -1410,7 +1382,7 @@
   });
 
   async function commit() {
-    if (resolving) return;
+    if (resolving || presentingResult) return;
     if (state.outcome !== null) {
       onward();
       return;
@@ -1459,9 +1431,10 @@
       const id = activeSolo ? journey.id : '';
       const progress = collection.read();
       if (id && progress.lastBattle === id) { location.reload(); return; }
+      if (step) campaign.begin();
       collection.recordMatch(next.state.outcome, Animyth.daily?.softNext() ?? false, id);
       // A win moves the player one step along the realm's path. Waking a Warden pays two packs.
-      cleared = step && next.state.outcome === 1 ? campaign.clear(step) : null;
+      cleared = step && next.state.outcome === 1 ? campaign.clear(step,next.state) : null;
       if (cleared?.kind === 'warden') { collection.award(2); collection.polish?.(campaign.wardens[step.realm]); }
       // Every legend that stood on the board grows closer to the player, win or lose.
       const fielded = journey.participants(next.state.history,ownedPlays);
@@ -1553,6 +1526,7 @@
     }
     document.removeEventListener('keydown', enterSkips);
     state = next.state;
+    const reactionLine = Animyth.chronicle.react(step,state,round);
     resolving = false;
     clearPlan();
     rivalRun?.ready?.(state);
@@ -1563,7 +1537,8 @@
       // The next round is called: what a lane is worth now, and in the last round what it will take.
       const rounds = state.rounds ?? battle.energyByRound.length;
       if (!state.lesson || state.round >= rounds) Animyth.arena?.roundCall?.({ round: state.round, rounds, ...battle.roundStakes(state), lead: state.sides[0].points - state.sides[1].points });
-      if (step && !state.lesson && round.round % 2 === 1 && round.scored[0] !== round.scored[1]) {
+      if (reactionLine) say(step.kind === 'rival' ? 'rival' : 'pal', reactionLine);
+      else if (step && step.kind !== 'rival' && !state.lesson && round.round % 2 === 1 && round.scored[0] !== round.scored[1]) {
         say('pal', campaign.pick(round.scored[0] > round.scored[1] ? campaign.lines.roundWon : campaign.lines.roundLost), 3200);
       }
       // The place's rule happens where the player can see it: its plate pulses and light rises under every legend.
@@ -1609,9 +1584,10 @@
   Animyth.ui.resume = () => {
     if (pending) {
       matchIndex = pending.index;
-      ({plays:plans,wake,call} = pending.plan);
+      ({plays:plans,wake = null,call = null} = pending.plan);
       wakesAtStart = pending.wakes;
       ownedPlays = new Set(state.history.flatMap(r=>r.events.filter(e=>e.side===0 && e.type==='play').map(e=>e.id)));
+      Animyth.chronicle.start(step,state);
       activeSolo = true; pending = null; coachEnabled = state.lesson && state.round===1;
       dismissOpening();
     }
@@ -1698,11 +1674,11 @@
     $('rematch').dataset.unlock = '';
     if ($('resultDialog').open) $('resultDialog').close();
     if (rivalRun) { Animyth.rivalRun = null; reset(true); Animyth.world?.open?.(); Animyth.rival?.open?.(); return; }
+    if (healed) { Animyth.world?.open?.(); return; }
     throughStory(() => {
       reset(true);
-      if (campaign.fresh() || healed) Animyth.world?.open?.();
       // The deck builder arrives as a reward before the first Warden, with one guided swap.
-      else if (unlock) {
+      if (unlock) {
         hush();
         const build = () => Animyth.book.show('deck', { guide: true });
         // The builder needs legends to build with: anyone who left the prize packs unopened opens them first.
