@@ -213,7 +213,16 @@ async function build(key,file){
   const onChest=t=>legs.length>0&&cx[t*3+1]<neck[1]&&cx[t*3]>spine[0]+chestX&&Math.abs(cx[t*3+2]-spine[2])<chestZ;
   const capeTop=note.top===undefined?Infinity:joint('L_Upperarm')[1]+note.top*height;
   const capeHem=(note.hem??0)*height;
-  const behind=t=>cx[t*3+1]<capeTop&&cx[t*3+1]>capeHem&&!onLeg(t)&&!onPerch(t)&&!onArm(t)&&!onHair(t)&&!onChest(t)&&(cx[t*3+1]>shoulder||Math.abs(Math.atan2(cx[t*3+2]-spine[2],spine[0]-cx[t*3]))<(cx[t*3+1]<low[0]*height?low[1]:wrap));
+  // Nor the coat, when the cape has a colour of its own (hint `coat`, a margin): the coat's colours are
+  // learnt from the front of the body, the cape's from straight behind the back, and what looks more
+  // like the coat stays coat, so a wide skirt is not taken for cape where it comes round the side.
+  // Straight behind the back (within `coatFrom` radians) nothing is coat, whatever its colour.
+  let onCoat=()=>false;
+  if(note.coat!==undefined&&legs.length){const top=joint('L_Upperarm')[1],fore=t=>cx[t*3]>spine[0]+.02*height&&cx[t*3+1]>.3*height&&cx[t*3+1]<top&&Math.abs(cx[t*3+2]-spine[2])<.12*height&&!onArm(t),
+      aft=t=>cx[t*3]<spine[0]-.05*height&&cx[t*3+1]>.15*height&&cx[t*3+1]<top&&Math.abs(Math.atan2(cx[t*3+2]-spine[2],spine[0]-cx[t*3]))<.6;
+    const coatM=histogram(everyT,lab,area,fore),capeM=histogram(everyT,lab,area,aft),by=+note.coat||0;const from=note.coatFrom??.8;onCoat=t=>Math.abs(Math.atan2(cx[t*3+2]-spine[2],spine[0]-cx[t*3]))>from&&coatM(t)<capeM(t)-by;
+    let n=0;for(let t=0;t<nT;t++)if(onCoat(t))n++;report.push(`${n} triangles coloured like the coat`)}
+  const behind=t=>cx[t*3+1]<capeTop&&cx[t*3+1]>capeHem&&!onLeg(t)&&!onPerch(t)&&!onArm(t)&&!onHair(t)&&!onChest(t)&&!onCoat(t)&&(cx[t*3+1]>shoulder||Math.abs(Math.atan2(cx[t*3+2]-spine[2],spine[0]-cx[t*3]))<(cx[t*3+1]<low[0]*height?low[1]:wrap));
   // A cuff sits on the arm. Where the previous file's cuff took cloth hanging beside the wrist, a
   // hero's notes give the cuff's width and that cloth goes back to the cape.
   if(note.cuffWidth){const arms=['L','R'].map(s=>[joint(s+'_Forearm'),joint(s+'_Hand')]);let back=0;

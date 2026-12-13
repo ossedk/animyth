@@ -113,7 +113,6 @@
     'tan-ponytail-blond-lumen-ombi','brown-scarf-black-lumen-rillik','beige-curly-chestnut-lumen-mossum'
   ];
   const awaited=new Set([
-    'olive-scarf-black-veil-ombi-o-lumen',
   ]);
   const figures={has(key){
     const [look,worn]=String(key??'').split('-o-');

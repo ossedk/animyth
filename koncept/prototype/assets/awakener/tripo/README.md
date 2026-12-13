@@ -81,3 +81,5 @@ a simpler pose image (one plain cape down the back, companion wholly on the shou
 A figure goes live only after a visual check in Steel, Leaf Cloak + Shield, and the bow.
 `awaited` in `site/studio.js` lists the combinations that stay painted cards: not yet generated,
 broken Tripo rig, or a fit that still shows a clear fault.
+
+The `coat` hint (a margin, with `coatFrom` radians) is for a figure whose cape has a colour of its own: the coat's colours are learnt from the front of the body and the cape's from straight behind, and what looks more like the coat round the sides is not cape. `hero-olive-scarf-black-veil-ombi-o-lumen` was regenerated with a honey-gold cape to use it; a patch of the coat's rear skirt still goes with the cape in the side views, which the user accepted on 2026-12-13, so the figure is shown.

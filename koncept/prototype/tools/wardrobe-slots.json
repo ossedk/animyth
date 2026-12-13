@@ -226,8 +226,10 @@
   "outer": 0.03,
   "mend": 0.08,
   "noHair": true,
-  "top": 0.04,
-  "wrap": 1.45
+  "top": 0,
+  "coat": 0.5,
+  "coatFrom": 0.5,
+  "mantle": 0
  },
  "hero-olive-scarf-black-veil-ombi-o-tide": {
   "whole": [
