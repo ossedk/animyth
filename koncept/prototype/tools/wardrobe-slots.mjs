@@ -183,9 +183,9 @@ async function build(key,file){
   const neck=joint('NeckTwist01'),perch=legs.length?joint('L_Upperarm')[1]+(note.perch??.03)*height:Infinity;
   const onPerch=t=>cx[t*3+1]>perch&&cx[t*3]>spine[0]-.02*height&&Math.abs(cx[t*3+2]-neck[2])>(note.perchWide??.09)*height;
   // An arm in its sleeve is never cape either: hiding the cape must leave the arm, and Steel must not run up the sleeve.
-  const armBones=legs.length?['L','R'].flatMap(s=>[[joint(s+'_Upperarm'),joint(s+'_Forearm')],[joint(s+'_Forearm'),joint(s+'_Hand')]]):[],armR=(note.arm??.042)*height;
-  const onArm=t=>{const x=cx[t*3],y=cx[t*3+1],z=cx[t*3+2];for(const [A,B] of armBones){const dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2],u=Math.max(.12,Math.min(1,((x-A[0])*dx+(y-A[1])*dy+(z-A[2])*dz)/(dx*dx+dy*dy+dz*dz)));
-    if(Math.hypot(x-A[0]-u*dx,y-A[1]-u*dy,z-A[2]-u*dz)<armR)return true}return false};
+  const armBones=legs.length?['L','R'].flatMap(s=>[[joint(s+'_Upperarm'),joint(s+'_Forearm')],[joint(s+'_Forearm'),joint(s+'_Hand')]]):[],armR=(note.arm??.042)*height,foreR=note.forearm===undefined?armR:note.forearm*height;
+  const onArm=t=>{const x=cx[t*3],y=cx[t*3+1],z=cx[t*3+2];for(const [n,[A,B]] of armBones.entries()){const dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2],u=Math.max(.12,Math.min(1,((x-A[0])*dx+(y-A[1])*dy+(z-A[2])*dz)/(dx*dx+dy*dy+dz*dz)));
+    if(Math.hypot(x-A[0]-u*dx,y-A[1]-u*dy,z-A[2]-u*dz)<(n%2?foreR:armR))return true}return false};
   // Nor is hair: long hair hangs where a cape hangs. Its colour is learnt from the crown of the head,
   // and what looks more like that than like the cape, around the neck and upper back, stays hair.
   const head=joint('Head'),everyT=Array.from({length:nT},(_,t)=>t);
@@ -193,10 +193,10 @@ async function build(key,file){
   // used in a zone around it, and dropped when the cape below that zone has the same colours.
   // The creature is found by spreading from its sure part over touching triangles of its colours, so its
   // tail across the shoulders follows; when the cape shares its colours the spread stays close to it.
-  const unlike=(sure,zone,floor,by,near)=>{if(!legs.length)return ()=>false;const model=histogram(everyT,lab,area,sure),own=[];for(let t=0;t<nT;t++)if(sure(t))own.push(model(t));
+  const unlike=(sure,zone,floor,by,near,force)=>{if(!legs.length)return ()=>false;const model=histogram(everyT,lab,area,sure),own=[];for(let t=0;t<nT;t++)if(sure(t))own.push(model(t));
     if(own.length<50)return ()=>false;const limit=Float32Array.from(own).sort()[Math.floor(own.length*.5)]+by,like=t=>model(t)<limit;
     let cape=0,same=0;for(let t=0;t<nT;t++)if(prior[t]===0&&cx[t*3+1]<floor){cape+=area[t];if(like(t))same+=area[t]}
-    let ok=zone;if(!cape||same/cape>.2){report.push('cape coloured like hair or creature');if(!near)return ()=>false;
+    let ok=zone;if((!cape||same/cape>.2)&&!force){report.push('cape coloured like hair or creature');if(!near)return ()=>false;
       let n=0,mx=0,my=0,mz=0;for(let t=0;t<nT;t++)if(sure(t)){n++;mx+=cx[t*3];my+=cx[t*3+1];mz+=cx[t*3+2]}mx/=n;my/=n;mz/=n;
       ok=t=>cx[t*3+1]>floor+.06*height&&Math.hypot(cx[t*3]-mx,cx[t*3+1]-my,cx[t*3+2]-mz)<near*height}
     if(!near)return t=>zone(t)&&like(t);
@@ -204,14 +204,16 @@ async function build(key,file){
     while(queue.length){const t=queue.pop();for(let k=0;k<3;k++){const o=nb[t*3+k];if(o>=0&&!got[o]&&ok(o)&&like(o)){got[o]=1;queue.push(o)}}}
     return t=>got[t]===1};
   const hairZone=head[1]-(note.hair??.3)*height,petZone=perch-(note.petLow??.11)*height;
-  const hairy=unlike(t=>bone[t]==='Head'&&cx[t*3+1]>head[1]+.1*height&&cx[t*3]<head[0]+.02*height,t=>cx[t*3+1]>hairZone&&Math.abs(cx[t*3+2]-head[2])<.2*height,hairZone,note.hairBy??1.2);
+  const hairy=unlike(t=>bone[t]==='Head'&&cx[t*3+1]>head[1]+.1*height&&cx[t*3]<head[0]+.02*height,t=>cx[t*3+1]>hairZone&&Math.abs(cx[t*3+2]-head[2])<.2*height,hairZone,note.hairBy??1.2,note.hairForce?1:undefined,note.hairForce);
   const petty=unlike(t=>onPerch(t)&&bone[t]!=='Head',t=>cx[t*3+1]>petZone,petZone,note.petBy??.6,note.petNear??.13);
-  const onHair=t=>hairy(t)||petty(t);
+  const onHair=t=>!note.noHair&&hairy(t)||!note.noPet&&petty(t);
   // Nor the middle of the chest: a mantle closes there, and hiding it would open the chest, which has no
   // skin under it. The leaf collar covers the shoulders, not the breastbone.
   const chestX=(note.chest??.03)*height,chestZ=(note.chestWide??.07)*height;
   const onChest=t=>legs.length>0&&cx[t*3+1]<neck[1]&&cx[t*3]>spine[0]+chestX&&Math.abs(cx[t*3+2]-spine[2])<chestZ;
-  const behind=t=>!onLeg(t)&&!onPerch(t)&&!onArm(t)&&!onHair(t)&&!onChest(t)&&(cx[t*3+1]>shoulder||Math.abs(Math.atan2(cx[t*3+2]-spine[2],spine[0]-cx[t*3]))<(cx[t*3+1]<low[0]*height?low[1]:wrap));
+  const capeTop=note.top===undefined?Infinity:joint('L_Upperarm')[1]+note.top*height;
+  const capeHem=(note.hem??0)*height;
+  const behind=t=>cx[t*3+1]<capeTop&&cx[t*3+1]>capeHem&&!onLeg(t)&&!onPerch(t)&&!onArm(t)&&!onHair(t)&&!onChest(t)&&(cx[t*3+1]>shoulder||Math.abs(Math.atan2(cx[t*3+2]-spine[2],spine[0]-cx[t*3]))<(cx[t*3+1]<low[0]*height?low[1]:wrap));
   // A cuff sits on the arm. Where the previous file's cuff took cloth hanging beside the wrist, a
   // hero's notes give the cuff's width and that cloth goes back to the cape.
   if(note.cuffWidth){const arms=['L','R'].map(s=>[joint(s+'_Forearm'),joint(s+'_Hand')]);let back=0;
@@ -330,6 +332,17 @@ async function build(key,file){
     for(const t of roi){if(inside[t])label[t]=s;else if(label[t]===s)label[t]=-1}
     for(let t=0;t<nT;t++)if(label[t]===s&&at[t]<0)label[t]=-1;
   }
+  // Mend (a hint): small islands the cape encloses, scraps of trim or lining that were left out,
+  // join it, so they turn with it and hide with it.
+  if(note.mend){let capeArea=0;for(let t=0;t<nT;t++)if(label[t]===0)capeArea+=area[t];const seen=new Uint8Array(nT);let mended=0;
+    for(let t0=0;t0<nT;t0++){if(seen[t0]||label[t0]===0)continue;const comp=[t0];seen[t0]=1;let a=0,ok=true;
+      for(let i=0;i<comp.length;i++){const t=comp[i];a+=area[t];if(label[t]!==-1||!behind(t)||hand(t))ok=false;
+        for(let k=0;k<3;k++){const u=nb[t*3+k];if(u>=0&&!seen[u]&&label[u]!==0){seen[u]=1;comp.push(u)}}}
+      if(ok&&a<note.mend*capeArea){for(const t of comp)label[t]=0;mended+=comp.length}}
+    if(mended)report.push(mended+' cape scraps mended')}
+  if(process.env.WHY){const why={};for(let t=0;t<nT;t++){const x=(cx[t*3]-spine[0])/height,y=cx[t*3+1]/height,z=Math.abs(cx[t*3+2]-spine[2])/height;if(x>-.03||z>.12||y<.5||cx[t*3+1]>joint('L_Upperarm')[1])continue;
+      const k=label[t]===0?'cape':label[t]>0?'other garment '+SLOTS[label[t]]:onLeg(t)?'leg':onPerch(t)?'perch':onArm(t)?'arm':!note.noHair&&hairy(t)?'hair':!note.noPet&&petty(t)?'pet':onChest(t)?'chest':!behind(t)?'wrap/top/hem':hand(t)?'hand':!shell(t)?'outer':prior[t]!==0?'never reached ('+bone[t]+')':'lost later';why[k]=(why[k]||0)+area[t]/height/height*1e4}
+    console.log('WHY',JSON.stringify(Object.fromEntries(Object.entries(why).map(([k,v])=>[k,+v.toFixed(1)]))))}
   if(process.env.NEARHAND){const H=joint('L_Hand'),bins={};console.log('L_Hand',H.map(x=>(x/height).toFixed(3)).join(','),'typical',typical.toFixed(2));
     for(let t=0;t<nT;t++){const d=Math.hypot(cx[t*3]-H[0],cx[t*3+1]-H[1],cx[t*3+2]-H[2])/height;if(d>.12)continue;
       const k=[SLOTS[label[t]]??'none',bone[t],cloth0(t)<typical+1?'clothlike':'other',behind(t)?'behind':'front',near(t)?'near':'far'].join(' ');bins[k]=(bins[k]||0)+area[t]/height/height*1e4}
@@ -373,6 +386,13 @@ async function build(key,file){
     }
     if(fixed)report.push(`${fixed} points freed from the hands`);
   }
+  // Calm cape (a hint): Tripo's skin sometimes ties neighbouring cape points to different limbs, and the
+  // cape, and the Leaf Cloak that borrows its skin, then tears in the bow. The cape is hung from the
+  // spine instead: each point follows the two spine joints it lies between.
+  if(note.calm){const chain=['Pelvis','Waist','Spine01','Spine02','Spine03'].filter(n=>joints.includes(n)).map(n=>[joints.indexOf(n),joint(n)[1]]).sort((a,b)=>a[1]-b[1]);let calmed=0;
+    for(let i=0;i<nV;i++){if(share[weld[i]*4]<.5)continue;const y=P[i*3+1];let k=0;while(k<chain.length-2&&y>chain[k+1][1])k++;
+      const [a,ya]=chain[k],[b,yb]=chain[k+1],u=Math.max(0,Math.min(1,(y-ya)/(yb-ya||1)));J.setElement(i,[a,b,0,0]);W.setElement(i,[1-u,u,0,0]);calmed++}
+    report.push(calmed+' cape points hung from the spine')}
   // simplify the whole figure once; borders between garments are part of the error measure
   const attrs=new Float32Array(nV*6);
   for(let i=0;i<nV;i++){for(let c=0;c<4;c++)attrs[i*6+c]=share[weld[i]*4+c];uv.getElement(i,e2);attrs[i*6+4]=e2[0];attrs[i*6+5]=e2[1]}

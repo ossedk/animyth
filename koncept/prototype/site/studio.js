@@ -113,30 +113,9 @@
     'tan-ponytail-blond-lumen-ombi','brown-scarf-black-lumen-rillik','beige-curly-chestnut-lumen-mossum'
   ];
   const awaited=new Set([
-    'beige-long-silver-veil-rillik-o-grove',
-    'brown-curly-rose-veil-mossum-o-bastion',
-    'brown-curly-rose-veil-mossum-o-dragonscale',
-    'brown-curly-rose-veil-mossum-o-tide',
-    'brown-puffs-black-ember-ombi-o-dragonscale',
-    'brown-puffs-black-ember-ombi-o-grove',
-    'brown-puffs-black-ember-ombi-o-tide',
-    'brown-scarf-black-lumen-rillik-o-veil',
-    'olive-long-blue-tide-rillik-o-bastion',
-    'olive-long-blue-tide-rillik-o-grove',
-    'olive-long-blue-tide-rillik-o-lumen',
-    'olive-long-blue-tide-rillik-o-veil',
-    'olive-scarf-black-veil-ombi-o-ember',
     'olive-scarf-black-veil-ombi-o-lumen',
-    'porcelain-braids-blond-bastion-ombi-o-wavecrest',
-    'porcelain-bun-copper-grove-ombi-o-dragonscale',
     'porcelain-bun-copper-grove-ombi-o-ember',
     'porcelain-bun-copper-grove-ombi-o-veil',
-    'tan-braids-brown-ember-rillik-o-tide',
-    'tan-braids-brown-ember-rillik-o-veil',
-    'tan-braids-brown-ember-rillik-o-wavecrest',
-    'tan-curly-chestnut-grove-mossum-o-veil',
-    'tan-ponytail-blond-lumen-ombi-o-dragonscale',
-    'tan-ponytail-blond-lumen-ombi-o-starborn',
   ]);
   const figures={has(key){
     const [look,worn]=String(key??'').split('-o-');

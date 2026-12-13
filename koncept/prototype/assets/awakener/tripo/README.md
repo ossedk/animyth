@@ -71,6 +71,13 @@ the belt is found by its own colour ring; feet are always boots. Per-figure sett
 (for example `petNear`, `petBy`, `beltAt`, `legBack`). `node tools/wardrobe-shares.mjs [key…]` prints
 each slot's share of the surface.
 
+Hints for stubborn capes (keys in `wardrobe-slots.json` are `hero-<key>`): `calm` hangs the cape from
+the spine so it and the Leaf Cloak do not tear in the bow; `whole` keeps the full cape; `mend` joins
+small scraps the cape encloses; `grow`/`growBy`/`outer` let the cape spread over its own patterns but
+not onto cloth under it; `noHair`/`noPet` switch off the hair and companion guards when a scarf or hood
+has the cape's colour; `top` and `hem` cap the cape's height. Twenty-one figures were regenerated from
+a simpler pose image (one plain cape down the back, companion wholly on the shoulder).
+
 A figure goes live only after a visual check in Steel, Leaf Cloak + Shield, and the bow.
 `awaited` in `site/studio.js` lists the combinations that stay painted cards: not yet generated,
 broken Tripo rig, or a fit that still shows a clear fault.
