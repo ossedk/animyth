@@ -148,8 +148,17 @@ try {
   assert.equal(await button('[data-timed]').getAttribute('aria-pressed'),'false');
   await close();
   await page.setViewportSize({width:1366,height:768});
+  // A slow first frame must not cause the chapter to lose its movie.
+  const slowClip = '**/story/film/hd/call.mp4';
+  const delayFirstFrame = async route=>{
+    await new Promise(resolve=>setTimeout(resolve,2650));
+    await route.continue();
+  };
+  await page.route(slowClip,delayFirstFrame,{times:1});
   await open();
+  await button('.ch-cast img').first().waitFor({state:'visible'});
   await playing();
+  await page.unroute(slowClip,delayFirstFrame);
   assert(fetched.some(f=>f.endsWith('/hd/call.mp4')));
   await close();
   await page.emulateMedia({reducedMotion:'reduce'});

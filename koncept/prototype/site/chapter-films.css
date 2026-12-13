@@ -1,4 +1,7 @@
 /* One screening room, shared with the existing Kalyra prologue. */
+/* Reserve the final height of the text above the cinema while the fonts load.
+   Otherwise the CC button moves under the finger when opening a direct link. */
+@media(min-width:760px) {.page-home .hero .lede {min-height:3lh}}
 .seasons {isolation:isolate;padding:clamp(54px,6vw,92px) 0;background:radial-gradient(ellipse at 38% 38%,#13314388,transparent 58%),linear-gradient(#07090d,#0a121b 55%,#07090d)}
 .seasons::before {content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(#07090d,transparent 30%,#07090d),url(../assets/story/lantern-boats.webp) center/cover;opacity:.13;pointer-events:none}
 .seasons .head {margin-bottom:clamp(22px,3vw,42px)}

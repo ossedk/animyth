@@ -65,7 +65,7 @@
     meter.className = 'ch-time';
     meter.setAttribute('aria-hidden','true');
     shell.append(meter);
-    let controller, video, narration, stopVoice, timeout, timer, retry, progress;
+    let controller, video, narration, stopVoice, timeout, preview, timer, retry, progress;
     // Only the next automatic cut may buffer. Nothing plays offscreen and
     // we never fetch past a decision, a manual page or a metered connection.
     let queued;
@@ -144,6 +144,7 @@
       progress?.cancel();
       progress = null;
       clearTimeout(timeout);
+      clearTimeout(preview);
       hold();
       narration = null;
       if (video) disposeFilm(video);
@@ -195,6 +196,7 @@
         if (signal.aborted || ready) return;
         ready = true;
         clearTimeout(timeout);
+        clearTimeout(preview);
         narration = playLine;
         retry = shouldSpeak && !narration;
         if (retry) icon(voice,'muted','Retry narration');
@@ -212,8 +214,10 @@
         if (picture) picture.playbackRate = Math.max(.8, Math.min(1, filmTime / (duration - 300)));
         run();
       }
-      // Never block a choice or auto mode on an unavailable decoder/network.
-      timeout = setTimeout(begin, 2300);
+      // A cold decoder may need a few seconds, even after the bytes arrived.
+      // Keep choices usable and show the cast while waiting for the first frame.
+      if (moving) preview = setTimeout(() => stage.classList.remove('ch-waiting'), 600);
+      timeout = setTimeout(begin, moving ? 5500 : 2300);
       Promise.allSettled([
         shouldSpeak && (primed?.line || sound.chapterVoice(lines.map(l => l[0]),signal)).then(fn => { playLine = fn; }),
         moving && loadFilm(signal, stage.clientWidth < 740, primed?.clip).then(clip => { picture = clip; }),

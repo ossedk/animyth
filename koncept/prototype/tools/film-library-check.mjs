@@ -44,6 +44,7 @@ try {
     assert.equal(await page.locator('.reel').count(),8);
     assert.deepEqual(movies,[]);
     await cc.click();
+    assert.equal(await cc.getAttribute('aria-pressed'),'true');
     await overlay.click();
     await check(5);
     await page.locator('.film-next').click();

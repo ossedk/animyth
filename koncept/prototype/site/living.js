@@ -385,9 +385,14 @@ void main() {
       if (captions && e.target===track) message('Subtitles are temporarily unavailable.');
     }
     track.onerror = captionError;
+    // WebKit can reset a subtitle track during the initial media load.
+    // Apply the viewer's choice once the new source is ready.
+    story.addEventListener('loadedmetadata',()=>{
+      if (fed && captions) subtitleMode(true);
+    });
     // Keep our CC switch in sync with the browser's own fullscreen menu.
     story.textTracks.addEventListener('change',()=>{
-      if (!fed || !story.controls) return;
+      if (!fed || !story.controls || !story.readyState) return;
       captions = track.track.mode==='showing';
       cc.setAttribute('aria-pressed',String(captions));
     });
