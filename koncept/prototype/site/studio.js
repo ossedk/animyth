@@ -103,16 +103,89 @@
   }
   // Each Tripo hero maps to one exact portrait, including the outfit:
   // assets/awakener/tripo/hero-<portrait>.glb with its camera sheet beside it.
-  // All 18 Awakeners stand in their own realm outfit; Riverfinder also in Dragonscale.
-  const figures=new Set([
+  // All 18 Awakeners stand in every outfit, except the looks still waiting for their model.
+  const modelled=[
     'brown-puffs-black-ember-ombi','beige-short-copper-ember-ombi','tan-braids-brown-ember-rillik',
     'olive-long-blue-tide-rillik','ebony-short-black-tide-rillik','porcelain-ponytail-blond-tide-mossum',
     'tan-curly-chestnut-grove-mossum','ebony-braids-black-grove-mossum','porcelain-bun-copper-grove-ombi',
     'beige-long-silver-veil-rillik','brown-curly-rose-veil-mossum','olive-scarf-black-veil-ombi',
     'olive-short-brown-bastion-mossum','porcelain-braids-blond-bastion-ombi','ebony-bun-silver-bastion-rillik',
-    'tan-ponytail-blond-lumen-ombi','brown-scarf-black-lumen-rillik','beige-curly-chestnut-lumen-mossum',
-    heroes[0]+'-o-dragonscale'
+    'tan-ponytail-blond-lumen-ombi','brown-scarf-black-lumen-rillik','beige-curly-chestnut-lumen-mossum'
+  ];
+  const awaited=new Set([
+    'beige-long-silver-veil-rillik-o-ember',
+    'beige-long-silver-veil-rillik-o-grove',
+    'beige-long-silver-veil-rillik-o-starborn',
+    'beige-long-silver-veil-rillik-o-stormfeather',
+    'beige-short-copper-ember-ombi-o-starborn',
+    'beige-short-copper-ember-ombi-o-stormfeather',
+    'beige-short-copper-ember-ombi-o-wavecrest',
+    'brown-curly-rose-veil-mossum-o-bastion',
+    'brown-curly-rose-veil-mossum-o-dragonscale',
+    'brown-curly-rose-veil-mossum-o-ember',
+    'brown-curly-rose-veil-mossum-o-tide',
+    'brown-curly-rose-veil-mossum-o-wavecrest',
+    'brown-puffs-black-ember-ombi-o-bastion',
+    'brown-puffs-black-ember-ombi-o-dragonscale',
+    'brown-puffs-black-ember-ombi-o-grove',
+    'brown-puffs-black-ember-ombi-o-stormfeather',
+    'brown-puffs-black-ember-ombi-o-tide',
+    'brown-scarf-black-lumen-rillik-o-stormfeather',
+    'brown-scarf-black-lumen-rillik-o-tide',
+    'brown-scarf-black-lumen-rillik-o-veil',
+    'ebony-bun-silver-bastion-rillik-o-grove',
+    'olive-long-blue-tide-rillik-o-bastion',
+    'olive-long-blue-tide-rillik-o-ember',
+    'olive-long-blue-tide-rillik-o-grove',
+    'olive-long-blue-tide-rillik-o-lumen',
+    'olive-long-blue-tide-rillik-o-starborn',
+    'olive-long-blue-tide-rillik-o-veil',
+    'olive-scarf-black-veil-ombi-o-ember',
+    'olive-scarf-black-veil-ombi-o-lumen',
+    'olive-scarf-black-veil-ombi-o-tide',
+    'olive-short-brown-bastion-mossum-o-dragonscale',
+    'olive-short-brown-bastion-mossum-o-ember',
+    'olive-short-brown-bastion-mossum-o-stormfeather',
+    'porcelain-braids-blond-bastion-ombi-o-dragonscale',
+    'porcelain-braids-blond-bastion-ombi-o-ember',
+    'porcelain-braids-blond-bastion-ombi-o-grove',
+    'porcelain-braids-blond-bastion-ombi-o-lumen',
+    'porcelain-braids-blond-bastion-ombi-o-tide',
+    'porcelain-braids-blond-bastion-ombi-o-veil',
+    'porcelain-braids-blond-bastion-ombi-o-wavecrest',
+    'porcelain-bun-copper-grove-ombi-o-dragonscale',
+    'porcelain-bun-copper-grove-ombi-o-ember',
+    'porcelain-bun-copper-grove-ombi-o-tide',
+    'porcelain-bun-copper-grove-ombi-o-veil',
+    'porcelain-bun-copper-grove-ombi-o-wavecrest',
+    'porcelain-ponytail-blond-tide-mossum-o-bastion',
+    'porcelain-ponytail-blond-tide-mossum-o-dragonscale',
+    'porcelain-ponytail-blond-tide-mossum-o-starborn',
+    'tan-braids-brown-ember-rillik-o-grove',
+    'tan-braids-brown-ember-rillik-o-lumen',
+    'tan-braids-brown-ember-rillik-o-starborn',
+    'tan-braids-brown-ember-rillik-o-stormfeather',
+    'tan-braids-brown-ember-rillik-o-tide',
+    'tan-braids-brown-ember-rillik-o-veil',
+    'tan-braids-brown-ember-rillik-o-wavecrest',
+    'tan-curly-chestnut-grove-mossum-o-lumen',
+    'tan-curly-chestnut-grove-mossum-o-tide',
+    'tan-curly-chestnut-grove-mossum-o-veil',
+    'tan-curly-chestnut-grove-mossum-o-wavecrest',
+    'tan-ponytail-blond-lumen-ombi-o-bastion',
+    'tan-ponytail-blond-lumen-ombi-o-dragonscale',
+    'tan-ponytail-blond-lumen-ombi-o-ember',
+    'tan-ponytail-blond-lumen-ombi-o-grove',
+    'tan-ponytail-blond-lumen-ombi-o-starborn',
+    'tan-ponytail-blond-lumen-ombi-o-stormfeather',
+    'tan-ponytail-blond-lumen-ombi-o-tide',
+    'tan-ponytail-blond-lumen-ombi-o-veil',
+    'tan-ponytail-blond-lumen-ombi-o-wavecrest',
   ]);
+  const figures={has(key){
+    const [look,worn]=String(key??'').split('-o-');
+    return modelled.includes(look) && (worn===undefined || worn in outfits && worn!==realmOf(look)) && !awaited.has(key);
+  }};
   // The painted finish of a hero's own pieces, by outfit; row in garments.webp.
   const ownFinish={dragonscale:['Dragon',0],ember:['Ember',2],tide:['Tide',3],grove:['Leaf',4],veil:['Star',5],bastion:['Shield',6],lumen:['Sun',7]};
   const heroLook=hero=>(hero?.plain??hero?.portrait)?.match(/ready\/([a-z-]+)\.webp$/)?.[1];

@@ -60,3 +60,17 @@ Kontrollér derefter visning, udstyr, navigation, lagring og fallback.
     node tools/wardrobe-catalogue-check.mjs http://127.0.0.1:18855/
 
 Sammenlign med kortene forfra, i trekvartprofil, fra siden og bagfra. Prøv især en langsom forbindelse, mistet grafik, et hurtigt dragtskift samt gentagne åbninger og lukninger. Kør også på fysiske telefoner før udgivelse.
+
+## Outfits other than the hero's own (`hero-<look>-o-<outfit>.glb`)
+
+Each is its own Tripo HD model from a pose image of the painted card, rigged and retargeted like the
+realm-outfit hero, then fitted with `node tools/wardrobe-slots.mjs <raw dir> --new [hero-<key>]`.
+`--new` borrows the slot labels from the same hero's realm outfit and adds rules a borrowed label
+cannot give: legs, arms, hair and the companion are never cape; cloth under the cape is not cape;
+the belt is found by its own colour ring; feet are always boots. Per-figure settings go in `hints`
+(for example `petNear`, `petBy`, `beltAt`, `legBack`). `node tools/wardrobe-shares.mjs [key…]` prints
+each slot's share of the surface.
+
+A figure goes live only after a visual check in Steel, Leaf Cloak + Shield, and the bow.
+`awaited` in `site/studio.js` lists the combinations that stay painted cards: not yet generated,
+broken Tripo rig, or a fit that still shows a clear fault.

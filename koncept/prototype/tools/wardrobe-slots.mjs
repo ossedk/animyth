@@ -63,14 +63,15 @@ async function readPrevious(key){
       if(prim.getAttribute('_SLOTS')){ // already rebuilt: read the attribute back
         const s=prim.getAttribute('_SLOTS'),e=[];
         for(let t=0;t<idx.length;t+=3){const w=[0,0,0,0];for(let k=0;k<3;k++){s.getElement(idx[t+k],e);for(let c=0;c<4;c++)w[c]+=e[c]}
-          const m=Math.max(...w),l=m>1.5*(s.getNormalized()?1:255)?w.indexOf(m):-1,a=idx[t]*3,b=idx[t+1]*3,c=idx[t+2]*3;
+          const m=Math.max(...w),l=m>1.5*(s.getNormalized()||s.getComponentType()===5126?1:255)?w.indexOf(m):-1,a=idx[t]*3,b=idx[t+1]*3,c=idx[t+2]*3;
           labels.add((P[a]+P[b]+P[c])/3,(P[a+1]+P[b+1]+P[c+1])/3,(P[a+2]+P[b+2]+P[c+2])/3,l)}
       }else for(let t=0;t<idx.length;t+=3){const a=idx[t]*3,b=idx[t+1]*3,c=idx[t+2]*3;
         labels.add((P[a]+P[b]+P[c])/3,(P[a+1]+P[b+1]+P[c+1])/3,(P[a+2]+P[b+2]+P[c+2])/3,slot)}
       for(let i=0;i<P.length;i+=3)verts.add(P[i],P[i+1],P[i+2],0);
     }
   }
-  return {labels,verts};
+  let tall=0;for(const node of doc.getRoot().listNodes()){const mesh=node.getMesh();if(!mesh)continue;for(const prim of mesh.listPrimitives()){const P=worldPositions(node,prim);for(let i=1;i<P.length;i+=3)tall=Math.max(tall,P[i])}}
+  return {labels,verts,tall};
 }
 async function readRaw(file){
   const doc=await io.read(file);await doc.transform(dequantize());
@@ -131,7 +132,11 @@ const trust={boots:.6,cuffs:.25,belt:.25,cape:.9};
 async function build(key,file){
   const {doc,node,prim,P}=await readRaw(file),root=doc.getRoot();
   const idx=prim.getIndices().getArray(),nT=idx.length/3,nV=P.length/3;
-  const old=await readPrevious(key),note=hints[key]??{};
+  // A new outfit has no previous file of its own. It borrows where the pieces sit from the same
+  // hero in the realm outfit (same body, scaled to the same height); the cut then finds this
+  // outfit's own borders, and the cape is whatever outer cloth hangs behind.
+  const own=!flags.includes('--new')&&existsSync(previous+key+'.glb'),old=await readPrevious(own?key:key.replace(/-o-[a-z]+$/,''));
+  const note={...(own?{}:{grow:'^(Hip|Pelvis|Waist|Spine0\\d|[LR]_Clavicle|[LR]_Thigh|[LR]_ThighTwist0\\d|[LR]_Calf|[LR]_Upperarm|[LR]_UpperarmTwist0\\d|[LR]_Forearm|[LR]_ForearmTwist0\\d|[LR]_ElbowShareBone|[LR]_Hand|[LR]_(Pinky|Ring|Mid|Index|Thumb)\\d)$',growBy:2,outer:.03,bones:{cape:'^(?!Head|[LR]_(Foot|ToeBase|Eye)|FacialBone)'},accept:['cape','cuffs','boots'],trust:{cape:6,belt:1.2},smooth:{cape:8},reach:{belt:.02},wrap:1.75}),...(hints[key]??{}),...(process.env.NOTE?JSON.parse(process.env.NOTE):{})};
   // weld by position: Tripo splits vertices along texture seams
   const weldMap=new Map(),weld=new Int32Array(nV);
   for(let i=0;i<nV;i++){const k=Math.round(P[i*3]*2e4)+','+Math.round(P[i*3+1]*2e4)+','+Math.round(P[i*3+2]*2e4);let w=weldMap.get(k);if(w===undefined)weldMap.set(k,w=weldMap.size);weld[i]=w}
@@ -143,6 +148,7 @@ async function build(key,file){
   const uv=prim.getAttribute('TEXCOORD_0'),J=prim.getAttribute('JOINTS_0'),W=prim.getAttribute('WEIGHTS_0');
   const joints=node.getSkin().listJoints().map(j=>j.getName()),e2=[],e4=[],w4=[];
   let height=0;for(let i=1;i<P.length;i+=3)height=Math.max(height,P[i]);
+  const fit=own?1:old.tall/height;
   for(let t=0;t<nT;t++){
     const a=idx[t*3],b=idx[t*3+1],c=idx[t*3+2];
     for(let k=0;k<3;k++)cx[t*3+k]=(P[a*3+k]+P[b*3+k]+P[c*3+k])/3;
@@ -154,7 +160,7 @@ async function build(key,file){
     const [L,A,Bb]=oklab(r/3,g/3,bl/3);lab[t*3]=L;lab[t*3+1]=A;lab[t*3+2]=Bb;
     let top=-1,best=0;for(const [j,w] of tally)if(w>best){best=w;top=j}
     bone[t]=joints[top]??'';
-    const l=old.labels.nearest(cx[t*3],cx[t*3+1],cx[t*3+2]);prior[t]=l===undefined?-1:l;
+    const l=old.labels.nearest(cx[t*3]*fit,cx[t*3+1]*fit,cx[t*3+2]*fit);prior[t]=l===undefined?-1:l;
   }
   // neighbours across welded edges
   const edges=new Map(),nb=new Int32Array(nT*3).fill(-1),nbLen=new Float32Array(nT*3);
@@ -167,7 +173,41 @@ async function build(key,file){
   const joint=name=>node.getSkin().listJoints().find(j=>j.getName()===name)?.getWorldTranslation()??[0,.75*height,0];
   const spine=joint('Spine02'),shoulder=joint('L_Upperarm')[1]-(note.mantle??.04)*height,wrap=note.wrap??2;
   const low=note.wrapLow??[0,wrap];
-  const behind=t=>cx[t*3+1]>shoulder||Math.abs(Math.atan2(cx[t*3+2]-spine[2],spine[0]-cx[t*3]))<(cx[t*3+1]<low[0]*height?low[1]:wrap);
+  // A leg is never cape: the angle about the spine cannot tell, because the legs stand apart, so
+  // (new outfits) whatever sits on the front half of a leg, close to its bone, is trousers or armour.
+  const legs=own&&!note.legs?[]:['L','R'].map(s=>[joint(s+'_Thigh'),joint(s+'_Calf'),joint(s+'_Foot')]),legR=(note.legs??.085)*height;
+  const onLeg=t=>{const x=cx[t*3],y=cx[t*3+1],z=cx[t*3+2];for(const [A,B,C] of legs){if(y>A[1])continue;const [U,V]=y>B[1]?[A,B]:[B,C],u=Math.max(0,Math.min(1,(U[1]-y)/(U[1]-V[1]||1))),lx=U[0]+(V[0]-U[0])*u,lz=U[2]+(V[2]-U[2])*u;
+    const d=Math.hypot(x-lx,z-lz);if(d<(note.legBack??.06)*height||x>lx-.01*height&&d<legR)return true}return false};
+  // Nor is the companion on the shoulder: what stands above the shoulder beside the neck, and not
+  // behind the back, is the creature (or the head), never the cape. A hood lies behind or close in.
+  const neck=joint('NeckTwist01'),perch=legs.length?joint('L_Upperarm')[1]+(note.perch??.03)*height:Infinity;
+  const onPerch=t=>cx[t*3+1]>perch&&cx[t*3]>spine[0]-.02*height&&Math.abs(cx[t*3+2]-neck[2])>(note.perchWide??.09)*height;
+  // An arm in its sleeve is never cape either: hiding the cape must leave the arm, and Steel must not run up the sleeve.
+  const armBones=legs.length?['L','R'].flatMap(s=>[[joint(s+'_Upperarm'),joint(s+'_Forearm')],[joint(s+'_Forearm'),joint(s+'_Hand')]]):[],armR=(note.arm??.042)*height;
+  const onArm=t=>{const x=cx[t*3],y=cx[t*3+1],z=cx[t*3+2];for(const [A,B] of armBones){const dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2],u=Math.max(.12,Math.min(1,((x-A[0])*dx+(y-A[1])*dy+(z-A[2])*dz)/(dx*dx+dy*dy+dz*dz)));
+    if(Math.hypot(x-A[0]-u*dx,y-A[1]-u*dy,z-A[2]-u*dz)<armR)return true}return false};
+  // Nor is hair: long hair hangs where a cape hangs. Its colour is learnt from the crown of the head,
+  // and what looks more like that than like the cape, around the neck and upper back, stays hair.
+  const head=joint('Head'),everyT=Array.from({length:nT},(_,t)=>t);
+  // A colour model of something that is surely not cape (the crown's hair, the creature on its perch),
+  // used in a zone around it, and dropped when the cape below that zone has the same colours.
+  // The creature is found by spreading from its sure part over touching triangles of its colours, so its
+  // tail across the shoulders follows; when the cape shares its colours the spread stays close to it.
+  const unlike=(sure,zone,floor,by,near)=>{if(!legs.length)return ()=>false;const model=histogram(everyT,lab,area,sure),own=[];for(let t=0;t<nT;t++)if(sure(t))own.push(model(t));
+    if(own.length<50)return ()=>false;const limit=Float32Array.from(own).sort()[Math.floor(own.length*.5)]+by,like=t=>model(t)<limit;
+    let cape=0,same=0;for(let t=0;t<nT;t++)if(prior[t]===0&&cx[t*3+1]<floor){cape+=area[t];if(like(t))same+=area[t]}
+    let ok=zone;if(!cape||same/cape>.2){report.push('cape coloured like hair or creature');if(!near)return ()=>false;
+      let n=0,mx=0,my=0,mz=0;for(let t=0;t<nT;t++)if(sure(t)){n++;mx+=cx[t*3];my+=cx[t*3+1];mz+=cx[t*3+2]}mx/=n;my/=n;mz/=n;
+      ok=t=>cx[t*3+1]>floor+.06*height&&Math.hypot(cx[t*3]-mx,cx[t*3+1]-my,cx[t*3+2]-mz)<near*height}
+    if(!near)return t=>zone(t)&&like(t);
+    const got=new Uint8Array(nT),queue=[];for(let t=0;t<nT;t++)if(sure(t)){got[t]=1;queue.push(t)}
+    while(queue.length){const t=queue.pop();for(let k=0;k<3;k++){const o=nb[t*3+k];if(o>=0&&!got[o]&&ok(o)&&like(o)){got[o]=1;queue.push(o)}}}
+    return t=>got[t]===1};
+  const hairZone=head[1]-(note.hair??.3)*height,petZone=perch-(note.petLow??.11)*height;
+  const hairy=unlike(t=>bone[t]==='Head'&&cx[t*3+1]>head[1]+.1*height&&cx[t*3]<head[0]+.02*height,t=>cx[t*3+1]>hairZone&&Math.abs(cx[t*3+2]-head[2])<.2*height,hairZone,note.hairBy??1.2);
+  const petty=unlike(t=>onPerch(t)&&bone[t]!=='Head',t=>cx[t*3+1]>petZone,petZone,note.petBy??.6,note.petNear??.13);
+  const onHair=t=>hairy(t)||petty(t);
+  const behind=t=>!onLeg(t)&&!onPerch(t)&&!onArm(t)&&!onHair(t)&&(cx[t*3+1]>shoulder||Math.abs(Math.atan2(cx[t*3+2]-spine[2],spine[0]-cx[t*3]))<(cx[t*3+1]<low[0]*height?low[1]:wrap));
   // A cuff sits on the arm. Where the previous file's cuff took cloth hanging beside the wrist, a
   // hero's notes give the cuff's width and that cloth goes back to the cape.
   if(note.cuffWidth){const arms=['L','R'].map(s=>[joint(s+'_Forearm'),joint(s+'_Hand')]);let back=0;
@@ -181,6 +221,12 @@ async function build(key,file){
   const cloth0=histogram(Array.from({length:nT},(_,t)=>t),lab,area,t=>prior[t]===0),typical=(()=>{const o=[];for(let t=0;t<nT;t++)if(prior[t]===0)o.push(cloth0(t));return o.length?Float32Array.from(o).sort()[Math.floor(o.length*.5)]:0})();
   const hand=t=>near(t)&&cloth0(t)>typical+(note.handBy??1);
   for(let t=0;t<nT;t++)if(prior[t]===0&&(!behind(t)||hand(t)))prior[t]=-1;
+  // "outer": grow only along the outermost cloth behind the body, never into what lies under it
+  const cell=t=>{const dx=cx[t*3]-spine[0],dz=cx[t*3+2]-spine[2];return [Math.floor(cx[t*3+1]/height*100)*128+Math.floor((Math.atan2(dz,-dx)+Math.PI)/(2*Math.PI)*127),Math.hypot(dx,dz)]};
+  const far=new Map();if(note.outer)for(let t=0;t<nT;t++){const [c,r]=cell(t);if(r>(far.get(c)??0))far.set(c,r)}
+  const outer=t=>{if(!note.outer)return true;const [c,r]=cell(t);return r>far.get(c)-note.outer*height};
+  // (new outfits) and in the cut too: what lies under the cape, coat skirt or trousers, is not cape
+  const shell=t=>own||cx[t*3+1]>shoulder||outer(t);
   // Cloth of the cape's own colour that continues from it belongs to it: a hood's front rim by
   // default, more where a hero's notes say so.
   {
@@ -192,18 +238,37 @@ async function build(key,file){
       for(const [k,v] of Object.entries(bins).sort())if(v[0]>2e-5*height*height)console.log(k,(v[0]/height/height*1e3).toFixed(2),'cost',(v[1]/v[0]).toFixed(1),'behind',(v[2]/v[0]).toFixed(1))}
     const cloth=note.bones?.cape?new RegExp(note.bones.cape):region.cape;
     const stack=[];for(let t=0;t<nT;t++)if(prior[t]===0)stack.push(t);
-    // "outer": grow only along the outermost cloth behind the body, never into what lies under it
-    const cell=t=>{const dx=cx[t*3]-spine[0],dz=cx[t*3+2]-spine[2];return [Math.floor(cx[t*3+1]/height*100)*128+Math.floor((Math.atan2(dz,-dx)+Math.PI)/(2*Math.PI)*127),Math.hypot(dx,dz)]};
-    const far=new Map();if(note.outer)for(let t=0;t<nT;t++){const [c,r]=cell(t);if(r>(far.get(c)??0))far.set(c,r)}
-    const outer=t=>{if(!note.outer)return true;const [c,r]=cell(t);return r>far.get(c)-note.outer*height};
-    let grown=0;
+    let grown=0;var grew=new Uint8Array(nT);
     while(stack.length){const t=stack.pop();for(let k=0;k<3;k++){const u=nb[t*3+k];
-      if(u>=0&&prior[u]===-1&&behind(u)&&cloth.test(bone[u])&&bones.test(bone[u])&&outer(u)&&!hand(u)&&cost(u)<limit){prior[u]=0;grown+=area[u];stack.push(u)}}}
+      if(u>=0&&prior[u]===-1&&behind(u)&&cloth.test(bone[u])&&bones.test(bone[u])&&outer(u)&&!hand(u)&&cost(u)<limit){prior[u]=0;grew[u]=1;grown+=area[u];stack.push(u)}}}
     if(grown)report.push('cape grew');
     if(process.env.GROW){const why={behind:0,bone:0,outer:0,hand:0,cost:0},bn={};for(let t=0;t<nT;t++)if(prior[t]===0)for(let k=0;k<3;k++){const u=nb[t*3+k];if(u<0||prior[u]!==-1)continue;
       const w=!behind(u)?'behind':!(cloth.test(bone[u])&&bones.test(bone[u]))?'bone':!outer(u)?'outer':hand(u)?'hand':'cost';why[w]+=nbLen[t*3+k]/height;if(w==='bone')bn[bone[u]]=(bn[bone[u]]||0)+1}
       console.log('frontier',JSON.stringify(why),JSON.stringify(bn),'limit',limit)}
   }
+  // A new outfit whose borrowed hero has next to no bracer or belt (some realm outfits wear none)
+  // starts those from the skeleton instead: the lower forearm, and a band at the waist.
+  if(!own){const total=area.reduce((x,y)=>x+y),has=s=>{let a=0;for(let t=0;t<nT;t++)if(prior[t]===s)a+=area[t];return a/total};
+    // the foot itself is always boot, whatever colour its heel is
+    for(let t=0;t<nT;t++)if((prior[t]===-1||prior[t]===0&&grew[t])&&/^[LR]_(Foot|ToeBase)$/.test(bone[t]))prior[t]=3;
+    if(has(1)<(note.seed?.cuffs??.02)){const arms=['L','R'].map(s=>[joint(s+'_Forearm'),joint(s+'_Hand')]);
+      for(let t=0;t<nT;t++){if(prior[t]!==-1&&prior[t]!==1||!region.cuffs.test(bone[t]))continue;
+        for(const [A,B] of arms){const dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2],u=((cx[t*3]-A[0])*dx+(cx[t*3+1]-A[1])*dy+(cx[t*3+2]-A[2])*dz)/(dx*dx+dy*dy+dz*dz);
+          if(u>.3&&u<.92&&Math.hypot(cx[t*3]-A[0]-u*dx,cx[t*3+1]-A[1]-u*dy,cx[t*3+2]-A[2]-u*dz)<.05*height)prior[t]=1}}
+      report.push('cuffs from the skeleton')}
+    // The belt is looked for, not borrowed: the ring round the waist whose colour stands out most from
+    // the cloth just above and just below it. Another hero's belt height does not carry over.
+    {const w=joint('Waist')[1],step=.005*height,y0=w-.13*height,n=Math.ceil(.17*height/step),bins=Array.from({length:n},()=>[0,0,0,0]);
+      const torso=t=>/^(Hip|Pelvis|Waist|Spine0[12])$/.test(bone[t])&&cx[t*3]>spine[0]-.02*height&&!onArm(t)&&prior[t]!==0;
+      for(let t=0;t<nT;t++){if(!torso(t))continue;const b=Math.floor((cx[t*3+1]-y0)/step);if(b<0||b>=n)continue;const B=bins[b],a=area[t];B[0]+=a;B[1]+=lab[t*3]*a;B[2]+=lab[t*3+1]*a;B[3]+=lab[t*3+2]*a}
+      const mean=(a,b)=>{const m=[0,0,0,0];for(let k=Math.max(0,a);k<Math.min(n,b);k++)for(let c=0;c<4;c++)m[c]+=bins[k][c];return m[0]?[m[1]/m[0],m[2]/m[0],m[3]/m[0]]:null},far=(p,q)=>p&&q?Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]):0;
+      let best=0,at=-1;for(let c=6;c<n-6;c++){const band=mean(c-2,c+3),up=mean(c+4,c+9),down=mean(c-8,c-3),sc=Math.min(far(band,up),far(band,down));if(sc>best){best=sc;at=c}}
+      const y=note.beltAt!==undefined?note.beltAt*height:best>(note.beltBy??.03)?y0+(at+.5)*step:null;
+      if(y!==null){const half=(note.beltHalf??.016)*height;for(let t=0;t<nT;t++){if(prior[t]===2)prior[t]=-1;if(prior[t]===-1&&Math.abs(cx[t*3+1]-y)<half&&torso(t))prior[t]=2}
+        report.push('belt found at '+(y/height).toFixed(3)+' ('+best.toFixed(2)+')')}
+      else if(has(2)<(note.seed?.belt??.012)){const half=.022*height;
+      for(let t=0;t<nT;t++)if(prior[t]===-1&&Math.abs(cx[t*3+1]-w)<half&&/^(Hip|Pelvis|Waist|Spine01)$/.test(bone[t])&&cx[t*3]>spine[0]-.02*height)prior[t]=2;
+      report.push('belt from the skeleton')}}}
   const label=Int8Array.from(prior);
   // hand corrections before the cut: {slot, at:[x,y,z] (share of height), r, set:true|false}
   const pinned=new Int8Array(nT); // 1: must be this slot, -1..: must not
@@ -217,8 +282,8 @@ async function build(key,file){
     for(const p of pins)if(p.slot===s)for(let t=0;t<nT;t++)if(Math.hypot(cx[t*3]-p.at[0]*height,cx[t*3+1]-p.at[1]*height,cx[t*3+2]-p.at[2]*height)<p.r*height)must[t]=p.set===false?-1:1;
     const roi=[],at=new Int32Array(nT).fill(-1);
     for(let t=0;t<nT;t++){
-      const free=label[t]===s||label[t]===-1||(name==='cape'?false:label[t]===0&&prior[t]!==0); // earlier garments keep what they won
-      if(must[t]===1||(free||label[t]===-1)&&allowed.test(bone[t])&&(name!=='cape'||behind(t)&&!hand(t))&&must[t]!==-1&&seeds.near(cx[t*3],cx[t*3+1],cx[t*3+2])){at[t]=roi.length;roi.push(t)}
+      const free=label[t]===s||label[t]===-1||(name==='cape'?false:label[t]===0&&(prior[t]!==0||!own&&grew[t]===1)); // earlier garments keep what they won
+      if(must[t]===1||(free||label[t]===-1)&&allowed.test(bone[t])&&(name!=='cape'||behind(t)&&!hand(t)&&shell(t))&&must[t]!==-1&&seeds.near(cx[t*3],cx[t*3+1],cx[t*3+2])){at[t]=roi.length;roi.push(t)}
     }
     if(!roi.length){report.push(name+' none');continue}
     let sigma=0,count=0,mean=0;
@@ -254,7 +319,9 @@ async function build(key,file){
     for(const t of roi){const [v,a,open]=sizes[seen[t]];if(v&&a<small&&must[t]!==1)inside[t]=0;else if(!v&&(a<hole||!open&&a<.1*after)&&must[t]!==-1)inside[t]=1}
     after=0;for(const t of roi)if(inside[t])after+=area[t];
     const ratio=after/(before||1);
-    if(!(ratio>.3&&ratio<1.7)&&!note.accept?.includes(name)){report.push(`${name} kept (${ratio.toFixed(2)})`);for(const t of roi)inside[t]=prior[t]===s?1:0}
+    // a belt found by its own ring is taken whole: strap and buckle differ in colour, and a colour cut keeps only one
+    if(name==='belt'&&report.some(r=>r.startsWith('belt found'))){report.push('belt whole');for(const t of roi)inside[t]=prior[t]===s?1:0}
+    else if(!(ratio>.3&&ratio<1.7)&&!note.accept?.includes(name)){report.push(`${name} kept (${ratio.toFixed(2)})`);for(const t of roi)inside[t]=prior[t]===s?1:0}
     else report.push(`${name} ${ratio.toFixed(2)}`);
     for(const t of roi){if(inside[t])label[t]=s;else if(label[t]===s)label[t]=-1}
     for(let t=0;t<nT;t++)if(label[t]===s&&at[t]<0)label[t]=-1;
@@ -328,6 +395,13 @@ async function build(key,file){
   console.log(key,`${nT} -> ${out.length/3} triangles,`,report.join(', '));
 }
 
+// node tools/wardrobe-slots.mjs <srcDir> --previous=<dir>/ --new: every hero-<key>.glb in srcDir is a new outfit
+if(flags.includes('--new')){
+  for(const file of readdirSync(srcDir).filter(f=>/^hero-.+\.glb$/.test(f))){const key=file.slice(0,-4);
+    if(only.length&&!only.some(o=>key.includes(o)))continue;
+    try{await build(key,srcDir+'/'+file)}catch(e){console.log(key,'FAILED',e.message)}}
+  process.exit(0);
+}
 // Which export is which hero: the one whose surface lies on the previous file's surface.
 const keys=readdirSync(previous).filter(f=>/^hero-.+\.glb$/.test(f)).map(f=>f.slice(0,-4));
 const mapFile=srcDir+'/heroes.json';
