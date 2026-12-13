@@ -228,3 +228,26 @@ button.term:focus-visible { outline: 2px solid #fff3bb; outline-offset: 2px; }
 @media (max-width: 900px) { .deck-locked-row { grid-template-columns: repeat(6,minmax(0,1fr)); } }
 @media (max-width: 520px) { .deck-locked-row { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; } .deck-locked { align-content: start; } }
 @media (prefers-reduced-motion: reduce) { .deck-locked-card { animation: none; } }
+
+/* Ability previews stay legible even on the smallest cards in the deck tray. */
+.deck-add:disabled { pointer-events: none; }
+.deck-tile, .tray-card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.deck-ability {
+  position: fixed; z-index: 50; pointer-events: none; box-sizing: border-box;
+  width: min(304px, 100vw - 20px); padding: 13px 16px 15px; border-radius: 12px;
+  border: 1px solid #bc9456; border-left: 3px solid var(--faction);
+  background: linear-gradient(125deg,#222732,#0c1018 90%);
+  box-shadow: 0 6px 26px #000c, inset 0 0 0 3px #ffffff08; text-align: left;
+}
+.deck-ability small, .deck-hold-hint {
+  display: flex; align-items: center; gap: 6px; color: #ecd7ad; font: 600 13px/1.3 var(--reading);
+}
+.deck-ability .icon, .deck-hold-hint .icon { width: 16px; height: 16px; color: var(--faction,#ffda8c); }
+.deck-ability strong { display: block; margin: 5px 0; color: #ffda8c; font: 700 19px/1.15 var(--display); }
+.deck-ability p { margin: 0; color: #fff4dc; font: 500 15px/1.35 var(--reading); }
+.deck-hold-hint { display: none; margin: 0; justify-content: center; }
+@media (any-pointer: coarse) {
+  .deck-hold-hint { display: flex; }
+  .deck-tile { -webkit-user-drag: none; }
+}
+.deck-ability.touch { pointer-events: auto; }

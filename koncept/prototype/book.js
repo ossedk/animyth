@@ -215,17 +215,115 @@
     const boss = Animyth.campaign.paths[node.realm]?.at(-1)?.match().boss, warden = cards[boss?.id ?? boss];
     return node.kind === 'rival' ? cards[Animyth.campaign.rivalPal()]?.faction ?? node.realm : warden ? warden.faction : node.realm;
   };
+  function abilityDescription(id) {
+    const ability = cardText(id).ability;
+    return ability ? ` aria-description="${ability.name} · ${ability.timing}. ${ability.text}"` : '';
+  }
+
+  // One preview outside the scrolling grid, shared by the pool and the twelve deck slots.
+  const preview = document.createElement('div');
+  preview.className = 'deck-ability';
+  preview.setAttribute('role', 'tooltip');
+  let holdTimer, heldCard, previewTile;
+  function hideAbility() {
+    clearTimeout(holdTimer);
+    previewTile = null;
+    preview.remove();
+  }
+  function showAbility(tile) {
+    hideAbility();
+    const id = tile.dataset.drag ?? tile.dataset.deckCard;
+    const ability = cardText(id).ability;
+    if (!ability) return;
+    const card = cards[id], faction = factions[card.faction];
+    previewTile = tile;
+    preview.classList.toggle('touch', tile === heldCard);
+    preview.style.setProperty('--faction', faction.color);
+    preview.innerHTML = `<small>${icon(faction.mark)}${card.name} · ${ability.timing}</small>
+      <strong>${ability.name}</strong><p>${ability.text}</p>`;
+    dialog.append(preview);
+    positionAbility(tile);
+  }
+  function positionAbility(tile) {
+    const box = tile.getBoundingClientRect(), gap = 10;
+    const width = preview.offsetWidth, height = preview.offsetHeight;
+    const above = box.top - height - gap;
+    const below = box.bottom + gap;
+    const top = above >= gap || below + height > innerHeight - gap ? above : below;
+    preview.style.left = `${Math.max(gap, Math.min(innerWidth - width - gap, box.left + (box.width - width) / 2))}px`;
+    preview.style.top = `${Math.max(gap, Math.min(innerHeight - height - gap, top))}px`;
+  }
+
+  function bindDeckPreviews(view) {
+    // Mobile WebKit can synthesize mouse events over a different card after scrolling.
+    const hover = matchMedia('(any-hover: hover)');
+    const tileAt = target => target?.closest?.('.deck-tile, .tray-card[data-deck-card]');
+    view.addEventListener('pointerover', event => {
+      const tile = tileAt(event.target);
+      if (tile && hover.matches && event.pointerType === 'mouse' && !event.buttons && !tile.contains(event.relatedTarget)) showAbility(tile);
+    });
+    view.addEventListener('pointerout', event => {
+      const tile = tileAt(event.target);
+      if (tile && hover.matches && event.pointerType === 'mouse' && !tile.contains(event.relatedTarget)) hideAbility();
+    });
+    view.addEventListener('focusin', event => {
+      const tile = tileAt(event.target);
+      if (tile && event.target.matches(':focus-visible')) showAbility(tile);
+    });
+    view.addEventListener('focusout', event => {
+      if (previewTile?.contains(event.target)) hideAbility();
+    });
+
+    // Keep an ordinary tap for deck edits. A hold reads the card without activating it on release.
+    preview.addEventListener('click', hideAbility);
+    dialog.addEventListener('pointerdown', event => {
+      if (preview.contains(event.target)) return;
+      hideAbility();
+      heldCard = null;
+      const tile = tileAt(event.target);
+      if (!tile || !event.isPrimary || event.pointerType === 'mouse') return;
+      holdTimer = setTimeout(() => {
+        heldCard = tile;
+        showAbility(tile);
+      }, 400);
+    });
+    view.addEventListener('pointerup', () => clearTimeout(holdTimer));
+    view.addEventListener('pointercancel', hideAbility);
+    view.addEventListener('contextmenu', event => {
+      if (tileAt(event.target) && (!hover.matches || event.pointerType === 'touch')) event.preventDefault();
+    });
+    view.addEventListener('click', event => {
+      if (heldCard && heldCard.contains(event.target) && event.detail) {
+        event.preventDefault();
+        event.stopPropagation();
+        heldCard = null;
+      }
+    });
+    dialog.addEventListener('scroll', () => {
+      // A focused or hovered card can scroll into view just after its preview opens.
+      if (previewTile && !preview.classList.contains('touch') &&
+          previewTile.matches(':hover, :focus-visible, :has(:focus-visible)')) positionAbility(previewTile);
+      else hideAbility();
+    }, true);
+    dialog.addEventListener('close', hideAbility);
+    dialog.addEventListener('cancel', event => {
+      if (preview.isConnected) { event.preventDefault(); hideAbility(); }
+    });
+    window.addEventListener('resize', hideAbility);
+  }
+
   function deckTile(id, progress) {
     const card = cards[id], owned = progress.cards[id], inDeck = progress.deck.includes(id), full = progress.deck.length >= deckTools.SIZE;
     return `<div class="deck-tile${inDeck ? ' picked' : ''}${owned ? '' : ' missing'}" style="--faction:${factions[card.faction].color}" draggable="${Boolean(owned)}" data-drag="${id}">
-      <button type="button" class="deck-add" data-rarity="${card.rarity}" data-finish="${owned?.finish ?? 'standard'}" data-deck-card="${id}"${!owned || (!inDeck && full && !swapFrom) ? ' disabled' : ''} aria-pressed="${inDeck}"
+      <button type="button" class="deck-add" data-rarity="${card.rarity}" data-finish="${owned?.finish ?? 'standard'}" data-deck-card="${id}"${!owned || (!inDeck && full && !swapFrom) ? ' disabled' : ''} aria-pressed="${inDeck}"${abilityDescription(id)}
         aria-label="${card.name}, costs ${card.cost}, ${card.power} Power, ${card.life} Health${inDeck ? ', in your deck' : ''}">
         ${Animyth.cardFace(id, { finish: owned?.finish ?? 'standard', edition: owned?.edition ?? null, serial: owned?.serial, alive: false, lazy: true })}
         ${inDeck ? `<span class="deck-check">${icon('check')}</span>` : ''}
       </button>
-      ${owned ? `<button type="button" class="deck-info" data-deck-info="${id}" aria-label="About ${card.name}">i</button>` : ''}</div>`;
+      ${owned ? `<button type="button" class="deck-info" data-deck-info="${id}" aria-label="About ${card.name}"${abilityDescription(id)}>i</button>` : ''}</div>`;
   }
   function renderDeck(focus) {
+    hideAbility();
     // Before the starter packs are open there is no deck to build yet: say so, show the twelve that are coming,
     // and give the one button that leads there.
     if (collection.needsStarter()) {
@@ -284,6 +382,7 @@
       <aside class="deck-side" aria-label="Deck overview">
         ${tideSwap ? `<button type="button" class="quiet" data-veil="${tideSwap.join(',')}">Try Veil · ${cards[tideSwap[0]].name} → ${cards[tideSwap[1]].name} · same cost</button>` : ''}
         <div class="deck-quick"><button type="button" class="quiet" data-deck="tray" aria-controls="deckTray" aria-expanded="${view.hasAttribute('data-tray')}">My deck · ${progress.deck.length}/12</button><button type="button" class="quiet" data-deck="more">More</button></div>
+        <p class="deck-hold-hint">${icon('spark')}Hold a card to see its ability</p>
         ${swapFrom ? '<p class="swap-note">Replacing '+cards[swapFrom].name+' · choose a new card <button class="quiet" data-deck="cancel">Cancel</button></p>':''}
         <div class="slot-tabs">${progress.decks.map(slotTab).join('')}</div>
         <label class="deck-title"><span class="sr-only">Deck name</span><input id="deckName" maxlength="18" placeholder="Deck ${progress.slot + 1}" value="${(progress.decks[progress.slot].name ?? '').replace(/"/g, '&quot;')}"></label>
@@ -308,7 +407,7 @@
         ${Array.from({ length: deckTools.SIZE }, (_, index) => {
           const id = deck[index];
           const mine = progress.cards[id] ?? {};
-          return id ? `<button type="button" class="tray-card" data-deck-card="${id}" style="--faction:${factions[cards[id].faction].color}" aria-label="Replace ${cards[id].name} from the deck" title="${cards[id].name} · tap to remove">
+          return id ? `<button type="button" class="tray-card" data-deck-card="${id}" style="--faction:${factions[cards[id].faction].color}" aria-label="Replace ${cards[id].name} from the deck"${abilityDescription(id)}>
             ${Animyth.cardFace(id, { finish: mine.finish ?? 'standard', edition: mine.edition ?? null, serial: mine.serial, alive: false })}</button>`
             : `<span class="tray-card empty" aria-hidden="true">${index + 1}</span>`;
         }).join('')}
@@ -621,6 +720,7 @@
   const titles = { album: ['Legends', 'Atlas of Kalyra'], deck: ['Deck', 'Build your twelve'], guide: ['Card guide', 'How it all works'] };
   let tab = 'album';
   function show(next = tab, options = {}) {
+    hideAbility();
     tab = next;
     if (tab === 'deck' && !collection.read().builder) collection.openBuilder();
     const dialog = $('archiveDialog');
@@ -643,6 +743,7 @@
     if (options.detail) openDetail();
   }
   const dialog = $('archiveDialog');
+  bindDeckPreviews($('deckView'));
   $('backToGrid').addEventListener('click',backToGrid);
   compactAlbum.addEventListener('change', () => {
     if (dialog.open && dialog.hasAttribute('data-detail') && !compactAlbum.matches) backToGrid();

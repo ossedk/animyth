@@ -106,6 +106,28 @@ try {
   assert.equal(await page.evaluate(()=>Animyth.collection.read().favorite),'forgepup');
   await click('#archiveInspect [data-edit-deck]');
   assert(await page.locator('#deckView').isVisible());
+  // A hold should be safe even on a card that a normal tap removes from the deck.
+  const deck=()=>page.evaluate(()=>Animyth.collection.read().deck);
+  const before=await deck();
+  const tip=page.locator('.deck-ability');
+  for(const id of ['ombi','bulo','askefroe']){
+    const tile=page.locator('.deck-tile[data-drag="'+id+'"]');
+    await tile.scrollIntoViewIfNeeded();
+    const box=await tile.boundingBox();
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]});
+    await page.waitForTimeout(550);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    const ability=await page.evaluate(id=>Animyth.ui.cardText(id).ability,id);
+    if(ability){
+      const text=await tip.textContent();
+      for(const field of [ability.name,ability.timing,ability.text])assert(text.includes(field));
+      const rect=await tip.boundingBox();
+      assert(rect.x>=0 && rect.x+rect.width<=390 && rect.y>=0 && rect.y+rect.height<=720);
+      await tip.tap();
+    }
+    assert(await tip.isHidden());
+    assert.deepEqual(await deck(),before);
+  }
   assert.deepEqual(errors,[]);
-  console.log('Filtered wrapping, keyboard, favourite and deck access passed');
+  console.log('Filtered wrapping, keyboard, favourite and deck ability previews passed');
 }finally{await browser.close()}
