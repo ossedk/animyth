@@ -28,7 +28,7 @@ try {
   const tap = selector => page.locator(selector).first().tap();
   async function visit(index) {
     await tap('.world-index');
-    await tap('.world-label:nth-child(' + index + ')');
+    await page.locator('.world-label').nth(index-1).tap();
     await page.waitForFunction(() => document.querySelectorAll('.world-tag').length === 5);
     await tap('.world-back');
   }
@@ -110,7 +110,7 @@ try {
   await tap('#clear');
   await tap('#hand button:not(.insufficient)');
   await tap('.placement-target[data-lane="1"]');
-  await page.evaluate(() => window.loss.restoreContext());
+  // The arena must recover by itself, keeping any edits on the fallback board.
   await page.waitForSelector('#arenaStage[data-renderer=ready]');
   await page.setViewportSize({width:320,height:568});
   await tap('#commit');

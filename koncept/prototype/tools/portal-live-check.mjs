@@ -55,6 +55,14 @@ try {
     await hit(p,'#hand button:not([aria-disabled])');
     await hit(p,'.placement-target');
     await p.waitForSelector('.is-planned');
+    // A graphics reset must never reconnect, leave the room or submit a turn.
+    const canvas = p.locator('#arenaStage[data-renderer=ready] #arenaCanvas');
+    const planned = await p.locator('.is-planned').first().getAttribute('data-anchor');
+    await canvas.evaluate(el=>el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    await p.waitForSelector('body.arena-offline');
+    await canvas.waitFor();
+    assert.equal((await state(p)).match,a.match);
+    assert.equal(await p.locator('.is-planned').first().getAttribute('data-anchor'),planned);
     await hit(p,'#commit');
   });
   const round = (p,number) => p.waitForFunction(n => Animyth.live.session()?.have === n && !document.querySelector('#commit').disabled, number);
@@ -76,7 +84,7 @@ try {
   const [next,other] = await both(state);
   assert(next.match && next.match !== a.match && next.match === other.match && next.untouched && other.untouched);
   assert.deepEqual(errors,[]);
-  console.log('PASS instant lobby, SDK invite, cards, reload, six rounds, rematch, chat setting and save isolation');
+  console.log('PASS instant lobby, SDK invite, cards, WebGL recovery, reload, six rounds, rematch, chat setting and save isolation');
 } finally {
   await desktop.close();
   await mobile?.close();

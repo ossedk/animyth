@@ -19,7 +19,7 @@ import { placementFields } from './placement-fields.mjs';
 import { approachAnchor, bankColor, buildMatchTerrain, places, cutStone, glowSprite, haloTexture, laneCenters, loadTripoTerrain, mesh, polygon, seat, shadowTexture, v } from './match-terrain.mjs';
 
 const stage = document.getElementById('arenaStage');
-const canvas = document.getElementById('arenaCanvas');
+let canvas = document.getElementById('arenaCanvas');
 const status = document.getElementById('boardStatus');
 const handPanel = document.querySelector('.player-panel');
 const orbitButton = document.getElementById('orbitCamera');
@@ -176,7 +176,7 @@ let cinematic = null, featuredSide = null;
 let driven = 0;
 let frame = 0;
 let time = clockStart;
-let restored = false;
+let recovery = null;
 let orbit = -1;
 let orbitYaw = 0;
 let preferredLane = 0;
@@ -304,7 +304,7 @@ function phaseLabel(message) {
 }
 
 function playPhaseAudio(phase) {
-  if (!renderer || restored || !featured(phase) || phase.name === 'reveal' || phase.name === 'score') return false;
+  if (!renderer || recovery || !featured(phase) || phase.name === 'reveal' || phase.name === 'score') return false;
   const events = phase.events.filter(event => !hasRig(event.id) && !event.ids?.some(hasRig));
   window.Animyth.soundscape?.play({ name: phase.name, events });
   return true;
@@ -3344,7 +3344,7 @@ function updatePiece(piece) {
 // and simultaneous plays. Emit from the caster's bank, not the camera.
 let activeCall = null;
 function cast(event) {
-  if (!renderer || restored || latest?.phase?.name!=='call' || reduce.matches) return;
+  if (!renderer || recovery || latest?.phase?.name!=='call' || reduce.matches) return;
   activeCall=event;
   const {kind,lane,side}=event;
   const owner=kind==='gale'?1-side:side;
@@ -3625,7 +3625,7 @@ function drawPlan(view, plans) {
       seal.rotation.set(-Math.PI/2,0,portalYaw(lane,0));
       const request = latest;
       if (Object.hasOwn(fighters,id)) void loadLegendModels([id]).then(() => {
-        if (latest === request && !restored && hasRig(id)) sync(view,undefined,request.score,plans);
+        if (latest === request && !recovery && hasRig(id)) sync(view,undefined,request.score,plans);
       }).catch(() => {});
       continue;
     }
@@ -3651,7 +3651,7 @@ function sync(view, phase, score, planned = null) {
   if (view.round < seenRound) { meetings.clear(); for (const key of [...moonMarks.keys()]) liftMoonMark(key); }
   seenRound = view.round;
   if (view.outcome === null && !phase) ending = null;
-  if (!renderer || restored) return;
+  if (!renderer || recovery) return;
   clearGhosts();
   time = now();
   const keys = new Set();
@@ -3685,7 +3685,7 @@ function sync(view, phase, score, planned = null) {
   for (const [key,mark] of moonMarks) if (view.round > mark.round+1) liftMoonMark(key);
   for (const [key,piece] of pieces) if (!keys.has(key)) {
     // Felled by an ability played this round: it stands until that blow is shown (see `fell`).
-    if (phase?.name === 'reveal' && !reduce.matches && !restored && piece.unit && (piece.swept ?? phase) === phase
+    if (phase?.name === 'reveal' && !reduce.matches && !recovery && piece.unit && (piece.swept ?? phase) === phase
       && phase.events.some(event => event.type === 'ability' && harmful.has(event.kind) && event.side !== piece.side)) { piece.swept = phase; continue; }
     depart(key,piece);
   }
@@ -3726,6 +3726,7 @@ function sync(view, phase, score, planned = null) {
 }
 
 function resize() {
+  if (!renderer || recovery) return;
   const dims = stage.getBoundingClientRect();
   if (!dims.width || !dims.height) return;
   width = dims.width;
@@ -3987,8 +3988,19 @@ function animate(timestamp) {
 }
 function draw(timestamp) {
   // The world globe covers the whole screen while it is open; drawing the arena under it would only cost frames.
-  if (!renderer || restored || (document.hidden && !driven) || document.body.classList.contains('world-open')) return;
+  if (!renderer || (document.hidden && !driven) || document.body.classList.contains('world-open')) return;
   if (!driven && !latest?.phase && document.querySelector(handheld ? 'dialog[open]' : '.rival-portrait[open],.sanctuary[open]')) return;
+  if (checkOnReturn) {
+    checkOnReturn = false;
+    if (renderer.getContext().isContextLost()) loseDisplay();
+  }
+  if (recovery) {
+    if (!document.hidden && timestamp >= recovery.at) recoverDisplay(timestamp);
+    return;
+  }
+  drawBoard(timestamp);
+}
+function drawBoard(timestamp) {
   pace(timestamp);
   lastFrame = timestamp;
   time = now();
@@ -4036,11 +4048,112 @@ function draw(timestamp) {
   if (!stage.dataset.live) stage.dataset.live = '1';
 }
 
-async function initializeArena() {
+// A suspended browser can deliver the loss event hours before it lets us draw again.
+// Run recovery in the existing frame loop, only when the battle is on screen.
+let checkOnReturn = false, restoreExtension;
+function wakeDisplay() {
+  if (document.hidden) return;
+  checkOnReturn = true;
+  lastFrame = 0;
+  if (recovery?.at === Infinity) { recovery.rebuilds = 0; recovery.at = 0; }
+}
+function loseDisplay(event) {
+  event?.preventDefault();
+  if (recovery) return;
+  recovery = { at:0, step:'native', rebuilds:0 };
+  // Keep the DOM board playable, even during a close-up or a rotation.
+  for (const node of stage.querySelectorAll('[data-off-camera]')) node.removeAttribute('data-off-camera');
+  stage.classList.remove('cinematic');
+  delete stage.dataset.renderer;
+  stage.dataset.live = '1';
+  document.body.classList.add('arena-offline');
+  orbitButton.disabled = true;
+  resetOrbit();
+  status.textContent = t('flatBoard');
+}
+function displayRestored() {
+  // Three has reset its GL state. Wait for a visible frame before re-uploading textures.
+  if (recovery) { recovery.at = 0; recovery.step = 'native'; }
+}
+function disposeDisplay(device,effects) {
+  for (const pass of effects?.passes ?? []) pass.dispose();
+  effects?.dispose();
+  device.dispose();
+}
+function installDisplay(target) {
+  const next = makeDisplay(target);
+  if (next.renderer.getContext().isContextLost()) {
+    disposeDisplay(next.renderer,next.composer);
+    throw Error('Graphics context unavailable');
+  }
+  if (target !== canvas) {
+    canvas.removeEventListener('webglcontextlost',loseDisplay);
+    canvas.removeEventListener('webglcontextrestored',displayRestored);
+    canvas.replaceWith(target);
+    disposeDisplay(renderer,composer);
+    canvas = target;
+  }
+  ({ renderer, composer } = next);
+  // The extension cannot be looked up once the context has been lost.
+  restoreExtension = renderer.getContext().getExtension('WEBGL_lose_context');
+  canvas.addEventListener('webglcontextlost',loseDisplay);
+  canvas.addEventListener('webglcontextrestored',displayRestored);
+}
+function recoverDisplay(timestamp) {
+  const job = recovery;
+  const lost = renderer.getContext().isContextLost();
+  if (lost && job.step === 'native') {
+    job.step = 'request';
+    job.at = timestamp + 350;
+    return;
+  }
+  if (lost && job.step === 'request' && restoreExtension) {
+    job.step = 'replace';
+    job.at = timestamp + 1500;
+    try { restoreExtension.restoreContext(); } catch { /* replace a stuck canvas below */ }
+    return;
+  }
   try {
-    // Only the board is needed for the first picture. Creatures are fetched for the battle that is set up (see warm).
-    const source = await loadTripoTerrain();
-    renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    if (lost || job.step === 'replace') {
+      // Reuse the terrain, models and camera. Keep the old display available
+      // for a late native restoration if the browser refuses a new context.
+      job.rebuilds++;
+      const target = canvas.cloneNode(false);
+      target.width = target.height = 1;
+      installDisplay(target);
+    }
+    recovery = null;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    lastFrame = 0;
+    resize();
+    // The fallback board remains playable. Use its latest plan without replaying
+    // an attack, scoring again or creating a second animation loop.
+    if (latest) {
+      lastPhase = latest.phase;
+      sync(latest.view,latest.phase,latest.score,latest.planned);
+    }
+    drawBoard(timestamp);
+    if (!renderer.info.render.triangles || renderer.getContext().isContextLost()) throw Error('No arena frame');
+  } catch (error) {
+    // Limit allocations during memory pressure. A fresh foreground event or
+    // a late native restoration can unlock another attempt.
+    recovery = job;
+    job.step = 'replace';
+    job.at = job.rebuilds >= 2 ? Infinity : timestamp + (job.rebuilds ? 4000 : 350);
+    console.warn('Arena display unavailable. Keeping the current battle.',error);
+    return;
+  }
+  document.body.classList.remove('arena-offline');
+  stage.dataset.renderer = 'ready';
+  status.textContent = t('frontFight');
+  if (window.Animyth.bodies) void window.Animyth.arena.warm(window.Animyth.bodies);
+}
+
+function makeDisplay(target) {
+  const renderer = new T.WebGLRenderer({ canvas: target, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  let composer;
+  try {
     renderer.setPixelRatio(sharpness);
     renderer.localClippingEnabled = true;
     renderer.info.autoReset = false;
@@ -4061,6 +4174,18 @@ async function initializeArena() {
       composer.addPass(new UnrealBloomPass(new T.Vector2(320,180),.23,.46,.96));
       composer.addPass(new OutputPass());
     }
+    return { renderer, composer };
+  } catch (error) {
+    disposeDisplay(renderer,composer);
+    throw error;
+  }
+}
+
+async function initializeArena() {
+  try {
+    // Only the board is needed for the first picture. Creatures are fetched for the battle that is set up (see warm).
+    const source = await loadTripoTerrain();
+    installDisplay(canvas);
     stage.dataset.sharpness = sharpness.toFixed(2);
     terrain = buildMatchTerrain(scene,glow,source,fitPlacementFields);
     terrain.setPlace(wantedPlace ?? window.Animyth.place ?? 'ember');
@@ -4070,27 +4195,10 @@ async function initializeArena() {
     document.body.classList.remove('arena-offline');
     document.body.classList.add('battle-live');
     stage.dataset.renderer = 'ready';
-    canvas.addEventListener('webglcontextlost',event=>{
-      event.preventDefault();
-      restored = true;
-      // Preserve the DOM board even if graphics disappear during a close-up.
-      for (const node of stage.querySelectorAll('[data-off-camera]')) node.removeAttribute('data-off-camera');
-      stage.classList.remove('cinematic');
-      delete stage.dataset.renderer;
-      document.body.classList.add('arena-offline');
-      orbitButton.disabled = true;
-      resetOrbit();
-      status.textContent = t('flatBoard');
-    });
-    canvas.addEventListener('webglcontextrestored',()=>{
-      restored = false;
-      renderer.shadowMap.enabled = true;
-      document.body.classList.remove('arena-offline');
-      stage.dataset.renderer = 'ready';
-      status.textContent = t('frontFight');
-      if (latest) sync(latest.view,undefined,latest.score,latest.planned);
-      resize();
-    });
+    document.addEventListener('visibilitychange',wakeDisplay);
+    document.addEventListener('resume',wakeDisplay);
+    window.addEventListener('pageshow',wakeDisplay);
+    window.addEventListener('focus',wakeDisplay);
     new ResizeObserver(resize).observe(stage);
     new ResizeObserver(measureDock).observe(handPanel);
     resize();
@@ -4142,7 +4250,7 @@ function hurry() {
 // Where a point of the board is on the page, for the parts of a moment that are drawn over it.
 function pagePoint(point, lane) {
   const box = stage.getBoundingClientRect();
-  if (point && renderer && !restored && width > 1) {
+  if (point && renderer && !recovery && width > 1) {
     helper.copy(point).project(camera);
     if (Math.abs(helper.x) <= 1.2 && Math.abs(helper.y) <= 1.2) return { x: box.left+(helper.x+1)*width*.5, y: box.top+(1-helper.y)*height*.5 };
   }
@@ -4200,7 +4308,7 @@ function scoreMoment({ lanes = [], before = [0,0], after = before, taken = [] } 
   const counted = lanes.map((outcome,lane) => ({ outcome, lane })).filter(({ outcome }) => outcome.winner || outcome.totals?.some(Boolean));
   counted.forEach(({ outcome, lane },turn) => timers.push(setTimeout(() => {
     const side = outcome.winner === 1 ? 0 : outcome.winner === -1 ? 1 : null, pan = (lane-1)*.5;
-    const live = Boolean(renderer && !restored && terrain);
+    const live = Boolean(renderer && !recovery && terrain);
     const ground = !live ? null : side === null ? terrainSeat(0,lane,0).lerp(terrainSeat(1,lane,0),.5) : terrainSeat(side,lane,0);
     const from = pagePoint(ground?.clone().add(v(0,.7,0)),lane);
     if (side === null) {
@@ -4275,7 +4383,7 @@ function roundCall({ round = 1, rounds = 6, worth = 1, ceiling = 0, lead = 0 } =
   if (final) {
     sweepAt = realNow();
     window.Animyth.soundscape?.finalRound?.();
-    if (renderer && !restored && !reduce.matches) for (const lane of [0,1,2]) after(.15+lane*.12,() => {
+    if (renderer && !recovery && !reduce.matches) for (const lane of [0,1,2]) after(.15+lane*.12,() => {
       const ground = terrainSeat(0,lane,0).lerp(terrainSeat(1,lane,0),.5);
       ripple(ground,0xffd27a,2.0,.9); ripple(ground,0xffffff,1.3,.5);
     });
@@ -4310,7 +4418,7 @@ function endingPose(piece) {
 function finale(outcome) {
   ending = { outcome, at: time, real: realNow() };
   const breath = new Promise(done => setTimeout(done,reduce.matches ? 300 : 1500));
-  if (!renderer || restored || reduce.matches) return breath;
+  if (!renderer || recovery || reduce.matches) return breath;
   phaseLabel('');
   delete stage.dataset.shot;
   const mine = [...pieces.values()].filter(piece => piece.side === 0 && piece.home);
@@ -4378,11 +4486,11 @@ window.Animyth.arena = {
     // stall a turn on audio or warm the whole roster during a preview.
     if(ids.length<=6)for(const id of ids)window.Animyth.soundscape?.prepareStrike?.(id);
     await boardReady;
-    if (!renderer || restored) return;
+    if (!renderer || recovery) return;
     const loads = await Promise.allSettled([...new Set(ids.filter(Boolean))].map(id=>loadLegendModels([id])));
     for (const load of loads) if (load.status==='rejected') console.warn('Could not load a combat model.',load.reason);
   },
-  duration: phase => renderer && !restored ? duration(phase) : phaseFallback[phase.name],
+  duration: phase => renderer && !recovery ? duration(phase) : phaseFallback[phase.name],
   // Developer aid: stand two legends on a lane and play their duel, to look at one pairing without playing up to it.
   async rehearse(a,b,{ lane = 1, damage = [2,2], fallen = [false,false], neighbours = [] } = {}) {
     await this.prepare([a,b,...neighbours.flat(2)]);
@@ -4485,7 +4593,7 @@ window.Animyth.arena = {
   // Developer aid for the performance budget: what the scene is made of, grouped by its top-level parts.
   // Which realm the arena stands in. Asked for before the arena is built, it is applied the moment it stands.
   // A place's rule made visible: a ring of the place's light rises under every legend standing on the board.
-  bloom(hue = 0xb9f08a) { if (renderer && !restored) for (const piece of pieces.values()) if (piece.home) { ripple(piece.home,hue,1.25,.9); ripple(piece.home,0xffffff,.7,.5); } },
+  bloom(hue = 0xb9f08a) { if (renderer && !recovery) for (const piece of pieces.values()) if (piece.home) { ripple(piece.home,hue,1.25,.9); ripple(piece.home,0xffffff,.7,.5); } },
   setPlace(id) { wantedPlace = id; terrain?.setPlace(id); return places[id]?.name ?? places.ember.name; },
   // Called when a battle is set up: every creature that is not in it gives its graphics memory back.
   rest(keep) {
@@ -4523,9 +4631,9 @@ window.Animyth.arena = {
   async warm(ids) {
     const round = warming = Symbol('warm');
     await boardReady;
-    if (!renderer || restored) return;
+    if (!renderer || recovery) return;
     for (const id of new Set(ids)) {
-      if (round !== warming || restored || (handheld && document.body.classList.contains('world-open'))) return;
+      if (round !== warming || recovery || (handheld && document.body.classList.contains('world-open'))) return;
       if (hasRig(id)) continue;
       try { await loadLegendModels([id]); window.Animyth.trail?.mark('model',id); } catch (error) { console.warn('Could not load a combat model.',error); window.Animyth.trail?.mark('model-failed',id); }
     }
