@@ -35,6 +35,8 @@
 .battle-live .arena-stage .lane, .battle-live .arena-stage .lane:nth-child(2) { display: contents; }
 .battle-live .battle-side, .battle-live .battle-side.bot-side { display: contents; }
 .battle-live [data-anchor] { position: absolute; left: var(--pin-x,50%); top: var(--pin-y,50%); translate: -50% -50%; }
+/* The right plate must measure the same before and after projection, even with a long trait. */
+.battle-live .lane-hud { width: max-content; max-width: 32%; }
 .battle-live .slot.empty { background: transparent; opacity: 0; border: 0; box-shadow: none; display: block; height: 0; width: 0; overflow: hidden; }
 .battle-live .lane-divider {
   min-width: clamp(82px,10vw,153px); display: grid; grid-template-columns: 20px 1fr 20px; gap: 4px;
@@ -767,11 +769,15 @@
   color: #f7e9d1;
   box-shadow: 0 7px 25px #09090ac9;
 }
+/* A round call that stays in sight until the player has made the move. */
 .battle-live .round-coach {
   position: fixed;
   z-index: 15;
-  right: max(14px,2vw);
-  top: max(76px,10vh);
+  inset: max(86px,11vh) auto auto 50%;
+  translate: -50% 0;
+  width: min(358px, 94vw);
+  padding: 9px 18px 13px;
+  background: radial-gradient(ellipse at 30% 0,#6a492766,transparent 70%), linear-gradient(165deg,#201e20fa,#0a1019f7);
   margin: 0;
 }
 .round-coach[hidden] { display: none; }
@@ -780,12 +786,18 @@
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  color: #ffce84;
-  font-size: 13px;
+  border-bottom: 1px solid #d5aa635c;
+  padding-bottom: 3px;
+  margin-bottom: 6px;
 }
-.coach-header .quiet { min-height: 32px; padding: 3px 8px; font-size: 12px; }
+#coachCount {
+  color: #ffda8b;
+  font: 800 clamp(18px,5vw,24px)/1.15 var(--title,var(--display));
+  text-shadow: 0 2px 3px #000;
+}
+.coach-header .quiet { min-height: 40px; padding: 3px 8px; font-size: 12px; }
 #coachTitle { margin: 4px 0; color: #fff1cd; font: bold 19px/1.12 var(--display); }
-#coachHelp { margin: 0; color: #ecdcc6; font-size: 13px; line-height: 1.35; }
+#coachHelp { margin: 0; color: #ecdcc6; font-size: 15px; line-height: 1.18; }
 #hand button[data-coach-target] {
   outline: 2px solid #ffcf77;
   outline-offset: -3px;
@@ -797,10 +809,34 @@
   filter: brightness(1.15);
 }
 [data-coach-target]:focus-visible { outline-style: dashed !important; }
-@media (max-width: 760px) {
-  .battle-live .round-coach { right: 12px; top: 109px; }
-  .round-coach { max-width: 290px; padding: 7px 11px 9px; }
-  .coach-header .quiet { min-height: 30px; }
+@media (max-height: 650px) {
+  .battle-live #roundCoach {
+    top: 81px;
+    padding: 7px 12px 9px;
+  }
+  #roundCoach .coach-header { margin-bottom: 2px; padding-bottom: 1px; }
+  #roundCoach #coachCount, #roundCoach #coachTitle { font-size: 15px; }
+  #roundCoach #coachTitle { margin: 1px 0; }
+  #roundCoach #coachHelp { font-size: 13px; }
+}
+@media (orientation:landscape) and (max-width:1024px) and (max-height:540px) {
+  .battle-live #roundCoach:not([hidden]) {
+    left: calc((100vw - var(--rail)) / 2);
+    width: min(520px,100vw - var(--rail) - 16px);
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    column-gap: 8px;
+  }
+  #roundCoach .coach-header { display: contents; }
+  #roundCoach #coachCount { grid-area: 1/1; }
+  #roundCoach #coachTitle { grid-area: 1/2; }
+  #roundCoach #coachHelp { grid-area: 2/1/3/3; }
+  #roundCoach #skipCoach { grid-area: 1/3/3/4; padding-inline: 5px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .battle-live #roundCoach[data-second] { animation: welcome-round .36s ease-out; }
+  @keyframes welcome-round { from { opacity: 0; transform: translateY(-9px); } }
 }
 
 .hand [data-action="hand"] { touch-action: pan-x; user-select: none; }
@@ -995,6 +1031,53 @@ body[data-dragging-card], body[data-dragging-card] .hand [data-action="hand"] { 
 body[data-dragging-card] .placement-target:not([data-over]) .placement-label { opacity: 0; }
 .battle-live .placement-target[data-over] .placement-label { bottom: calc(50% + 33px); }
 .placement-target[data-landed]::before { animation: placement-impact .48s ease-out both; }
+
+/* The back row is an action on the bridge itself. Its entire plaque is a tap target. */
+.battle-live #lanes .rear-slot { height: 44px; width: clamp(100px,28vw,152px); max-width: calc(100% / 3 - 10px); }
+.battle-live .rear-slot .placement-target {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 2px 6px;
+  border: 1px solid #ffe4a0;
+  border-radius: 9px;
+  background: linear-gradient(180deg,#124642,#0a2226 68%,#101921);
+  box-shadow: inset 0 0 0 2px #08161b, inset 0 0 0 3px #ffe0a547,0 2px 5px #000b,0 0 12px #63fff489;
+}
+.battle-live #lanes .rear-slot .placement-mark {
+  position: static;
+  translate: none;
+  opacity: 1;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid #fff3bd;
+  color: #0e2928;
+  background: radial-gradient(circle at 45% 28%,#fffbe2,#f4c25f 68%,#a15e21);
+  filter: none;
+}
+.battle-live #lanes .rear-slot .placement-mark .icon { width: 24px; height: 24px; stroke-width: 2.8; filter: none; }
+.battle-live #lanes .rear-slot .placement-label {
+  position: static;
+  translate: none;
+  min-width: 0;
+  opacity: 1;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: #fff3d4;
+  text-align: left;
+  font-size: clamp(12px,1.1vw,15px);
+}
+.battle-live #lanes .rear-slot .placement-label strong { color: #ffdc95; }
+.battle-live .rear-slot .placement-target:is([data-over],:hover,:focus-visible) {
+  background: linear-gradient(#22665f,#103737);
+  box-shadow: inset 0 0 0 2px #092724,0 0 12px #ffcf74;
+}
 @keyframes placement-impact { 0% { opacity: 1; transform: translateX(-50%) scale(.65); } 100% { opacity: 0; transform: translateX(-50%) scale(1.8); } }
 
 :is(.battle-live .hand .mini-card,.placement-flyover.mini-card,.game-card.mini-card) {
@@ -1100,8 +1183,10 @@ body[data-dragging-card] .placement-target:not([data-over]) .placement-label { o
   fill: #ef744b;
   color: #ffba88;
 }
-.battle-live .hand .mini-card.insufficient { opacity: .9; }
-.battle-live .hand .mini-card.insufficient:not(:is(:hover,:focus-visible)) .artwork { filter: saturate(.78) brightness(.79); }
+/* One treatment for mouse and touch. Leave the frame, cost and stats legible, even on focus. */
+#hand .mini-card[aria-disabled=true] { opacity: 1; cursor: help; }
+#hand .mini-card[aria-disabled=true] .artwork { filter: saturate(.52) brightness(.71); }
+#hand .mini-card.insufficient .mini-cost { color: #ffad86; }
 .battle-live .hand .mini-card:is([aria-pressed="true"],:focus-visible) {
   filter: drop-shadow(0 0 1px #fff3ae) drop-shadow(0 0 6px #ffa526) drop-shadow(0 5px 5px #0a0503);
 }

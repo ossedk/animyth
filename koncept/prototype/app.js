@@ -270,7 +270,7 @@
     const style = factionStyle(card);
     const pressed = picked === undefined ? '' : ` aria-pressed="${picked}"`;
     const attributes = ` type="button" data-action="${action}" data-card="${id}" data-focus="${action}-${side ?? ''}-${id}"${side === undefined ? '' : ` data-side="${side}"`}${slot ? ` data-slot="${slot}"` : ''}${pressed}`;
-    const hint = insufficient ? ` · ${t('insufficient')}` : '';
+    const hint = insufficient ? ` · ${t('insufficient')}` : options.noSlot ? ` · ${t('lanesFull')}` : '';
     const told = action === 'hand' ? AnimythLocale.short?.(id) : null;
     const foretold = outlook ? ` · ${outlook.fallen ? t('forecastFalls') : t('forecastHurt', { damage: outlook.damage })}` : '';
     const description = `${card.name}${row === undefined ? '' : row === 0 ? `, ${t('front')}` : `, ${t('rear')}`} · ${t('cost')} ${card.cost} · ${t('power')} ${strength} · ${t('health')} ${life}${active ? ` · ${t('awakened')}` : ''}${edge ? ` · ${t('edgeUp')}` : ''}${told ? ` · ${told.name}: ${told.text}` : ''}${foretold}${hint}`;
@@ -280,7 +280,7 @@
     const mine = side === 1 ? foeCopy(id) : owner.cards[id];
     const finish = mine?.finish ?? 'standard';
     const seal = mine?.edition === 'founder' ? `<span class="card-seal founder" aria-hidden="true"><b>${String(mine.serial ?? 0).padStart(4, '0')}</b><i>/${editions.founder.limit}</i></span>` : mine?.edition ? '<span class="card-seal" aria-hidden="true"><b>1</b><i>st</i></span>' : '';
-    return `<button class="${classes}" style="${style};--rarity:${rarities[card.rarity].color};--len:${card.name.length}" data-rarity="${card.rarity}" data-finish="${finish}" aria-label="${description}"${attributes}>
+    return `<button class="${classes}" style="${style};--rarity:${rarities[card.rarity].color};--len:${card.name.length}" data-rarity="${card.rarity}" data-finish="${finish}" aria-label="${description}"${attributes}${hint ? ' aria-disabled="true"' : ''}>
       ${cardFace(id, 'mini-frame')}
       ${artwork(id, lazy, false, action === 'hand' && Animyth.depthCard?.alive(id, finish))}
       ${action === 'hand' ? `<span class="card-finish" aria-hidden="true"></span>${seal}${Animyth.studio.symbol(owner?.books[id]?.motif)}` : ''}
@@ -359,10 +359,10 @@
       : opposing ? t('facesEnemy', { card:nameOf(opposing.id) }) : t('unopposedLane');
     const edge = row || !opposing ? '' : battle.advantage(selected, opposing.id) ? 'edgeUp' : battle.advantage(opposing.id, selected) ? 'edgeDown' : '';
     const description = t('placeInSlot', { lane:lanes[lane], position, hint }) + (edge ? ' ' + t(edge) : '');
-    return `<div class="slot placement-slot" data-anchor="drop-${lane}-${row}">
+    return `<div class="slot placement-slot${row ? ' rear-slot' : ''}" data-anchor="drop-${lane}-${row}">
       <button type="button" class="placement-target" data-action="lane" data-lane="${lane}" data-focus="lane-${lane}" aria-label="${description}" aria-pressed="false">
-        <span class="placement-mark" aria-hidden="true">${icon('drop')}</span>
-        <span class="placement-label" aria-hidden="true"><strong>${position}</strong><span>${hint}</span>${edge ? `<span class="edge-chip ${edge === 'edgeUp' ? 'is-up' : 'is-down'}">${icon(factions[cards[edge === 'edgeUp' ? selected : opposing.id].faction].mark)}<b>${edge === 'edgeUp' ? '▲' : '▼'} ${t(edge)}</b></span>` : ''}</span>
+        <span class="placement-mark" aria-hidden="true">${icon(row ? 'plus' : 'drop')}</span>
+        <span class="placement-label" aria-hidden="true"><strong>${position}</strong><span>${row ? nameOf(ally.id) : hint}</span>${edge ? `<span class="edge-chip ${edge === 'edgeUp' ? 'is-up' : 'is-down'}">${icon(factions[cards[edge === 'edgeUp' ? selected : opposing.id].faction].mark)}<b>${edge === 'edgeUp' ? '▲' : '▼'} ${t(edge)}</b></span>` : ''}</span>
       </button>
     </div>`;
   }
@@ -453,7 +453,11 @@
     const scrollPosition = handEl.scrollLeft;
     $('handCount').textContent = t(hand.length === 1 ? 'cardCountOne' : 'cardCount', { count: hand.length });
     handEl.classList.toggle('is-full-hand',hand.length > 4);
-    handEl.innerHTML = hand.map(id => miniCard(id, { action: 'hand', selected: id === selected && !resolving, insufficient: cards[id].cost > energy }, collectionView)).join('')
+    handEl.innerHTML = hand.map(id => miniCard(id, {
+      action: 'hand', selected: id === selected && !resolving, insufficient: cards[id].cost > energy,
+      noSlot: !resolving && view.outcome === null && cards[id].cost <= energy &&
+        !lanes.some((_, lane) => battle.canPlay(view, 0, id, lane)),
+    }, collectionView)).join('')
       || `<p class="hand-empty">${t('handEmpty')}</p>`;
     handEl.scrollLeft = scrollPosition;
     handEl.parentElement.dataset.count = hand.length;
@@ -561,7 +565,9 @@
 
   function renderCoach(view) {
     const coach = $('roundCoach');
-    const active = coachEnabled && !resolving && (view.round === 1 || (view.lesson && !view.sides[0].board.flat().some(unit => !unit.planned)));
+    const second = view.lesson && view.round === 2;
+    const active = coachEnabled && !resolving && view.outcome === null &&
+      (view.round === 1 || second || (view.lesson && !view.sides[0].board.flat().some(unit => !unit.planned)));
     coach.hidden = !active;
     const previousTargets = document.querySelectorAll('[data-coach-target]');
     for (const target of previousTargets) {
@@ -570,16 +576,28 @@
     }
     if (!active) return;
 
-    const step = selected ? 2 : plans.length ? 3 : 1;
-    const title = ['coachCard', 'coachLane', 'coachReveal'][step - 1];
-    const args = { card: cards[selected ?? plans.at(-1)?.id]?.name, lane: lanes[plans.at(-1)?.lane] };
-    $('coachCount').textContent = t('coachStep', { step });
+    const lane = view.openLanes?.[0];
+    const [front, back] = view.sides[0].board[lane] ?? [];
+    // The lesson has one bridge. A player may already have filled it in round one.
+    let title, selector;
+    if (selected) {
+      title = front ? 'coachBehind' : 'coachLane';
+      selector = '#lanes [data-action="lane"]:enabled';
+    } else if (plans.length || back) {
+      title = plans.length ? 'coachReveal' : 'coachFull';
+      selector = '#commit';
+    } else {
+      title = front ? 'coachSupport' : 'coachCard';
+      selector = '#hand button:not([aria-disabled])';
+    }
+    const args = { card: cards[selected ?? plans.at(-1)?.id]?.name, lane: lanes[plans.at(-1)?.lane ?? lane], ally: front && nameOf(front.id) };
+    coach.toggleAttribute('data-second', second);
+    $('coachCount').textContent = t('roundCallKicker', { round:view.round, count:view.rounds });
     $('coachTitle').textContent = t(title, args);
     $('coachHelp').textContent = t(title + 'Help', args);
-    const selector = ['#hand button:not(.insufficient)', '#lanes [data-action="lane"]:enabled', '#commit'][step - 1];
     for (const target of document.querySelectorAll(selector)) {
       target.dataset.coachTarget = '';
-      target.setAttribute('aria-describedby', 'coachTitle coachHelp');
+      target.setAttribute('aria-describedby', 'coachCount coachTitle coachHelp');
     }
   }
 
@@ -1539,7 +1557,8 @@
       announce(t('roundComplete', { round: round.round, score: roundSummary(round), next: state.round }));
       // The next round is called: what a lane is worth now, and in the last round what it will take.
       const rounds = state.rounds ?? battle.energyByRound.length;
-      if (!state.lesson || state.round >= rounds) Animyth.arena?.roundCall?.({ round: state.round, rounds, ...battle.roundStakes(state), lead: state.sides[0].points - state.sides[1].points });
+      // Round two's guide doubles as a persistent round call. Players who skipped it still get the usual call.
+      if ($('roundCoach').hidden || state.round >= rounds) Animyth.arena?.roundCall?.({ round: state.round, rounds, ...battle.roundStakes(state), lead: state.sides[0].points - state.sides[1].points });
       if (reactionLine) say(step.kind === 'rival' ? 'rival' : 'pal', reactionLine);
       else if (step && step.kind !== 'rival' && !state.lesson && round.round % 2 === 1 && round.scored[0] !== round.scored[1]) {
         say('pal', campaign.pick(round.scored[0] > round.scored[1] ? campaign.lines.roundWon : campaign.lines.roundLost), 3200);
@@ -1591,7 +1610,7 @@
       wakesAtStart = pending.wakes;
       ownedPlays = new Set(state.history.flatMap(r=>r.events.filter(e=>e.side===0 && e.type==='play').map(e=>e.id)));
       Animyth.chronicle.start(step,state);
-      activeSolo = true; pending = null; coachEnabled = state.lesson && state.round===1;
+      activeSolo = true; pending = null; coachEnabled = state.lesson && state.round <= 2;
       dismissOpening();
     }
     track('battle_resume');

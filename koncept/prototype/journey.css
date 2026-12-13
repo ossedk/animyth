@@ -9,8 +9,6 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffe4a0;outline-off
 #arenaStage .board-unit .planned-tag{font-size:0!important;line-height:1!important;letter-spacing:0;padding:1px 5px!important;border-radius:20px!important;color:var(--gold)}
 #arenaStage .board-unit .planned-tag:after{content:"◇";font:700 14px/1 Georgia}
 #arenaStage .is-planned .mini-card{box-shadow:0 0 0 1px #ffc765,0 0 12px #ffae3980!important}
-html body.battle-live #commit.pass{background:linear-gradient(#29251f,#101219)!important;color:var(--paper)!important;border:1px solid #b09872!important;border-image:none!important;box-shadow:inset 0 0 0 2px #090a0d!important;filter:none!important;text-shadow:0 1px 2px black!important}
-#commit.pass:before,#commit.pass:after{display:none!important}
 #hand .mini-card:not(.insufficient):not([aria-disabled=true]):not(:disabled){filter:drop-shadow(0 0 3px #ffd16f99)}
 #hand .mini-card[aria-pressed=true]{translate:0 -9px!important;z-index:9;filter:drop-shadow(0 0 7px #ffca60)!important}
 #turnSummary #prompt{font-size:clamp(12px,1vw,15px)}

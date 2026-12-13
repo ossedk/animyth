@@ -33,12 +33,39 @@ try {
   await tap('#hand button[data-card=mossum]');
   await tap('.placement-target');
   await page.waitForSelector('.is-planned');
+  const unaffordable = page.locator('#hand .insufficient').first();
+  assert.equal(await unaffordable.getAttribute('aria-disabled'), 'true');
+  assert.doesNotMatch(await unaffordable.evaluate(el => getComputedStyle(el).filter), /brightness/);
+  assert.match(await unaffordable.locator('.artwork').evaluate(el => getComputedStyle(el).filter), /brightness/);
   await reload();
   await page.waitForSelector('.world-play');
   assert.match(await page.locator('.world-play').innerText(),/back to battle/i);
   await tap('.world-play');
   await page.waitForSelector('.is-planned');
   for (let round=1; round<=3; round++) {
+    if (round === 2) {
+      await page.waitForSelector('#roundCoach[data-second]');
+      assert.match(await page.textContent('#coachCount'), /Round 2 of 3/);
+      assert.match(await page.textContent('#coachTitle'), /Mossum/);
+      assert.match(await page.locator('#commit.pass').evaluate(el => getComputedStyle(el).borderImageSource), /hud-primary-metal/);
+      const card = '#hand [data-coach-target]';
+      await tap(card);
+      await page.waitForSelector('#placementTrails[data-visible] g[data-available][data-lane="1"]');
+      const target = page.locator('.rear-slot .placement-target[data-coach-target]');
+      assert.match(await target.getAttribute('aria-label'), /Ashbridge.*Behind.*Mossum/);
+      const rear = await target.boundingBox();
+      const front = await page.locator('[data-anchor="seat-0-1-0"]').boundingBox();
+      const lane = await page.locator('[data-anchor="lane-1"]').boundingBox();
+      assert(rear.height >= 44 && rear.y >= front.y + front.height && rear.y + rear.height <= lane.y,
+        JSON.stringify({rear,front,lane}));
+      await target.tap();
+      assert.equal(await page.locator('[data-anchor="seat-0-1-1"].is-planned').count(),1);
+      assert.equal(await page.locator('#hand button:not([aria-disabled])').count(),0);
+      await tap('#clear');
+      assert.equal(await page.locator(card).count(),4);
+      await tap(card);
+      await target.tap();
+    }
     await tap('#commit');
     if (round<3) await page.waitForFunction(n => document.querySelector('#rounds').textContent.includes(n+'/3')
       && !document.querySelector('#commit').disabled, round+1);

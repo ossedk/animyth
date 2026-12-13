@@ -11,7 +11,8 @@
   function stop() { playing?.cancel(); playing = null; hand.hidden = true; key = ''; }
   function show() {
     const coach = document.getElementById('roundCoach');
-    if (!coach || coach.hidden || document.querySelector('dialog[open]') || document.body.classList.contains('world-open')) { stop(); return; }
+    if (!coach || coach.hidden || still.matches || document.body.hasAttribute('data-dragging-card') ||
+        document.querySelector('dialog[open]') || document.body.classList.contains('world-open')) { stop(); return; }
     const targets = [...document.querySelectorAll('[data-coach-target]')].filter(element => element.getClientRects().length);
     if (!targets.length) { stop(); return; }
     const first = targets[0], kind = first.id === 'commit' ? 'tap' : first.closest('#hand') ? 'drag' : 'tap';
@@ -21,12 +22,15 @@
     // Before a card is picked the lane targets are not drawn yet, so aim at the bridge's name plate.
     const plate = [...document.querySelectorAll('[data-anchor^="lane-1"]'), ...document.querySelectorAll('[data-anchor^="lane-"]')].find(element => element.getClientRects().length);
     const aim = lane ? centre(lane) : plate ? (([x, y]) => [x, y - 46])(centre(plate)) : [innerWidth / 2, innerHeight * .42];
-    const from = centre(first), to = kind === 'drag' ? aim : from;
+    // Point at the lower edge of the + so the fingertip leaves the ally's name readable.
+    const mark = first.querySelector('.rear-slot .placement-mark');
+    const from = centre(mark ?? first);
+    if (mark) from[1] += 9;
+    const to = kind === 'drag' ? aim : from;
     const next = `${kind}:${Math.round(from[0])},${Math.round(from[1])}:${Math.round(to[0])},${Math.round(to[1])}`;
     if (next === key) return;
     key = next; playing?.cancel(); hand.hidden = false;
     const at = ([x, y], scale = 1) => `translate(${x - 14}px, ${y - 4}px) scale(${scale})`;
-    if (still.matches) { hand.style.transform = at(to); hand.style.opacity = '1'; return; }
     playing = kind === 'drag'
       ? hand.animate([
         { transform: at(from, 1.1), opacity: 0, offset: 0 }, { transform: at(from, 1.1), opacity: 1, offset: .12 },

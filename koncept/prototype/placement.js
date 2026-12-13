@@ -3,6 +3,7 @@
   const board = document.getElementById('lanes');
   const trails = document.getElementById('placementTrails');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const sideHand = matchMedia('(orientation: landscape) and (max-width: 1024px) and (max-height: 540px)');
   const paths = [0, 1, 2].map(lane => {
     const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     group.dataset.lane = lane;
@@ -135,14 +136,16 @@
         const shown = right > handBounds.left && left < handBounds.right && bottom > 0;
         trails.toggleAttribute('data-visible', shown);
         if (shown) {
-          const startX = Math.max(handBounds.left + 5, Math.min(handBounds.right - 5, left + width / 2));
-          const startY = top + (drag?.lifted ? 15 : 4);
+          const sideways = sideHand.matches;
+          const startX = sideways ? left : Math.max(handBounds.left + 5, Math.min(handBounds.right - 5, left + width / 2));
+          const startY = sideways ? (top + bottom) / 2 : top + (drag?.lifted ? 15 : 4);
           const highlight = drag?.lifted ? drag.over : board.querySelector('.placement-target:is(:hover,:focus-visible)');
           aim = highlight ? Number(highlight.dataset.lane) : null;
           trails.toggleAttribute('data-aiming', aim !== null);
           for (const [lane, group] of paths.entries()) {
             const button = target(lane);
-            const visible = button && (!Animyth.stage?.mobile || aim === lane);
+            // In the tutorial the trail teaches the destination before a thumb has aimed there.
+            const visible = button && (!Animyth.stage?.mobile || aim === lane || button.hasAttribute('data-coach-target'));
             group.toggleAttribute('data-available', Boolean(visible));
             if (!visible) continue;
             const { x, y } = center(button.querySelector('.placement-mark'));
@@ -156,7 +159,11 @@
             const lastBend = Math.max(12,dy*(cross ? .66 : .85));
             const firstX = cross ? startX-spread*.39 : startX-spread*.12;
             const secondX = tipX+(cross ? Math.min(44,Math.abs(spread)*.23) : spread*.15);
-            const curve = [[startX,startY],[firstX,startY-firstBend],[secondX,endY+lastBend],[tipX,endY]];
+            // With the hand on the right, stop at the edge instead of drawing across the label.
+            const edge = sideways ? button.getBoundingClientRect().right : 0;
+            const curve = sideways
+              ? [[startX,startY], [startX-40,startY], [edge+48,y], [edge,y]]
+              : [[startX,startY],[firstX,startY-firstBend],[secondX,endY+lastBend],[tipX,endY]];
             const coordinates = curve.map(([x,y])=>`${x.toFixed(1)} ${y.toFixed(1)}`);
             const d = `M${coordinates[0]} C${coordinates.slice(1).join(',')}`;
             for (const path of group.querySelectorAll('path:not(.trail-chevrons)')) path.setAttribute('d', d);

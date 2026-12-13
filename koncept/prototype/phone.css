@@ -182,7 +182,6 @@
   html body.battle-live #callButton b {font-size:clamp(9px,2.65vw,12px); letter-spacing:0; white-space:normal}
   html body.battle-live #callButton small {font-size:10px}
   html body.battle-live #commit {grid-area:play; max-width:260px; justify-self:stretch; min-height:48px!important; min-width:0; padding-inline:8px; font-size:clamp(14px,4vw,18px)!important; white-space:normal}
-  html body.battle-live #commit.pass:not(:disabled) {background:linear-gradient(#493420,#231c18); color:#ffe6bb; text-shadow:0 2px 2px #000; filter:none; box-shadow:none}
   html body.battle-live .player-panel:not(:has(#callButton:not([hidden]))) #commit {grid-column:1/3; justify-self:center; width:80%}
   html body.battle-live #clear {grid-area:undo; width:46px; min-height:46px!important; align-self:center}
   html body.battle-live .player-panel:not(:has(#clear:not([hidden]))) #commit {grid-column-end:-1}
@@ -259,6 +258,7 @@ html body.world-open .top-actions[data-open] > button:is(#openWorld,#menuGiveUp,
   html body.battle-live .player-panel #hand .mini-card[aria-pressed=true] {outline:2px solid #ffc562;outline-offset:-2px}
   html body.battle-live #actionTitle, html body.battle-live #prompt {font-size:12px}
   html body.battle-live #commit {font-size:13px!important; padding-inline:4px}
+  html body.battle-live .turn-buttons #commit.pass:not(:disabled) {padding-inline:13px; line-height:1.04}
   html body.battle-live #callButton {flex-direction:column;gap:0;min-width:0}
   html body.battle-live #callButton img {display:none}
   html body.battle-live #callButton b {font-size:10px}
@@ -299,7 +299,6 @@ html body.arena-offline #lanes .placement-mark {display:none}
   html body.battle-live .scoreboard .place-rule summary {min-width:40px}
   html body.battle-live .scoreboard .place-rule summary::after {content:"";position:absolute;inset:-2px;pointer-events:none}
   html body.battle-live .player-panel #hand:not(:has(> :nth-child(5))) {overflow:visible}
-  html body.battle-live .player-panel .hand .mini-card.insufficient:not([aria-pressed=true]) {filter:saturate(.6) brightness(.8)}
 }
 @media (max-width:1024px) and (max-height:540px) and (orientation:landscape) {
   html body.battle-live .player-panel #hand:has(> :nth-child(5)) {grid-template-columns:repeat(3,minmax(0,1fr));overflow:auto}

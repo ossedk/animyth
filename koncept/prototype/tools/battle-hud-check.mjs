@@ -8,7 +8,7 @@ const url=new URL(process.argv[2]||'http://127.0.0.1:18854/');
 assert(['127.0.0.1','localhost'].includes(url.hostname));
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--use-angle=metal','--enable-unsafe-swiftshader']});
 try {
- for(const [width,height] of [[1182,684],[390,740],[320,568],[844,390],[768,1024],[1440,840]]){
+ for(const [width,height] of [[1182,684],[390,740],[320,568],[568,320],[844,390],[768,1024],[1440,840]]){
   const touch=width<900,errors=[];
   const p=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:'no-preference'});
   await p.route('**/*',r=>new URL(r.request().url()).origin===url.origin?r.continue():r.abort());
@@ -73,11 +73,35 @@ try {
    });
    if(lane===1)await shot('rule');
    assert.equal(audit,'OK',width+' lane '+lane+' '+audit);
-   if(lane===0 && touch)await p.touchscreen.tap(10,Math.floor(height/2));
-   else if(lane===0)await p.mouse.click(10,Math.floor(height/2));
-   else await p.keyboard.press('Escape');
+   if(lane===0){
+    // On a short phone the left tooltip can reach the left edge. Dismiss on the opposite side.
+    const stage=await p.locator('#arenaStage').boundingBox();
+    const point=[stage.x+stage.width-12,Math.floor(height/2)];
+    if(touch)await p.touchscreen.tap(...point);
+    else await p.mouse.click(...point);
+   }else await p.keyboard.press('Escape');
    await tip.waitFor({state:'hidden'});
   }
+  // Spend four energy on three fronts. All three rear targets must fit together.
+  await click('#clear');
+  await shot('pass');
+  for(const [lane,id] of ['pipple','askefroe','skifer'].entries()){
+   await click('#hand button[data-card="'+id+'"]');
+   await click('.placement-target[data-lane="'+lane+'"]');
+  }
+  await click('#hand button[data-card="rillik"]');
+  await p.waitForSelector('.rear-slot .placement-target');
+  const targets=await p.locator('.rear-slot .placement-target').evaluateAll(nodes=>nodes.map(el=>{
+   const box=el.getBoundingClientRect(), lane=el.closest('.lane');
+   const front=lane.querySelector('[data-anchor^="seat-0-"]').getBoundingClientRect();
+   const plate=lane.querySelector('.lane-hud').getBoundingClientRect();
+   return {left:box.left,right:box.right,height:box.height,above:box.top-front.bottom,below:plate.top-box.bottom};
+  }));
+  assert.equal(targets.length,3);
+  for(const [i,t] of targets.entries()){
+   assert(t.height>=44 && t.above>=0 && t.below>=0 && (!i || t.left>targets[i-1].right),width+' '+JSON.stringify(targets));
+  }
+  await shot('rear');
   assert.deepEqual(errors,[]);
   console.log(width,'passed');
   await p.close();

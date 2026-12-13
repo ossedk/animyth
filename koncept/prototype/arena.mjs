@@ -3695,9 +3695,13 @@ function sync(view, phase, score, planned = null) {
     // Reserve room above a plate for its projected damage or KO badge.
     const forecast = kind === 'seat' ? element.querySelector('.forecast-flag') : null;
     const overhang = forecast ? Math.max(0,-forecast.offsetTop) : 0;
+    // Reserve the rear button just like a second creature's plate. Keep it between the front stats
+    // and lane name, even on a short screen. Front targets stay pinned to the terrain inlay.
+    const rear = isDrop && b === '1';
     return { element, point, clearance, overhang, kind, far:kind === 'seat' && a !== '0', dropLane:isDrop ? Number(a) : null,
       piece:pieces.get(element.dataset.pawn), gutter:element.offsetWidth/2+8, half:element.offsetHeight/2,
-      own:kind === 'seat' && a === '0' ? Number(b) : kind === 'lane' ? Number(a) : null, foe:kind === 'seat' && a !== '0' ? Number(b) : null, rank:kind === 'lane' ? -1 : Number(c) };
+      own:kind === 'seat' && a === '0' ? Number(b) : kind === 'lane' || rear ? Number(a) : null,
+      foe:kind === 'seat' && a !== '0' ? Number(b) : null, rank:kind === 'lane' ? -1 : rear ? 1 : Number(c) };
   });
   dropFields.sync(overlay);
   stage.dataset.phase = phase?.name ?? 'idle';
@@ -3778,12 +3782,18 @@ function projectOverlay(lane = focusedLane()) {
   }
   // An upright phone shows the three lane plaques on one line at the foot of the bridges (design/mobile-ux).
   if (lane === undefined && ((width <= 700 && width < height) || (height <= 540 && innerWidth <= 1024))) {
-    const signs = placed.filter(item => item.entry.kind === 'lane');
     // The whole plaque (name, trait and score) stays above the hand on a short screen.
     const floor = dockTop - 43;
-    for (const item of signs) {
-      item.y = floor;
-      item.x = width * (item.entry.own + .5) / 3;
+    for (const item of placed) {
+      if (item.entry.kind === 'lane') {
+        item.y = floor;
+        item.x = width * (item.entry.own + .5) / 3;
+      } else if (item.entry.kind === 'drop' && item.entry.rank === 1) {
+        // Keep adjacent rear targets in their own touch columns, including beside the landscape hand.
+        const centre = width * (item.entry.own + .5) / 3;
+        const travel = Math.max(0,width/6-item.entry.gutter+4);
+        item.x = T.MathUtils.clamp(item.x,centre-travel,centre+travel);
+      }
     }
   }
   // In the overview your own plates in one lane are stacked from the lane's name upward, so none lies on top of another.
@@ -3791,6 +3801,10 @@ function projectOverlay(lane = focusedLane()) {
     const column = placed.filter(item => item.entry.own === index && item.entry.half).sort((a,b) => (a.entry.rank < 0 ? -1 : b.entry.rank < 0 ? 1 : b.entry.rank-a.entry.rank));
     let ceiling = Infinity;
     for (const item of column) {
+      if (item.entry.kind === 'drop') {
+        const front = column.find(other => other.entry.rank === 0);
+        if (front) item.y = Math.max(item.y,front.y+front.entry.half+item.entry.half+6);
+      }
       if (item.entry.rank >= 0) item.y = Math.min(item.y,ceiling-item.entry.half-3);
       ceiling = Math.min(ceiling,item.y-item.entry.half-item.entry.overhang);
     }
