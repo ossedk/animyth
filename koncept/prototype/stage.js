@@ -26,8 +26,9 @@
   }, () => { revealWorld(); return loadArena(); });
   window.Animyth.stage = { arena: loadArena, globe: loadGlobe, mobile, revealWorld };
   if (!mobile) window.addEventListener('animyth:world-ready', loadArena, { once: true });
-  window.addEventListener('DOMContentLoaded', () => {
+  window.addEventListener(document.documentElement.hasAttribute('data-crazygames') ? 'animyth:boot' : 'DOMContentLoaded', () => {
     if (document.body.matches('.intro-open, :not(.opening)')) revealWorld();
+    if (document.body.classList.contains('first-battle')) return;
     // A first-time visitor sees the story at once; the globe starts loading a beat later so it does not compete with the first picture.
     if (!window.Animyth.intro?.seen?.() && !window.Animyth.collection.read().starterOpened && !window.Animyth.collection.read().matches && !window.Animyth.awakener?.get() && !new URLSearchParams(location.search).has('fullIntro')) {
       // Load navigation code on demand. No hidden WebGL globe beneath the first arena.

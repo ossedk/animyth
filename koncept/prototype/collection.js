@@ -190,7 +190,7 @@
     function read() {
       if (persistent) {
         try {
-          const raw = globalThis.localStorage.getItem(storageKey);
+          const raw = (globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).getItem(storageKey);
           current = clean(raw ? JSON.parse(raw) : null);
         } catch {
           persistent = false;
@@ -203,7 +203,7 @@
       current = clean(value);
       if (persistent) {
         try {
-          globalThis.localStorage.setItem(storageKey, JSON.stringify(current));
+          (globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).setItem(storageKey, JSON.stringify(current));
         } catch {
           persistent = false;
         }

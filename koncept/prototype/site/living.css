@@ -193,6 +193,9 @@ html:not(.no-js) .rise:not(.seen) { opacity: 0; transform: translateY(34px) scal
 .gifts span { color: var(--soft); font-size: .94em; }
 
 /* ---- Home: battle and promises ---- */
+.hero .battle-link { display:inline-flex; align-items:center; min-height:44px; margin-inline:.35em; font-weight:700; color:var(--gold-bright); text-decoration:underline; text-underline-offset:.25em }
+.hero .battle-link:focus-visible { outline:2px solid var(--gold-bright); outline-offset:3px }
+.battle#battle { scroll-margin-top:2rem }
 .battle, .promise { padding: clamp(70px, 10vw, 150px) 0; }
 .board { margin: 0 0 clamp(26px, 4vw, 50px); border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 1.5px #ffffff26, 0 40px 90px #000c; }
 .board { position: relative; }

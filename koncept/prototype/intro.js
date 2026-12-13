@@ -15,12 +15,12 @@
   // What a pressed card wears while it is held: a ring that runs round its edge, sparks, and a chip that says so.
   const holdRing = (idle = 'Hold me') => `<span class="hold-ring" aria-hidden="true"><svg viewBox="0 0 208 308" preserveAspectRatio="none"><rect class="hold-track" x="4" y="4" width="200" height="300" rx="16"/><rect class="hold-fill" x="4" y="4" width="200" height="300" rx="16" pathLength="1"/></svg><span class="hold-sparks">${Array.from({ length: 10 }, (_, at) => { const turn = at / 10 * Math.PI * 2; return `<i style="--x:${(50 + Math.cos(turn) * 52).toFixed(1)}%;--y:${(50 + Math.sin(turn) * 52).toFixed(1)}%;--dx:${(Math.cos(turn) * 34).toFixed(0)}px;--dy:${(Math.sin(turn) * 34).toFixed(0)}px;--n:${at}"></i>`; }).join('')}</span><b class="hold-chip" data-idle="${idle}"><i></i><span>${idle}</span></b></span>`;
   A.holdRing = holdRing;
-  const store = { get(key) { try { return localStorage.getItem(key); } catch { return null; } }, set(key, value) { try { localStorage.setItem(key, value); } catch {} } };
+  const store = { get(key) { try { return (globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).getItem(key); } catch { return null; } }, set(key, value) { try { (globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).setItem(key, value); } catch {} } };
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const companion = () => (cards[store.get(PAL)] ? store.get(PAL) : null);
   const film = 'assets/intro/film/', sounds = 'assets/audio/film/';
 
-  function play(done, replay = false) {
+  function play(done, replay = false, {fromResult=false} = {}) {
     let calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const format = innerHeight > innerWidth * 1.05 ? 'tall' : 'wide';
     const root = document.createElement('section');
@@ -41,7 +41,7 @@
       </div>`}
       <p class="intro-line" aria-live="polite"></p>
       <div class="intro-dots" aria-hidden="true">${shots.map(() => '<i></i>').join('')}</div>
-      ${replay ? '<button type="button" class="quiet ch-open">Chapters</button>' : ''}
+      ${replay && !fromResult ? '<button type="button" class="quiet ch-open">Chapters</button>' : ''}
       <button type="button" class="quiet intro-skip">${replay ? 'Close ' + icon('close') : 'Skip ' + icon('fast')}</button>
       <button type="button" class="quiet intro-pause" aria-label="Pause film"></button>
       <button type="button" class="quiet intro-mute" aria-label="Sound" aria-pressed="true">${icon('volume')}</button>
@@ -72,7 +72,7 @@
     function setMuted(next) {
       muted = next;
       root.querySelector('.intro-mute').setAttribute('aria-pressed', String(!muted));
-      video.muted = muted;
+      if (A.portal?.setMediaMuted) A.portal.setMediaMuted(video, muted); else video.muted = muted;
       if (stage === 'film' && !calm) return;
       if (muted) { theme.pause(); voice.pause(); effectSound?.pause(); } else if (stage !== 'title') theme.play().catch(() => {});
     }
@@ -162,8 +162,8 @@
       video.poster = `${film}${name}-${format}.webp`;
       if (!calm) {
         theme.pause(); voice.pause(); effectSound?.pause();
-        video.muted = muted;
-        if (!video.hasAttribute('src')) video.src = `${film}opening-${format}.mp4`;
+        if (A.portal?.setMediaMuted) A.portal.setMediaMuted(video, muted); else video.muted = muted;
+        if (!video.hasAttribute('src')) video.src = A.portal?.movie?.(`${film}opening-${format}.mp4`) ?? `${film}opening-${format}.mp4`;
         if (video.readyState) video.currentTime = next * 8;
         else pendingSeek = next * 8;
         playMovie();
@@ -379,9 +379,65 @@
     } else root.querySelector('.intro-begin').focus({ preventScroll: true });
   }
 
-  A.intro = { replay: done => play(done, true), companion, seen: () => Boolean(store.get(SEEN)) };
-  window.addEventListener('DOMContentLoaded', () => {
+  // A starter is a real move. Use the same pack and checkpoint as the cinematic path.
+  async function firstPlay() {
+    const field = document.getElementById('match');
+    const panel = document.createElement('section');
+    panel.className = 'first-play';
+    panel.setAttribute('aria-labelledby','first-play-title');
+    panel.innerHTML = `<header><p><span></span> First Spark <span></span></p>
+      <h1 id="first-play-title">Who will cross Ashbridge?</h1>
+      <div>Play a card to wake your first companion.</div></header>
+      <div class="first-hand">${starters.map(([id,desc]) =>
+        `<button type="button" data-starter="${id}" aria-label="Play ${cards[id].name} on Ashbridge. ${desc}." style="--element:${factions[cards[id].faction].color}">
+          <span class="first-face">${A.cardFace(id,{alive:false})}</span>
+          <strong>${cards[id].name}</strong><small>${desc}</small>
+        </button>`).join('')}</div>
+      <footer>You keep all three. Your pick travels with you.</footer>`;
+    document.body.classList.add('first-battle');
+    A.bodies = [];
+    // Let the real arena paint behind the three choices. The illustrated board remains
+    // playable on a slow connection or during WebGL recovery.
+    const board = A.stage.arena().then(() => A.arena?.prepare([]));
+    const pictures = Array.from(panel.querySelectorAll('img'), img => {
+      img.loading = 'eager';
+      return img.decode().catch(() => {});
+    });
+    let limit;
+    await Promise.race([Promise.all([board,...pictures]),new Promise(resolve => {limit=setTimeout(resolve,10000);})]);
+    clearTimeout(limit);
+    // A very slow or failed WebGL boot must use the responsive, playable board.
+    // initializeArena removes arena-offline as soon as the 3D terrain arrives.
+    if (!document.body.classList.contains('battle-live')) {
+      document.body.classList.add('battle-live','arena-offline');
+    }
+    document.body.classList.remove('opening');
+    document.getElementById('openingIntro').hidden = true;
+    document.body.append(panel);
+    field.inert = true;
+    document.querySelector('.topbar').inert = true;
+    A.stage.revealWorld();
+    panel.addEventListener('click',e => {
+      const button = e.target.closest('[data-starter]');
+      if (!button || !panel.isConnected) return;
+      const id = button.dataset.starter;
+      const from = button.querySelector('.first-face').getBoundingClientRect();
+      store.set(PAL,id);
+      A.collection.openStarter(Math.random,true);
+      store.set(SEEN,'1');
+      A.funnel?.mark('companion_picked');
+      document.body.classList.remove('first-battle');
+      panel.remove();
+      field.inert = false;
+      document.querySelector('.topbar').inert = false;
+      A.ui.firstPlay(id,from,e.detail===0);
+    });
+  }
+
+  A.intro = { replay: (done, options) => play(done, true, options), companion, seen: () => Boolean(store.get(SEEN)) };
+  window.addEventListener(document.documentElement.hasAttribute('data-crazygames') ? 'animyth:boot' : 'DOMContentLoaded', () => {
     if (!document.body.classList.contains('opening')) return;
+    if (A.portal?.active && A.ui.pending()) { A.ui.resume(); return; }
     if (A.collection.read().firstJourney) {
       store.set(SEEN,'1');
       if (A.collection.read().matches) setTimeout(()=>A.ui.firstPrize(),0);
@@ -389,6 +445,10 @@
       return;
     }
     if (store.get(SEEN)) return;
+    if (A.portal?.active && !A.collection.read().matches && !A.collection.read().starterOpened && !A.awakener.get()) {
+      firstPlay();
+      return;
+    }
     play(() => { A.world?.refresh?.(true); });
   });
 })();

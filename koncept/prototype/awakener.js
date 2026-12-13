@@ -3,7 +3,7 @@
 (() => {
   const KEY = 'animyth.awakener.v1', PAINTER = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8766' : '/painter';
   const A = (globalThis.Animyth ??= {});
-  const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(value) { try { localStorage.setItem(KEY, JSON.stringify(value)); return true; } catch { return false; } } };
+  const store = { get() { try { return JSON.parse((globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).getItem(KEY)); } catch { return null; } }, set(value) { try { (globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).setItem(KEY, JSON.stringify(value)); return true; } catch { return false; } } };
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const pick = list => list[Math.floor(Math.random() * list.length)];
 
@@ -77,7 +77,7 @@
   const league = () => [...A.leagues].reverse().find(step => wins() >= step.wins) ?? A.leagues[0];
   const ownsOutfit = (awakener, id) => id === awakener.realm || found().includes(id) || Boolean(A.outfits[id]?.realm && A.campaign?.healed?.(id)) || Boolean(A.outfits[id]?.league && wins() >= leagueAt(A.outfits[id].league).wins) || (A.outfits[id]?.rival != null && (A.rival?.league?.() ?? -1) >= A.outfits[id].rival);
   // On a game portal the outfit and artifact pictures are not in the package: the very same files come from our own server.
-  const far = path => A.portal?.active ? (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8766/art/' : 'https://play.animyth.gg/painter/art/') + path : path;
+  const far = path => A.portal?.asset?.(path) ?? path;
   A.farArt = far;
   const outfitArt = (awakener, id) => id === awakener.realm || !awakener.portrait?.includes('assets/awakener/ready/') ? null : far(awakener.portrait.replace('.webp', `-o-${id}.webp`));
   // The hero as they are dressed now. A ready-made hero has every outfit painted; a painted hero keeps the one they wear.
@@ -179,7 +179,7 @@
     document.body.append(root);
     document.body.classList.add('awk-open');
     const holder = root.querySelector('.awk-holder'), body = root.querySelector('.awk-body'), next = root.querySelector('.awk-next'), back = root.querySelector('.awk-back');
-    fetch(`${PAINTER}/health`).then(r => { painter = r.ok; if (step === 0) render(); }).catch(() => {});
+    if (!A.portal?.active) fetch(`${PAINTER}/health`).then(r => { painter = r.ok; if (step === 0) render(); }).catch(() => {});
 
     const closest = () => {
       const score = look => (look.realm === draft.realm ? 8 : 0) + (look.skin === draft.skin ? 4 : 0) + (look.companion === draft.companion ? 2 : 0) + (look.hair === draft.hair ? 1 : 0);
@@ -678,6 +678,16 @@
       emblem.style.setProperty('--faction', A.factions[awakener.realm].color);
       title.removeAttribute('data-text'); title.textContent = nameOf(awakener);
     }
+    const profile = A.portal?.profile;
+    if (you && profile) {
+      const title = you.querySelector('h2');
+      title.removeAttribute('data-text');
+      title.textContent = profile.name;
+      if (!awakener && profile.avatar?.startsWith('https://')) {
+        const image = you.querySelector('.team-emblem img');
+        if (image) { image.referrerPolicy = 'no-referrer'; image.src = profile.avatar; }
+      }
+    }
     legendsTile();
   }
   function legendsTile() {
@@ -687,7 +697,8 @@
   }
 
   A.awakener = { equip, get: () => worn(store.get()), nameOf, gotOutfit, outfitArt: id => { const awakener = store.get(); return awakener ? outfitArt(awakener, id) : null; }, outfits: () => { const awakener = store.get(); return awakener ? Object.keys(A.outfits).filter(id => ownsOutfit(awakener, id)) : []; }, build: () => chosen(), awakened: () => awakeOf(store.get()), artifact: (made = store.get()?.artifact) => { return validArtifact(made) ? { ...made, title: artifactName(made), art: artifactArt(made) } : null; }, forge: openForge, call: () => { const awakener = store.get(); return awakener && wins() >= CALL_OPENS ? calling(awakener) : null; }, create, card, showing, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
-  if (globalThis.document) window.addEventListener('DOMContentLoaded', () => {
+  if (globalThis.document) window.addEventListener(document.documentElement.hasAttribute('data-crazygames') ? 'animyth:boot' : 'DOMContentLoaded', () => {
+    window.addEventListener('animyth:profile', refresh);
     document.getElementById('openAwakener')?.addEventListener('click', showCard);
     document.addEventListener('click', event => { if (event.target.closest('.awk-tile')) { event.stopPropagation(); showCard(); } }, true);
     const grid = document.getElementById('archiveGrid');

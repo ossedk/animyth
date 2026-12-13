@@ -50,7 +50,7 @@
       wind.connect(filter).connect(windGain).connect(score);
       wind.start();
     }
-    if (context.state === 'suspended') context.resume().catch(() => {});
+    resumeAudio();
   }
 
   // Recorded sounds replace the synthesised ones cue by cue as files are added to assets/audio/manifest.json.
@@ -643,10 +643,18 @@
     }
   }
 
+  // Safari can leave Web Audio interrupted after a call even when the page is visible.
+  function resumeAudio() {
+    if (!context || !sound || document.hidden) return;
+    if (context.state === 'suspended' || context.state === 'interrupted') context.resume().catch(() => {});
+  }
+  window.addEventListener('pageshow', resumeAudio);
+  window.addEventListener('pointerdown', resumeAudio, {passive:true});
+  window.addEventListener('keydown', resumeAudio);
   document.addEventListener('visibilitychange', () => {
     if (!context || !sound) return;
     if (document.hidden) context.suspend().catch(() => {});
-    else context.resume().catch(() => {});
+    else resumeAudio();
   });
 
   function packCue(phase, id) {

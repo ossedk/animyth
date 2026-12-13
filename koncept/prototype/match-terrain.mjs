@@ -906,7 +906,7 @@ function guidedBridges(scene,heightAt) {
   return {refit,guide};
 }
 
-export function buildMatchTerrain(scene, glow, source) {
+export function buildMatchTerrain(scene, glow, source, onDeckChange) {
   scene.background = new T.Color(0x1a324e);
   scene.fog = new T.FogExp2(0x405e7a,.023);
   installRuinSky(scene,source.skyline);
@@ -924,6 +924,21 @@ export function buildMatchTerrain(scene, glow, source) {
   const {profiles:emberDeck,foundations} = installBridges(scene,source.bridge,detail);
   let deck = emberDeck;
   const heightAt = (x,z) => deckHeight(deck,x,z);
+  // The models stand staggered so both creatures can be seen. The placement
+  // inlay instead follows the centreline and slope of the playable stone.
+  function placementFrame(lane,row) {
+    const bridge = bridges[lane];
+    const {near,far,width} = bridge;
+    const z = seat(0,lane,row).z;
+    const x = bridgeX(bridge,z);
+    const yaw = Math.atan2(near[0]-far[0],near[1]-far[1]);
+    // Coral, roots and the Sun Stair's high railings narrow the usable deck.
+    const narrow = current === 'tide' || current === 'grove' || current === 'lumen';
+    const span = width * (narrow ? .37 : .44);
+    const depth = 1.14;
+    const slope = heightAt(x,z-depth/2)-heightAt(x,z+depth/2);
+    return { point:v(x,heightAt(x,z)+.082,z), yaw, pitch:Math.atan2(slope,depth), span, depth };
+  }
   // What belongs to the Ash Chamber alone stands in groups of its own, so another place can set its own structures there.
   const emberOnly = [...foundations], fittings = new T.Group();
   fittings.userData.live = true; scene.add(fittings); emberOnly.push(fittings);
@@ -1131,6 +1146,7 @@ export function buildMatchTerrain(scene, glow, source) {
     for (const [id,{group}] of Object.entries(raised)) group.visible = id === current;
     deck = own?.profiles ?? emberDeck;
     rails.refit();
+    onDeckChange?.();
     rock.userData.growth.growth.value = own?.ground ? 1 : 0;
     if (own?.ground) rock.userData.growth.growthAtlas.value = own.ground;
     for (const wave of cloth) wave.dye(own ? current : 'ember');
@@ -1177,6 +1193,7 @@ export function buildMatchTerrain(scene, glow, source) {
   let current = 'ember';
   return {
     guide:rails.guide,
+    placementFrame,
     heightAt,
     welded,
     setPlace,

@@ -6,8 +6,8 @@
   const Animyth = (globalThis.Animyth ??= {});
   const SEEN = 'animyth.cardLesson.v1', PACKS = 'animyth.packLesson.v1', ELEMENTS = 'animyth.elementLesson.v1', AWAKE = 'animyth.awakenLesson.v1';
   const store = {
-    get: key => { try { return localStorage.getItem(key); } catch { return null; } },
-    set: (key, value) => { try { localStorage.setItem(key, value); } catch {} },
+    get: key => { try { return (globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).getItem(key); } catch { return null; } },
+    set: (key, value) => { try { (globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).setItem(key, value); } catch {} },
   };
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   // An Energy crystal: a cut shard with nine faces, lit from the upper left, with a spark of light inside.

@@ -144,8 +144,10 @@
           trails.toggleAttribute('data-aiming', aim !== null);
           for (const [lane, group] of paths.entries()) {
             const button = target(lane);
-            // In the tutorial the trail teaches the destination before a thumb has aimed there.
-            const visible = button && (!Animyth.stage?.mobile || aim === lane || button.hasAttribute('data-coach-target'));
+            // From a side hand, long horizontal trails cut through the other targets.
+            // Keep the guided first move and let the inlay show ordinary selections.
+            const visible = button && (button.hasAttribute('data-coach-target') ||
+              (!sideways && (!Animyth.stage?.mobile || aim === lane)));
             group.toggleAttribute('data-available', Boolean(visible));
             if (!visible) continue;
             const { x, y } = center(button.querySelector('.placement-mark'));
@@ -153,17 +155,16 @@
             const endY = y + (narrow ? 11 : 27);
             const dy = startY - endY;
             const spread = startX - x;
-            const tipX = x + Math.sign(spread)*Math.min(narrow ? 13 : 43,Math.abs(spread)*.12);
             const cross = aim === lane || (aim === null && queued === lane);
             const firstBend = Math.max(12,dy*(cross ? .66 : .36));
             const lastBend = Math.max(12,dy*(cross ? .66 : .85));
             const firstX = cross ? startX-spread*.39 : startX-spread*.12;
-            const secondX = tipX+(cross ? Math.min(44,Math.abs(spread)*.23) : spread*.15);
+            const secondX = x+(cross ? Math.min(44,Math.abs(spread)*.23) : spread*.15);
             // With the hand on the right, stop at the edge instead of drawing across the label.
             const edge = sideways ? button.getBoundingClientRect().right : 0;
             const curve = sideways
               ? [[startX,startY], [startX-40,startY], [edge+48,y], [edge,y]]
-              : [[startX,startY],[firstX,startY-firstBend],[secondX,endY+lastBend],[tipX,endY]];
+              : [[startX,startY],[firstX,startY-firstBend],[secondX,endY+lastBend],[x,endY]];
             const coordinates = curve.map(([x,y])=>`${x.toFixed(1)} ${y.toFixed(1)}`);
             const d = `M${coordinates[0]} C${coordinates.slice(1).join(',')}`;
             for (const path of group.querySelectorAll('path:not(.trail-chevrons)')) path.setAttribute('d', d);
@@ -218,7 +219,7 @@
     return `translate(${point.x}px,${point.y}px) translate(-50%,-50%) perspective(570px) rotateX(${pitch}deg) rotateY(${tilt*.62}deg) rotate(${tilt}deg) scale(${scale})`;
   }
 
-  function takeCard(id) {
+  function takeCard(id, lane, from) {
     if (motion.matches) return;
     if (drag?.ghost && drag.id === id) {
       const ghost = drag.ghost;
@@ -229,7 +230,8 @@
     }
     const source = card(id);
     if (!source) return;
-    return { ghost:flyover(source), start:center(source), scale:1, tilt:-4 };
+    const start = from ? {x:from.left+from.width/2, y:from.top+from.height/2} : center(source);
+    return { ghost:flyover(source), start, scale:from ? from.width/Math.max(1,source.offsetWidth) : 1, tilt:-4 };
   }
 
   // A rare card lands with weight: a ring in its rarity colour, and for a legendary a flash and its name.

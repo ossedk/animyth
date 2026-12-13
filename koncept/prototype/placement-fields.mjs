@@ -49,14 +49,16 @@ const fragmentShader = `
     float engraved = crest(p)*inside;
     float nearEdge = smoothstep(.44,.62,abs(p.y));
     float corner = exp(-10.0*length(abs(p)-vec2(.69,.60)));
-    float impact = exp(-25.0*abs(distance-mix(.89,1.41,wave)))*(1.0-wave);
+    float impact = exp(-25.0*abs(distance-mix(.82,1.09,wave)))*(1.0-wave);
 
     vec3 tint = mix(available,aimed,focus);
     vec3 metal = tint*(halo*(.31+.31*focus)+inside*(.054+.045*focus)+inner*.36
       +engraved*(.54+.19*focus)+sweep*halo*.47*focus+corner*focus*(.64+.24*nearEdge)+impact*.83);
     vec3 edge = mix(tint,vec3(1.,.92,.74),focus*.62)*bright*(.75+.48*focus);
     float shade = mix(1.0,.73,shadowed);
-    gl_FragColor = vec4((metal+edge)*shade,1.0);
+    // A dark keyline keeps the light legible on sunlit marble and coral.
+    float ink = max(inside*.68,1.0-smoothstep(.055,.175,abs(distance-1.0)));
+    gl_FragColor = vec4((metal+edge)*shade,ink);
   }
 `;
 
@@ -72,7 +74,7 @@ const moteVertex = `
     float life = fract(ember.z+drift*(.29+ember.w*.46));
     float fade = smoothstep(0.,.14,life)*(1.-smoothstep(.42,.96,life));
     float flicker = .38+.62*pow(.5+.5*sin(drift*12.0+ember.z*104.0),2.6);
-    float spread = .91+(1.-wave)*.36;
+    float spread = .86+(1.-wave)*.16;
     vec3 p = vec3(ember.x*spread+sin(drift*1.8+ember.z*36.)*.10,
       .028+life*life*(.24+ember.w*.62),
       ember.y*spread+cos(ember.z*42.+drift*1.2)*.079);
@@ -136,7 +138,7 @@ export function placementFields(scene) {
     const holder = new T.Group();
     const field = new T.Mesh(shape,new T.ShaderMaterial({
       uniforms, vertexShader, fragmentShader, transparent:true, depthWrite:false,
-      blending:T.AdditiveBlending, toneMapped:false,
+      premultipliedAlpha:true, toneMapped:false,
     }));
     const stars = new T.Points(glitter,new T.ShaderMaterial({
       uniforms, vertexShader:moteVertex, fragmentShader:moteFragment, transparent:true, depthWrite:false,
@@ -151,13 +153,23 @@ export function placementFields(scene) {
     return { lane, holder, stars, uniforms, button:null, landedAt:-Infinity, aimedAt:-Infinity, wasAiming:false };
   });
 
-  function sync(anchors) {
+  let active = false;
+  function sync(anchors,terrain) {
+    active = false;
     for (const data of fields) {
       const pin = anchors.find(item => item.dropLane === data.lane);
       data.button = pin?.element.firstElementChild ?? null;
-      data.holder.visible = Boolean(pin);
-      if (pin) data.holder.position.copy(pin.point);
-      else {
+      // A rear slot already has a solid, labelled button between the two HUD plates.
+      data.holder.visible = Boolean(pin) && pin.dropRow === 0;
+      if (pin) {
+        active = true;
+        const {point,yaw,pitch,span,depth} = terrain.placementFrame(data.lane,pin.dropRow);
+        pin.point.copy(point); // Keep the DOM button and the light on the same anchor.
+        data.holder.position.copy(point);
+        data.holder.rotation.set(pitch,yaw,0,'YXZ');
+        // outline() reaches .77 and .62 of the plane dimensions, leaving room for bloom.
+        data.holder.scale.set(span / (3.19*.77),1,depth / (2.16*.62));
+      } else {
         data.wasAiming = false;
         data.uniforms.focus.value = 0;
       }
@@ -168,7 +180,7 @@ export function placementFields(scene) {
     let light = null;
     for (const data of fields) {
       const { button, uniforms } = data;
-      if (!button) continue;
+      if (!data.holder.visible) continue;
       const aiming = aimedLane === data.lane;
       if (aiming && !data.wasAiming) data.aimedAt = time;
       data.wasAiming = aiming;
@@ -188,7 +200,7 @@ export function placementFields(scene) {
       bounce.position.copy(light.position);
       bounce.position.y += .44;
     }
-    const intensity = (light?.brightness ?? 0)*6.2;
+    const intensity = (light?.brightness ?? 0)*3.1;
     bounce.intensity += (intensity-bounce.intensity)*(reduce ? 1 : .22);
   }
 
@@ -199,5 +211,5 @@ export function placementFields(scene) {
     return field.holder.position;
   }
 
-  return { sync, update, land };
+  return { sync, update, land, get active() { return active; } };
 }

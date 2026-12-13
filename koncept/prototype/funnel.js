@@ -11,9 +11,9 @@
   const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   function flush() {
     if (!waiting.length) return;
-    const portal = Boolean(Animyth.portal?.active);
-    const door = local ? 'http://127.0.0.1:8766/rival/count' : portal ? 'https://play.animyth.gg/painter/rival/count' : '/painter/rival/count';
-    const body = JSON.stringify({ source: portal ? 'portal' : 'site', steps: waiting.splice(0, 12) });
+    if (Animyth.portal?.active) { waiting.length = 0; return; }
+    const door = local ? 'http://127.0.0.1:8766/rival/count' : '/painter/rival/count';
+    const body = JSON.stringify({ source: 'site', steps: waiting.splice(0, 12) });
     try { if (!navigator.sendBeacon?.(door, new Blob([body], { type: 'text/plain' }))) fetch(door, { method: 'POST', mode: 'no-cors', keepalive: true, body }).catch(() => {}); } catch {}
   }
   const tell = step => { waiting.push(step); if (waiting.length >= 12) flush(); };

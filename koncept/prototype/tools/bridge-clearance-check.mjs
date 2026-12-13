@@ -16,7 +16,7 @@ try {
   await page.goto(new URL('bridge-test',url).href);
   const checks=await page.evaluate(async()=>{
     const T=await import('three');
-    const {loadTripoTerrain,buildMatchTerrain,places,seat,haloTexture}=await import('./match-terrain.mjs');
+    const {loadTripoTerrain,buildMatchTerrain,places,seat,approachAnchor,haloTexture}=await import('./match-terrain.mjs');
     const {referenceCamera}=await import('./arena-overview.mjs');
     const scene=new T.Scene(),camera=referenceCamera();
     const terrain=buildMatchTerrain(scene,haloTexture(),await loadTripoTerrain());
@@ -35,14 +35,33 @@ try {
       scene.updateMatrixWorld(true);
       const west=scene.children.filter(o=>o.isPointLight&&o.position.x<0&&o.position.z<0);
       if(!west.length)throw Error('No west lamps');
+      const solids=[];
+      scene.traverseVisible(o=>{if(o.isMesh&&!o.material.transparent)solids.push(o)});
+      // The visible rim and its centre must sit on solid ground, between
+      // parapets, even after the provisional terrain changes to a realm.
+      const probe = new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0));
+      for(const lane of [0,1,2]){
+        const {point,yaw,pitch,span,depth}=terrain.placementFrame(lane,0);
+        const near=approachAnchor(lane,0);
+        const axis=approachAnchor(lane,point.z-near.z);
+        if(Math.abs(point.x-axis.x)>.001)throw Error(id+' lane '+lane+' is off-centre');
+        const tilt = new T.Euler(pitch,yaw,0,'YXZ');
+        for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+          const x=i/8, z=j/8;
+          const at = new T.Vector3(x*span,0,z*depth).applyEuler(tilt).add(point);
+          probe.ray.origin.set(at.x,at.y+2,at.z);
+          const hit = probe.intersectObjects(solids,false)[0];
+          if(!hit)throw Error(id+' lane '+lane+' has no deck under the target');
+          const gap = at.y-hit.point.y;
+          if(!(gap>0 && gap<.22))throw Error([id,lane,x,z,'placement gap',gap].join(' '));
+        }
+      }
       for(const row of [0,1]){
         const feet=seat(1,0,row);
         const center=feet.clone().add(new T.Vector3(0,.65,0)).project(camera);
         const distance=Math.min(...west.map(({position:p})=>Math.hypot(feet.x-p.x,feet.z-p.z)));
         const gap=Math.min(...west.map(({position:p})=>Math.abs(center.x-p.clone().project(camera).x)));
         // A ray to the body must also clear the actual meshes, including the different lamp shapes.
-        const solids=[];
-        scene.traverseVisible(o=>{if(o.isMesh&&!o.material.transparent)solids.push(o)});
         const ray=new T.Raycaster();
         ray.camera=camera;
         const blocked=[.3,.7,1.05].some(y=>{

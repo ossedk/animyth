@@ -186,7 +186,7 @@
   // Fetches the bodies of the cards both sides hold right now, yours first. The rest of a deck is fetched as it is
   // drawn, so a battle costs only the creatures that can actually come into play.
   function warmHands() {
-    if (typeof state === 'undefined' || !state) return;
+    if (typeof state === 'undefined' || !state || document.body.classList.contains('first-battle')) return;
     const yours = state.sides[0].hand, theirs = state.sides[1].hand, order = [];
     if (Animyth.stage?.mobile) order.push(...yours, ...theirs);
     else for (let i = 0; i < Math.max(yours.length, theirs.length); i++) order.push(yours[i], theirs[i]);
@@ -473,7 +473,9 @@
     $('wakes').textContent = (own?.wakes ?? view.sides[0].wakes) - (!resolving && wake !== null ? 1 : 0);
     const commit = $('commit');
     const needsLane = !ended && (selected !== null || callPick);
-    commit.disabled = resolving || needsLane;
+    const mustPlace = !ended && !resolving && requiresFirstPlay();
+    commit.disabled = resolving || needsLane || mustPlace;
+    commit.toggleAttribute('data-must-place', mustPlace);
     commit.classList.toggle('pass', !resolving && !ended && !selected && !wake && !plans.length && call === null);
     const hasPlanned = Boolean(wake || plans.length || call !== null);
     // The Call: one a match. The button shows whether it is ready, laid on a bridge, or spent.
@@ -594,7 +596,9 @@
     coach.toggleAttribute('data-second', second);
     $('coachCount').textContent = t('roundCallKicker', { round:view.round, count:view.rounds });
     $('coachTitle').textContent = t(title, args);
-    $('coachHelp').textContent = t(title + 'Help', args);
+    const litForge = second && title === 'coachSupport' && state.history[0]?.scored[0] > 0;
+    $('coachHelp').textContent = litForge ? t('coachForge') : t(title + 'Help', args);
+    coach.toggleAttribute('data-forge', litForge);
     for (const target of document.querySelectorAll(selector)) {
       target.dataset.coachTarget = '';
       target.setAttribute('aria-describedby', 'coachCount coachTitle coachHelp');
@@ -989,13 +993,13 @@
     return Boolean(selected);
   }
 
-  function selectLane(lane, keyboard) {
+  function selectLane(lane, keyboard, from) {
     if (!selected || resolving) return false;
     const board = draft();
     if (!battle.canPlay(board, 0, selected, lane)) return false;
     const id = selected;
     const row = board.sides[0].board[lane].length;
-    const flight = Animyth.placement?.takeCard(id, lane);
+    const flight = Animyth.placement?.takeCard(id, lane, from);
     Animyth.arena?.preferLane(lane);
     remember(); plans.push({ id, lane });
     track('first_card');
@@ -1089,7 +1093,13 @@
   // Every loss carries something the child did well and one reason they can act on next time.
   function matchRecap() {
     const history = state.history, mine = state.sides[0];
-    const lanesWon = history.reduce((total, round) => total + round.lanes.filter(lane => lane.winner === 1).length, 0);
+    // Count each bridge once. On a single bridge, celebrate the rounds led there.
+    const won = lanes.map((_, i) => history.filter(round => round.lanes[i]?.winner === 1).length);
+    const lanesWon = won.filter(Boolean).length;
+    const soloLane = state.openLanes?.length === 1 ? state.openLanes[0] : null;
+    const laneRecap = soloLane !== null
+      ? t(won[soloLane] === 1 ? 'recapBridgeOnce' : 'recapBridgeRounds', { lane: lanes[soloLane], count: won[soloLane] })
+      : t(lanesWon === 1 ? 'recapLaneOne' : 'recapLanes', { count: lanesWon });
     const woke = Math.max(0, wakesAtStart - mine.wakes);
     const dealt = {};
     let knocked = 0;
@@ -1115,7 +1125,7 @@
       : edgeLost >= 2 ? t('tipEdge')
       : t('tipLate');
     const wins = [
-      lanesWon ? t(lanesWon === 1 ? 'recapLaneOne' : 'recapLanes', { count: lanesWon }) : '',
+      lanesWon ? laneRecap : '',
       knocked ? t(knocked === 1 ? 'recapKoOne' : 'recapKo', { count: knocked }) : '',
       woke ? t(woke === 1 ? 'recapWakeOne' : 'recapWake', { count: woke }) : '',
     ].filter(Boolean);
@@ -1180,7 +1190,7 @@
     $('resultDialog').style.setProperty('--realm-light', factions[state.place]?.color ?? '#e9c27c');
     $('resultHeading').textContent = result;
     $('resultDialog').dataset.outcome = state.outcome === 1 ? 'win' : state.outcome === 0 ? 'draw' : 'loss';
-    $('resultScore').textContent = t('finalScore', { you: you.points, bot: opponent.points, keeper: opponent.deckName });
+    $('resultScore').textContent = t('finalScore', { you: you.points, bot: opponent.points, keeper: step ? $('botName').textContent : opponent.deckName });
     renderCollectionBadge();
     renderResultReward();
     renderRecap();
@@ -1202,6 +1212,28 @@
       $('resultPath').prepend(note);
       if (cleared?.kind === 'battle' && !rivalRun) {
         $('resultPath').append(Animyth.chronicle.memoryButton(step));
+      }
+    }
+    if (cleared?.realm === 'ember' && cleared.index === 0) {
+      const hint = document.createElement('span');
+      hint.className = 'first-echo';
+      hint.innerHTML = `<span class="echo-boats" aria-hidden="true">${Animyth.chronicle.crest('tide').repeat(7)}</span>
+        <span>Two knocks from the forge. Who will light the seventh boat?</span>`;
+      $('resultPath').append(hint);
+      if (Animyth.portal?.active) {
+        const film = document.createElement('button');
+        film.type = 'button';
+        film.className = 'ch-memory first-film';
+        film.textContent = 'Watch the prologue · 32s';
+        film.onclick = () => {
+          const result = $('resultDialog');
+          result.close();
+          Animyth.intro.replay(() => {
+            result.showModal();
+            $('rematch').focus({preventScroll:true});
+          }, {fromResult:true});
+        };
+        $('resultPath').append(film);
       }
     }
     if (rivalRun?.result) $('resultPath').innerHTML = Animyth.rival.resultLine(rivalRun.result, state.outcome);
@@ -1255,6 +1287,7 @@
         // The Tide sign is chosen in the scene above this result.
         if (step?.realm === 'tide' && cleared?.kind === 'warden') $('resultPath').querySelector('.ch-note').textContent = Animyth.chronicle.landmark('tide');
         dialog.showModal();
+        if (dialog.querySelector('.first-echo')) soundscape.storyCue('silence');
         $('resultHeading').focus({ preventScroll:true });
         dialog.scrollTop = 0;
       };
@@ -1303,6 +1336,19 @@
     teachBeforeBattle();
     $('hand').querySelector('button')?.focus({ preventScroll: true });
   }
+  Animyth.ui.firstPlay = (id, from, keyboard) => {
+    soundscape.start();
+    enterChamber();
+    const lane = state.openLanes[0];
+    const card = $('hand').querySelector(`[data-card="${id}"]`);
+    if (!card || !battle.canPlay(state,0,id,lane)) return;
+    // The existing flight, placement, undo, memory and checkpoint paths own this move.
+    selected = id;
+    selectLane(lane, keyboard, from);
+    soundscape.cry?.(id);
+    void Animyth.arena?.prepare([id]);
+    Animyth.stage.globe();
+  };
   $('skipOpening').textContent = t(collection.read().starterOpened === 0 ? 'becomeTrainer' : 'introFree');
   $('skipOpening').addEventListener('click', () => {
     soundscape.start();
@@ -1402,6 +1448,10 @@
     if (target) viewProfile(Number(target.dataset.owner), target.dataset.profileCard);
   });
 
+  function requiresFirstPlay() {
+    return state.lesson && !plans.length && !state.sides[0].board.flat().length
+      && state.sides[0].hand.some(id => state.openLanes.some(lane => battle.canPlay(state, 0, id, lane)));
+  }
   async function commit() {
     if (resolving || presentingResult) return;
     if (state.outcome !== null) {
@@ -1413,8 +1463,7 @@
     if (callPick && !rivalRun?.forced) return;
     if (selected) { if (!rivalRun?.forced) return; selected = null; }
     // In the lesson a round is never passed while the player's side is empty.
-    if (state.lesson && !plans.length && !state.sides[0].board.flat().length
-      && state.sides[0].hand.some(id => state.openLanes.some(lane => battle.canPlay(state, 0, id, lane)))) {
+    if (requiresFirstPlay()) {
       coachEnabled = true;
       render();
       announce(t('lessonPlaceFirst'));

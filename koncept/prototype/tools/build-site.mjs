@@ -12,7 +12,7 @@ globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
 const { cards, factions, placeRules, outfits, calls, forge, leagues } = globalThis.Animyth;
 const growHeroes = ['tan-braids-brown-ember-rillik', 'olive-scarf-black-veil-ombi', 'beige-curly-chestnut-lumen-mossum', 'ebony-braids-black-grove-mossum'];
-const V = 27;  // bump when living.css, living.js or the stage change
+const V = 28;  // bump when living.css, living.js or the stage change
 // Link previews need whole addresses, so shared pictures point at the live site.
 const SITE = 'https://animyth.gg/';
 // The website is the top of its own domain (the site folder is what the web server serves there), and the game lives beside it.
@@ -101,7 +101,8 @@ const ofRealm = realm => all.filter(item => item.realm === realm).sort((a, b) =>
 // ---- Shared pieces ------------------------------------------------------------------------------------------------
 // Search engines: the site stays out of search results until INDEX is true; everything else (canonical addresses,
 // link previews, structured data, the sitemap) is ready either way, so opening it is one change here.
-const INDEX = false;
+const INDEX = true;
+const robots = INDEX ? 'index, follow, max-image-preview:large' : 'noindex';
 const head = ({ root, title, about, path, share, ld, extra = '' }) => {
   const url = `${SITE}${path}`, picture = `${SITE}assets/${pic(`share/${share}.jpg`)}`;
   return `<!doctype html>
@@ -111,7 +112,7 @@ const head = ({ root, title, about, path, share, ld, extra = '' }) => {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(about)}">
-<meta name="robots" content="${INDEX ? 'index, follow, max-image-preview:large' : 'noindex'}">
+<meta name="robots" content="${robots}">
 <link rel="canonical" href="${url}">
 <meta name="theme-color" content="#07090d">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Animyth"><meta property="og:locale" content="en_GB">
@@ -244,12 +245,10 @@ function home() {
     <h1>Every legend wakes</h1>
     <p class="lede">Collect 150 legends. Play a card, and watch your legend leap out of it to battle.</p>
     <div class="actions"><a class="play big needs-play" href="${PLAY}">Play free</a><a class="ghost watch" href="#film" data-watch><i aria-hidden="true"></i>Watch the films</a></div>
-    <p class="note">A card battle game in your browser. Phone, tablet or computer. Nothing to install, nothing to buy.</p>
+    <p class="note">Free in your browser. No in-game purchases. <a class="battle-link" href="#battle">See real gameplay ↓</a></p>
     <div class="hero-hand" aria-hidden="true">${handIds.map((id, index) => `<a class="hand-card" href="legends/${id}/" tabindex="-1" style="--i:${index - 1};--rarity:${rarities[by[id].rarity][1]}"><img src="${root}assets/${thumb(id)}" alt="" width="420" height="525" decoding="async"></a>`).join('')}</div>
   </div>
 </section>
-
-${filmLibrary(root)}
 
 <section class="battle" id="battle">
   <div class="wrap">
@@ -266,6 +265,8 @@ ${filmLibrary(root)}
     </div>
   </div>
 </section>
+
+${filmLibrary(root)}
 
 <section class="wake" id="wake">
   <div class="wrap wake-in">
@@ -601,6 +602,11 @@ put(join(site, 'legends', 'index.html'), codex());
 for (const item of all) put(join(site, 'legends', item.id, 'index.html'), legend(item));
 put(join(site, 'legends.json'), JSON.stringify(all.map(({ id, name, realm, rarity, title, line, sound }) => ({ id, name, realm, rarity, title, line, sound, t: print(`thumbs/${id}.webp`) }))));
 // The sitemap and robots file live at the top of the domain, next to the game.
+// These two pages are maintained by hand. Keep the same robots policy as the generated pages.
+for (const name of ['parents','privacy']) {
+  const page = join(site,name,'index.html');
+  put(page,readFileSync(page,'utf8').replace(/<meta name="robots" content="[^"]+">/,`<meta name="robots" content="${robots}">`));
+}
 const pagesForMap = ['', 'legends/', 'awakener/', 'arena/', 'parents/', 'privacy/', ...all.map(item => `legends/${item.id}/`)];
 put(join(site, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pagesForMap.map(path => `<url><loc>${SITE}${path}</loc></url>`).join('\n')}\n</urlset>\n`);
 put(join(site, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /painter/\nDisallow: /site/\n\nSitemap: ${SITE}sitemap.xml\n`);

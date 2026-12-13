@@ -102,7 +102,9 @@
 .unbox-actions { position:relative; display:flex; flex-wrap:wrap; justify-content:center; gap:12px; padding:0 16px clamp(16px,4vh,40px); min-height:76px; }
 .unbox-actions .primary { min-width:min(280px,76vw); font-size:clamp(16px,2vw,21px); padding:14px 26px; }
 
-.unbox-pack { position:relative; height:min(58vh,560px); aspect-ratio:.72; padding:0; border:0; background:none; cursor:pointer; animation:pack-float 3.6s ease-in-out infinite; }
+.unbox-pack { position:relative; height:min(58vh,560px); aspect-ratio:.72; padding:0; border:0; background:none; cursor:pointer; }
+/* Keep the hit area still while the wrapper floats above it. */
+.unbox-pack > :is(img,.unbox-peek) { animation:pack-float 3.6s ease-in-out infinite; }
 .unbox-pack > img { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 26px 30px #000c); }
 .unbox-pack-glow { position:absolute; inset:8% -12%; border-radius:50%; background:radial-gradient(#ffb65c66,#0000 65%); filter:blur(16px); animation:pack-pulse 2.2s ease-in-out infinite; }
 .unbox-pack > img { position:relative; rotate:-4deg; }
@@ -111,7 +113,8 @@
 .unbox-pack:is(:hover,:focus-visible) .unbox-peek { translate:6% -2%; }
 .unbox:not([data-phase=sealed]) .unbox-peek { opacity:0; transition:opacity .2s; }
 .unbox-pack-seal { position:absolute; left:50%; top:47%; translate:-50% -50%; opacity:0; }
-.unbox-pack:is(:hover,:focus-visible) { animation-duration:1.6s; outline:none; }
+.unbox-pack:is(:hover,:focus-visible) > :is(img,.unbox-peek) { animation-duration:1.6s; }
+.unbox-pack:focus-visible { outline:2px solid #ffd47e; outline-offset:8px; }
 .unbox-pack:is(:hover,:focus-visible) > img { filter:drop-shadow(0 0 22px #ffc861) drop-shadow(0 26px 30px #000c); }
 .unbox[data-phase=charge] .unbox-pack { animation:pack-shake .9s cubic-bezier(.3,0,.7,1) forwards; }
 .unbox[data-phase=charge] .unbox-pack-glow { animation:none; background:radial-gradient(#fff3c8,#ffb65caa 40%,#0000 70%); scale:1.5; transition:scale .9s; }

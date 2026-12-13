@@ -451,14 +451,20 @@ function terrainSeat(side,lane,row) {
   return point;
 }
 
-function placementPoint(lane,row) {
-  const point = terrainSeat(0,lane,row);
-  if (row === 0) {
-    point.x += [-.02,.23,-.26][lane];
-    point.z -= [.79,.52,.79][lane];
-    point.y = terrain.heightAt(point.x,point.z)+.018;
+// Deck geometry may arrive while a card is already being aimed.
+function fitPlacementFields() {
+  dropFields.sync(overlay,terrain);
+  measurePlacementLabels();
+}
+
+function measurePlacementLabels() {
+  // Read only on a new selection / resize. Some front labels gain an extra
+  // advantage line, and landscape phones put the label below the target.
+  for (const entry of overlay) if (entry.dropRow === 0) {
+    const button = entry.element.firstElementChild;
+    const label = button.querySelector('.placement-label');
+    entry.labelRise = Math.max(0,button.offsetHeight/2-label.offsetTop);
   }
-  return point.add(v(0,.064,0));
 }
 
 function spawn(id, side, warden = false) {
@@ -3687,7 +3693,7 @@ function sync(view, phase, score, planned = null) {
   overlay = [...stage.querySelectorAll('[data-anchor]')].map(element => {
     const [kind,a,b,c] = element.dataset.anchor.split('-');
     const isDrop = kind === 'drop';
-    const point = isDrop ? placementPoint(Number(a),Number(b))
+    const point = isDrop ? v(0,0,0)
       : kind === 'seat' ? terrainSeat(Number(a),Number(b),Number(c)).add(v(0,.05,a === '0' ? .43 : .37))
       : approachAnchor(Number(a),[-.02,.12,.46][Number(a)]);
     if (kind === 'lane') point.y = terrain.heightAt(point.x,point.z)+.065;
@@ -3698,12 +3704,12 @@ function sync(view, phase, score, planned = null) {
     // Reserve the rear button just like a second creature's plate. Keep it between the front stats
     // and lane name, even on a short screen. Front targets stay pinned to the terrain inlay.
     const rear = isDrop && b === '1';
-    return { element, point, clearance, overhang, kind, far:kind === 'seat' && a !== '0', dropLane:isDrop ? Number(a) : null,
+    return { element, point, clearance, overhang, kind, far:kind === 'seat' && a !== '0', dropLane:isDrop ? Number(a) : null, dropRow:isDrop ? Number(b) : null,
       piece:pieces.get(element.dataset.pawn), gutter:element.offsetWidth/2+8, half:element.offsetHeight/2,
       own:kind === 'seat' && a === '0' ? Number(b) : kind === 'lane' || rear ? Number(a) : null,
       foe:kind === 'seat' && a !== '0' ? Number(b) : null, rank:kind === 'lane' ? -1 : rear ? 1 : Number(c) };
   });
-  dropFields.sync(overlay);
+  fitPlacementFields();
   stage.dataset.phase = phase?.name ?? 'idle';
   stage.dataset.legends = [...pieces.values()].filter(piece => piece.rig).map(piece => piece.side + '-' + piece.id).join(' ');
   orbitButton.disabled = Boolean(phase) || view.outcome !== null || !currentPair();
@@ -3726,6 +3732,7 @@ function resize() {
   height = dims.height;
   renderer.setSize(width,height,false);
   composer?.setSize(width,height);
+  measurePlacementLabels();
   measureDock();
   projectOverlay();
 }
@@ -3810,7 +3817,8 @@ function projectOverlay(lane = focusedLane()) {
     }
     // The same for the other side: the plate of the one standing behind is lifted clear of the one in front.
     const far = placed.filter(item => item.entry.foe === index && item.entry.half).sort((a,b) => a.entry.rank-b.entry.rank);
-    let roof = Infinity;
+    const target = placed.find(item => item.entry.dropLane === index && item.entry.dropRow === 0);
+    let roof = target?.entry.labelRise ? target.y-target.entry.labelRise-5 : Infinity;
     for (const item of far) {
       item.y = Math.min(item.y,roof-item.entry.half-3);
       roof = Math.min(roof,item.y-item.entry.half-item.entry.overhang);
@@ -4017,7 +4025,8 @@ function draw(timestamp) {
   dropFields.update(time,reduce.matches,aimed);
   const active = activeCall;
   const planned = stage.dataset.callLane;
-  const route = active?.lane ?? aimed ?? (planned===undefined ? latest?.planned?.at(-1)?.lane : Number(planned));
+  // A placement has its own gold outline. Reserve the full bridge rails for Calls.
+  const route = active?.lane ?? (planned !== undefined && !dropFields.active ? Number(planned) : undefined);
   terrain.guide(route,callHues[active?.kind ?? stage.dataset.callKind] ?? 0xffc76f,reduce.matches?0:time*3.1);
   terrain.update(time-clockStart,reduce.matches,round,shot,lite);
   projectOverlay(lane);
@@ -4053,7 +4062,7 @@ async function initializeArena() {
       composer.addPass(new OutputPass());
     }
     stage.dataset.sharpness = sharpness.toFixed(2);
-    terrain = buildMatchTerrain(scene,glow,source);
+    terrain = buildMatchTerrain(scene,glow,source,fitPlacementFields);
     terrain.setPlace(wantedPlace ?? window.Animyth.place ?? 'ember');
     boardUp();
     // The first battle was set up before this script arrived; fetch its hands now.

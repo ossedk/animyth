@@ -4,8 +4,8 @@
   const { cards, factions, playable } = Animyth;
   const KEY = 'animyth.campaign.v1';
   const store = {
-    get() { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } },
-    set(value) { try { localStorage.setItem(KEY, JSON.stringify(value)); } catch {} },
+    get() { try { return JSON.parse((globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).getItem(KEY)) ?? {}; } catch { return {}; } },
+    set(value) { try { (globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).setItem(KEY, JSON.stringify(value)); } catch {} },
   };
   const cycle = Object.keys(factions).filter(id => factions[id].beats);
   // Realms are travelled in the order of the element ring, starting from Ember.

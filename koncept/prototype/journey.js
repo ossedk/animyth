@@ -9,9 +9,9 @@
     try {
       if (data) {
         const json = JSON.stringify(data);
-        if (previous !== json) localStorage.setItem(key,json);
+        if (previous !== json) (globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).setItem(key,json);
         previous = json;
-      } else { localStorage.removeItem(key); previous = ''; }
+      } else { (globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).removeItem(key); previous = ''; }
     } catch {
       if (!warned) { warned = true; Animyth.ui?.say?.('ani','Device storage unavailable. Keep this tab open.',6000); }
     }
@@ -24,7 +24,7 @@
   }
   function restore(options,node) {
     try {
-      const r = JSON.parse(localStorage.getItem(key));
+      const r = JSON.parse((globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).getItem(key));
       if (!r) return null;
       if (r.path !== path(node) || r.id === collection.read().lastBattle || !/^\d+-\d+$/.test(r.id)
         || !Number.isInteger(r.seed) || !Number.isSafeInteger(r.index) || r.deck.length !== 12

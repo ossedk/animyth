@@ -8,7 +8,7 @@ const url=new URL(process.argv[2]||'http://127.0.0.1:18854/');
 assert(['127.0.0.1','localhost'].includes(url.hostname));
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--use-angle=metal','--enable-unsafe-swiftshader']});
 try {
- for(const [width,height] of [[1182,684],[390,740],[320,568],[568,320],[844,390],[768,1024],[1440,840]]){
+ for(const [width,height] of [[1182,684],[390,740],[320,568],[568,320],[844,390],[907,510],[1024,540],[768,1024],[1440,840]]){
   const touch=width<900,errors=[];
   const p=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:'no-preference'});
   await p.route('**/*',r=>new URL(r.request().url()).origin===url.origin?r.continue():r.abort());
@@ -85,8 +85,29 @@ try {
   // Spend four energy on three fronts. All three rear targets must fit together.
   await click('#clear');
   await shot('pass');
+  // On all three open bridges the line must reach the target behind the
+  // nameplates, and hovering a front label must leave enemy stats readable.
+  await click('#hand button[data-card="pipple"]');
+  await p.waitForSelector('.placement-target');
+  if(!touch)await p.locator('.placement-target[data-lane="1"]').hover();
+  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  const fronts=await p.evaluate(()=>{
+    const z=selector=>Number(getComputedStyle(document.querySelector(selector)).zIndex);
+    if(z('#placementTrails')>=z('#lanes'))throw Error('Trail above lane labels');
+    if(matchMedia('(orientation:landscape) and (max-width:1024px) and (max-height:540px)').matches
+      && document.querySelector('#placementTrails [data-available]')) throw Error('Crossing a side-hand target');
+    return [...document.querySelectorAll('.placement-target')].map(button=>{
+      const lane=button.closest('.lane');
+      const label=button.querySelector('.placement-label').getBoundingClientRect();
+      const enemy=lane.querySelector('[data-anchor^="seat-1-"]')?.getBoundingClientRect();
+      return {inside:label.left>=0 && label.right<=innerWidth,clear:!enemy||enemy.bottom<=label.top};
+    });
+  });
+  assert.equal(fronts.length,3);
+  assert(fronts.every(t=>t.inside&&t.clear),width+' front placement '+JSON.stringify(fronts));
+  await shot('front');
   for(const [lane,id] of ['pipple','askefroe','skifer'].entries()){
-   await click('#hand button[data-card="'+id+'"]');
+   if(lane)await click('#hand button[data-card="'+id+'"]');
    await click('.placement-target[data-lane="'+lane+'"]');
   }
   await click('#hand button[data-card="rillik"]');

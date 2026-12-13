@@ -1,0 +1,79 @@
+/* The cards sit on the actual arena. The existing camera owns the scene. */
+body:has(#bark:not([hidden])) .ch-witness {visibility:hidden}
+body.first-battle .arena-stage {width:100vw!important;inset:0!important}
+html body.first-battle #match :is(.scoreboard,.player-panel,.resources,.rounds,.hand-panel) {opacity:0!important;pointer-events:none}
+html body.first-battle #arenaStage canvas {opacity:1}
+body.first-battle :is(.topbar,.hand-panel,.turn-panel,#roundCoach,#lanes,.match-side,.side-panel,.scoreboard,.player-panel,.resources,.page-head,.turn-summary,.board-row-label,.hand-controls,.match-actions) {visibility:hidden!important}
+.first-play {
+  position:fixed;inset:0;z-index:90;isolation:isolate;display:flex;align-items:center;
+  flex-direction:column;justify-content:center;text-align:center;overflow:auto;
+  padding:max(14px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  background:linear-gradient(180deg,#040b15ed,#07111e88 33%,#080f1c48 50%,#030811ed 93%),
+    radial-gradient(ellipse at 50% 45%,transparent 10%,#03070c9c 95%);
+  color:#fff1ca;text-shadow:0 2px 6px #000;
+  --card:min(28vw,31vh,230px);
+}
+.first-play header {display:block;position:relative;max-width:100%;margin-bottom:clamp(12px,5vh,50px)}
+.first-play header p {display:flex;align-items:center;justify-content:center;gap:14px;color:#ffda8b;font-size:clamp(12px,2.4vh,18px);font-weight:bold;letter-spacing:.23em;text-transform:uppercase;margin:0}
+.first-play header p span {width:clamp(30px,8vw,95px);height:1px;background:linear-gradient(90deg,transparent,#ffc369)}
+.first-play header p span:last-child{transform:rotate(180deg)}
+.first-play h1{font-size:clamp(24px,min(7.7vw,6.8vh),64px);line-height:1.07;color:#fff4d2;letter-spacing:.005em;margin:.28em auto .32em;max-width:20em}
+.first-play header div,.first-play footer{font:500 clamp(14px,min(3.9vw,2.6vh),21px)/1.32 system-ui,sans-serif}
+.first-hand{display:flex;align-items:start;gap:clamp(7px,3vw,48px)}
+.first-hand button{all:unset;display:grid;justify-items:center;align-content:start;min-width:0;width:var(--card);cursor:pointer;touch-action:manipulation;position:relative}
+.first-hand button:focus-visible {outline:3px solid #fff3b4;outline-offset:4px;border-radius:9px}
+.first-face {display:block;position:relative;aspect-ratio:2/3;width:100%;transition:transform .23s ease}
+.first-face::before{content:"";position:absolute;inset:-16%;background:radial-gradient(closest-side,var(--element),transparent);opacity:.58;z-index:-1}
+.first-face .grand-card{width:100%;height:100%}
+.first-hand strong{font-size:clamp(15px,min(4.3vw,3.8vh),30px);color:color-mix(in srgb,var(--element),#fff1c9 46%);line-height:1.2;margin:.56em 0 .22em;letter-spacing:.025em}
+.first-hand small{font:500 clamp(12px,1.9vh,16px)/1.3 system-ui,sans-serif;color:#f6ebd8;text-wrap:balance}
+.first-play footer{margin-top:clamp(14px,4.2vh,46px);padding-top:clamp(9px,1.8vh,19px);border-image:linear-gradient(90deg,transparent,#e6b762,transparent) 1;border-top:1px solid;color:#f5dcad;text-wrap:balance}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+ .first-hand button:is(:hover,:focus-visible) .first-face{transform:translateY(-5%) scale(1.05)}
+}
+@media (prefers-reduced-motion:no-preference){
+ .first-face{animation:first-arrive .42s ease-out both}
+ @keyframes first-arrive{from{transform:translateY(12px) scale(.96);opacity:.6}to{opacity:1}}
+}
+@media (max-height:490px) {
+ .first-play{--card:min(22vw,29vh);padding-block:7px}
+ .first-play header{margin-bottom:10px}
+ .first-play h1{font-size:clamp(20px,6.4vh,30px);margin:.14em 0}
+ .first-hand strong{margin:.26em 0 0}
+ .first-hand small{display:none}
+ .first-play footer{margin-top:9px;padding-top:6px;font-size:13px}
+}
+@media (max-height:365px){.first-play header p{display:none}}
+@media (max-aspect-ratio:3/4) {
+ .first-play{--card:min(28.7vw,28vh);background:linear-gradient(#030911eb,#050e1966 34%,#06101cb8 58%,#040914fb 92%)}
+ .first-play header{margin-bottom:clamp(34px,13vh,124px)}
+ .first-play h1{max-width:10em}
+ .first-play header div,.first-play footer{max-width:26ch;text-wrap:balance;margin-inline:auto}
+}
+#commit[data-must-place]{visibility:hidden!important;pointer-events:none}
+#portalSaveWarning{position:fixed;bottom:2px;left:50%;transform:translateX(-50%);z-index:9999;max-width:92vw;width:max-content;background:#20160af2;color:#fff1ce;border:1px solid #dcb875;padding:5px 12px;border-radius:8px;font-size:13px;pointer-events:none}
+.on-portal .awk-own{display:none!important}
+.first-echo {display:grid;justify-items:center;gap:6px;margin:.85em auto .52em;color:#ffecbe;font-size:clamp(14px,1.7vh,18px);line-height:1.25;text-wrap:balance}
+.echo-boats{display:flex;gap:8px;align-items:center}
+.echo-boats svg{width:21px;height:21px;color:#ffdb8d;filter:drop-shadow(0 0 5px #ffae2c99)}
+.echo-boats svg:last-child{color:#ae9275;filter:none}
+#roundCoach[data-forge] #coachCount::before {
+  content:'';display:inline-block;width:1.55em;height:1.55em;margin-right:.45em;vertical-align:middle;
+  border-radius:50%;border:1px solid #ffc96a;background:url('assets/thumbs/forgepup.webp') center 35%/cover;box-shadow:0 0 9px #ff9a2c;
+}
+@media(min-height:480px) and (prefers-reduced-motion:no-preference){
+  #roundCoach[data-forge] #coachCount::before{animation:forge-wake 1s ease-out}
+  .echo-boats svg:not(:last-child){animation:echo-light .35s ease-in-out 2}
+  @keyframes forge-wake {from{box-shadow:0 0 2px #fd9220;filter:brightness(.7)}55%{filter:brightness(1.45);box-shadow:0 0 19px #fd9220}}
+  @keyframes echo-light{50%{color:#fffce2;transform:translateY(-2px);filter:drop-shadow(0 0 9px #ffcc70)}}
+}
+#resultDialog .first-film{justify-content:center;min-height:44px;width:auto;min-width:160px;margin:8px auto;padding:5px 16px;color:#ffe2a6;border:1px solid #c6934b;border-radius:22px;background:linear-gradient(#142a31,#071015)}
+
+/* A late WebGL frame must not cover the interactive fallback with the loader. */
+body.arena-offline #arenaStage:not([data-live])::before,
+body.arena-offline #arenaStage:not([data-live])::after {content:none}
+html body.arena-offline:not(.first-battle) #arenaStage #lanes {visibility:visible}
+html body.first-battle #arenaStage #lanes {display:none!important}
+html body.arena-offline #arenaStage #lanes .lane-hud {width:100%;min-width:0;max-width:100%;justify-self:stretch}
+html body.arena-offline #arenaStage #lanes .lane-divider {display:flex;align-items:center;justify-content:center;min-width:0;max-width:100%;padding-inline:3px;gap:3px}
+html body.arena-offline #arenaStage #lanes .lane-divider h3 {white-space:normal;overflow:visible}

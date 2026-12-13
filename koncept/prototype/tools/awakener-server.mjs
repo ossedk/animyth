@@ -7,7 +7,7 @@
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, mkdirSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 import { join as joinPath, dirname as dirOf } from 'node:path';
 import { fileURLToPath as pathOf } from 'node:url';
 // Where the game's own files are: beside this tool at home, the site's folder on the server.
@@ -50,14 +50,31 @@ createServer(async (request, response) => {
   const origin = request.headers.origin;
   const headers = { 'access-control-allow-origin': allowed(origin) ? origin : 'http://localhost:8765', 'access-control-allow-headers': 'content-type, authorization', vary: 'origin' };
   if (request.method === 'OPTIONS') { response.writeHead(204, headers).end(); return; }
-  // The outfit and artifact pictures, for the game on a portal: the same files the site serves, open to any origin.
-  if (request.method === 'GET' && request.url.startsWith('/art/')) {
-    const name = /^\/art\/(assets\/awakener\/(?:forge\/[a-z-]+|ready\/[a-z-]+-o-[a-z-]+)\.webp)(?:\?.*)?$/.exec(request.url)?.[1];
+  // Read-only public art for the portal. No generated private portraits, application
+  // files, user input, credentials or write requests share this cross-origin policy.
+  if ((request.method === 'GET' || request.method === 'HEAD') && request.url.startsWith('/art/')) {
+    const name = request.url.split('?',1)[0].slice('/art/'.length);
+    const wardrobe = /^assets\/awakener\/(?:forge\/[a-z-]+\.webp|ready\/[a-z-]+-o-[a-z-]+\.webp|tripo\/(?:[a-z-]+\.glb|hero-[a-z-]+-views\.webp))$/;
+    const creature = /^assets\/[a-z]+-(?:tripo|full)(?:\.k1)?\.glb$/;
+    if (!wardrobe.test(name) && !creature.test(name)) { response.writeHead(404).end(); return; }
+    let file;
     try {
-      if (!name) throw new Error('name');
-      const bytes = await readFile(joinPath(ART, name));
-      response.writeHead(200, { 'content-type': 'image/webp', 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin', 'cache-control': 'public, max-age=2592000', 'content-length': bytes.length }).end(bytes);
-    } catch { response.writeHead(404, { 'access-control-allow-origin': '*' }).end(); }
+      file = await open(joinPath(ART, name), 'r');
+      const {size} = await file.stat();
+      const type = name.endsWith('.glb') ? 'model/gltf-binary' : 'image/webp';
+      response.writeHead(200, {
+        'content-type': type, 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin',
+        'cache-control': 'public, max-age=2592000', 'content-length': size, 'x-content-type-options': 'nosniff'
+      });
+      if (request.method === 'HEAD') { await file.close(); response.end(); return; }
+      const stream = file.createReadStream();
+      response.once('close', () => stream.destroy());
+      stream.on('error', () => response.destroy()).pipe(response);
+    } catch {
+      await file?.close().catch(()=>{});
+      if (response.headersSent) response.destroy();
+      else response.writeHead(404).end();
+    }
     return;
   }
   if (request.method === 'GET' && request.url === '/health') { response.writeHead(200, { ...headers, 'content-type': 'application/json' }).end('{"ok":true}'); return; }

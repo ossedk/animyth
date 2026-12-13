@@ -22,14 +22,15 @@ export const legendReady = id => legends.has(id);
 // The sizes are the ones a phone already showed. Other screens keep the full-size pictures.
 let packed = false;
 export function packedPictures(renderer) {
-  // A portal's package has a size limit the packed copies do not fit under, so a portal build keeps the plain files.
-  if (!handheld || packed || window.CrazyGames || window.Animyth?.portal?.active) return;
+  if (!handheld || packed) return;
   try { loader.setKTX2Loader(new KTX2Loader().setWorkerLimit(2).setTranscoderPath('vendor/basis/').detectSupport(renderer)); packed = true; }
   catch (error) { console.warn('Packed pictures are not available here.',error); }
 }
-const fetchModel = name => packed
-  ? loader.loadAsync(name.replace('.glb?v=','.k1.glb?v=k1-')).catch(() => loader.loadAsync(name))
-  : loader.loadAsync(name);
+const fetchModel = name => {
+  const url = path => window.Animyth?.portal?.asset?.(path) ?? path;
+  const full = () => loader.loadAsync(url(name));
+  return packed ? loader.loadAsync(url(name.replace('.glb?v=','.k1.glb?v=k1-'))).catch(full) : full();
+};
 
 // Full skeletons with recorded motions, per creature. Timings are in seconds of the recorded clip:
 // "contact" is where the blow lands, the windows say which part of a long clip a short game moment plays.

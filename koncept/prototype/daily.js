@@ -8,8 +8,8 @@
   const EXPEDITION = { goal: 12, packs: 2 };
   const realmIds = Object.keys(factions).filter(id => factions[id].beats);
   const store = {
-    get() { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } },
-    set(value) { try { localStorage.setItem(KEY, JSON.stringify(value)); } catch {} },
+    get() { try { return JSON.parse((globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).getItem(KEY)) ?? {}; } catch { return {}; } },
+    set(value) { try { (globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).setItem(KEY, JSON.stringify(value)); } catch {} },
   };
   const dayOf = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const weekOf = (date = new Date()) => {

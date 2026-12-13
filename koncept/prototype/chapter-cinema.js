@@ -31,7 +31,8 @@
     if (from) clip.addEventListener('loadedmetadata', () => {
       clip.currentTime = from;
     }, {signal,once:true});
-    clip.src = `assets/story/film/${small ? 'sm' : 'hd'}/${film}.mp4`;
+    const path = `assets/story/film/${small ? 'sm' : 'hd'}/${film}.mp4`;
+    clip.src = A.portal?.movie?.(path) ?? path;
     return clip;
   }
   function disposeFilm(clip) {

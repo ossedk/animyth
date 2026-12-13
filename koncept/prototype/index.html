@@ -15,9 +15,9 @@
   <link rel="icon" href="assets/brand/icon-128.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/brand/icon-192.png">
   <link rel="stylesheet" href="style.css?v=world-225">
-  <link rel="stylesheet" href="match.css?v=teammate-1">
+  <link rel="stylesheet" href="match.css?v=bridge-inlay-1">
   <link rel="stylesheet" href="collection.css?v=world-225">
-  <link rel="stylesheet" href="unbox.css?v=world-232">
+  <link rel="stylesheet" href="unbox.css?v=spark-1">
   <link rel="stylesheet" href="polish.css?v=teammate-1">
   <link rel="stylesheet" href="world.css?v=bridges-1">
   <link rel="stylesheet" href="intro.css?v=world-225">
@@ -32,51 +32,52 @@
   <link rel="stylesheet" href="phone.css?v=teammate-1">
   <link rel="stylesheet" href="journey.css?v=teammate-1">
   <link rel="stylesheet" href="showcase.css?v=world-236">
-  <script defer src="portal.js?v=world-225"></script>
+  <script defer src="portal.js?v=spark-1"></script>
   <script defer src="locale.js?v=story-1"></script>
-  <script defer src="locale-en.js?v=teammate-1"></script>
+  <script defer src="locale-en.js?v=spark-1"></script>
   <script defer src="art-stamps.js?v=world-228"></script>
   <script defer src="art-ready.js?v=world-225"></script>
   <script defer src="cards.js?v=world-228"></script>
   <script defer src="battle.js?v=world-230"></script>
-  <script defer src="collection.js?v=world-242"></script>
-  <script defer src="funnel.js?v=world-225"></script>
+  <script defer src="collection.js?v=spark-1"></script>
+  <script defer src="funnel.js?v=spark-1"></script>
   <script defer src="trail.js?v=world-225"></script>
-  <script defer src="campaign.js?v=story-1"></script>
-  <script defer src="daily.js?v=world-251"></script>
+  <script defer src="campaign.js?v=spark-1"></script>
+  <script defer src="daily.js?v=spark-1"></script>
   <script defer src="legend-lines.js?v=story-1"></script>
   <script defer src="lore.js?v=story-1"></script>
   <script defer src="deck-tools.js?v=world-225"></script>
-  <script defer src="sound.js?v=haven-1"></script>
+  <script defer src="sound.js?v=spark-1"></script>
   <script defer src="card-face.js?v=world-225"></script>
-  <script defer src="awakener.js?v=world-238"></script>
+  <script defer src="awakener.js?v=spark-1"></script>
   <link rel="stylesheet" href="site/studio.css?v=world-248">
   <script defer src="site/studio.js?v=world-260"></script>
   <script defer src="rival.js?v=world-251"></script>
   <script defer src="live.js?v=world-225"></script>
   <script defer src="save.js?v=world-225"></script>
-  <script defer src="card-lesson.js?v=world-239"></script>
+  <script defer src="card-lesson.js?v=spark-1"></script>
   <script defer src="unbox.js?v=world-232"></script>
-  <script defer src="intro.js?v=film-1"></script>
-  <script defer src="placement.js?v=teammate-1"></script>
-  <script defer src="journey.js?v=world-225"></script>
+  <script defer src="intro.js?v=spark-1"></script>
+  <script defer src="placement.js?v=bridge-inlay-1"></script>
+  <script defer src="journey.js?v=spark-1"></script>
   <script defer src="showcase.js?v=story-1"></script>
   <script defer src="chapter-score.js?v=haven-1"></script>
-  <script defer src="chapter-cinema.js?v=haven-1"></script>
+  <script defer src="chapter-cinema.js?v=spark-1"></script>
   <script defer src="chronicle.js?v=haven-1"></script>
-  <script defer src="app.js?v=teammate-1"></script>
+  <script defer src="app.js?v=spark-1"></script>
   <script defer src="book.js?v=story-1"></script>
-  <script defer src="rules.js?v=story-1"></script>
+  <script defer src="rules.js?v=spark-1"></script>
   <script defer src="ghost.js?v=teammate-1"></script>
   <script defer src="living-portraits.js?v=world-225"></script>
   <script defer src="depth-card.js?v=world-233"></script>
-  <script defer src="stage.js?v=teammate-1" onerror="document.documentElement.classList.remove('loading-world')"></script>
+  <script defer src="stage.js?v=bridge-inlay-1" onerror="document.documentElement.classList.remove('loading-world')"></script>
   <link rel="stylesheet" href="sanctuary.css?v=world-233">
   <link rel="stylesheet" href="resonance.css?v=world-233">
   <link rel="stylesheet" href="legends.css?v=world-234">
-  <link rel="stylesheet" href="arena.css?v=world-251">
+  <link rel="stylesheet" href="arena.css?v=bridge-inlay-1">
   <link rel="stylesheet" href="today.css?v=world-251">
   <link rel="stylesheet" href="chronicle.css?v=haven-1">
+  <link rel="stylesheet" href="first-play.css?v=spark-1">
 </head>
 <body class="opening">
   <div id="worldLoading" role="status" aria-label="Loading Animyth">
@@ -191,6 +192,7 @@
           <div class="board-row-label"><span data-text="keeperSide">The Keeper’s side</span><span id="opponentHud"></span></div>
           <div class="arena-stage" id="arenaStage">
             <canvas id="arenaCanvas" aria-hidden="true"></canvas>
+            <svg class="placement-trails" id="placementTrails" aria-hidden="true"></svg>
             <div class="lanes" id="lanes"></div>
             <div class="cinema-label" id="cinemaLabel" aria-hidden="true"></div>
           </div>
@@ -369,7 +371,6 @@
     <div class="today-body"></div>
   </dialog>
 
-  <svg class="placement-trails" id="placementTrails" aria-hidden="true"></svg>
   <noscript>Enable JavaScript to play Animyth.</noscript>
 </body>
 </html>

@@ -836,7 +836,7 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   .battle-live #roundCoach[data-second] { animation: welcome-round .36s ease-out; }
-  @keyframes welcome-round { from { opacity: 0; transform: translateY(-9px); } }
+  @keyframes welcome-round { from { transform: translateY(-6px); } }
 }
 
 .hand [data-action="hand"] { touch-action: pan-x; user-select: none; }
@@ -844,10 +844,11 @@
 .hand [data-action="hand"]:not(.insufficient) { cursor: grab; }
 body[data-dragging-card], body[data-dragging-card] .hand [data-action="hand"] { cursor: grabbing; }
 
+/* Trace the path on the board, underneath the lane names and power badges. */
 .placement-trails {
   position: fixed;
   inset: 0;
-  z-index: 4;
+  z-index: 1;
   width: 100%;
   height: 100%;
   overflow: visible;
@@ -1075,8 +1076,9 @@ body[data-dragging-card] .placement-target:not([data-over]) .placement-label { o
 }
 .battle-live #lanes .rear-slot .placement-label strong { color: #ffdc95; }
 .battle-live .rear-slot .placement-target:is([data-over],:hover,:focus-visible) {
-  background: linear-gradient(#22665f,#103737);
-  box-shadow: inset 0 0 0 2px #092724,0 0 12px #ffcf74;
+  background: linear-gradient(#67421b,#221708);
+  border-color: #ffda84;
+  box-shadow: inset 0 0 0 2px #221404, inset 0 0 0 3px #ffd58466,0 0 12px #ffcf74;
 }
 @keyframes placement-impact { 0% { opacity: 1; transform: translateX(-50%) scale(.65); } 100% { opacity: 0; transform: translateX(-50%) scale(1.8); } }
 

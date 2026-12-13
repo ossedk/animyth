@@ -52,7 +52,8 @@
   const tabs = $('rulesTabs'), body = $('rulesBody'), dots = $('rulesDots'), next = $('rulesNext');
   tabs.innerHTML = steps.map((step, index) => `<button type="button" role="tab" id="rulesTab${index}" data-step="${index}"><b>${index + 1}</b>${icon(step.icon)}<span>${step.tab}</span></button>`).join('');
   dots.innerHTML = steps.map(() => '<i></i>').join('');
-  for (const step of steps) { const picture = new Image(); picture.src = art(step); }
+  // Let the arena load first. Warm the next illustration as each rule opens.
+  const upcoming = new Image();
 
   function show(index, focus = false) {
     at = Math.max(0, Math.min(steps.length - 1, index));
@@ -72,6 +73,7 @@
       </div>
       <div class="rules-ribbon">${step.ribbon()}</div>
       <details class="rules-fine"><summary>Every detail of this rule</summary><p>${step.detail??t(step.fine)}</p></details>`;
+    if (steps[at + 1]) upcoming.src = art(steps[at + 1]);
     next.textContent = at === steps.length - 1 ? 'Got it' : 'Next';
     tabs.children[at].scrollIntoView({ block: 'nearest', inline: 'center' });
     if (focus) tabs.children[at].focus({ preventScroll: true });
@@ -92,5 +94,5 @@
     if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) show(at + (dx < 0 ? 1 : -1));
   });
   new MutationObserver(() => { if (dialog.open) { show(0); dialog.scrollTop = 0; } }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
-  show(0);
+  if (dialog.open) show(0);
 })();
