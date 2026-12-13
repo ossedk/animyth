@@ -11,6 +11,30 @@
   const store = { get(key) { try { return sessionStorage.getItem(key); } catch { return null; } }, set(key, value) { try { sessionStorage.setItem(key, value); } catch {} } };
   const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 
+  // Measure only arrivals at our site. The portal game itself never calls
+  // this endpoint. Keep a day stamp here, never a player or browser ID.
+  const source = new URLSearchParams(location.search);
+  if (body.classList.contains('portal') && source.get('utm_source') === 'crazygames' &&
+      source.get('utm_medium') === 'game_menu' && location.hostname === 'animyth.gg') {
+    const arrival = () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', arrival);
+      const key = 'animyth.site.cg.day', day = new Date().toISOString().slice(0, 10);
+      let previous;
+      try { previous = localStorage.getItem(key); } catch { previous = store.get(key); }
+      if (previous === day) return;
+      const remember = value => {
+        try { localStorage.setItem(key, value); } catch { store.set(key, value); }
+      };
+      remember(day);
+      fetch('https://play.animyth.gg/painter/rival/count', {
+        method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
+        body: JSON.stringify({source:'portal', steps:previous ? ['visit','returned'] : ['visit']}),
+      }).then(response => { if (!response.ok) remember(previous || ''); }).catch(() => remember(previous || ''));
+    };
+    if (document.hidden) document.addEventListener('visibilitychange', arrival); else arrival();
+  }
+
   // ---- The bar, and things that rise into view ----
   const bar = $('.bar');
   const shade = () => bar?.classList.toggle('solid', scrollY > 40);
@@ -224,13 +248,78 @@ void main() {
   const feed = video => { const want = tallScreen() ? video.dataset.tall : video.dataset.wide; if (video.dataset.fed !== want) { video.dataset.fed = want; if (tallScreen() && video.dataset.posterTall) video.poster = video.dataset.posterTall; video.src = want; } };
   const heroFilm = $('.hero-film');
   if (heroFilm && !calm && !light) { feed(heroFilm); heroFilm.play().catch(() => {}); new IntersectionObserver(([entry]) => entry.isIntersecting ? heroFilm.play().catch(() => {}) : heroFilm.pause()).observe(heroFilm); }
-  // Real gameplay in "How a battle goes": loads only when it comes into view, never on Save-Data or slow connections.
+  // Two synchronised recordings, each using its own in-game layout. Keep the
+  // poster on metered networks or when motion is reduced until the viewer asks.
   const playFilm = $('.play-film');
-  if (playFilm && !calm && !light) {
+  if (playFilm) {
+    const controls = $('.game-controls'), toggle = $('[data-toggle-film]'), audio = $('[data-toggle-audio]'), expand = $('[data-expand-film]');
+    const portrait = matchMedia('(max-aspect-ratio: 20/23)');
+    const full = () => document.fullscreenElement === playFilm || playFilm.webkitDisplayingFullscreen;
+    let visible = false, auto = !calm && !light, pendingTime = 0, holding = false;
+    const sync = () => {
+      const playing = !playFilm.paused;
+      toggle.toggleAttribute('data-active', playing);
+      toggle.setAttribute('aria-label', playing ? 'Pause gameplay' : 'Play gameplay');
+      audio.toggleAttribute('data-active', !playFilm.muted);
+      audio.setAttribute('aria-label', playFilm.muted ? 'Unmute gameplay' : 'Mute gameplay');
+      const wantsSound = playing && !playFilm.muted;
+      if (wantsSound === holding) return;
+      holding = wantsSound;
+      if (holding) $('.story-film')?.pause();
+      if ($('.story-film')?.paused !== false) sound.hold(holding);
+    };
+    const source = () => {
+      const url = portrait.matches ? playFilm.dataset.tall : playFilm.dataset.wide;
+      if (playFilm.dataset.fed === url && !playFilm.error) return;
+      if (playFilm.readyState) pendingTime = playFilm.currentTime;
+      playFilm.removeAttribute('data-on');
+      playFilm.dataset.fed = url;
+      playFilm.src = url;
+    };
+    const start = () => {
+      source();
+      playFilm.play().catch(sync);
+    };
+    const update = () => {
+      if (full()) return;
+      if (!visible || document.hidden) { playFilm.pause(); return; }
+      if (auto) start();
+    };
+    playFilm.addEventListener('loadedmetadata', () => {
+      if (pendingTime > 0) playFilm.currentTime = Math.min(pendingTime, playFilm.duration);
+      pendingTime = 0;
+    });
     playFilm.addEventListener('playing', () => playFilm.toggleAttribute('data-on', true));
-    new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { feed(playFilm); playFilm.play().catch(() => {}); } else playFilm.pause(); }, { rootMargin: '200px 0px' }).observe(playFilm);
-    addEventListener('resize', () => { if (playFilm.dataset.fed && playFilm.dataset.fed !== (tallScreen() ? playFilm.dataset.tall : playFilm.dataset.wide)) { playFilm.removeAttribute('data-on'); feed(playFilm); playFilm.play().catch(() => {}); } }, { passive: true });
+    playFilm.addEventListener('error', () => { playFilm.removeAttribute('data-on'); playFilm.pause(); sync(); });
+    for (const event of ['play','pause','volumechange']) playFilm.addEventListener(event, sync);
+    toggle.onclick = () => {
+      auto = playFilm.paused;
+      if (auto) start(); else playFilm.pause();
+    };
+    audio.onclick = () => {
+      playFilm.muted = !playFilm.muted;
+      if (!playFilm.muted) { auto = true; start(); }
+    };
+    $('.story-film')?.addEventListener('play', () => { playFilm.muted = true; });
+    document.addEventListener('sound', event => { if (!event.detail) playFilm.muted = true; });
+    expand.hidden = !(playFilm.requestFullscreen && document.fullscreenEnabled || playFilm.webkitEnterFullscreen);
+    expand.onclick = async () => {
+      auto = true; start();
+      playFilm.controls = true;
+      try {
+        if (document.fullscreenEnabled) await playFilm.requestFullscreen();
+        else playFilm.webkitEnterFullscreen();
+      } catch { playFilm.controls = false; }
+    };
+    const leave = () => { if (!full()) { playFilm.controls = false; auto = !playFilm.paused; update(); } };
+    document.addEventListener('fullscreenchange', leave);
+    playFilm.addEventListener('webkitendfullscreen', leave);
+    controls.hidden = false;
+    portrait.addEventListener('change', update);
+    document.addEventListener('visibilitychange', update);
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }).observe(playFilm);
   }
+
   $('.enter')?.addEventListener('click', () => { sound.set(true); sound.one('world-dive', .6); $('#film').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); });
 
   const film = $('.film');

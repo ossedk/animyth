@@ -55,6 +55,7 @@ try{
   assert.equal((await profile()).at(-1),pal);
   if (await page.locator('#battleMenu').isVisible()) {
     await tap('#battleMenu');await status(false);
+    assert(!await page.locator('#developerSite').isVisible());
     await tap('#battleMenu');await status(true);
   }
   await page.reload({waitUntil:'domcontentloaded'});
@@ -118,6 +119,16 @@ try{
   await page.waitForSelector('.world-play');
   assert.deepEqual(await profile(),finished);
   await shot('world');
+  assert(!await page.locator('#developerSite').isVisible());
+  await tap('#battleMenu');
+  await page.waitForSelector('#developerSite');
+  await shot('developer-menu');
+  // Exercise the gesture without creating a real referral in production.
+  await page.evaluate(()=>{window.open=(...args)=>{window.destination=args;};});
+  await tap('#developerSite');
+  assert.deepEqual(await page.evaluate(()=>window.destination),
+    ['https://animyth.gg/?from=portal&utm_source=crazygames&utm_medium=game_menu','_blank','noopener,noreferrer']);
+  await page.waitForSelector('#developerSite',{state:'hidden'});
   if(!await page.locator('.world-hero').isVisible())await tap('.journey-toggle');
   await tap('.world-hero');
   await tap('[data-wardrobe]');

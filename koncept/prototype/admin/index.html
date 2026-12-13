@@ -71,7 +71,12 @@
     <main>
       <section><h2>Spillere med konto <small>kun animyth.gg – CrazyGames-spillere har ingen konto hos os</small></h2><div class="tiles" id="totals"></div></section>
       <section>
-        <h2>Tragt <small>anonyme tællinger pr. enhed<span class="key site"></span>Animyth<span class="key portal"></span>CrazyGames</small></h2>
+        <h2>Fra CrazyGames til animyth.gg</h2>
+        <div class="tiles" id="referrals"></div>
+        <p class="dim">Besøg via linket i spilmenuen tælles én gang pr. browser pr. UTC-dag. En person kan tælle flere dage. Se spillertallet i CrazyGames Developer Portal.</p>
+      </section>
+      <section>
+        <h2>Spillet på play.animyth.gg <small>anonyme tællinger</small></h2>
         <div class="panel"><table id="funnel"></table></div>
       </section>
       <section><h2>Dag for dag</h2><div class="panel" style="max-height:420px"><table id="days"></table></div></section>
@@ -115,16 +120,19 @@
       const since = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
       const sum = { site: {}, portal: {} };
       for (const row of data.counts) if (row.day >= since) sum[row.source][row.step] = (sum[row.source][row.step] ?? 0) + row.n;
-      const most = Math.max(1, ...steps.map(([step]) => Math.max(sum.site[step] ?? 0, sum.portal[step] ?? 0)));
+      const most = Math.max(1, ...steps.map(([step]) => sum.site[step] ?? 0));
       const cell = (source, step) => { const n = sum[source][step] ?? 0, visits = sum[source].visit ?? 0, share = visits && !/^battle_(won|lost|start)$/.test(step) && step !== 'visit' ? ` <span class="dim">${Math.round(n / visits * 100)} %</span>` : '';
         return `<td><span class="bar ${source}" style="width:${Math.round(n / most * 160)}px"></span>${number(n)}${share}</td>`; };
-      $('funnel').innerHTML = `<tr><th>Trin</th><th>Animyth</th><th>CrazyGames</th></tr>` + steps.map(([step, label]) => `<tr><td>${label}</td>${cell('site', step)}${cell('portal', step)}</tr>`).join('');
+      $('funnel').innerHTML = `<tr><th>Trin</th><th>Animyth</th></tr>` + steps.map(([step, label]) => `<tr><td>${label}</td>${cell('site', step)}</tr>`).join('');
 
       const byDay = {};
       for (const row of data.counts) ((byDay[row.day] ??= { site: {}, portal: {} })[row.source])[row.step] = row.n;
       const dayCols = [['visit', 'Besøg'], ['battle_start', 'Kampe'], ['minute_1', '1 min'], ['minute_10', '10 min'], ['returned', 'Igen']];
-      $('days').innerHTML = `<tr><th>Dag</th>${['Animyth', 'CrazyGames'].map(name => dayCols.map(([, label]) => `<th class="num">${name === 'Animyth' ? '' : 'CG '}${label}</th>`).join('')).join('')}</tr>` +
-        (Object.keys(byDay).sort().reverse().map(day => `<tr><td>${day}</td>${['site', 'portal'].map(source => dayCols.map(([step]) => `<td class="num">${number(byDay[day][source][step])}</td>`).join('')).join('')}</tr>`).join('') || '<tr><td class="dim" colspan="11">Ingen tællinger endnu.</td></tr>');
+      const visits = sum.portal.visit ?? 0, repeat = sum.portal.returned ?? 0;
+      $('referrals').innerHTML = [[visits, 'Besøg fra spilmenuen'], [Math.max(0, visits - repeat), 'Nye browsere'], [repeat, 'Genbesøg på en senere dag']]
+        .map(([value,label]) => `<div class="tile"><b>${number(value)}</b><span>${label}</span></div>`).join('');
+      $('days').innerHTML = `<tr><th>Dag</th>${dayCols.map(([,label]) => `<th class="num">${label}</th>`).join('')}<th>Fra CrazyGames</th><th>Heraf genbesøg</th></tr>` +
+        (Object.keys(byDay).sort().reverse().map(day => `<tr><td>${day}</td>${dayCols.map(([step]) => `<td class="num">${number(byDay[day].site[step])}</td>`).join('')}<td class="num">${number(byDay[day].portal.visit)}</td><td class="num">${number(byDay[day].portal.returned)}</td></tr>`).join('') || '<tr><td class="dim" colspan="8">Ingen tællinger endnu.</td></tr>');
 
       const cols = [['name', 'Navn'], ['realm', 'Rige'], ['league', 'Liga'], ['points', 'Point', 1], ['rating', 'Rating', 1], ['matches', 'Kampe', 1], ['wins', 'Sejre', 1], ['cards', 'Kort', 1], ['packs', 'Pakker', 1], ['friends', 'Venner', 1], ['code', 'Gemmekode'], ['parent', 'Forælder'], ['created', 'Oprettet'], ['seen', 'Sidst set']];
       const rows = data.players.map(row => ({ ...row, name: `${firsts[row.name0] ?? '?'}${seconds[row.name1] ?? ''}` })).sort((a, b) => (a[order[0]] > b[order[0]] ? 1 : a[order[0]] < b[order[0]] ? -1 : 0) * order[1]);

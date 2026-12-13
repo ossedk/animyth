@@ -203,7 +203,15 @@ html:not(.no-js) .rise:not(.seen) { opacity: 0; transform: translateY(34px) scal
 /* Real gameplay: the still shows first; the loop fades in over it once it plays. */
 .play-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s var(--ease); pointer-events: none; }
 .play-film[data-on] { opacity: 1; }
-.board figcaption { position: absolute; left: 14px; bottom: 12px; padding: 5px 11px; border-radius: 99px; font: 600 12px/1 var(--text); letter-spacing: .04em; color: #f4e6c8; background: #07090dc4; box-shadow: inset 0 0 0 1px #ffffff26; }
+.game-screen { position: relative; background: #07090d; }
+.board figcaption { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: linear-gradient(175deg, #1d202a, #080b12); border-top: 1px solid #dcb97863; padding: 3px 8px 3px clamp(12px, 2vw, 22px); min-height: 48px; color: var(--gold-bright); font: 700 clamp(12px, 1.2vw, 15px)/1.2 var(--title); letter-spacing: .045em; }
+.game-controls:not([hidden]) { display: flex; }
+.game-controls button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; color: inherit; background: transparent; border: 0; border-radius: 50%; cursor: pointer; }
+.game-controls button[hidden], .game-controls [data-toggle-film]:not([data-active]) path:last-child, .game-controls [data-toggle-film][data-active] path:first-child, .game-controls [data-toggle-audio]:not([data-active]) path:last-child, .game-controls [data-toggle-audio][data-active] path:first-of-type { display: none; }
+.game-controls button:is(:hover, :focus-visible) { background: #f3cd8621; color: white; }
+.game-controls svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.game-controls [data-toggle-film] path:first-child { fill: currentColor; }
+.play-film:fullscreen { object-fit: contain; opacity: 1; pointer-events: auto; }
 @media (max-aspect-ratio: 20/23) { .board { max-width: 520px; margin-inline: auto; } }
 .steps, .vows { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .step, .vow { position: relative; padding: 26px 24px; border-radius: 18px; background: linear-gradient(#171d28, #0e121a); box-shadow: inset 0 0 0 1px #ffffff17, 0 16px 34px #0007; display: grid; gap: 8px; align-content: start; transition: transform .4s var(--ease), box-shadow .4s; }

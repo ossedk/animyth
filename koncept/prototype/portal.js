@@ -14,6 +14,24 @@
     return;
   }
   document.documentElement.classList.add('on-portal');
+  // The developer community link belongs only to the world menu. Open the
+  // non-playable website without account data, an opener or a referring URL.
+  if (packaged) {
+    const menu = document.getElementById('topActions');
+    const site = document.createElement('button');
+    site.id = 'developerSite';
+    site.type = 'button';
+    site.className = 'quiet';
+    site.setAttribute('aria-label', 'Animyth website ↗');
+    site.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>';
+    const show = () => { site.hidden = !menu.hasAttribute('data-open') || !document.body.classList.contains('world-open'); };
+    const observer = new MutationObserver(show);
+    observer.observe(document.body, { attributes:true, attributeFilter:['class'] });
+    observer.observe(menu, { attributes:true, attributeFilter:['data-open'] });
+    show();
+    menu.append(site);
+    site.onclick = () => window.open('https://animyth.gg/?from=portal&utm_source=crazygames&utm_medium=game_menu', '_blank', 'noopener,noreferrer');
+  }
   // Only game progress travels between devices. The trail changes on every pagehide.
   const remote = new Set(JSON.parse(document.getElementById('portal-media')?.textContent ?? '[]'));
   function asset(path) {

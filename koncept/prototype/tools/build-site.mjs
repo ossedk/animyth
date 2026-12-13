@@ -121,7 +121,7 @@ const head = ({ root, title, about, path, share, ld, extra = '' }) => {
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(about)}"><meta name="twitter:image" content="${picture}">
 <link rel="icon" href="${root}assets/brand/icon-128.png"><link rel="apple-touch-icon" href="${root}assets/brand/icon-192.png">
 ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>\n` : ''}<link rel="preload" href="${root}assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${at(root)}living.css?v=${V}">${extra}
+<link rel="stylesheet" href="${at(root)}living.css?v=${V}${path === '' ? '-ash4' : ''}">${extra}
 </head>`;
 };
 // Structured data: who makes the game, and where a page sits.
@@ -254,9 +254,18 @@ function home() {
   <div class="wrap">
     <div class="head rise"><p class="eyebrow">How a battle goes</p><h2>Three bridges. One brave idea.</h2><p>Easy to learn in one match. Hard to master.</p></div>
     <figure class="board rise">
-      <picture><source media="(max-aspect-ratio: 20/23)" srcset="${root}assets/gameplay/battle-tall.webp" width="720" height="1280"><img src="${root}assets/gameplay/battle-wide.webp" alt="A real battle in the Ash Chamber: Calderon holds East Gate while the next fire legend is sent to West Gate" width="1920" height="1080" loading="lazy" decoding="async"></picture>
-      <video class="play-film" muted loop playsinline preload="none" aria-hidden="true" data-wide="${root}assets/gameplay/battle-wide.mp4" data-tall="${root}assets/gameplay/battle-tall.mp4"></video>
-      <figcaption>Real gameplay, recorded in the game</figcaption>
+      <div class="game-screen">
+        <picture><source media="(max-aspect-ratio: 20/23)" srcset="${root}assets/gameplay/battle-tall.webp?v=ash4" width="1080" height="1920"><img src="${root}assets/gameplay/battle-wide.webp?v=ash4" alt="Kazrith and Aegisaur face each other on Ashbridge in the Ash Chamber." width="1920" height="1080" loading="lazy" decoding="async"></picture>
+        <video class="play-film" muted loop playsinline preload="none" aria-label="Kazrith defends Ashbridge with two hearts left and Riverfinder takes the lead, six to four." data-wide="${root}assets/gameplay/battle-wide.mp4?v=ash4" data-tall="${root}assets/gameplay/battle-tall.mp4?v=ash4"></video>
+      </div>
+      <figcaption>
+        <span>Real gameplay</span>
+        <div class="game-controls" hidden>
+          <button type="button" data-toggle-film aria-label="Play gameplay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4L20 12 7 20Z"/><path d="M7 5V19M17 5V19" stroke-width="4"/></svg></button>
+          <button type="button" data-toggle-audio aria-label="Unmute gameplay"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="3,9 7,9 12,5 12,19 7,15 3,15"/><path d="M16 10L21 15M21 10L16 15"/><path d="M16 9Q19 12 16 15M19 6Q25 12 19 18"/></svg></button>
+          <button type="button" data-expand-film hidden aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4H10 M14 4H20V10 M20 14V20H14 M10 20H4V14"/></svg></button>
+        </div>
+      </figcaption>
     </figure>
     <div class="steps">
       <div class="step rise" style="--i:0"><b>1</b><h3>Play a card</h3><p>Each round brings a little more Energy. Spend it to send a legend to one of the three bridges.</p></div>
@@ -326,7 +335,7 @@ ${filmLibrary(root)}
   </div>
 </section>
 </main>
-${foot(root, V + "-seven2")}`;
+${foot(root, V + "-seven2-ash4")}`;
 }
 
 // ---- Your Awakener: the hero, the looks, the Call, the Forge and the outfit leagues ------------------------------------

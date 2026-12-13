@@ -15,7 +15,7 @@
 <link rel="icon" href="../assets/brand/icon-128.png"><link rel="apple-touch-icon" href="../assets/brand/icon-192.png">
 <script type="application/ld+json">[{"@context":"https://schema.org","@type":"VideoGame","name":"Animyth","url":"https://animyth.gg/","image":"https://animyth.gg/assets/share/home.jpg","description":"A free collectible card battle game in the browser: collect 150 legends and watch them leap out of their cards to battle in 3D.","genre":["Collectible card game","Strategy"],"gamePlatform":["Web browser","Phone","Tablet","Computer"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":0,"priceCurrency":"EUR"},"publisher":{"@type":"Organization","name":"Appointed A/S","url":"https://animyth.gg/","address":{"@type":"PostalAddress","addressLocality":"København","addressCountry":"DK"}},"author":{"@type":"Organization","name":"Appointed A/S","url":"https://animyth.gg/","address":{"@type":"PostalAddress","addressLocality":"København","addressCountry":"DK"}}},{"@context":"https://schema.org","@type":"WebSite","name":"Animyth","url":"https://animyth.gg/site/"},{"@context":"https://schema.org","@type":"VideoObject","name":"The Third Tap","description":"The bridge is gone. Can a little iron puppy send a message across the gap? The prologue to The Seven Lights.","thumbnailUrl":"https://animyth.gg/assets/film/third-tap/poster.webp","uploadDate":"2026-12-13","duration":"PT3M21S","contentUrl":"https://animyth.gg/assets/film/third-tap/kalyra.mp4","inLanguage":"en","isFamilyFriendly":true,"publisher":{"@type":"Organization","name":"Appointed A/S","url":"https://animyth.gg/","address":{"@type":"PostalAddress","addressLocality":"København","addressCountry":"DK"}}}]</script>
 <link rel="preload" href="../assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./living.css?v=28"><link rel="stylesheet" href="./chapter-films.css?v=3">
+<link rel="stylesheet" href="./living.css?v=28-ash4"><link rel="stylesheet" href="./chapter-films.css?v=3">
 </head>
 <body class="page-home"><a class="skip" href="#main">Skip to content</a>
 <canvas class="motes" aria-hidden="true"></canvas><div class="glow" aria-hidden="true"></div>
@@ -45,9 +45,18 @@
   <div class="wrap">
     <div class="head rise"><p class="eyebrow">How a battle goes</p><h2>Three bridges. One brave idea.</h2><p>Easy to learn in one match. Hard to master.</p></div>
     <figure class="board rise">
-      <picture><source media="(max-aspect-ratio: 20/23)" srcset="../assets/gameplay/battle-tall.webp" width="720" height="1280"><img src="../assets/gameplay/battle-wide.webp" alt="A real battle in the Ash Chamber: Calderon holds East Gate while the next fire legend is sent to West Gate" width="1920" height="1080" loading="lazy" decoding="async"></picture>
-      <video class="play-film" muted loop playsinline preload="none" aria-hidden="true" data-wide="../assets/gameplay/battle-wide.mp4" data-tall="../assets/gameplay/battle-tall.mp4"></video>
-      <figcaption>Real gameplay, recorded in the game</figcaption>
+      <div class="game-screen">
+        <picture><source media="(max-aspect-ratio: 20/23)" srcset="../assets/gameplay/battle-tall.webp?v=ash4" width="1080" height="1920"><img src="../assets/gameplay/battle-wide.webp?v=ash4" alt="Kazrith and Aegisaur face each other on Ashbridge in the Ash Chamber." width="1920" height="1080" loading="lazy" decoding="async"></picture>
+        <video class="play-film" muted loop playsinline preload="none" aria-label="Kazrith defends Ashbridge with two hearts left and Riverfinder takes the lead, six to four." data-wide="../assets/gameplay/battle-wide.mp4?v=ash4" data-tall="../assets/gameplay/battle-tall.mp4?v=ash4"></video>
+      </div>
+      <figcaption>
+        <span>Real gameplay</span>
+        <div class="game-controls" hidden>
+          <button type="button" data-toggle-film aria-label="Play gameplay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4L20 12 7 20Z"/><path d="M7 5V19M17 5V19" stroke-width="4"/></svg></button>
+          <button type="button" data-toggle-audio aria-label="Unmute gameplay"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="3,9 7,9 12,5 12,19 7,15 3,15"/><path d="M16 10L21 15M21 10L16 15"/><path d="M16 9Q19 12 16 15M19 6Q25 12 19 18"/></svg></button>
+          <button type="button" data-expand-film hidden aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4H10 M14 4H20V10 M20 14V20H14 M10 20H4V14"/></svg></button>
+        </div>
+      </figcaption>
     </figure>
     <div class="steps">
       <div class="step rise" style="--i:0"><b>1</b><h3>Play a card</h3><p>Each round brings a little more Energy. Spend it to send a legend to one of the three bridges.</p></div>
@@ -302,6 +311,6 @@
   <p>Animyth · Every legend wakes.</p>
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
-<script src="./living.js?v=28-seven2" data-root="../"></script>
+<script src="./living.js?v=28-seven2-ash4" data-root="../"></script>
 </body>
 </html>
