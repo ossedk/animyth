@@ -850,7 +850,7 @@
     get tab() { return tab; },
   };
   // A deck link from a friend opens the builder with their deck, once the player has cards of their own.
-  if (shared) window.addEventListener('load', () => setTimeout(() => {
+  if (shared) window.addEventListener('animyth:boot', () => setTimeout(() => {
     if (Object.keys(Animyth.collection.read().cards).length && !document.body.classList.contains('intro-open')) Animyth.book.openShared();
   }, 1500));
 })();

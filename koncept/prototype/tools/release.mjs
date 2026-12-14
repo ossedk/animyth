@@ -48,6 +48,7 @@ try {
   // Experiments on the main domain are never entry points in this edition.
   html = html.replace(/^.*(?:root-road-launch\.js|root-road-link\.css).*\n/gm,'');
   for (const [,file] of html.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)) copy(file);
+  for (const [,file] of html.matchAll(/<link rel="preload" as="script" data-game-script href="([^"?]+)/g)) copy(file);
   html = html.replace(/<script defer src="([^"]+)"[^>]*><\/script>/g,(_,src) => {
     const file = src.split('?')[0];
     copy(file);

@@ -65,6 +65,8 @@ try{
   assert.equal(await page.locator('.first-play').count(),0);
   assert.equal(await page.locator('#hand button').count(),3);
   await tap('#clear');
+  // On touch devices the click that undoes a restored plan can follow touchend.
+  await page.waitForSelector('#commit[data-must-place]',{state:'attached',timeout:2000});
   assert(!await page.locator('#commit').isVisible());
   await tap('#hand button[data-card="'+pal+'"]');
   await tap('.placement-target');

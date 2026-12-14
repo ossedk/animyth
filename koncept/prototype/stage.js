@@ -26,7 +26,7 @@
   }, () => { revealWorld(); return loadArena(); });
   window.Animyth.stage = { arena: loadArena, globe: loadGlobe, mobile, revealWorld };
   if (!mobile) window.addEventListener('animyth:world-ready', loadArena, { once: true });
-  window.addEventListener(document.documentElement.hasAttribute('data-crazygames') ? 'animyth:boot' : 'DOMContentLoaded', () => {
+  window.addEventListener('animyth:boot', () => {
     if (document.body.matches('.intro-open, :not(.opening)')) revealWorld();
     if (document.body.classList.contains('first-battle')) return;
     // A first-time visitor sees the story at once; the globe starts loading a beat later so it does not compete with the first picture.

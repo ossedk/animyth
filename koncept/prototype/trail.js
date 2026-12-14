@@ -42,9 +42,13 @@
   addEventListener('webglcontextlost', event => { if (event.target?.dataset?.freed) return; mark('gl-lost', event.target?.id || event.target?.className || 'canvas'); send('lost', session); }, true);
   addEventListener('webglcontextrestored', event => mark('gl-back', event.target?.id || ''), true);
 
-  A.trail = { mark, read: () => session, last: () => before };
+  function loadFailed(file) {
+    mark('load-failed',file);
+    if (++errors <= 3) send('error',session);
+  }
+  A.trail = { mark, loadFailed, read: () => session, last: () => before };
   // Every step the funnel already counts is also a step on the trail.
-  addEventListener('DOMContentLoaded', () => {
+  addEventListener('animyth:boot', () => {
     const funnel = A.funnel;
     if (funnel?.mark) { const count = funnel.mark; funnel.mark = (name, data = {}) => { mark(name, Object.values(data).join(' ')); return count(name, data); }; }
   });

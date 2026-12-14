@@ -1,4 +1,6 @@
 (() => {
+  // A slow response can still execute after the loader has timed it out.
+  if (globalThis.document?.currentScript?.dataset.expired) return;
   const { cards, playable, starters, rarities, finishes, editions, starterDeck, keepers } = Animyth;
   const storageKey = 'animyth.collection.v3';
   const marksPerPack = 3;

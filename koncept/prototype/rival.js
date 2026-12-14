@@ -414,7 +414,7 @@
     panel().innerHTML = shell(`<p class="rival-kicker">Deck loaded</p><p class="rival-wait" role="status">The twelve legends are now your deck. Change it any time in the deck builder.</p>
       <div class="rival-actions"><button type="button" class="primary" data-close>Done</button></div>`);
   }
-  if (friendLink || linkedDeck) window.addEventListener('load', () => setTimeout(() => whenCalm(() => { if (linkedDeck) offerDeck(); else openFriendLink(); }), 1500));
+  if (friendLink || linkedDeck) window.addEventListener('animyth:boot', () => setTimeout(() => whenCalm(() => { if (linkedDeck) offerDeck(); else openFriendLink(); }), 1500));
 
   // The element the rival's deck plays most, with the element that beats it, so a child can plan before the match.
   function element(rival) {
@@ -451,6 +451,6 @@
   // The card follows the hub: drawn when the world opens and whenever the arena has answered.
   const worldRoot = document.getElementById('world');
   if (worldRoot) new MutationObserver(() => { if (!worldRoot.hidden) hubCard(); }).observe(worldRoot, { attributes: true, attributeFilter: ['hidden', 'data-still'] });
-  window.addEventListener('load', () => setTimeout(hubCard, 500));
+  window.addEventListener('animyth:boot', () => setTimeout(hubCard, 500));
   packs();
 })();

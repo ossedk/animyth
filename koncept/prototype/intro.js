@@ -585,7 +585,7 @@
   }
 
   A.intro = { replay: (done, options) => play(done, true, options), companion, seen: () => Boolean(store.get(SEEN)) };
-  window.addEventListener(document.documentElement.hasAttribute('data-crazygames') ? 'animyth:boot' : 'DOMContentLoaded', () => {
+  window.addEventListener('animyth:boot', () => {
     if (!document.body.classList.contains('opening')) return;
     if (A.portal?.active && A.ui.pending()) { A.ui.resume(); return; }
     if (A.collection.read().firstJourney) {

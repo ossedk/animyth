@@ -216,19 +216,8 @@
     return sdk;
   }).catch(() => { warnSave(); return null; }).finally(()=>clearTimeout(timeout));
 
-  // The release HTML preloads the original scripts. Run them in their normal order
-  // only once the account's data is available, before any game code reads a save.
-  async function start() {
-    await ready;
-    const scripts = [...document.querySelectorAll('link[data-game-script]')];
-    await Promise.all(scripts.map(link => new Promise((resolve,reject) => {
-      const tag = document.createElement('script');
-      tag.async = false;
-      tag.src = link.href;
-      tag.onload = resolve;
-      tag.onerror = reject;
-      document.head.append(tag);
-    })));
+  // The shared loader waits for the account before running game scripts.
+  function start() {
     if (muted) hush(true);
     prepareParty();
     if (!party) window.dispatchEvent(new Event('animyth:boot'));
@@ -236,7 +225,7 @@
   }
 
   Animyth.portal = {
-    active: true, ready, asset,
+    active: true, ready, asset, start,
     ...(packaged && {storage}),
     get profile() { return profile; },
     get party() { return party; },
@@ -253,11 +242,4 @@
     // A real win, not every round: the portal marks the moment for the player.
     cheer() { if (sdk) safe(() => sdk.game.happytime()); },
   };
-  if (packaged) start().catch(() => {
-    const message = document.getElementById('worldLoading');
-    const retry = document.createElement('button');
-    retry.textContent = 'Connection interrupted · Try again';
-    retry.onclick = () => location.reload();
-    message.replaceChildren(retry);
-  });
 })();

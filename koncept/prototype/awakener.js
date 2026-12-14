@@ -697,7 +697,7 @@
   }
 
   A.awakener = { equip, get: () => worn(store.get()), nameOf, gotOutfit, outfitArt: id => { const awakener = store.get(); return awakener ? outfitArt(awakener, id) : null; }, outfits: () => { const awakener = store.get(); return awakener ? Object.keys(A.outfits).filter(id => ownsOutfit(awakener, id)) : []; }, build: () => chosen(), awakened: () => awakeOf(store.get()), artifact: (made = store.get()?.artifact) => { return validArtifact(made) ? { ...made, title: artifactName(made), art: artifactArt(made) } : null; }, forge: openForge, call: () => { const awakener = store.get(); return awakener && wins() >= CALL_OPENS ? calling(awakener) : null; }, create, card, showing, name: () => { const awakener = store.get(); return awakener ? nameOf(awakener) : null; }, show: showCard, refresh };
-  if (globalThis.document) window.addEventListener(document.documentElement.hasAttribute('data-crazygames') ? 'animyth:boot' : 'DOMContentLoaded', () => {
+  if (globalThis.document) window.addEventListener('animyth:boot', () => {
     window.addEventListener('animyth:profile', refresh);
     document.getElementById('openAwakener')?.addEventListener('click', showCard);
     document.addEventListener('click', event => { if (event.target.closest('.awk-tile')) { event.stopPropagation(); showCard(); } }, true);
