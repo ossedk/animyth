@@ -23,7 +23,7 @@ const PORT = Number(process.env.PAINTER_PORT) || 8766, CACHE = 'assets/awakener/
 const art = { ombi: 'assets/duel-ombi-art.webp', mossum: 'assets/mossum.webp', rillik: 'assets/rillik.webp' };
 const allowed = origin => (HOSTED ? /^https:\/\/((play\.)?animyth\.gg|animyth\.wecode\.dev)$/ : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/).test(origin ?? '');
 // Only the anonymous game API. No mail, recovery, cross-device saves, admin or portrait generation.
-const portalRoute = /^\/rival\/(?:account|collection|deck|me|packs\/(?:seal|open)|board|friends|friend\/(?:add|remove|match)|match|round|pick|hide|forget|live\/(?:room|join|enter|leave|poll|plan|invites|emote|replay))$/;
+const portalRoute = /^\/rival\/(?:trail|account|collection|deck|me|packs\/(?:seal|open)|board|friends|friend\/(?:add|remove|match)|match|round|pick|hide|forget|live\/(?:room|join|enter|leave|poll|plan|invites|emote|replay))$/;
 const visits = new Map();
 mkdirSync(CACHE, { recursive: true });
 const running = new Map();
@@ -92,7 +92,8 @@ createServer(async (request, response) => {
     for await (const chunk of request) { sent += chunk; if (sent.length > (request.url.startsWith('/rival/save/put') ? 1_810_000 : 20000)) { response.writeHead(413, headers).end(); return; } }
     try {
       const answer = await fetch(`http://127.0.0.1:${process.env.RIVAL_PORT ?? 8767}${request.url.slice(6)}`, { method: 'POST', body: sent || '{}',
-        headers: { 'content-type': 'application/json', authorization: request.headers.authorization ?? '', 'user-agent': String(request.headers['user-agent'] ?? '').slice(0, 300), 'x-forwarded-for': String(request.headers['x-real-ip'] ?? request.headers['x-forwarded-for'] ?? request.socket.remoteAddress).split(',')[0].trim() } });
+        headers: { 'content-type': 'application/json', authorization: request.headers.authorization ?? '', 'user-agent': String(request.headers['user-agent'] ?? '').slice(0, 300), 'x-forwarded-for': String(request.headers['x-real-ip'] ?? request.headers['x-forwarded-for'] ?? request.socket.remoteAddress).split(',')[0].trim(),
+          'x-animyth-source': portal ? 'portal' : 'site' } });
       response.writeHead(answer.status, { ...headers, 'content-type': 'application/json', 'cache-control': 'no-store' }).end(await answer.text());
     } catch { response.writeHead(503, { ...headers, 'content-type': 'application/json' }).end('{"error":"asleep"}'); }
     return;

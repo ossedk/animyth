@@ -8,11 +8,13 @@ const url = new URL(base);
 assert(['127.0.0.1','localhost','[::1]'].includes(url.hostname));
 url.searchParams.set('useLocalSdk','true');
 const viewport = {width:+w,height:+h}, mobile = +w<=820;
-const browser = await createRequire(import.meta.url)('playwright')[engine].launch(engine==='chromium' ? {
+const playwright = createRequire(import.meta.url)('playwright');
+const browser = await playwright[engine].launch(engine==='chromium' ? {
   executablePath:process.env.CHROMIUM_PATH, args:['--enable-unsafe-swiftshader']
 }:{});
 const errors=[];
 const page=await browser.newPage({viewport,screen:viewport,deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile,
+  userAgent:mobile ? playwright.devices[engine==='webkit'?'iPhone 14':'Pixel 7'].userAgent : undefined,
   reducedMotion:process.env.CALM ? 'reduce' : 'no-preference'});
 const shot=async label=>{if(process.env.QA_DIR)await page.screenshot({path:join(process.env.QA_DIR,engine+w+pal+label+'.jpg'),quality:92})};
 const tap=async selector=>{
@@ -20,6 +22,8 @@ const tap=async selector=>{
   if (mobile) await target.tap(); else await target.click();
 };
 page.setDefaultTimeout(16000);
+// Never upload test diagnostics to production.
+await page.route('**/painter/rival/trail', route => route.fulfill({json:{kept:true},headers:{'access-control-allow-origin':'*'}}));
 page.on('pageerror',err=>errors.push(err.message));
 page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])});
 page.on('requestfailed',r=>{if(!/cancel|abort|interrupted/i.test(r.failure()?.errorText??''))errors.push([r.failure(),r.url()])});

@@ -6,17 +6,18 @@ import {createRequire} from 'node:module';
 process.env.RIVAL_DB = ':memory:';
 process.env.RIVAL_MAIL = 'off';
 const {handle} = await import('./rival-server.mjs');
-const {chromium, webkit} = createRequire(import.meta.url)('playwright');
+const {chromium, webkit, devices} = createRequire(import.meta.url)('playwright');
 const url = new URL(process.argv[2]);
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
 url.searchParams.set('useLocalSdk','true');
 const desktop = await chromium.launch({executablePath:process.env.CHROMIUM_PATH, args:['--enable-unsafe-swiftshader']});
 const errors = [];
+const lostReports = [[],[]];
 let mobile;
 try {
   mobile = await webkit.launch();
   const host = await desktop.newPage({viewport:{width:1366,height:768}, reducedMotion:'reduce'});
-  const guest = await mobile.newPage({viewport:{width:402,height:714}, isMobile:true, hasTouch:true, reducedMotion:'reduce'});
+  const guest = await mobile.newPage({viewport:{width:402,height:714}, userAgent:devices['iPhone 14'].userAgent, isMobile:true, hasTouch:true, reducedMotion:'reduce'});
   const both = fn => Promise.all([host,guest].map(fn));
   const hit = async (p,selector) => {
     const target = p.locator(selector).first();
@@ -27,8 +28,9 @@ try {
     await p.route('**/painter/rival/**',async route => {
       const req = route.request(), path = new URL(req.url()).pathname.slice('/painter/rival'.length);
       const [status,data] = handle(req.method(),path,req.postDataJSON(),{
-        headers:{authorization:req.headers().authorization, 'x-forwarded-for':'test-seat-'+i}, socket:{},
+        headers:{authorization:req.headers().authorization, 'x-forwarded-for':'test-seat-'+i, 'x-animyth-source':'portal'}, socket:{},
       });
+      if (path === '/trail' && req.postDataJSON().kind === 'lost') lostReports[i].push(req.postDataJSON());
       if (status !== 200) errors.push([path,status]);
       await route.fulfill({status,json:data,headers:{'access-control-allow-origin':'*',
         'access-control-allow-headers':'content-type, authorization'}});
@@ -84,6 +86,13 @@ try {
   const [next,other] = await both(state);
   assert(next.match && next.match !== a.match && next.match === other.match && next.untouched && other.untouched);
   assert.deepEqual(errors,[]);
+  for (const reports of lostReports) {
+    assert(reports.length, 'both players report their lost WebGL context');
+    assert.deepEqual(Object.keys(reports[0].device),['form']);
+    assert.equal(reports[0].trail.at(-1)[1],'gl-lost');
+  }
+  assert.deepEqual(lostReports.map(rows=>rows[0].device.form),['desktop','mobile']);
+  console.log('PASS portal WebGL reports for desktop and mobile');
   console.log('PASS instant lobby, SDK invite, cards, WebGL recovery, reload, six rounds, rematch, chat setting and save isolation');
 } finally {
   await desktop.close();

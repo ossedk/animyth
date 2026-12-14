@@ -465,3 +465,32 @@ test('anonymous counts add up per day and place, and only known steps are kept',
   assert.ok(stats.totals.players >= 1 && stats.players.length >= 1);
   assert.ok(!/secret|"id"|9\.9\.9|1\.1\.1/.test(JSON.stringify(stats)), 'no secret, id or address in the panel');
 });
+
+test('diagnostics use the gateway source, filter before limiting, and minimise portal data', () => {
+  const report = (body, source, address='unit') => handle('POST','/trail',body,{headers:{
+    'x-animyth-source':source,'x-forwarded-for':address,'user-agent':'Mozilla/5.0 (Windows NT 10.0)'
+  }});
+  const stats = reports => handle('POST','/admin/stats',{reports},{headers:{
+    authorization:'Admin test-key-for-the-panel','x-forwarded-for':'diagnostics'
+  }})[1];
+  const sample = {kind:'crash',source:'site',device:{form:'mobile',w:402},version:'test',lasted:10,
+    trail:[[1,'boot','private'],[2,'error','TypeError @ app.js:81']]};
+  assert.equal(report(sample,'portal')[0],200);
+  assert.equal(report({...sample,kind:'other'},'portal')[0],400);
+  assert.equal(report({...sample,kind:'lost',device:{form:'tablet'}},'portal')[0],200);
+  for (let i=0;i<62;i++) assert.equal(report({...sample,source:'portal',kind:'error',device:{}},'site','site'+i)[0],200);
+  const all=stats({});
+  assert.equal(all.trails.length,60);
+  assert.equal(all.reportCounts.site,62);
+  assert.equal(all.reportCounts.portal,2);
+  assert.equal(all.trails[0].form,'desktop');
+  const filtered=stats({source:'portal',form:'mobile',kind:'crash'});
+  assert.equal(filtered.trails.length,1);
+  assert.equal(filtered.trails[0].source,'portal');
+  assert.equal(filtered.trails[0].form,'mobile');
+  assert.equal(filtered.trails[0].screen,'');
+  assert.deepEqual(filtered.trails[0].last,['boot','error TypeError @ app.js:81']);
+  assert.equal(filtered.trails[0].browser,'');
+  assert.equal(stats({form:'tablet'}).reportCounts.lost,1);
+  assert.equal(stats({since:all.at+60000}).trails.length,0);
+});

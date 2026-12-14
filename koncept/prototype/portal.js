@@ -226,6 +226,7 @@
 
   Animyth.portal = {
     active: true, ready, asset, start,
+    get deviceType() { return safe(() => sdk?.user?.systemInfo?.device?.type); },
     ...(packaged && {storage}),
     get profile() { return profile; },
     get party() { return party; },

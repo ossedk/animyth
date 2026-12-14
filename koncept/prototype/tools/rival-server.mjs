@@ -721,6 +721,24 @@ Object.assign(routes, liveRoutes({ db, now, allowed, tidy, standing, settle, pub
 db.exec('create table if not exists trails (id integer primary key, at integer, kind text, version text, device text, lasted integer, trail text)');
 const trailHits = new Map();
 const short = (value, most) => String(value ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, most);
+function formOf(device) {
+  if (['mobile','desktop','tablet','unknown'].includes(device.form)) return device.form;
+  const ua = device.ua ?? '';
+  if (/iPad|Tablet|Android(?!.*Mobile)/i.test(ua)) return 'tablet';
+  if (/Mobile|iPhone|iPod|Android/i.test(ua)) return 'mobile';
+  return /Windows|Macintosh|Linux|CrOS|X11/i.test(ua) ? 'desktop' : 'unknown';
+}
+const portalNotes = {
+  'gl-lost': /^(?:arenaCanvas|world-canvas|canvas)$/,
+  'gl-back': /^(?:arenaCanvas|world-canvas|canvas)$/,
+  'load-failed': /^[a-z0-9.-]+\.js$/i,
+  error: /^(?:Type|Syntax|Range|Reference|URI|Eval)?Error @ (?:page|[a-z0-9.-]+\.js):\d+$/,
+  rejected: /^(?:Type|Syntax|Range|Reference|URI|Eval)?Error$/,
+};
+function portalStep([elapsed,event,note]) {
+  const valid = Object.hasOwn(portalNotes,event) && portalNotes[event].test(note);
+  return [elapsed, /^[a-z][a-z0-9_-]*$/.test(event) ? event : 'step', valid ? note : ''];
+}
 export function trail(body, request) {
   const from = String(request?.headers?.['x-forwarded-for'] ?? request?.socket?.remoteAddress ?? ''), day = Math.floor(now() / 864e5);
   const key = `${day}:${from}`, count = (trailHits.get(key) ?? 0) + 1;
@@ -729,9 +747,14 @@ export function trail(body, request) {
   if (count > 20) return [429, { error: 'many' }];
   const steps = Array.isArray(body?.trail) ? body.trail.slice(-40).map(step => [Math.round((Number(step?.[0]) || 0) * 10) / 10, short(step?.[1], 24), short(step?.[2], 140)]) : [];
   if (!steps.length) return [400, { error: 'trail' }];
-  const device = { ua: short(request?.headers?.['user-agent'], 160), ...Object.fromEntries(['w', 'h', 'dpr', 'mem', 'cores', 'gpu', 'lite'].map(name => [name, short(body?.device?.[name], 60)])) };
+  // The trusted gateway classifies the request origin. Never trust a source in the payload.
+  const portal = request?.headers?.['x-animyth-source'] === 'portal';
+  const ua = short(request?.headers?.['user-agent'],160);
+  const form = formOf({form:body?.device?.form,ua});
+  const device = portal ? {source:'portal',form} : { source:'site', form, ua, ...Object.fromEntries(['w', 'h', 'dpr', 'mem', 'cores', 'gpu', 'lite'].map(name => [name, short(body?.device?.[name], 60)])) };
+  if (!['crash','error','lost'].includes(body?.kind)) return [400,{error:'kind'}];
   db.prepare('insert into trails (at, kind, version, device, lasted, trail) values (?, ?, ?, ?, ?, ?)')
-    .run(now(), ['crash', 'error', 'lost'].includes(body?.kind) ? body.kind : 'crash', short(body?.version, 20), JSON.stringify(device), Math.round(Number(body?.lasted) || 0), JSON.stringify(steps));
+    .run(now(), body.kind, short(body.version, 20), JSON.stringify(device), Math.round(Number(body.lasted) || 0), JSON.stringify(portal ? steps.map(portalStep) : steps));
   return [200, { kept: true }];
 }
 
@@ -759,6 +782,27 @@ const adminKey = (() => {
   if (!existsSync(adminKeyFile)) writeFileSync(adminKeyFile, randomBytes(24).toString('base64url') + '\n', { mode: 0o600 });
   return readFileSync(adminKeyFile, 'utf8').trim();
 })();
+function reports(filter, at) {
+  const since = Math.max(at - 31*864e5, Number(filter?.since) || 0);
+  const counts = {site:0,portal:0,crash:0,lost:0,error:0};
+  const trails = [];
+  // Filter before limiting details. Older reports predate CrazyGames reporting.
+  const detail = db.prepare('select version,lasted,trail from trails where id = ?');
+  for (const row of db.prepare('select id,at,kind,device from trails where at >= ? order by id desc').iterate(since)) {
+    const device = JSON.parse(row.device);
+    const source = device.source === 'portal' ? 'portal' : 'site';
+    const form = formOf(device);
+    if ((filter?.source && source !== filter.source) || (filter?.form && form !== filter.form) || (filter?.kind && row.kind !== filter.kind)) continue;
+    counts[source]++;
+    counts[row.kind]++;
+    if (trails.length >= 60) continue;
+    const {version,lasted,trail} = detail.get(row.id);
+    trails.push({at:row.at,kind:row.kind,version,lasted,source,form,
+      screen:device.w && device.h ? device.w+'×'+device.h+(device.dpr ? '@'+device.dpr : '') : '',
+      browser:device.ua ?? '',last:JSON.parse(trail).slice(-4).map(step=>(step[1]+' '+step[2]).trim())});
+  }
+  return {trails,reportCounts:counts};
+}
 export function adminStats(body, request) {
   if (!allowed('admin:' + (request?.headers?.['x-forwarded-for'] ?? request?.socket?.remoteAddress), 30, 60e3)) return [429, { error: 'slow' }];
   const given = Buffer.from(String(request?.headers?.authorization ?? '').replace(/^Admin\s+/, '')), key = Buffer.from(adminKey);
@@ -781,10 +825,7 @@ export function adminStats(body, request) {
     },
     players,
     counts: db.prepare('select day, source, step, n from counts where day >= ? order by day desc').all(countDay(at - 60 * day)),
-    trails: db.prepare('select at, kind, version, device, lasted, trail from trails order by id desc limit 60').all().map(row => {
-      let device = {}, steps = []; try { device = JSON.parse(row.device); steps = JSON.parse(row.trail); } catch {}
-      return { at: row.at, kind: row.kind, version: row.version, lasted: row.lasted, screen: `${device.w}x${device.h}@${device.dpr}`, browser: String(device.ua ?? '').slice(0, 160), last: steps.slice(-4).map(step => `${step[1]} ${step[2]}`.trim()) };
-    }),
+    ...reports(body?.reports, at),
   }];
 }
 
