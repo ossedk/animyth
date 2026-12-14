@@ -2,6 +2,7 @@
 // node tools/arena-recovery-check.mjs http://127.0.0.1:8080/ chromium phone
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { fighters } from '../roster-moves.mjs';
 const [base, engine='chromium', layout='desktop'] = process.argv.slice(2);
 const url = new URL(base);
 assert(['127.0.0.1','localhost','[::1]'].includes(url.hostname));
@@ -18,6 +19,18 @@ try {
   page.on('pageerror', e => { errors.push(e.message); console.error(e.stack?.slice(0,320)); });
   page.on('console', m => { if (/context|display unavailable|could not start|INVALID_OPERATION/i.test(m.text())) console.log(m.text().slice(0,180)); });
   await page.route('**/*', r => new URL(r.request().url()).origin === url.origin ? r.continue() : r.abort());
+  // Keep the planned card's temporary seal on screen through the first loss.
+  let releaseModels;
+  const held = new Promise(resolve => { releaseModels = resolve; });
+  const pending = new Set();
+  await page.route(/-tripo(\.k1)?\.glb/, async route => {
+    const id = new URL(route.request().url()).pathname.split('/').pop().split('-tripo')[0];
+    if (Object.hasOwn(fighters,id)) {
+      pending.add(id);
+      await held;
+    }
+    await route.fallback();
+  });
   await page.addInitScript(() => {
     localStorage.setItem('animyth.awakener.v1',JSON.stringify({name:[3,10],realm:'grove',call:'twin',sigil:'star',companion:'mossum',portrait:'assets/awakener/ready/tan-curly-chestnut-grove-mossum.webp'}));
     localStorage.setItem('animyth.collection.v3',JSON.stringify({starterOpened:3, matches:7, packs:2}));
@@ -70,6 +83,9 @@ try {
   await page.waitForSelector('.is-planned');
   const before = await snapshot();
   assert.ok(before.checkpoint?.plan?.plays.length);
+  // Give the seal a full frame to upload its geometry before suspending.
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  assert.ok(pending.has(before.checkpoint.plan.plays[0].id));
   if (process.env.ARENA_SHOTS) await page.screenshot({path:process.env.ARENA_SHOTS+'/'+engine+'-'+layout+'-before.jpg',quality:85});
   for (const mode of ['auto','native','stuck','pressure']) {
     await page.evaluate(m=>window.suspendArena(m),mode);
@@ -97,6 +113,7 @@ try {
     })));
     assert.equal(drawing.visible,'visible');
     assert.equal(drawing.error,0);
+    if (mode==='auto') releaseModels();
     assert(drawing.values>4,'Expected visible arena detail in the center of the WebGL frame');
     assert.equal(await page.locator('#arenaCanvas').count(),1);
     const same = await page.evaluate(()=>oldCanvas===document.querySelector('#arenaCanvas'));

@@ -4070,6 +4070,15 @@ function loseDisplay(event) {
   orbitButton.disabled = true;
   resetOrbit();
   status.textContent = t('flatBoard');
+  // Three registers GPU cleanup on each geometry, including the temporary
+  // seals shown while a creature loads. Detach these bindings while this
+  // context is lost, before a later disposal can delete buffers in a new
+  // context. BufferGeometry.dispose() leaves the CPU vertex data intact.
+  const geometries = new Set();
+  scene.traverse(object => {
+    if (object.geometry) geometries.add(object.geometry);
+  });
+  for (const geometry of geometries) geometry.dispose();
 }
 function displayRestored() {
   // Three has reset its GL state. Wait for a visible frame before re-uploading textures.
