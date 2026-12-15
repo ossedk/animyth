@@ -93,15 +93,16 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffe4a0;outline-off
 #archiveDialog .deck-check{inset:5px 5px auto auto;translate:none;transform:none;width:24px;height:24px}
 #archiveDialog .deck-tile.picked .deck-add{outline:2px solid #ffce75;outline-offset:-3px}
 #archiveDialog .deck-info{bottom:21%;right:2px}
-#archiveDialog .swap-note{grid-column:1/-1;color:var(--gold);margin:2px}
 @media(min-width:801px) and (min-aspect-ratio:1/1){
   #archiveDialog .archive-layout{--atlas-panel-height:min(67dvh,43vw);margin-top:16px}
   #archiveDialog .sheet-action{position:sticky;bottom:0;background:linear-gradient(#121820,#0c1018);padding:7px;z-index:2}
   #archiveDialog .deck-view{height:calc(100dvh - 125px);margin-top:20px}
   #deckView .deck-side{display:flex;flex-direction:column;overflow:auto;gap:7px;justify-content:flex-start}
   #deckView .deck-side>*{flex-shrink:0}
-  #deckView .deck-actions:has([data-deck=finish]){position:sticky;bottom:0;padding:6px;background:#0d1016;z-index:2;margin-top:auto}
-  #deckView .deck-side:has(.deck-extra:not([hidden])) .deck-actions{position:static}
+  #deckView .deck-actions:has([data-deck=finish]){margin-top:auto}
+  #deckView .deck-count{display:none}
+  #deckView .deck-note{order:-1}
+  #deckView .slot-tabs,#deckView .deck-title,#deckView .deck-quick{order:-2}
 }
 @media(max-width:800px),(max-aspect-ratio:1/1){
   #archiveDialog[data-view=album] .archive-layout{display:block;margin:6px auto;width:100%;height:auto}
@@ -418,8 +419,9 @@ body :is(.intro-skip,.intro-mute) { min-height:44px; min-width:44px; }
   #deckView .deck-quick [data-deck=tray] { width:100%; min-height:40px; }
   #deckView .deck-quick [data-deck=tray]::after { content:" ▾"; }
   #deckView[data-tray] .deck-quick [data-deck=tray]::after { content:" ▴"; }
-  #deckView .deck-tray { position:static; height:74px; }
-  #deckView .tray-card { max-height:60px; width:auto; }
+  #deckView .deck-tray { position:static; height:auto; padding:5px 8px 8px; }
+  #deckView .tray-card { height:66px; width:auto; }
+  #deckView .deck-actions:has([data-deck=finish]) { order:-1; margin:0; }
 }
 
 /* The hand and album use the same illustrations. Keep midtones visible at card size. */

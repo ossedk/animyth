@@ -75,7 +75,7 @@
   }, true);
 
   // ---------- Album ----------
-  let swapFrom = null, undoDeck = null, savedScroll = 0;
+  let undoDeck = null, savedScroll = 0;
   const compactAlbum = matchMedia('(max-width:800px), (max-aspect-ratio:1/1), (max-width:1024px) and (max-height:540px)');
   function openDetail() {
     if (!compactAlbum.matches) return;
@@ -326,12 +326,17 @@
   function deckTile(id, progress) {
     const card = cards[id], owned = progress.cards[id], inDeck = progress.deck.includes(id), full = progress.deck.length >= deckTools.SIZE;
     return `<div class="deck-tile${inDeck ? ' picked' : ''}${owned ? '' : ' missing'}" style="--faction:${factions[card.faction].color}" draggable="${Boolean(owned)}" data-drag="${id}">
-      <button type="button" class="deck-add" data-rarity="${card.rarity}" data-finish="${owned?.finish ?? 'standard'}" data-deck-card="${id}"${!owned || (!inDeck && full && !swapFrom) ? ' disabled' : ''} aria-pressed="${inDeck}"${abilityDescription(id)}
+      <button type="button" class="deck-add" data-rarity="${card.rarity}" data-finish="${owned?.finish ?? 'standard'}" data-deck-card="${id}"${!owned || (!inDeck && full) ? ' disabled' : ''} aria-pressed="${inDeck}"${abilityDescription(id)}
         aria-label="${card.name}, costs ${card.cost}, ${card.power} Power, ${card.life} Health${inDeck ? ', in your deck' : ''}">
         ${Animyth.cardFace(id, { finish: owned?.finish ?? 'standard', edition: owned?.edition ?? null, serial: owned?.serial, alive: false, lazy: true })}
         ${inDeck ? `<span class="deck-check">${icon('check')}</span>` : ''}
       </button>
       ${owned ? `<button type="button" class="deck-info" data-deck-info="${id}" aria-label="About ${card.name}"${abilityDescription(id)}>i</button>` : ''}</div>`;
+  }
+  // Decks can also be edited in Legends or imported from a link. Never replay a stale edit.
+  function canUndo(progress) {
+    return undoDeck?.slot === progress.slot && undoDeck.after.length === progress.deck.length &&
+      undoDeck.after.every((id, i) => progress.deck[i] === id);
   }
   function renderDeck(focus) {
     hideAbility();
@@ -352,6 +357,8 @@
       return;
     }
     const progress = collection.read(), deck = [...progress.deck].sort((a, b) => cards[a].cost - cards[b].cost || playable.indexOf(a) - playable.indexOf(b));
+    if (!canUndo(progress)) undoDeck = null;
+    const slots = undoDeck?.slots ?? deck;
     const bars = deckTools.curve(deck), mix = deckTools.mix(deck), tall = Math.max(4, ...Object.values(bars));
     const pool = playable.filter(id => (!build.owned || progress.cards[id]) && (!build.element || cards[id].faction === build.element)
       && (!build.cost || Math.min(5, cards[id].cost) === build.cost) && (!build.rarity || cards[id].rarity === build.rarity))
@@ -392,9 +399,8 @@
       </section>
       <aside class="deck-side" aria-label="Deck overview">
         ${tideSwap ? `<button type="button" class="quiet" data-veil="${tideSwap.join(',')}">Try Veil · ${cards[tideSwap[0]].name} → ${cards[tideSwap[1]].name} · same cost</button>` : ''}
-        <div class="deck-quick"><button type="button" class="quiet" data-deck="tray" aria-controls="deckTray" aria-expanded="${view.hasAttribute('data-tray')}">My deck · ${progress.deck.length}/12</button><button type="button" class="quiet" data-deck="more">More</button></div>
+        <div class="deck-quick"><button type="button" class="quiet" data-deck="tray" aria-controls="deckTray" aria-expanded="${view.hasAttribute('data-tray')}">My deck · ${progress.deck.length}/12</button><button type="button" class="quiet" data-deck="more" aria-expanded="${view.hasAttribute('data-more')}">More</button></div>
         <p class="deck-hold-hint">${icon('spark')}Hold a card to see its ability</p>
-        ${swapFrom ? '<p class="swap-note">Replacing '+cards[swapFrom].name+' · choose a new card <button class="quiet" data-deck="cancel">Cancel</button></p>':''}
         <div class="slot-tabs">${progress.decks.map(slotTab).join('')}</div>
         <label class="deck-title"><span class="sr-only">Deck name</span><input id="deckName" maxlength="18" placeholder="Deck ${progress.slot + 1}" value="${(progress.decks[progress.slot].name ?? '').replace(/"/g, '&quot;')}"></label>
         <p class="deck-count ${deck.length === deckTools.SIZE ? 'full' : ''}"><b>${deck.length}</b> of ${deckTools.SIZE}</p>
@@ -406,7 +412,7 @@
         <p class="deck-note ${deck.length === deckTools.SIZE ? 'ok' : ''}" role="status">${note}</p>
         <div class="deck-actions">
           <button type="button" class="primary kalyra-primary" data-deck="finish"${deck.length === deckTools.SIZE ? ' disabled' : ''}>Finish my deck</button>
-          ${undoDeck && undoDeck.slot===progress.slot ? '<button class="quiet" data-deck="undo">Undo edit</button>':''}
+          ${undoDeck ? '<button type="button" class="quiet" data-deck="undo">Undo edit</button>':''}
           <button type="button" class="quiet" data-deck="clear"${deck.length ? '' : ' disabled'}>Empty</button>
           <button type="button" class="quiet" data-deck="borrow">Borrow a deck</button>
           <button type="button" class="quiet" data-deck="share"${deck.length ? '' : ' disabled'}>Share</button>
@@ -415,12 +421,18 @@
         <div class="deck-extra" id="deckExtra" hidden></div>
       </aside>
       <section class="deck-tray" id="deckTray" aria-label="Your deck, ${deck.length} of 12">
+        <div class="tray-tools">
+          <strong>${icon('stack')}${deck.length}/${deckTools.SIZE}</strong>
+          <span>${undoDeck?.removed ? `<b>${cards[undoDeck.removed].name} removed</b> Choose a card to fill the gap.` :
+            deck.length === deckTools.SIZE ? 'Select a card to remove it' : 'Choose a card to add'}</span>
+          ${undoDeck ? `<button type="button" class="tray-undo" data-deck="undo">${icon('replay')} Undo</button>` : ''}
+        </div>
         ${Array.from({ length: deckTools.SIZE }, (_, index) => {
-          const id = deck[index];
+          const id = slots[index];
           const mine = progress.cards[id] ?? {};
-          return id ? `<button type="button" class="tray-card" data-deck-card="${id}" style="--faction:${factions[cards[id].faction].color}" aria-label="Replace ${cards[id].name} from the deck"${abilityDescription(id)}>
+          return id ? `<button type="button" class="tray-card" data-deck-card="${id}" style="--faction:${factions[cards[id].faction].color}" aria-label="Remove ${cards[id].name} from deck"${abilityDescription(id)}>
             ${Animyth.cardFace(id, { finish: mine.finish ?? 'standard', edition: mine.edition ?? null, serial: mine.serial, alive: false })}</button>`
-            : `<span class="tray-card empty" aria-hidden="true">${index + 1}</span>`;
+            : `<span class="tray-card empty" aria-hidden="true">${icon('stack')}</span>`;
         }).join('')}
       </section>`;
     if (focus) $('deckView').querySelector(focus)?.focus({ preventScroll: true });
@@ -428,12 +440,36 @@
   }
   function setDeck(list, message) {
     const previous = collection.read();
-    undoDeck = {slot:previous.slot,cards:previous.deck};
-    swapFrom=null;
-    collection.setDeck(list);
+    undoDeck = {slot:previous.slot, cards:previous.deck, after:collection.setDeck(list).deck};
     refreshCollection();
     renderDeck();
     if (message) announce(message);
+  }
+  function editCard(progress, id, fromTray = false) {
+    const removing = progress.deck.includes(id);
+    if (!progress.cards[id] || (!removing && (fromTray || progress.deck.length >= deckTools.SIZE))) return;
+    // Display order is by cost. Keep holes in the tray only, so a second tap can't lift a neighbour.
+    const slots = Array.from($('deckTray').querySelectorAll('.tray-card'), el => el.dataset.deckCard ?? null);
+    const swap = !removing && canUndo(progress) && undoDeck.removed ? undoDeck : null;
+    const index = removing ? slots.indexOf(id) : swap?.index ?? slots.indexOf(null);
+    if (index < 0 || slots.filter(Boolean).length !== progress.deck.length || !progress.deck.every(card => slots.includes(card))) {
+      renderDeck();
+      return;
+    }
+    const before = swap?.cards ?? progress.deck;
+    const after = swap ? collection.setDeck(before.map(old => old === swap.removed ? id : old)).deck : collection.toggleDeck(id).deck;
+    slots[index] = removing ? null : id;
+    // Removing and immediately filling the gap is one undoable swap, in the original saved order.
+    undoDeck = swap?.removed === id ? null : {slot:progress.slot, cards:before, after, slots, index, removed:removing ? id : null};
+    Animyth.soundscape?.placement?.(removing ? 'lift' : 'land');
+    refreshCollection();
+    renderDeck(fromTray ? '.tray-undo' : `.deck-add[data-deck-card="${id}"]`);
+    announce(`${cards[id].name} ${removing ? 'removed from' : 'added to'} the deck. ${after.length} of 12.`);
+    if (swapGuide && !removing) {
+      swapGuide = false;
+      Animyth.ui.say?.('ani', 'That is all there is to it. The deck is yours now.');
+      guideSwap();
+    }
   }
   function extra(html) { if(html) $('deckView').setAttribute('data-more',''); const box = $('deckExtra'); box.hidden = !html; box.innerHTML = html ?? ''; }
   function deckClick(event) {
@@ -447,26 +483,7 @@
     }
     const card = event.target.closest('[data-deck-card]');
     if (card) {
-      const id = card.dataset.deckCard, was = progress.deck.includes(id);
-      if (card.classList.contains('tray-card') && !swapGuide) {
-        swapFrom = id;
-        $('deckView').removeAttribute('data-tray');
-        renderDeck();return;
-      }
-      if (swapFrom && !was) {
-        const delta = cards[id].cost - cards[swapFrom].cost;
-        if (confirm('Replace '+cards[swapFrom].name+' with '+cards[id].name+'? Energy change '+(delta>0?'+':'')+delta)) {
-          setDeck(progress.deck.map(old=>old===swapFrom?id:old),'Card replaced.');
-        }
-        return;
-      }
-      swapFrom=null;undoDeck={slot:progress.slot,cards:progress.deck};
-      collection.toggleDeck(id);
-      Animyth.soundscape?.placement?.(was ? 'lift' : 'land');
-      refreshCollection();
-      renderDeck(`.deck-add[data-deck-card="${id}"]`);
-      announce(`${cards[id].name} ${was ? 'removed from' : 'added to'} the deck. ${collection.read().deck.length} of 12.`);
-      if (swapGuide && !was) { swapGuide = false; collection.read(); Animyth.ui.say?.('ani', 'That is all there is to it. The deck is yours now.'); guideSwap(); }
+      editCard(progress, card.dataset.deckCard, card.classList.contains('tray-card'));
       return;
     }
     const info = event.target.closest('[data-deck-info]');
@@ -479,7 +496,7 @@
       return;
     }
     const slot = event.target.closest('[data-slot]');
-    if (slot) { swapFrom=null; collection.chooseSlot(Number(slot.dataset.slot)); refreshCollection(); renderDeck(`[data-slot="${slot.dataset.slot}"]`); return; }
+    if (slot) { collection.chooseSlot(Number(slot.dataset.slot)); refreshCollection(); renderDeck(`[data-slot="${slot.dataset.slot}"]`); return; }
     const borrow = event.target.closest('[data-borrow]');
     if (borrow) {
       const starter = starterDecks.find(item => item.id === borrow.dataset.borrow), have = starter.cards.filter(id => progress.cards[id]);
@@ -492,11 +509,17 @@
     if (action === 'tray') { $('deckView').toggleAttribute('data-tray'); $('deckView').removeAttribute('data-more'); }
     if (action === 'more' || action === 'tray') {
       const view = $('deckView');
+      if (swapGuide) { swapGuide = false; guideSwap(); }
       view.querySelector('[data-deck=tray]').setAttribute('aria-expanded', String(view.hasAttribute('data-tray')));
+      view.querySelector('[data-deck=more]').setAttribute('aria-expanded', String(view.hasAttribute('data-more')));
     }
-    if (action === 'cancel') {swapFrom=null;renderDeck();}
-    if (action === 'undo' && undoDeck?.slot===progress.slot) {
-      collection.setDeck(undoDeck.cards);undoDeck=null;swapFrom=null;refreshCollection();renderDeck();
+    if (action === 'undo' && canUndo(progress)) {
+      const restored = undoDeck.cards.find(id => !progress.deck.includes(id));
+      const deck = collection.setDeck(undoDeck.cards).deck;
+      undoDeck = null;
+      refreshCollection();
+      renderDeck(restored && event.target.closest('#deckTray') ? `.tray-card[data-deck-card="${restored}"]` : '.slot-tab[aria-pressed=true]');
+      announce(`Edit undone. ${deck.length} of 12.`);
     }
     if (action === 'clear' && confirm('Empty this deck? You can undo this edit.')) setDeck([], 'The deck is empty. Battles use your last complete deck.');
     if (action === 'borrow') extra(`<p class="extra-title">Three decks to borrow. Each one has a simple plan.</p>${starterDecks.map(starter => {
@@ -536,9 +559,9 @@
     let tip = $('deckView').querySelector('.deck-guide');
     if (!swapGuide) { tip?.remove(); return; }
     const progress = collection.read(), full = progress.deck.length === deckTools.SIZE;
-    if (!tip) { tip = document.createElement('p'); tip.className = 'deck-guide'; tip.setAttribute('role', 'status'); $('deckView').append(tip); }
+    if (!tip) { tip = document.createElement('p'); tip.className = 'deck-guide'; tip.setAttribute('role', 'status'); $('deckView').querySelector('.deck-side').prepend(tip); }
     tip.innerHTML = `<img alt="" src="assets/voices/ani.webp"><span><strong>Your first swap</strong>${full
-      ? 'Tap a legend in the row below to take it out of your deck.' : 'Now tap any legend above to put it in.'}</span><button type="button" class="quiet" data-guide-skip>Skip</button>`;
+      ? 'Select a card in your deck to remove it.' : 'Choose a new card from your collection.'}</span><button type="button" class="quiet" data-guide-skip>Skip</button>`;
   }
 
   // ---------- Card guide ----------
@@ -742,7 +765,6 @@
     dialog.dataset.view = tab;
     dialog.removeAttribute('data-detail');
     if (options.detail) { album.owned=false;album.realm='all';album.rarity=''; }
-    swapFrom=null;
     for (const button of dialog.querySelectorAll('[data-book]')) button.toggleAttribute('aria-current', button.dataset.book === tab);
     $('archiveHeading').textContent = titles[tab][0];
     dialog.querySelector('.atlas-heading p').textContent = titles[tab][1];
@@ -751,7 +773,14 @@
     $('deckView').hidden = tab !== 'deck';
     $('guideView').hidden = tab !== 'guide';
     if (tab === 'album') { albumBar(); Animyth.ui.renderArchive(); }
-    if (tab === 'deck') { if (options.guide) swapGuide = true; renderDeck(); }
+    if (tab === 'deck') {
+      if (options.guide) {
+        swapGuide = true;
+        $('deckView').setAttribute('data-tray', '');
+        $('deckView').removeAttribute('data-more');
+      }
+      renderDeck();
+    }
     if (tab === 'guide') renderGuide();
     if (!dialog.open) dialog.showModal();
     if (tab === 'guide') chapter(options.section??guide.chapter);
@@ -851,7 +880,7 @@
     if (!event.target.closest('#deckTray')) return;
     event.preventDefault();
     const id = event.dataTransfer.getData('text/plain'), progress = collection.read();
-    if (cards[id] && progress.cards[id] && !progress.deck.includes(id) && progress.deck.length < deckTools.SIZE) { collection.toggleDeck(id); refreshCollection(); renderDeck(); }
+    if (cards[id] && !progress.deck.includes(id)) editCard(progress, id);
   });
 
   // A deck link opens the builder with the code already filled in.
