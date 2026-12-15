@@ -44,7 +44,7 @@
     check(s.boss == null || known(cards, s.boss));
     check(!s.openLanes || s.openLanes.every(lane => lanes.includes(lane)));
     return {
-      ...compact(s, ['round','rounds','firstPriority','washed','lesson']),
+      ...compact(s, ['round','rounds','firstPriority','washed','lesson','relay']),
       boss: s.boss ?? null, rule: s.rule ?? null, place: s.place ?? null,
       openLanes: s.openLanes ? [...s.openLanes] : null,
       traits: s.traits.map(({id,round}) => {
@@ -61,9 +61,10 @@
       check(plays.length <= 6 && (plan.wake == null || known(cards, plan.wake)));
       check(plan.call == null || lanes.includes(plan.call));
       return {
-        plays: plays.map(({id,lane}) => {
+        plays: plays.map(({id,lane,cover}) => {
           check(known(cards, id) && lanes.includes(lane));
-          return {id,lane};
+          check(cover === undefined || cover === true);
+          return {id,lane,...(cover && {cover})};
         }),
         wake: plan.wake ?? null, call: plan.call ?? null,
       };
@@ -92,7 +93,8 @@
       for (const to of lanes) {
         if (to === from) continue;
         const plays = [...plans[0].plays];
-        plays[index] = {id,lane:to};
+        // A "what if" can change the bridge, never silently change the player’s tactic.
+        plays[index] = {...plays[index],lane:to};
         // Test the whole ordered plan. Moving an earlier card can overfill a later lane.
         try { battle.preview(s, 0, plays); } catch { continue; }
         choices.push({id,index,from,to});
@@ -162,6 +164,24 @@
 
   // This device only. Neither save.js nor the portal accepts keys outside "animyth.".
   const KEY = 'animyth-local.keepsakes.v1';
+  // Portal profiles share one browser. Reuse the arena's opaque profile
+  // namespace, but keep the tapes themselves offline. Never claim an
+  // unscoped tape on behalf of whichever portal account opens first.
+  function shelfKey(create=false) {
+    if (!A.portal?.active) return KEY;
+    const storage=A.portal.storage, slot='animyth.arena.slot';
+    if (!storage || !A.portal.state?.mirror || A.portal.party) return null;
+    let id=storage.getItem(slot);
+    if (!id && create) {
+      storage.refresh?.();
+      id=storage.getItem(slot);
+      if (!id && A.portal.state.mirror) {
+        id=globalThis.crypto.randomUUID();
+        storage.setItem(slot,id);
+      }
+    }
+    return id && A.portal.state.mirror ? KEY+'.portal.'+id : null;
+  }
   const companions = ['ombi','mossum','rillik'];
   const names = ['the left bridge','the middle bridge','the right bridge'];
   const MAX = 30;
@@ -204,7 +224,9 @@
   }
   function list(card) {
     try {
-      const stored = JSON.parse(globalThis.localStorage.getItem(KEY) ?? '[]');
+      const key=shelfKey();
+      if (!key) return [];
+      const stored = JSON.parse(globalThis.localStorage.getItem(key) ?? '[]');
       if (!Array.isArray(stored)) return [];
       const items = [], checked = new Map(), ids = new Set();
       let pins = 0;
@@ -237,8 +259,10 @@
   function write(items) {
     try {
       const data = items.map(({id,card,tape,pinned}) => ({id,card,tape,pinned}));
-      if (data.length) globalThis.localStorage.setItem(KEY, JSON.stringify(data));
-      else globalThis.localStorage.removeItem(KEY);
+      const key=shelfKey();
+      if (!key) return false;
+      if (data.length) globalThis.localStorage.setItem(key, JSON.stringify(data));
+      else globalThis.localStorage.removeItem(key);
       return true;
     } catch { return false; }
   }
@@ -246,8 +270,13 @@
     if (A.rivalRun) return [];
     const replay = play(tape);
     if (!replay) return [];
+    const earned=facts(tape,replay.state);
+    if (!earned.length) return [];
+    // Refresh a missing portal slot before reading this device's shelf. A
+    // second tab may have created both the slot and the first memory already.
+    try { if (!shelfKey(true)) return []; } catch { return []; }
     const items = list();
-    const additions = facts(tape,replay.state).filter(f => !items.some(entry => entry.id === f.id));
+    const additions = earned.filter(f => !items.some(entry => entry.id === f.id));
     if (!additions.length) return [];
     let left = MAX - items.filter(item => item.pinned).length;
     const updated = [...additions,...items].filter(item => item.pinned || left-- > 0);

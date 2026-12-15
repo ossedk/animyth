@@ -31,20 +31,29 @@
     }
     return JSON.stringify(all).length <= LIMIT ? all : null;
   }
-  function adopt(data, version, changedProfile=false) {
-    const before = localGame(), checkpoint = localStorage.getItem(solo);
-    const replace = values => {
+  function adopt(data, version, login=null) {
+    const before = localGame(), checkpoint = localStorage.getItem(solo), previous = localStorage.getItem(FLAG);
+    const changedProfile = login && login.id!==owner();
+    const clear = () => {
       for (const key of Object.keys(localGame())) removeItem.call(localStorage,key);
+    };
+    const restore = values => {
       for (const [key,value] of Object.entries(values)) if (ours(key) && typeof value === 'string') setItem.call(localStorage,key,value);
     };
     try {
-      replace(data);
+      clear();
+      restore(data);
       removeItem.call(localStorage,solo);
       mark({ on:true, version, dirty:false });
+      // Commit credentials last. A failed storage write leaves the old
+      // account untouched, including when a new credential exceeds quota.
+      if (login) setItem.call(localStorage,api().key,JSON.stringify(login));
     } catch (error) {
-      // Quota errors must leave the local game and its checkpoint playable.
-      replace(before);
+      clear();
+      if (previous===null) removeItem.call(localStorage,FLAG);
+      else if (previous!==localStorage.getItem(FLAG)) setItem.call(localStorage,FLAG,previous);
       if (checkpoint !== null) setItem.call(localStorage,solo,checkpoint);
+      restore(before);
       throw error;
     }
     if (changedProfile) A.keepsakes?.clear();
@@ -116,7 +125,7 @@
       if (latest.version > state.version) {
         const full = await api().ask('/save/get');
         if (!current() || !full.data || full.version<=state.version) return;
-        if (flag().dirty || localStorage.getItem(solo) || firstRewardAtRisk(full.data)) pauseSync(full);
+        if (flag().dirty || localStorage.getItem(solo) || progressAtRisk(full.data)) pauseSync(full);
         else adopt(full.data,full.version);
       } else if (flag().dirty || latest.version===0) push();
     } catch {}
@@ -132,20 +141,37 @@
   function collectionOf(data) {
     try { return JSON.parse(data['animyth.collection.v3']); } catch { return null; }
   }
-  function firstRewardAtRisk(data) {
-    // A newer save from an old game build may not know about the sealed gift.
+  function progressAtRisk(data) {
+    // Older builds can write a newer save without the sealed gift or the
+    // personal stories. Their absence is a conflict, never a request to erase.
     const here=read('animyth.collection.v3'), there=collectionOf(data);
-    return here?.starterOpened > (there?.starterOpened??0) ||
+    if (here?.starterOpened > (there?.starterOpened??0) ||
       (here?.firstGift && (!there?.firstGift || (here.firstGift.shown && !there.firstGift.shown) ||
-        (here.firstGift.won && !there.firstGift.won) || here.starterPal!==there.starterPal));
+        (here.firstGift.won && !there.firstGift.won) || here.starterPal!==there.starterPal))) return true;
+    for (const [id,book] of Object.entries(here?.books??{})) {
+      const local=book?.life, remote=there?.books?.[id]?.life;
+      if (!local?.pages?.arrival) continue;
+      // First deeds are permanent. Later encounters and the player's choice
+      // of which earned title to wear can legitimately differ across devices.
+      if (!remote?.pages || !(there?.cards?.[id]?.copies>0) ||
+          !(there?.bond?.[id]>=here.bond?.[id]) || (remote.visits??0)<(local.visits??0) ||
+          (local.title && !Object.hasOwn(remote.pages,remote.title)) ||
+          (Array.isArray(local.realms) && local.realms.some(r=>!Array.isArray(remote.realms)||!remote.realms.includes(r)))) return true;
+      for (const [kind,row] of Object.entries(local.pages)) {
+        if (JSON.stringify(row)!==JSON.stringify(remote.pages[kind])) return true;
+      }
+    }
+    return false;
   }
   function summary(data) {
     const c=collectionOf(data);
     const legends=Object.keys(c?.cards??{}).length;
+    const titles=Object.values(c?.books??{}).reduce((n,b)=>n+Object.keys(b?.life?.pages??{}).length,0);
     const matches=Number.isSafeInteger(c?.matches) ? c.matches : 0;
     const pack=c?.firstGift?.shown===false ? ' · First pack waiting'
       : c?.firstJourney==='reserved' ? ' · First pack reserved' : c?.starterOpened ? ' · First pack opened' : '';
-    return matches + (matches===1?' battle':' battles') + ' · ' + legends + (legends===1?' legend':' legends') + pack;
+    return matches + (matches===1?' battle':' battles') + ' · ' + legends + (legends===1?' legend':' legends') +
+      ' · ' + titles + (titles===1?' earned title':' earned titles') + pack;
   }
   const localStamp = () => JSON.stringify([localGame(),localStorage.getItem(solo)]);
   const sameConflict = item => item && choice===item && dialog.open && flag()?.on &&
@@ -286,23 +312,33 @@
   }
   async function signin(button) {
     const typed = dialog.querySelector('[data-typed]').value.trim();
-    if (!typed) return;
+    if (!typed || button.disabled) return;
     if ((read('animyth.awakener.v1') || read('animyth.collection.v3') || read('animyth.solo.v1')) && !button.dataset.sure) { button.dataset.sure = '1'; button.textContent = 'Open and replace'; return; }
     button.disabled = true;
+    const account=owner(), stamp=localStamp();
+    const current=()=>dialog.open && button.isConnected!==false && account===owner() &&
+      stamp===localStamp() && dialog.querySelector('[data-typed]')?.value.trim()===typed;
     try {
       const response = await fetch(api().base + '/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: typed }) });
+      if (!dialog.open || button.isConnected===false) return;
       if (!response.ok) { enter(response.status === 404 ? 'That code does not open a saved game. Check the letters and try again.' : response.status === 429 ? 'That was many tries. Wait a while before the next one.' : resting); dialog.querySelector('[data-typed]').value = typed; return; }
       const answer = await response.json();
-      const changedProfile=answer.id!==owner();
-      setItem.call(localStorage, api().key, JSON.stringify({ id: answer.id, secret: answer.secret }));
-      if (answer.data) {
-        // Only a deliberate change of profile retires a first impression.
-        // Automatic syncs of this same save must not cancel the cohort.
-        if (changedProfile) await A.experiments?.exclude();
-        adopt(answer.data, answer.version, changedProfile);
+      if (!current()) { if (dialog.open && button.isConnected!==false) enter(changed); return; }
+      // A freshly issued code may predate the first upload. Opening it does
+      // not grant permission to upload this device's game to that account.
+      if (!answer.data || !Object.entries(answer.data).some(([k,v])=>ours(k) && typeof v==='string')) {
+        return enter('That save is not ready yet. Finish saving on the first device, then try again.');
       }
-      else { mark({ on: true, version: 0, dirty: true }); push(); draw('You are signed in. This device\'s game is now the saved one.'); }
-    } catch { enter(resting); }
+      if (!answer.id || !answer.secret || !Number.isSafeInteger(answer.version) || answer.version<1) throw Error();
+      const login={id:answer.id,secret:answer.secret};
+      if (answer.id===account && read(api().key)?.hidden) login.hidden=true;
+      if (answer.id!==account) await A.experiments?.exclude();
+      await serial(()=>{
+        if (!dialog.open || button.isConnected===false) return;
+        if (!current()) return enter(changed);
+        adopt(answer.data,answer.version,login);
+      });
+    } catch { if (dialog.open && button.isConnected!==false) enter(resting); }
   }
   async function stop(button) {
     if (!button.dataset.sure) { button.dataset.sure = '1'; button.textContent = 'Press again: the saved game is deleted, this device keeps its game'; return; }

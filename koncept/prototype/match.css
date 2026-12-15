@@ -1479,3 +1479,59 @@ body:has(#arenaStage:is(.cinematic,[data-phase="reveal"],[data-phase="clash"])) 
 @media (prefers-reduced-motion: reduce) { .forecast-flag.is-ko { animation: none; } }
 /* The ability is written on every hand card, so the Card info button is gone from the turn panel. */
 .battle-live .turn-buttons .inspect-launch[hidden], .inspect-launch[hidden] { display: none !important; }
+
+/* The bridge name stays in the camera-tracked lane HUD while changing places. */
+#arenaStage .lane-hud .take-front {
+  display:grid;place-content:center;justify-items:center;gap:2px;pointer-events:auto;
+  width:100%; min-width:min(156px,29vw);min-height:44px;padding:4px 6px;
+  color:#fff1c9;font:700 clamp(12px,1.12vw,18px)/1.07 var(--title);
+  border:1px solid #ffdc8c;border-radius:12px 3px;background:linear-gradient(#45301d,#140f0b 82%);
+  box-shadow:inset 0 0 0 2px #241504,inset 0 0 0 3px #ffd68d54,0 3px 12px #080708ab,0 0 12px #ffae4040;
+}
+#arenaStage .take-front small {font:500 clamp(10px,1vw,14px)/1.1 var(--reading);color:#f4d293}
+#arenaStage .take-front b {display:flex;gap:.3em;align-items:center}
+#arenaStage .take-front svg {width:1em;height:1em;color:#ffda8b}
+#arenaStage .take-front[aria-pressed=true] {
+  background:linear-gradient(#185056,#071824 82%);border-color:#9df6e3;
+  box-shadow:inset 0 0 0 2px #061915,inset 0 0 0 3px #98e3cf66,0 3px 12px #080708ab;
+}
+#arenaStage .take-front:focus-visible {outline:2px solid #fff9ce;outline-offset:3px}
+
+/* A single event above the bridges, on the same clock as the score. */
+.turn-honour {
+  position:fixed;z-index:58;top:max(calc(env(safe-area-inset-top) + 82px),14dvh);left:50%;
+  translate:-50% 0;pointer-events:none;display:flex;align-items:center;justify-content:center;
+  width:max-content;max-width:min(93vw,640px);padding:8px 14px;gap:clamp(7px,1vw,16px);
+  text-align:center;border-image:linear-gradient(90deg,transparent,#c99550 14%,#ffedb7,#c99550 86%,transparent) 1;
+  border-block:1px solid;color:#fff4d6;background:linear-gradient(90deg,transparent,#071529ed 12%,#161311f7 50%,#071529ed 88%,transparent);
+  text-shadow:0 2px 6px #000;
+}
+.turn-honour b {display:block;font:800 clamp(16px,2.1vw,28px)/1.07 var(--title);color:#ffdc95}
+.turn-honour span {display:block;margin-top:3px;font:600 clamp(13px,1.3vw,18px)/1.13 var(--reading);text-wrap:balance}
+.turn-honour img {width:clamp(37px,5vw,68px);aspect-ratio:1;border:2px solid #ffd78b;box-shadow:0 0 11px var(--shine);border-radius:50%;object-fit:cover;object-position:50% 28%}
+@media (prefers-reduced-motion:no-preference) {
+ .turn-honour {animation:turn-together .25s ease-out both}
+ @keyframes turn-together {from{opacity:0;transform:translateY(-8px)}}
+}
+@media (max-height:510px) and (orientation:landscape) {
+ .turn-honour {top:54px;padding-block:4px}
+ .turn-honour b {font-size:15px}
+}
+
+/* The turn's two speaking surfaces share the same space on phones. */
+body:has(.turn-honour) :is(.round-call,.ch-witness,#bark) {visibility:hidden}
+@media (max-width:760px) {
+  body.battle-live:not(.arena-offline) #arenaStage .lane-hud:has(.take-front) {
+    translate:-50% -29px!important;
+  }
+}
+
+@media (max-width:760px) {
+  .battle-live .lane-taken b {font-size:clamp(14px,4.2vw,20px);padding-inline:6px;animation-name:bridge-claim}
+  .battle-live .lane-taken b::before,.battle-live .lane-taken b::after {width:13px}
+}
+@keyframes bridge-claim {
+  from {opacity:0;scale:.78}
+  18%,70% {opacity:1;scale:1}
+  to {opacity:0;translate:-50% -85%}
+}

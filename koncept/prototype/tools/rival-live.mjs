@@ -25,6 +25,73 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   const queue = new Map(), matches = new Map(), seat = new Map();
   // Open rooms, by their code: who made it, when, and what it is for. Kept in memory only.
   const rooms = new Map(), membership = new Map(), closed = new Map();
+
+  // Per-match only. Never serialize a choice, an acknowledgement, or an emote preference in the database.
+  const gatherings = new WeakMap();
+  const cheersWindow = 90_000;
+  function invitation(player, body, allowMascot = false) {
+    if (body?.celebrate !== true || player.hidden) return null;
+    const id = allowMascot && body.mascot;
+    if (typeof id !== 'string' || !playable.includes(id)) return { mascot:null };
+    // A mascot may be any owned legend, including one outside the deck. Never consult the hand, or
+    // echo an edition, bond, picture, name, rarity or finish provided with the invitation.
+    const holding = JSON.parse(db.prepare('select cards from owned where player = ?').get(player.id)?.cards ?? '{}')[id];
+    if (!holding?.copies) return { mascot:null };
+    const finish = ['premium','gold','foil'].includes(holding.finish) ? holding.finish : 'standard';
+    return { mascot: { id, finish } };
+  }
+  function gather(match, invitationA, invitationB) {
+    if (match.friendly && invitationA && invitationB && !match.players.some(id=>rowOf(id)?.hidden)) {
+      gatherings.set(match, { mascots:[invitationA.mascot,invitationB.mascot], stars:[false,false] });
+    }
+    return match;
+  }
+  // Score one shared memory directly from the resolved round. Prefer a shared bridge, then a close
+  // clash, then a real play. The chooser never sees private hands or pending decisions.
+  function rememberPlay(match) {
+    const party = gatherings.get(match);
+    if (!party) return;
+    if (match.bot.some(Boolean)) { gatherings.delete(match); return; }
+    const {round,events,lanes} = match.state.history.at(-1);
+    function consider(weight, moment) {
+      if (weight >= (party.weight ?? -1)) { party.weight=weight; party.moment={ round, ...moment }; }
+    }
+    if (match.coop && lanes[1].winner===1) {
+      const pair = match.state.sides[0].board[1];
+      if (pair.some(unit=>unit.owner===0) && pair.some(unit=>unit.owner===1))
+        consider(300 + lanes[1].value, {kind:'together',ids:pair.map(unit=>unit.id),lane:1,points:lanes[1].value});
+    }
+    for (const event of events) {
+      if (event.type==='play' && (!match.coop || event.side===0))
+        consider(1,{kind:'play',ids:[event.id],lane:event.lane});
+      if (event.type==='wake' && (!match.coop || event.side===0))
+        consider(30,{kind:'wake',ids:[event.id],lane:event.lane});
+      if (event.type!=='hit') continue;
+      const lost = event.lifeBefore.map((life,i)=>Math.min(life-Number(Boolean(event.guarded?.[i])),event.damage[i]));
+      // In co-op tell the players' side of the story. The Warden is never the hero of their moment.
+      const edge = lost.findIndex((damage,i)=>(!match.coop || i===0) && damage>0 && event.lifeBefore[i]-damage===1);
+      const first=match.coop ? 0 : edge>=0 ? edge : lost[0]>lost[1] ? 1 : 0;
+      const ids=[event.ids[first],event.ids[1-first]];
+      consider((edge<0 ? 50 : 150)+Math.min(49,match.coop ? lost[1] : lost[0]+lost[1]),
+        {kind:edge<0?'clash':'last-heart',ids,lane:event.lane,points:lost[1-first]});
+    }
+    party.mascots.forEach((star,side)=>{
+      if (!star || star.played) return;
+      const play=match.shown.plans[side].plays.find(p=>p.id===star.id);
+      if (play) star.played={round,lane:play.lane};
+    });
+  }
+  function celebration(match, side) {
+    const party=gatherings.get(match), other=1-side;
+    if (!party) return null;
+    const reply = { mascot:party.mascots[other] };
+    if (!match.done) return reply;
+    const waiting = queue.get(match.players[other]);
+    const ended = now()-match.ended >= cheersWindow;
+    const here = !ended && seat.get(match.players[other]) === match.id;
+    return { ...reply, moment:party.moment, sent:party.stars[side], received:party.stars[other],
+      ended, here, again:here && waiting?.replay===match.id && now()-waiting.polled<=QUEUE_MS };
+  }
   const keep = match => db.prepare('insert into live (id, a, b, data, done, started) values (?, ?, ?, ?, ?, ?) on conflict(id) do update set data = excluded.data, done = excluded.done')
     .run(match.id, match.players[0], match.players[1], JSON.stringify(match), match.done ? 1 : 0, match.created);
   for (const row of db.prepare('select data from live where done = 0').all()) {
@@ -38,11 +105,44 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
 
   // ---- What one player may see ----
   // The match as the player at this seat sees it: they are always "you" (side 0). The rival's hand and deck are
-  // only counted, never named. The history stays out: each game keeps its own account of the rounds it has shown.
+  // only counted, never named. Only a reconnect gets the public rounds. No phases, saved plans or draws.
+  function revealedRounds(match, side) {
+    const flip = side===1 && !match.coop;
+    const pair = values => flip ? [values[1],values[0]] : [...values];
+    const owned = new Set();
+    function eventForSeat(event) {
+      const {type, lane} = event;
+      if (type==='hit') {
+        const hit = { type, lane };
+        for (const key of ['ids','damage','lifeBefore','fallen','twin','guarded'])
+          if (event[key]) hit[key] = pair(event[key]);
+        if (event.carry) hit.carry = pair(event.carry).map(c=>c && ({id:c.id,damage:c.damage,fallen:c.fallen}));
+        return hit;
+      }
+      if (!['play','ability','wake','call'].includes(type)) return null;
+      const item = { type, lane, side:flip ? 1-event.side : event.side };
+      for (const key of ['id','kind','target','amount','count','destination','fallen','protectedId'])
+        if (event[key]!==undefined) item[key] = event[key];
+      for (const key of ['ids','targets']) if (event[key]) item[key]=[...event[key]];
+      if (type==='play' && item.side===0) {
+        // Old saves may predate ownership on play events. Loan roles have disjoint decks. For
+        // earlier co-op saves never award another player's play on an uncertain attribution.
+        const role=match.coop?.roles?.[side];
+        if (!match.coop || event.owner===side || (event.owner==null && role && LOANS[role]?.includes(item.id)))
+          owned.add(item.id);
+      }
+      return item;
+    }
+    const history=match.state.history.map(({round,events,scored,lanes})=>({
+      round, events:events.map(eventForSeat).filter(Boolean), scored:pair(scored),
+      lanes:lanes.map(({winner,totals,value})=>({winner:flip ? 0-winner : winner, totals:pair(totals), value}))
+    }));
+    return {history,ownedPlays:[...owned]};
+  }
   const hiddenCards = count => Array.from({ length: count }, () => ({ hidden: 1 }));
   function view(match, side) {
     if (match.coop) return teamView(match, side);
-    const state = structuredClone(match.state), [mine, theirs] = side === 0 ? state.sides : [state.sides[1], state.sides[0]];
+    const state = structuredClone({...match.state,history:[]}), [mine, theirs] = side === 0 ? state.sides : [state.sides[1], state.sides[0]];
     mine.deckName = 'yourDeck'; theirs.deckName = 'Rival';
     theirs.hand = hiddenCards(theirs.hand.length); theirs.deck = hiddenCards(theirs.deck.length);
     return { ...state, sides: [mine, theirs], firstPriority: side === 0 ? state.firstPriority : 1 - state.firstPriority, outcome: state.outcome === null ? null : side === 0 ? state.outcome : 0 - state.outcome, history: [] };
@@ -50,13 +150,13 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   // Co-op: the team is always "you". A player sees their own hand, their own cards left, their own energy and
   // Awakening; every legend on the team's bridges is marked as theirs or their friend's. The Warden's hand stays hidden.
   function teamView(match, side) {
-    const state = coop.own(match.state, match.coop, side), [mine, theirs] = state.sides;
+    const state = coop.own({...match.state,history:[]}, match.coop, side), [mine, theirs] = state.sides;
     mine.deckName = 'yourDeck';
     for (const unit of mine.board.flat()) { unit.mate = unit.owner !== side; delete unit.owner; }
     theirs.hand = hiddenCards(theirs.hand.length); theirs.deck = hiddenCards(theirs.deck.length);
     return { ...state, history: [] };
   }
-  const face = (row, friendly, deck = []) => ({ live: true, training: false, friendly, name: row.hidden && !friendly ? null : row.name0 == null ? null : [row.name0, row.name1], look: row.hidden && !friendly ? null : row.look, realm: row.realm, faction: leadFaction(deck), ...standing(row.points) });
+  const face = (row, friendly, deck = []) => ({ live: true, training: false, friendly, name: row.hidden || row.name0 == null ? null : [row.name0, row.name1], look: row.hidden ? null : row.look, realm: row.realm, faction: leadFaction(deck), ...standing(row.points) });
   const cleanPlan = plan => {
     if (!plan || !Array.isArray(plan.plays) || plan.plays.length > 12) return null;
     const mine = { plays: plan.plays.map(play => ({ id: String(play?.id), lane: Number(play?.lane) })), wake: typeof plan.wake === 'string' ? plan.wake : null };
@@ -114,6 +214,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
         match.shown = { round: match.state.round, plans, passed };
       }
       match.state = next.state; match.plans = [null, null]; match.startAt = null; match.readyBy = time + READY_MS; match.changed = true;
+      rememberPlay(match);
       if (match.state.outcome !== null) { settle(match); break; }
       if (!(match.bot[0] && match.bot[1])) break;
     }
@@ -216,9 +317,12 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     if (visible) room.last[side] = time;
     else { room.ready[side] = false; room.last[side] = 0; }
     const note = { waiting: true, waited: time - room.at, room: room.code, mode: room.mode, realm: room.realm,
-      roomProtocol: room.roomProtocol, versionMismatch: !room.players[1] && time < room.mismatchUntil,
+      roomProtocol: room.roomProtocol, celebrate: room.roomProtocol===2, versionMismatch: !room.players[1] && time < room.mismatchUntil,
       left: Math.max(0, room.until - time), paired: room.players.length === 2, host: side === 0, revision: room.revision,
       here: time - room.last[other] <= AWAY_MS, accepted: room.ready[side], friendReady: room.ready[other] };
+    // Only the owner can restore their selected mascot on reconnect. A friend's choice stays
+    // private until the match has begun with both sides willing to exchange reactions.
+    if (note.accepted && room.invites?.[side]) note.myMascot = room.invites[side].mascot?.id ?? null;
     if (note.paired && room.roles) {
       note.role = room.roles[side]; note.home = HOME[side];
       note.loans = Object.fromEntries(Object.entries(room.orders).map(([role, deck]) => [role, deck.map(id => ({ id, cost: cards[id].cost }))]));
@@ -233,7 +337,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     const waiting = [...queue.entries()].filter(([id, entry]) => id !== player.id && !entry.room && !entry.replay && now() - entry.polled <= QUEUE_MS && !seat.has(id));
     if (mine.friend) {
       const pair = waiting.find(([id, entry]) => id === mine.friend && entry.friend === player.id);
-      return pair ? begin(pair[0], player.id, true) : null;
+      return pair ? gather(begin(pair[0], player.id, true),pair[1].invite,mine.invite) : null;
     }
     // The same band as a match against a stored deck; the reach doubles for those who have waited a while.
     const near = waiting.filter(([, entry]) => !entry.friend && Math.abs(entry.strength - mine.strength) <= 6
@@ -243,6 +347,8 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   }
   const current = player => { const match = matches.get(seat.get(player.id)); return match && match.players.includes(player.id) ? match : null; };
 
+  // Recheck the other seat for matches opened before a privacy change or a server update.
+  const privacy=db.prepare('select hidden from players where id=?');
   // What a player is told on every call while in a match. `have` is the round their game is showing.
   function tell(match, player, body) {
     const side = match.players.indexOf(player.id), other = 1 - side, time = now();
@@ -253,11 +359,16 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       left: match.startAt === null ? null : Math.max(0, match.startAt + ROUND_MS - time), limit: ROUND_MS,
       locked: [Boolean(match.plans[side]), Boolean(match.plans[other])],
       rivalAway: !match.bot[other] && time - match.last[other] > AWAY_MS, rivalGone: match.bot[other], taken: match.bot[side] };
+    const privatePeer = privacy.get(match.players[other])?.hidden !== 0;
+    if (privatePeer) {
+      if (!match.coop) answer.rival={...answer.rival,name:null,look:null,artifact:undefined,sigil:undefined};
+      if (gatherings.delete(match)) answer.celebration=null;
+    }
     const emote = match.emotes[other];
     if (emote && time - emote.at < 6000) answer.emote = { id: emote.id, n: emote.n };
     // Co-op: the other player is a friend on my side. What I hold alone, what we share, and who leads this round.
     if (match.coop) answer.coop = { role: match.coop.roles?.[side], realm: match.coop.realm, home: HOME[side], shared: 1, lead: coop.lead(match.state, match.coop) === side, wakes: match.coop.wakes[side],
-      mate: { ...match.mates[side], hand: match.coop.hands[other].length, wakes: match.coop.wakes[other] }, lent: side === 1 ? match.coop.lent : [] };
+      mate: { ...match.mates[side], ...(privatePeer?{name:null,look:null}:{}), hand: match.coop.hands[other].length, wakes: match.coop.wakes[other] }, lent: side === 1 ? match.coop.lent : [] };
     // The round this player is still showing has been decided: here is what the rival played, and the match after it.
     if (match.shown && body?.have === match.shown.round && match.coop) {
       // The team's whole plan comes back, with my friend's cards named, so the round can be played out here.
@@ -267,16 +378,24 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       if (match.done) answer.decided.result = match.results[side];
     } else if (match.shown && body?.have === match.shown.round) {
       answer.decided = { round: match.shown.round, bot: match.shown.plans[other], next: view(match, side) };
-      if (match.shown.passed[side]) answer.decided.mine = pass();
+      if (match.shown.passed[side] || body.restore) answer.decided.mine = match.shown.plans[side];
       if (match.done) answer.decided.result = match.results[side];
-    } else if (body?.view) answer.state = view(match, side);
+    } else if (body?.view) {
+      answer.state = view(match, side);
+      if (match.state.history.length) {
+        const {history,ownedPlays}=revealedRounds(match,side);
+        answer.state.history=history; answer.ownedPlays=ownedPlays;
+      }
+    }
     // Never return the deck snapshot. A reconnect also needs copies that have already fallen.
     const copies = match.displays?.[other]?.copies;
-    if (copies && (answer.state || answer.decided)) {
+    if (!privatePeer && copies && (answer.state || answer.decided)) {
       const shown = match.state.history.flatMap(round => round.events.filter(e => e.type === 'play' && e.side === other));
       const target = answer.decided ?? answer;
       target.copies = Object.fromEntries(shown.map(({ id }) => [id, copies[id]]));
     }
+    if (match.friendly && (answer.state || answer.decided || answer.over) && (gatherings.has(match) || match.bot.some(Boolean)))
+      answer.celebration = celebration(match,side);
     if (match.done) answer.result = match.results[side];
     return [200, answer];
   }
@@ -303,9 +422,10 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
           admit(room, b, last.coop.roles ?? Object.keys(LOANS));
           return [200, roomNote(room, player.id)];
         }
-        return tell(begin(a, b, true), player, { view: true });
+        // A duel rematch never reuses a previous choice.
+        return tell(gather(begin(a,b,true),waiting.invite,invitation(player,body)),player,{view:true});
       }
-      queue.set(player.id, { at: now(), polled: now(), replay: last.id, proto });
+      queue.set(player.id, { at: now(), polled: now(), replay: last.id, proto, invite: invitation(player,body) });
       return [200, { waiting: true }];
     },
     // Wait for a live match: with a friend (their code), or with anyone near my strength.
@@ -322,7 +442,8 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       if (match) seat.delete(player.id);
       closeRoom(player.id);
       const deck = deckOf(player.id);
-      queue.set(player.id, { at: now(), polled: now(), friend, strength: deck.strength, rating: player.rating });
+      queue.set(player.id, { at: now(), polled: now(), friend, strength: deck.strength, rating: player.rating,
+        invite: friend ? invitation(player,body) : null });
       const made = meet(player);
       return made ? tell(made, player, { view: true }) : [200, { waiting: true, waited: 0, friend: Boolean(friend) }];
     },
@@ -379,10 +500,13 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       if (body.swap === true && room.roles) {
         room.roles.reverse(); room.revision += 1; room.ready.fill(false);
       } else room.ready[side] = body.accept === true;
+      room.invites ??= [null,null];
+      room.invites[side] = room.ready[side] ? invitation(player,body,true) : null;
       if (!room.ready.every(Boolean)) return [200, roomNote(room, player.id)];
       const [a, b] = room.players;
       if (!deckOf(a) || !deckOf(b)) { endRoom(room, 'cancelled'); return [404, { error: 'cancelled' }]; }
       const made = room.roles ? beginCoop(a, b, room.realm, room.roles, room.orders) : begin(a, b, true);
+      gather(made, ...room.invites);
       endRoom(room);
       return tell(made, player, { view: true });
     },
@@ -390,6 +514,15 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     'POST /live/poll': (body, request, player) => {
       if (!allowed('poll:' + player.id, 150, 60e3)) return [429, { error: 'slow' }];
       const match = current(player);
+      if (body?.celebration === true) {
+        if (!match?.done || match.id!==body.match || !gatherings.has(match)) return [404,{error:'closed'}];
+        const side=match.players.indexOf(player.id);
+        if (player.hidden || privacy.get(match.players[1-side])?.hidden!==0) {
+          gatherings.delete(match);
+          return [200,{match:match.id,celebration:null}];
+        }
+        return [200,{match:match.id,celebration:celebration(match,side)}];
+      }
       if (match && (!match.done || body?.match === match.id)) return tell(match, player, body);
       const code = membership.get(player.id) ?? tidy(body?.room), room = validRoom(code);
       if (room?.players.includes(player.id)) return [200, roomNote(room, player.id, body?.visible !== false)];
@@ -420,6 +553,15 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     // One of eight fixed emotes. No words of a player's own, and not many in a row.
     'POST /live/emote': (body, request, player) => {
       const match = current(player);
+      if (body?.star===true) {
+        if (!match?.done || match.id!==body.match || !gatherings.has(match)) return [404,{error:'closed'}];
+        const side=match.players.indexOf(player.id);
+        if (player.hidden || privacy.get(match.players[1-side])?.hidden !== 0 || !celebration(match,side).here) return [404,{error:'closed'}];
+        if (!allowed('star:'+player.id,10,60e3)) return [429,{error:'slow'}];
+        // Retries deliver the same single star, never a stream of reactions.
+        gatherings.get(match).stars[side]=true;
+        return [200,{sent:true}];
+      }
       if (!match || match.done || match.id !== body?.match) return [404, { error: 'match' }];
       const side = match.players.indexOf(player.id), id = body.emote, last = match.emotes[side];
       if (!Number.isInteger(id) || id < 0 || id >= EMOTES) return [400, { error: 'emote' }];

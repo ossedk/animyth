@@ -37,11 +37,123 @@
     }
     return memory(best);
   }
-  function cleanBook(source, count, previous) {
+  // Only game evidence travels with a save. Text, art and progression rules live
+  // in the client. A proof is [round, lane, realm, other card, detail, outing].
+  // Keep the first of each deed, one recent encounter and one enduring friendship.
+  const deeds = ['arrival','lead','duo','reunion','wake','give','receive','turn','stand','last','twin','cover','sheltered','voyage'];
+  const friendship = ['duo','reunion','give','receive','cover','sheltered'];
+  const support = ['gnist','rally','bolster','heling','emberdust','lastlight'];
+  function proof(kind,row,id,owned,count) {
+    if (!Array.isArray(row) || !deeds.includes(kind)) return null;
+    const [round,lane,realm,other,detail,outing]=row;
+    if (!Number.isInteger(round) || round<1 || round>6 || ![0,1,2].includes(lane)) return null;
+    if (kind==='voyage' && !has(Animyth.factions,realm)) return null;
+    const friend=friendship.includes(kind), rival=['stand','last','twin'].includes(kind);
+    if ((friend || rival) && !has(cards,other)) return null;
+    if (friend && (other===id || !has(owned,other))) return null;
+    if ((kind==='give'||kind==='receive') && !support.includes(detail)) return null;
+    if ((kind==='duo'||kind==='reunion') && !(Number.isInteger(detail) && detail>=1 && detail<=6)) return null;
+    return [round,lane,has(Animyth.factions,realm)?realm:null,friend||rival?other:null,
+      friend && kind!=='cover' && kind!=='sheltered'?detail:null,
+      Number.isSafeInteger(outing) && outing>0 && outing<=count ? outing : 0];
+  }
+  function cleanLife(source,id,owned,count,first) {
+    const pages = {};
+    for (const kind of deeds) {
+      const row=proof(kind,source?.pages?.[kind],id,owned,count);
+      if (row) pages[kind]=row;
+    }
+    // Older books prove one real encounter. Do not invent a round, partner,
+    // battle number or journey through the other realms from the bond total.
+    if (!pages.arrival && first) {
+      const row=[first.round,first.lane,first.realm,first.other,'gnist',0];
+      pages.arrival=proof('arrival',row,id,owned,count);
+      const kind=first.kind==='help'?'give':first.kind;
+      const old=proof(kind,row,id,owned,count);
+      if (old && !pages[kind]) pages[kind]=old;
+    }
+    if (!pages.arrival) return null;
+    const realms=Object.keys(Animyth.factions).filter(r=>pages.arrival[2]===r || (Array.isArray(source?.realms) && source.realms.includes(r)));
+    if (realms.length!==6) delete pages.voyage;
+    const visits=pages.duo ? Math.max(1,Math.min(count,Number.isSafeInteger(source?.visits)?source.visits:1)) : 0;
+    if (visits<3 || pages.reunion?.[3]!==pages.duo?.[3]) delete pages.reunion;
+    const recent=source?.recent, row=Array.isArray(recent) && has(pages,recent[0]) && proof(recent[0],recent[1],id,owned,count);
+    return {pages,visits,realms,title:has(pages,source?.title)?source.title:null,recent:row?[recent[0],row]:null};
+  }
+  function rememberLife(book,id,history,fielded,realm,count) {
+    const life=book.life ?? {pages:{},visits:0,realms:[],title:null,recent:null}, pages=life.pages;
+    const here=has(Animyth.factions,realm)?realm:null;
+    const plays=[], candidates=[];
+    let previous;
+    for (const {round,events,lanes} of history) {
+      for (const e of events) {
+        const {lane}=e;
+        const log=(kind,other=null,detail=null)=>candidates.push([kind,[round,lane,here,other,detail,count]]);
+        if (e.type==='play' && e.side===0 && fielded.has(e.id)) {
+          // A real relay identifies the earlier ally at reveal. They may
+          // have switched bridges since being played.
+          if (e.protectedId && e.id!==e.protectedId &&
+              plays.some(p=>p.id===e.protectedId && p.round<round)) {
+            if (id===e.id) log('cover',e.protectedId);
+            if (id===e.protectedId) log('sheltered',e.id);
+          }
+          plays.push({id:e.id,round,lane});
+        }
+        if (e.type==='play' && e.side===0 && e.id===id) {
+          log('arrival');
+          if (lanes?.[lane]?.winner===1) {
+            log('lead');
+            if(previous?.[lane]?.winner===-1) log('turn');
+          }
+        }
+        if (e.type==='wake' && e.side===0 && e.id===id) log('wake');
+        if (e.type==='ability' && e.side===0 && support.includes(e.kind) && e.amount>0 &&
+            e.id!==e.target && fielded.has(e.id) && fielded.has(e.target)) {
+          if (e.id===id) log('give',e.target,e.kind);
+          if (e.target===id) log('receive',e.id,e.kind);
+        }
+        if (e.type==='hit' && e.ids?.[0]===id && has(cards,e.ids[1])) {
+          if (e.twin?.[0] && e.damage?.[1]>0) log('twin',e.ids[1]);
+          const before=e.lifeBefore?.[0],damage=e.damage?.[0];
+          if (lanes?.[lane]?.winner===1 && e.fallen?.[0]===false && before>0 && damage>0 &&
+              (before>damage || e.guarded?.[0])) log(before-damage<=1?'last':'stand',e.ids[1]);
+        }
+      }
+      previous=lanes;
+    }
+    const mine=plays.find(p=>p.id===id);
+    if (!mine) return;
+    // Both cards were sent to the same bridge during this battle. A round
+    // may separate them, so this is not evidence that they stood side by side.
+    const pal=plays.find(p=>p.id!==id && p.lane===mine.lane && (!pages.duo || p.id===pages.duo[3]));
+    if (pal) {
+      const row=[mine.round,mine.lane,here,pal.id,pal.round,count];
+      life.visits++;
+      candidates.push(['duo',row]);
+      if (life.visits===3) candidates.push(['reunion',row]);
+    }
+    if (here && !life.realms.includes(here)) {
+      life.realms.push(here);
+      if (life.realms.length===6) candidates.push(['voyage',[mine.round,mine.lane,here,null,null,count]]);
+    }
+    let recent,earned;
+    for (const [kind,row] of candidates) {
+      if (!pages[kind]) {
+        pages[kind]=row;
+        if (!earned || deeds.indexOf(kind)>deeds.indexOf(earned[0])) earned=[kind,row];
+      }
+      if (!recent || deeds.indexOf(kind)>deeds.indexOf(recent[0])) recent=[kind,row];
+    }
+    // Let a new title shine even if an old deed also happened in the same battle.
+    life.recent=earned??recent;
+    book.life=life;
+  }
+  function cleanBook(source, count, previous, id, owned) {
     const unlocked=motifs.slice(0,count>=10?6:count>=6?4:count?2:0);
     const old=previous && memory({...previous,kind:previous.helped?'help':'lead',other:previous.helped});
+    const first=memory(source?.first) ?? old ?? null;
     return {
-      first:memory(source?.first) ?? old ?? null,
+      first, life:cleanLife(source?.life,id,owned,count,first),
       pinned:count>=10?memory(source?.pinned):null,
       recent:Array.isArray(source?.recent)?source.recent.slice(0,3).map(memory).filter(Boolean):[],
       motif:unlocked.includes(source?.motif)?source.motif:null,
@@ -54,7 +166,7 @@
     for (const id of Object.keys(owned)) {
       const count=value?.bond?.[id];
       if(Number.isSafeInteger(count) && count>0 && (value?.books?.[id] || moments[id]))
-        books[id]=cleanBook(value?.books?.[id],count,moments[id]);
+        books[id]=cleanBook(value?.books?.[id],count,moments[id],id,owned);
     }
     const pair=value?.pair;
     const validPair=has(books,pair) && books[pair].motif;
@@ -287,7 +399,7 @@
       // Every creature that fought gains one bond, win or lose.
       motifs, chronicle,
       book(id,progress=read()) {
-        return progress.books[id] ?? cleanBook(null,progress.bond[id]??0,progress.moments[id]);
+        return progress.books[id] ?? cleanBook(null,progress.bond[id]??0,progress.moments[id],id,progress.cards);
       },
       dress(wardrobe,looks,favouriteLook) {
         const progress=read();
@@ -300,19 +412,28 @@
         const {motif,greeting,share,pin,pair}=choice;
         const pages=[old.first,old.pinned,...old.recent].filter(Boolean);
         const pinned=count>=10 && Number.isInteger(pin) ? pages[pin] ?? old.pinned : old.pinned;
-        const book=cleanBook({...old,motif,greeting,share,pinned},count);
+        const book=cleanBook({...old,motif,greeting,share,pinned},count,null,id,progress.cards);
         if(motif && !book.motif) return;
         return save({...progress,books:{...progress.books,[id]:book},
           pair:pair && book.motif?id:progress.pair===id?null:progress.pair});
       },
+      wearTitle(id,kind,shown) {
+        Animyth.portal?.storage?.refresh?.();
+        const progress=read(), life=progress.books[id]?.life;
+        if(!life || !has(life.pages,kind)) return false;
+        if(shown && JSON.stringify(shown)!==JSON.stringify(life.pages[kind])) return false;
+        life.title=kind;
+        return save(progress).books[id]?.life?.title===kind;
+      },
       addBond(ids,history=[],realm=null,battleId='') {
         const progress=read(), before={}, {bond,books}=progress;
         if(battleId && progress.lastBondBattle===battleId)return [];
-        for(const id of new Set(ids)){
-          if(!progress.cards[id])continue;
+        const fielded=new Set([...ids].filter(id=>has(progress.cards,id)));
+        for(const id of fielded){
           before[id]=bondLevel(bond[id]??0);
           const count=bond[id]=(bond[id]??0)+1;
           const book=books[id]??cleanBook(null,count);
+          rememberLife(book,id,history,fielded,realm,count);
           const fresh=chronicle(history,id,realm);
           if(fresh){
             if(!book.first)book.first=fresh;
@@ -324,8 +445,8 @@
         save({ ...progress, bond, lastBondBattle:battleId });
         return Object.keys(before).filter(id => bondLevel(bond[id]) > before[id]).map(id => ({ id, level: bondLevel(bond[id]) }));
       },
-      bondLevel: id => bondLevel(read().bond[id] ?? 0),
-      bondNext(id) { const have = read().bond[id] ?? 0, next = bondSteps.find(step => step > have); return next ? { have, next, left: next - have } : null; },
+      bondLevel: (id,progress=read()) => bondLevel(progress.bond[id] ?? 0),
+      bondNext(id,progress=read()) { const have = progress.bond[id] ?? 0, next = bondSteps.find(step => step > have); return next ? { have, next, left: next - have } : null; },
       keeper: () => Math.min(read().wins, keepers.length - 1),
       captureMoment(history, fielded) {
         const profile = read(), id = profile.favorite ?? profile.starterPal;

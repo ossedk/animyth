@@ -400,8 +400,8 @@ function friendCode(player) {
   for (let tries = 0; tries < 8; tries += 1) { const mine = code(6); try { db.prepare('update players set code = ? where id = ?').run(mine, player.id); return mine; } catch {} }
   return null;
 }
-const friendsOf = id => db.prepare(`select p.code, p.name0, p.name1, p.look, p.realm, p.points, (select count(*) from decks d where d.player = p.id) as deck from friends f join players p on p.id = f.friend where f.player = ? order by f.made`).all(id)
-  .map(row => ({ code: row.code, name: row.name0 == null ? null : [row.name0, row.name1], look: row.look, realm: row.realm, ready: Boolean(row.deck), ...standing(row.points) }));
+const friendsOf = id => db.prepare(`select p.code, p.name0, p.name1, p.look, p.hidden, p.realm, p.points, (select count(*) from decks d where d.player = p.id) as deck from friends f join players p on p.id = f.friend where f.player = ? order by f.made`).all(id)
+  .map(row => ({ code: row.code, name: row.hidden || row.name0 == null ? null : [row.name0, row.name1], look: row.hidden ? null : row.look, realm: row.realm, ready: Boolean(row.deck), ...standing(row.points) }));
 export const BOARD = 40, SAVE_LIMIT = 1_800_000;
 
 // ---- A parent's e-mail for a saved game ----
@@ -477,9 +477,12 @@ const routes = {
     if (missing.length) return [409, { error: 'cards', missing }];
     // A chapter's Call only once it is open for this player; until then the deck is stored with Guard.
     if (deck.call && calls[deck.call].chapter && !callsOf(player).calls.includes(deck.call)) deck.call = 'guard';
-    db.prepare('update players set name0 = ?, name1 = ?, look = ?, realm = ?, hidden = ?, seen = ? where id = ?').run(look.name[0], look.name[1], look.look, look.realm, body.hidden ? 1 : 0, now(), player.id);
+    // A cached deck on another device cannot opt someone back in. Only the explicit /hide switch may do that.
+    const hidden = Boolean(player.hidden || body.hidden);
+    if (hidden && !player.hidden) publicCache.clear();
+    db.prepare('update players set name0 = ?, name1 = ?, look = ?, realm = ?, hidden = ?, seen = ? where id = ?').run(look.name[0], look.name[1], look.look, look.realm, hidden ? 1 : 0, now(), player.id);
     db.prepare('insert into decks (player, deck, build, call, strength, updated, display) values (?, ?, ?, ?, ?, ?, ?) on conflict(player) do update set deck = excluded.deck, build = excluded.build, call = excluded.call, strength = excluded.strength, updated = excluded.updated, display = excluded.display')
-      .run(player.id, JSON.stringify(deck.deck), JSON.stringify(deck.build), deck.call, strength(deck.deck), now(), JSON.stringify(deckDisplay(body, deck.deck, mine.cards)));
+      .run(player.id, JSON.stringify(deck.deck), JSON.stringify(deck.build), deck.call, strength(deck.deck), now(), JSON.stringify(deckDisplay({ ...body,hidden }, deck.deck, mine.cards)));
     expireDeckCache();
     return [200, { me: publicPlayer(db.prepare('select * from players where id = ?').get(player.id)) }];
   },
@@ -500,7 +503,7 @@ const routes = {
     const mine = db.prepare('select * from decks where player = ?').get(player.id);
     if (!mine) return [400, { error: 'deck' }];
     if (!allowed('match:' + player.id, 12, 600e3)) return [429, { error: 'slow' }];
-    const found = db.prepare(`select d.*, p.rating, p.rd, p.points, p.name0, p.name1, p.look, p.realm, 0 as hidden from friends f join players p on p.id = f.friend join decks d on d.player = p.id
+    const found = db.prepare(`select d.*, p.rating, p.rd, p.points, p.name0, p.name1, p.look, p.realm, p.hidden from friends f join players p on p.id = f.friend join decks d on d.player = p.id
       where f.player = ? and p.code = ?`).get(player.id, tidy(body?.code));
     return found ? start(player, mine, found, true) : [404, { error: 'friend' }];
   },

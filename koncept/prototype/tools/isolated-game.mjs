@@ -11,7 +11,7 @@ export function launch() {
   return chromium.launch({executablePath:process.env.CHROMIUM_PATH,
     args:['--mute-audio','--disable-background-networking','--enable-unsafe-swiftshader']});
 }
-export async function freshPage(browser,width,height,campaign,reduce=false) {
+export async function freshPage(browser,width,height,campaign,reduce=false,trial='all') {
   const page=await browser.newPage({viewport:{width,height},isMobile:width<500,hasTouch:width<500,
     reducedMotion:reduce?'reduce':'no-preference',serviceWorkers:'block'});
   page.setDefaultTimeout(45000);
@@ -20,6 +20,9 @@ export async function freshPage(browser,width,height,campaign,reduce=false) {
   page.on('response',r=>{if(r.ok())loads.add(new URL(r.url()).pathname);});
   await page.context().route('**/*',r=>{
     const url=new URL(r.request().url()), path=url.pathname==='/'?join(root,'index.html'):resolve(root,'.'+url.pathname);
+    // WebKit exposes embedded GLB textures as requests for local object URLs.
+    // These are already in memory and do not reach the network.
+    if(url.protocol==='blob:'&&url.origin===origin)return r.continue();
     if(url.origin!==origin||!path.startsWith(root)||r.request().method()!=='GET'||url.pathname.includes('/audio/'))return r.abort();
     return existsSync(path)&&realpathSync(path).startsWith(root)&&statSync(path).isFile()?r.fulfill({path}):r.abort();
   });
@@ -32,7 +35,7 @@ export async function freshPage(browser,width,height,campaign,reduce=false) {
     for(const k of ['intro','cardLesson','packLesson','elementLesson','awakenLesson'])localStorage.setItem('animyth.'+k+'.v1','1');
     localStorage.setItem('animyth.campaign.v1',JSON.stringify(progress));
   },campaign);
-  await page.goto(origin+'/?trial=all',{waitUntil:'domcontentloaded'});
+  await page.goto(origin+(trial?'/?trial='+encodeURIComponent(trial):'/'),{waitUntil:'domcontentloaded'});
   await page.waitForSelector('.world-play');
   return {page,errors,loads};
 }

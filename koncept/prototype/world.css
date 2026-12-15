@@ -399,3 +399,69 @@ button.world-tile:active { background-color:#f3c67226; }
 @media (max-width:700px) and (max-height:630px) {
   .world:is([data-map],[data-still]) .world-labels {top:43%;gap:5px;padding:7px}
 }
+
+/* A realm's memory lives on the same globe. Hide the road and hero only
+   during this close look, so the exact places brought back are unobscured. */
+#world .world-track {width:100%;text-align:left;color:inherit;cursor:pointer;border:none}
+#world .world-track em {color:#ffd98a;font:600 12px/1.3 var(--body);margin-top:3px}
+#world .world-track:hover {box-shadow:inset 2px 0 #f3c672,inset 0 0 0 1px #ffda8b88}
+#world[data-focused] .world-journey {visibility:hidden;pointer-events:none}
+#world[data-survey] .world-labels > :not(.world-beacon) {visibility:hidden!important;pointer-events:none!important}
+#world[data-survey] .world-realm {padding:24px 22px 18px;max-height:min(80dvh,720px);overflow-y:auto;touch-action:pan-y;display:block}
+#world[data-survey] .world-realm h2 {margin:4px 24px 12px;font:700 clamp(28px,3vw,44px)/1.07 Georgia,serif;letter-spacing:.018em}
+#world[data-survey] .world-realm-kicker {color:#f9ddad;font-size:10px}
+#world .world-reading {padding:14px 0 10px;border-top:1px solid #af875955}
+#world .world-reading small {display:block;color:#ffdd9b;font:600 13px/1.2 var(--body)}
+#world .world-reading p,#world .world-objective {text-wrap:balance;margin:6px auto 0;max-width:31ch;font:500 clamp(16px,1.4vw,20px)/1.2 Georgia,serif;color:#fff4d5}
+#world .world-objective {padding-top:12px;border-top:1px solid #af875955;font:600 15px/1.3 var(--body);color:#fee1ab}
+#world .world-memory {display:flex;align-items:center;gap:12px}
+#world .world-memory[hidden],#world .world-objective[hidden] {display:none}
+#world .world-memory button,#world .world-wild {background:none;border:none;color:#f5dcad;font:600 14px/1.2 var(--body);min-height:44px;min-width:48px;cursor:pointer;padding:7px;letter-spacing:0}
+#world .world-memory button[aria-pressed=true] {color:#fff7d9;text-decoration:underline;text-decoration-color:var(--faction);text-underline-offset:5px}
+#world .world-wild {margin-top:8px;display:inline-flex;gap:7px;align-items:center;justify-content:center;flex:none;color:#fff0c8;border:1px solid #997142;border-radius:4px;background:linear-gradient(#332718,#17110e);padding-inline:16px}
+#world .world-wild .icon {height:16px;width:16px;color:var(--faction)}
+#world :is(.world-wild,.world-track,.world-memory button,[data-world-time]):focus-visible {outline:2px solid #ffecab;outline-offset:1px}
+#world [data-world-time] {
+  flex:1;min-width:0;width:100%;height:44px;box-sizing:border-box;margin:0;
+  appearance:none;-webkit-appearance:none;cursor:pointer;touch-action:pan-y;
+  background:linear-gradient(to right,#ffe7a7,var(--faction) var(--extent),#584732 var(--extent)) center/100% 4px no-repeat
+}
+#world [data-world-time]::-webkit-slider-thumb {
+  -webkit-appearance:none;width:19px;height:19px;transform:rotate(45deg);border:2px solid #ffe6ad;border-radius:4px;
+  background:radial-gradient(#fff6c1 10%,var(--faction) 65%);box-shadow:0 0 0 3px #24160e,0 0 14px var(--faction)
+}
+#world [data-world-time]::-moz-range-thumb {background:var(--faction);border:2px solid #ffe6ad;width:19px;height:19px}
+#world .world-beacon {position:absolute;top:0;left:0;display:block;width:36px;height:36px;border:2px solid #ffedac;border-radius:50%;
+  box-shadow:0 0 0 1px #2c130a99,0 0 10px var(--faction),inset 0 0 8px var(--faction);pointer-events:none}
+#world .world-beacon[hidden] {display:none}
+#world .world-beacon::after {content:"";position:absolute;inset:-9px;border-radius:50%;border:1px solid #fff3ae}
+@media (prefers-reduced-motion:no-preference) {
+  #world .world-beacon::after {animation:world-beacon-out 2.4s ease-out infinite}
+}
+@keyframes world-beacon-out {from {scale:.65;opacity:1}to {scale:1.55;opacity:0}}
+.world-painting {display:none}
+#world[data-still][data-survey] .world-painting {display:block;position:absolute;top:48%;left:33%;translate:-50% -50%;width:min(59vw,72dvh,660px);border-radius:50%;box-shadow:0 0 58px #9fcffc4d,0 0 0 2px #c79d62;pointer-events:none}
+@media(max-width:900px) and (orientation:portrait),(max-width:900px) and (min-height:541px) {
+  #world[data-still][data-survey] .world-painting {top:calc(50dvh - 142px);left:50%;width:min(92vw,100dvh - 380px)}
+  #world[data-survey] .world-realm {bottom:calc(94px + env(safe-area-inset-bottom));max-height:46dvh;padding:14px 16px 10px}
+  #world[data-survey] .world-realm h2 {font-size:28px;margin-bottom:7px}
+}
+@media(max-height:540px) and (orientation:landscape) and (max-width:1024px){
+  #world[data-still][data-survey] .world-painting {left:27%;top:54%;width:min(48vw,79dvh)}
+  #world[data-survey] .world-realm {bottom:94px;top:auto;max-height:calc(100dvh - 150px);padding:10px 12px}
+}
+@media(max-width:900px),(max-height:540px){
+  #world .world-reading {padding:6px 0 0}
+  #world .world-reading p {font-size:16px;margin-top:3px;max-width:40ch}
+  #world .world-objective {font-size:14px;margin-top:0;padding-top:5px;max-width:42ch}
+  #world .world-memory {gap:6px}
+  #world .world-wild {font-size:13px;margin-top:6px}
+  #world[data-survey] .ch-visit {margin:2px 0;font-size:14px}
+}
+@media(max-height:700px){
+  #world[data-survey] .world-realm-kicker {display:none}
+  #world[data-survey] .world-realm h2 {font-size:23px;margin-top:0}
+}
+@media(prefers-reduced-motion:reduce){
+  #world :is(.world-label,.world-step i,.world-title,.world-tag,.world-path,.world-realm,.world-step,.world-hint){animation:none;transition:none}
+}

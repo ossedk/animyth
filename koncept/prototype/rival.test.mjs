@@ -214,11 +214,11 @@ test('a friend is added by a six-character code, and a friendly match changes no
   assert.equal(ask('POST', '/friend/add', { code: 'ZZZZZZ' }, me)[0], 404);
   assert.equal(ask('POST', '/friend/add', { code: mine.code }, me)[0], 404, 'not yourself');
   const [status, list] = ask('POST', '/friend/add', { code: ` ${theirs.code.toLowerCase().slice(0, 3)}-${theirs.code.slice(3)} ` }, me);
-  assert.equal(status, 200); assert.deepEqual(list.friends[0].name, [4, 4], 'a friend who gave their code is shown by name');
+  assert.equal(status, 200); assert.equal(list.friends[0].name, null, 'a code does not override hidden appearance'); assert.equal(list.friends[0].look,null);
   assert.equal(ask('POST', '/friends', {}, pal)[1].friends.length, 0, 'it is one-way');
   const before = ask('POST', '/me', {}, me)[1].me;
   const [code, begun] = ask('POST', '/friend/match', { code: theirs.code }, me);
-  assert.equal(code, 200); assert.equal(begun.rival.friendly, true); assert.deepEqual(begun.rival.name, [4, 4]);
+  assert.equal(code, 200); assert.equal(begun.rival.friendly, true); assert.equal(begun.rival.name,null); assert.equal(begun.rival.look,null);
   let state = begun.state, last;
   while (state.outcome === null) { const plan = battle.choosePlan(state, 0); last = ask('POST', '/round', { match: begun.match, plan }, me)[1]; state = battle.resolveRound(state, [plan, last.bot], false).state; }
   assert.equal(last.result.friendly, true);
@@ -226,6 +226,8 @@ test('a friend is added by a six-character code, and a friendly match changes no
   assert.deepEqual([after.points, after.matches, after.week, after.wins], [before.points, before.matches, before.week, before.wins]);
   assert.equal(ask('POST', '/me', {}, pal)[1].me.defended, 0);
   assert.equal(ask('POST', '/friend/match', { code: mine.code }, pal)[0], 404, 'only against someone you added');
+  ask('POST', '/hide', {hidden:false}, pal);
+  assert.deepEqual(ask('POST','/friends',{},me)[1].friends[0].name,[4,4]);
   assert.equal(ask('POST', '/friend/remove', { code: theirs.code }, me)[1].friends.length, 0);
 });
 test('the board shows my league only, hides those who asked, and marks me', () => {

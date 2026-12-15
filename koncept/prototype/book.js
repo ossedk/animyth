@@ -59,6 +59,8 @@
     card.style.top = `${above > 8 ? above : box.bottom - host.top + 8}px`;
   }
   document.addEventListener('click', event => {
+    const story=event.target.closest('[data-life]');
+    if (story) { Animyth.chronicle.life(story.dataset.life,!!story.closest('#resultRecap')); return; }
     const memories=event.target.closest('[data-keepsake]');
     if(memories){
       Animyth.studio.open(memories.dataset.keepsake,()=>{
@@ -97,7 +99,7 @@
     return list.filter(id => (!album.owned || have[id]) && (!album.rarity || cards[id].rarity === album.rarity));
   }
   function albumBar() {
-    const have = collection.read().cards, fresh = collection.read().fresh;
+    const {cards:have,fresh}=collection.read();
     const chip = (id, label, mark, color) => {
       const all = id === 'all' ? byNumber : byNumber.filter(card => cards[card].faction === id);
       const news = fresh.filter(card => id === 'all' || cards[card].faction === id).length;
@@ -128,15 +130,17 @@
   });
   // Extra rows in a legend's detail panel: bond, memories, lore.
   function detail(id) {
-    const progress = collection.read(), level = collection.bondLevel(id), next = collection.bondNext(id), have = progress.bond[id] ?? 0;
+    const progress = collection.read(), level = collection.bondLevel(id,progress), next = collection.bondNext(id,progress), have = progress.bond[id] ?? 0;
     const lines = memories[id] ?? [];
     const book = progress.books[id], moment = book?.pinned ?? book?.recent[0] ?? book?.first;
     const crossing = Animyth.crossings[id];
     const warden = Animyth.campaign.wardens[cards[id].faction] === id;
     const restored = warden && Animyth.campaign.healed(cards[id].faction);
-    const memory = lines.map((line, index) => index < level
+    const memory = lines.slice(0,level+1).map((line, index) => index < level
       ? `<li class="open">${line}</li>` : `<li class="shut">${icon('heart')} Fight ${collection.bondSteps[index] - have} more ${collection.bondSteps[index] - have === 1 ? 'battle' : 'battles'} together</li>`).join('');
-    return `<div class="atlas-bond"><button type="button" class="term" data-term="bond">Bond</button>
+    const story=Animyth.chronicle.lifeLink(id,progress);
+    return `${story||`<p class="life-invite">${AnimythLocale.t('lifeInvite',{name:cards[id].name})}</p>`}
+      <div class="atlas-bond"><button type="button" class="term" data-term="bond">Bond</button>
         <span class="bond-pips">${collection.bondSteps.map((_, index) => `<i class="${index < level ? 'on' : ''}"></i>`).join('')}</span>
         <small>${next ? `${next.have}/${next.next} battles` : 'Deepest bond'}</small></div>
       <div class="legend-tools">
@@ -145,7 +149,7 @@
       </div>
       ${Animyth.echo?.shelf?.(id) ?? ''}
       ${warden ? `<p class="saved-moment">${restored ? Animyth.chronicle.landmark(cards[id].faction) : 'A playable memory. Awaken it for strength here. Win its Warden battle to heal ' + factions[cards[id].faction].name + '.'}</p>` : ''}
-      ${moment ? `<p class="saved-moment">Our battle · ${Animyth.studio.describe(moment)}</p>` : ''}
+      ${moment && book?.pinned ? `<p class="saved-moment">Our battle · ${Animyth.studio.describe(moment)}</p>` : ''}
       ${crossing ? `<details class="ch-road"><summary>Across the bridge · ${cards[crossing.friend].name}</summary>
         <p>${crossing.text}</p>${progress.cards[crossing.friend] ? `<button type="button" class="quiet" data-action="archive" data-card="${crossing.friend}">Visit ${cards[crossing.friend].name} ›</button>` : ''}</details>` : ''}
       ${lines.length ? `<ol class="atlas-memories" aria-label="Memories">${memory}</ol>` : ''}
@@ -154,7 +158,7 @@
         <button type="button" class="quiet atlas-picture" data-picture="${id}" aria-label="Save a picture of ${cards[id].name}">${icon('camera')} Save image</button>
       </div>`;
   }
-  // A picture of one legend to show a friend: the art, its name and number. No player name, nothing personal.
+  // A voluntary portrait includes its earned title. Never include player names or account data.
   async function picture(id) {
     const card = cards[id], faction = factions[card.faction], rarity = rarities[card.rarity];
     const art = new Image();
@@ -178,7 +182,13 @@
     c.textAlign = 'center'; c.fillStyle = '#f6e7c1'; c.font = `700 68px ${title}`; c.fillText(card.name, W / 2, 112);
     c.font = `600 30px ${title}`; c.fillStyle = faction.color; c.fillText(`${faction.name.toUpperCase()}  ·  ${rarity.name.toUpperCase()}`, W / 2, 978);
     c.fillStyle = '#e9dcbd'; c.font = 'italic 30px Georgia, serif';
-    const line = (memories[id] ?? [])[0] ?? '';
+    const story=Animyth.chronicle.lifeStory(id);
+    if(story){
+      c.font=`700 44px ${title}`;c.fillStyle='#ffedbd'; c.shadowColor='#080c11';c.shadowBlur=12;
+      c.fillText(story.worn.title,W/2,865,W-164);
+      c.shadowBlur=0;c.font='italic 30px Georgia, serif';c.fillStyle='#e9dcbd';
+    }
+    const line=story?story.worn.voice:Animyth.legendLines[id];
     const words = line.split(' '); let row = '', y = 1036;
     for (const word of words) { if (c.measureText(`${row} ${word}`).width > W - 180) { c.fillText(row, W / 2, y); row = word; y += 40; } else row = row ? `${row} ${word}` : word; }
     if (row) c.fillText(row, W / 2, y);
@@ -587,6 +597,10 @@
         </div>
         <h4 class="guide-sub"><span>Your battles together</span></h4>
         <ol class="guide-milestones">${['Choose a mark','Pick a greeting','Find two more marks','Pin a memory'].map((label,i)=>`<li><b>${collection.bondSteps[i]}</b><span>${label}</span></li>`).join('')}</ol>
+        <p>${AnimythLocale.t('lifeIntro')}</p>
+        <p>${AnimythLocale.t('lifeExample')}</p>
+        <p>${AnimythLocale.t('lifeRelay')}</p>
+        ${Animyth.chronicle.lifeLink(partner,progress)}
         <p>Play a legend in a battle to grow its Bond, even if you lose. Open <strong>Legends → Memories</strong>, choose a mark and tick <strong>Wear the matching brooch</strong>. Select <strong>Save look</strong> to keep it.</p>
         <p>In <strong>Profile → Wardrobe</strong>, your Awakener stands in 3D in the outfit of their realm and breathes and moves. Drag to turn, or choose Front to reset. Tap a medal to change the cape, bracers, belt or boots: Steel, Leaf Cloak or Shield. Choose Inspect for a close look, and Greet for a bow when motion is on. Other outfits use painted portraits. Your look never changes Power or Health.</p>
         <p>At ten battles, two more marks unlock. You can choose to share your mark, greeting, link and realm when your card is revealed in PvP. Sharing starts off. Your story stays private.</p>
@@ -845,7 +859,7 @@
   const shared = (deck => deck?.includes('.') ? null : deck)(new URLSearchParams(location.search).get('deck'));
 
   Animyth.book = { openDetail,
-    show, gem, wheel, gloss, numberOf, picture, albumIds, detail, lockedDetail, importCode,
+    show, gem, wheel, gloss, numberOf, picture, savePicture, albumIds, detail, lockedDetail, importCode,
     shared: () => shared,
     openShared() { show('deck'); extra('<p class="extra-title">A friend shared a deck with you.</p><div class="deck-actions"><button type="button" class="primary kalyra-primary" data-deck="import-shared">Use this deck</button></div>'); $('deckExtra').querySelector('button').addEventListener('click', () => importCode(shared)); },
     get tab() { return tab; },

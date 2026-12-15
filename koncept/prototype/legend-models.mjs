@@ -15,7 +15,7 @@ const legends = new Map();
 const pending = new Map();
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-export const legendReady = id => legends.has(id);
+export const legendReady = id => legends.has(id) || fullLegends.has(id);
 
 // A phone reads each creature's pictures in the form its graphics card keeps them (the .k1.glb beside every model,
 // written by tools/compress-textures.mjs): a quarter of the graphics memory, and no unpacked copy held by the page.
@@ -58,23 +58,37 @@ const wantFull = (() => {
   try { return new URLSearchParams(location.search).get('rig') ?? localStorage.getItem('animyth.rig') ?? 'full'; } catch { return 'full'; }
 })() !== 'classic';
 
-function loadLegend(id) {
-  if (legendReady(id)) return Promise.resolve();
-  if (!pending.has(id)) {
-    pending.set(id,fetchModel('assets/' + id + '-tripo.glb?v=' + (id === 'leviarch' ? 'leviarch-tide-1' : id === 'kazrith' ? 'roster-10' : renewed.has(id) ? 'roster-11' : 'roster-9')).then(({scene})=>{
-      faceForward(id, scene, T.Group);
-      // A legend whose file carries a real skeleton needs nothing else.
-      if (scene.userData.bones || (id==='leviarch' && scene.getObjectByName('tripoTail_1')?.isBone)) { legends.set(id,fitTextures(scene)); return; }
-      if (!scene.getObjectByName('head')?.isBone || !scene.getObjectByName('fore_L')?.isBone) {
-        throw new Error('Missing combat joints: ' + id);
-      }
-      legends.set(id,fitTextures(scene));
-      if (!wantFull || !fullRigs[id]) return;
-      return fetchModel('assets/' + id + '-full.glb?v=' + (renewed.has(id) ? 'full-7' : 'full-6')).then(full => {
-        if (full.animations.some(clip => clip.name === 'idle') && full.animations.some(clip => clip.name === 'attack')) { fitTextures(full.scene); fullLegends.set(id, full); }
-      }, () => {});
-    }).finally(()=>pending.delete(id)));
+// Canonical stance heights measured from the shipped Tripo models. The
+// artist's scale is identical for packed and ordinary textures. Recheck with
+// tools/rig-load-check.mjs when replacing a body. The other three named
+// "full" candidates already have everything in the original GLB.
+export const stanceHeight = Object.freeze({
+  askefroe:1.34, brazik:1.30, pipple:1.36, pebblo:1.10001, agerly:1.59, rillik:1.43,
+  glintfin:1.35, mossum:1.38, tuffel:1.52, coalossus:1.45, mirrow:1.45, colossum:1.45,
+});
+async function fetchLegend(id, classic) {
+  if (!classic && wantFull && stanceHeight[id]) {
+    const full = await fetchModel('assets/' + id + '-full.glb?v=' + (renewed.has(id) ? 'full-7' : 'full-6')).catch(()=>null);
+    if (full?.animations.some(clip => clip.name === 'idle') && full.animations.some(clip => clip.name === 'attack')) {
+      fitTextures(full.scene);
+      fullLegends.set(id,full);
+      return;
+    }
+    if (full) rest(full.scene);
   }
+  // Also the independent fallback for a missing or incomplete animated file.
+  const {scene} = await fetchModel('assets/' + id + '-tripo.glb?v=' + (id === 'leviarch' ? 'leviarch-tide-1' : id === 'kazrith' ? 'roster-10' : renewed.has(id) ? 'roster-11' : 'roster-9'));
+  faceForward(id,scene,T.Group);
+  if (!scene.userData.bones && !(id==='leviarch' && scene.getObjectByName('tripoTail_1')?.isBone) &&
+      (!scene.getObjectByName('head')?.isBone || !scene.getObjectByName('fore_L')?.isBone)) {
+    throw new Error('Missing combat joints: ' + id);
+  }
+  legends.set(id,fitTextures(scene));
+}
+function loadLegend(id, classic = false) {
+  if (classic ? legends.has(id) : legendReady(id)) return Promise.resolve();
+  if (pending.has(id)) return classic ? pending.get(id).then(()=>loadLegend(id,true)) : pending.get(id);
+  pending.set(id,fetchLegend(id,classic).finally(()=>pending.delete(id)));
   return pending.get(id);
 }
 
@@ -89,8 +103,13 @@ export function restLegends(keep) {
   for (const map of [legends,fullLegends]) for (const id of [...map.keys()]) if (!staying.has(id)) map.delete(id);
 }
 
-export function loadLegendModels(ids) {
-  return Promise.all(ids.filter(id=>Object.hasOwn(fighters,id)).map(loadLegend));
+// Begin the chosen rig while the desktop terrain is being decoded.
+// On phones wait for the renderer to select compressed textures first.
+export function warmCompanion(id) {
+  if (!handheld || packed) return loadLegend(id);
+}
+export function loadLegendModels(ids, {classic=false}={}) {
+  return Promise.all(ids.filter(id=>Object.hasOwn(fighters,id)).map(id=>loadLegend(id,classic)));
 }
 
 // Kazrith's eyes are painted here, not in its picture: the sculpt has only a pale socket where each one sits.
@@ -361,12 +380,13 @@ export function buildLegendModel(id, options) {
 }
 
 function makeRig(id, { classic = false } = {}) {
-  const model = cloneSkinned(legends.get(id));
   const ownMaterials = new Map();
   const heat = { value: 0 };
   const breath = { value: 0 };
   const entrance = entryProfiles[id];
   const threshold = entrance ? new T.Plane(new T.Vector3(0,0,1),1000) : null;
+  if (fullLegends.has(id) && !classic) return fullRig(id,heat,breath,threshold);
+  const model = cloneSkinned(legends.get(id));
   model.traverse(object => {
     if (!object.isMesh) return;
     if (!ownMaterials.has(object.material)) {
@@ -389,7 +409,6 @@ function makeRig(id, { classic = false } = {}) {
     const still = new T.Group(); still.add(model);
     return { root: still, threshold, scale: fighters[id]?.scale ?? 1, full: true, pose() {} };
   }
-  if (fullLegends.has(id) && !classic) return fullRig(id, model, heat, breath, threshold);
   const root = new T.Group();
   root.add(model);
   const isStone = id === 'tuffel';
@@ -452,7 +471,7 @@ function makeRig(id, { classic = false } = {}) {
 
 // A creature on its full skeleton: recorded motions are scrubbed by the same action and progress
 // the hand-made rigs get, so battle timing, lunges and camera work stay exactly as they are.
-function fullRig(id, classic, heat, breath, threshold) {
+function fullRig(id, heat, breath, threshold) {
   const source = fullLegends.get(id), tune = fullRigs[id];
   const model = cloneSkinned(source.scene);
   const materials = new Map();
@@ -468,11 +487,11 @@ function fullRig(id, classic, heat, breath, threshold) {
     object.castShadow = true; object.receiveShadow = true; object.frustumCulled = false;
   });
   // Stand it exactly where the hand-made model stands: same height, feet on the ground, centred.
-  const was = new T.Box3().setFromObject(classic), now = new T.Box3().setFromObject(model);
+  const now = new T.Box3().setFromObject(model);
   const fit = new T.Group();
   fit.rotation.y = tune.yaw ?? 0;
   fit.add(model);
-  const size = (was.max.y - was.min.y) / (now.max.y - now.min.y);
+  const size = stanceHeight[id] / (now.max.y - now.min.y);
   fit.scale.setScalar(size);
   const centre = now.getCenter(new T.Vector3());
   model.position.set(-centre.x, -now.min.y, -centre.z);

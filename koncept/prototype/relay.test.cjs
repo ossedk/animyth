@@ -1,0 +1,60 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {random} = require('./tools/solo-rounds.cjs');
+const {battle:B,replay:R} = Animyth;
+const guard = {id:'halowl',lane:1,cover:true}, front={id:'mossum',lane:1};
+const base = () => B.createMatch(0,{relay:true,stage:{rounds:2,traits:false},random:random(821),
+  order:['mossum','halowl','rillik','ombi','pipple','cindrel']});
+const second=()=>B.resolveRound(base(),[{plays:[front]},{}]).state;
+
+test('Taking the front changes the fighter and target, exactly once, without changing price or gifting health',()=>{
+  const s=second(),before=structuredClone(s);
+  const draft=B.preview(s,0,[guard]),plain=B.preview(s,0,[{id:guard.id,lane:1}]);
+  assert.deepEqual(draft.sides[0].board[1].map(u=>u.id),['halowl','mossum']);
+  assert.deepEqual(plain.sides[0].board[1].map(u=>u.id),['mossum','halowl']);
+  assert.equal(plain.sides[0].energy,draft.sides[0].energy);
+  assert.equal(draft.relay,false);
+  assert.deepEqual(s,before);
+  s.sides[1].hand=['brazik'];
+  const plans=[{plays:[guard]},{plays:[{id:'brazik',lane:1}]}];
+  const {state:end,phases}=B.resolveRound(s,plans);
+  const record=end.history.at(-1),hit=record.events.find(e=>e.type==='hit');
+  assert.equal(hit.ids[0],'halowl');
+  assert.equal(record.events[0].protectedId,'mossum');
+  assert.equal(end.sides[0].board[1].find(u=>u.id==='mossum').life,s.sides[0].board[1][0].life);
+  assert.equal(end.relay,false);
+  const moment=B.highlight(record,s.sides.map(x=>x.points),phases.at(-1).state);
+  assert.equal(moment.kind,'relay'); assert.deepEqual(moment.heroes,['halowl','mossum']);
+  const tape=R.capture(s,plans,end,{solo:true});
+  assert.equal(tape.plans[0].plays[0].cover,true);
+  assert.deepEqual(R.play(tape).state.history.at(-1),record);
+  assert.equal(tape.moves.length,0);
+  delete tape.plans[0].plays[0].cover;
+  assert.equal(R.play(tape),null);
+});
+test('No volunteering on an empty bridge, for another new arrival, in PvP, for the enemy or twice',()=>{
+  const start=base();
+  start.sides[0].hand.push("pipple");
+  assert.throws(()=>B.preview(start,0,[guard]));
+  assert.throws(()=>B.preview(start,0,[{id:'pipple',lane:1},{id:'ombi',lane:1,cover:true}]),/front/);
+  const s=second();
+  for (const relay of [undefined,false]) assert.throws(()=>B.resolveRound({...s,relay},[{plays:[guard]},{}]));
+  const opp=structuredClone(s); opp.sides.reverse();
+  assert.throws(()=>B.resolveRound(opp,[{},{plays:[guard]}]));
+  const played=B.resolveRound(start,[{plays:[{id:'pipple',lane:0},{id:'ombi',lane:1}]},{}]).state;
+  played.sides[0].energy=5;
+  assert.throws(()=>B.preview(played,0,[guard,{id:'rillik',lane:0,cover:true}]),/front/);
+  assert.equal(B.createMatch(0,{lesson:true,relay:true}).relay,undefined);
+});
+test('Real combo must be awarded to the actual recipient on a won lane. A tie is not a comeback.',()=>{
+  const s=second();
+  const result=B.resolveRound(s,[{plays:[{id:'rillik',lane:1}]},{}]);
+  const r=result.state.history.at(-1), after=result.phases.at(-1).state;
+  const moment=()=>B.highlight(r,[1,0],after);
+  assert.deepEqual(moment().heroes,['rillik','mossum']);
+  assert.equal(moment().kind,'together');
+  const crossing=B.highlight(r,[0,1],after);
+  assert.equal(crossing.kind,'comeback');assert.equal(crossing.deficit,1);
+  r.lanes[1].winner=0;after.sides[1].points=after.sides[0].points;
+  assert.equal(B.highlight(r,[0,1],after),null);
+});

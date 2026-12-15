@@ -617,5 +617,160 @@
     }
     return outcome === 1 ? landmark(step.realm) : 'The bridges are still here. Your cards are safe.';
   }
-  A.chronicle = { show, library, resume, start, react, result, memoryButton, landmark, crest };
+  // A personal page is evidence from completed battles. All copy is local,
+  // and a title is a purely cosmetic choice. Never serialize rendered text.
+  function lifePage(id,kind,row) {
+    const {t}=AnimythLocale;
+    const [round,lane,realm,other,detail,outing]=row;
+    const name=cards[id].name;
+    const bridge=A.placeRules[realm]?.lanes?.[lane] ?? (realm==='ember'?AnimythLocale.lanes[lane]:t('lifeLane'+lane));
+    const args={name,round,lane:bridge,realm:factions[realm]?.name,other:cards[other]?.name};
+    let label=kind;
+    if (kind==='duo') {
+      const earlier=round<=detail;
+      Object.assign(args,{first:earlier?name:args.other,second:earlier?args.other:name,early:Math.min(detail,round),late:Math.max(detail,round)});
+      if (round!==detail) label='apart';
+    }
+    if (kind==='give'||kind==='receive') args.gift=t('lifeGift_'+detail);
+    if (!outing && kind==='arrival') label='archive';
+    const title=kind==='arrival'?t('lifeName_'+id):t('lifeTitle_'+kind,args);
+    const voice=kind==='arrival'?t('lifeLine_'+id):t('lifeVoice_'+kind,args);
+    const when=[outing?t('lifeOuting',{n:outing}):'',args.realm,t('lifeRound',{round})].filter(Boolean).join(' · ');
+    return {kind,title,voice,when,where:bridge,other,proof:t('lifeProof_'+label,args),outing,realm,row};
+  }
+  function lifeStory(id,progress=A.collection.read()) {
+    const story=progress.books[id]?.life;
+    if (!story?.pages.arrival || !Object.hasOwn(progress.cards,id)) return null;
+    const pages=Object.entries(story.pages).map(([kind,row])=>lifePage(id,kind,row))
+      .sort((a,b)=>a.outing-b.outing);
+    const worn=pages.find(page=>page.kind===story.title)??pages[0];
+    const latest=story.recent && lifePage(id,...story.recent);
+    const {duo,wake,turn,stand}=story.pages;
+    const next=Object.keys(factions).find(r=>!story.realms.includes(r));
+    const hint=!duo?'Pair':story.visits===1?'Reunion':story.visits===2?'Again':!wake?'Wake':!turn?'Turn':!stand&&!story.pages.last?'Stand':next?'Realm':'';
+    const goal=AnimythLocale.t(hint?'lifeTry'+hint:'lifeTogether',{
+      name:cards[id].name,other:cards[duo?.[3]]?.name,left:3-story.visits,realm:factions[next]?.name});
+    const earned=latest && latest.outing>1 && pages.find(p=>p.kind===latest.kind && p.outing===latest.outing);
+    return {pages,worn,latest,earned,goal,realms:story.realms,partner:duo?.[3]};
+  }
+  function lifeArt(id) {
+    const {art,portrait}=cards[id];
+    return `<img alt="" src="assets/${art}" style="object-position:${100*(portrait?.x??.5)}% ${100*(portrait?.y??.38)}%">`;
+  }
+  function lifeLink(id,progress=A.collection.read(),{damage}={}) {
+    const story=lifeStory(id,progress);
+    if (!story) return '';
+    const {t}=AnimythLocale, star=Number.isFinite(damage),card=cards[id];
+    return `<button type="button" class="life-link${star?' life-star':''}" data-life="${id}" style="--ink-colour:${factions[card.faction].color}">
+      ${lifeArt(id)}<span>${star?`<small>${t('recapStar')} · ${t('recapDealt',{damage})}</small>`:''}
+      <b>${card.name}</b><em data-life-name>${story.worn.title}</em></span>
+      <strong>${t('lifeBook')} ›</strong></button>`;
+  }
+  function life(initial,afterBattle=false) {
+    if (document.querySelector('.life-book[open]')) return;
+    let id=initial, story=lifeStory(id);
+    if (!story) return;
+    const {t}=AnimythLocale;
+    const d=document.createElement('dialog'), from=document.activeElement;
+    d.className='life-book';
+    d.setAttribute('aria-labelledby','life-heading');
+    const stack=[];
+    function draw(page=story.worn,focus,notice='') {
+      const card=cards[id], peer=page.other, stamp=page.realm??card.faction;
+      const companion=['duo','reunion','give','receive','cover','sheltered'].includes(page.kind) ? peer : story.partner;
+      const pal=companion && lifeStory(companion);
+      const n=story.pages.indexOf(page), multiple=story.pages.length>1;
+      const active=page.kind===story.worn.kind;
+      d.style.setProperty('--ink-colour',factions[card.faction].color);
+      d.innerHTML=`<header>
+        ${stack.length?`<button data-life-back>‹ ${t('lifeBack',{name:cards[stack.at(-1).id].name})}</button>`:`<span>${crest(card.faction)} ${t('lifeBook')}</span>`}
+        <button type="button" data-life-close aria-label="${t('lifeClose')}">${A.ui.icon('close')}</button>
+      </header>
+      <div class="life-paper"><figure class="life-portrait">
+        ${lifeArt(id)}
+        <figcaption><h2 id="life-heading">${card.name}</h2><p>“${page.voice}”</p></figcaption>
+        ${peer?`<div class="life-medallion">${lifeArt(peer)}<b>${cards[peer].name}</b></div>`:''}
+      </figure>
+      <section>
+        <div class="life-turn">
+          <button type="button" data-life-page="-1" aria-label="${t('lifePrev')}" ${multiple?'':'hidden'}>‹</button>
+          <div aria-live="polite" aria-atomic="true"><small>${t('lifeTitle')}${multiple?' · '+(n+1)+' / '+story.pages.length:''}</small>
+            <h3>${page.title}</h3></div>
+          <button type="button" data-life-page="1" aria-label="${t('lifeNext')}" ${multiple?'':'hidden'}>›</button>
+        </div>
+        <div class="life-evidence"><small>${crest(stamp)}${page.when}</small>
+          <p>${page.proof}</p></div>
+        <button type="button" class="life-wear" data-life-wear aria-pressed="${active}" ${active?'disabled':''}>
+          ${A.ui.icon(active?'check':'spark')}${t(active?'lifeWearing':'lifeWear')}</button>
+        <div role="status">${notice}</div>
+        ${pal?`<button type="button" class="life-visit" data-life-visit="${companion}">${lifeArt(companion)}<span>${t('lifeVisit',{other:cards[companion].name})}<em>${pal.worn.title}</em></span>›</button>`:''}
+        ${story.earned && story.earned.outing>page.outing
+          ?`<button type="button" class="life-latest" data-life-earned><b>${t('lifeLatest')} · ${story.earned.title} ›</b>${story.earned.proof}</button>`
+          :story.latest && story.latest.outing>page.outing?`<p class="life-latest"><b>${t('lifeLatest')} · ${story.latest.when}</b> ${story.latest.proof}</p>`:''}
+        <div class="life-worlds"><small>${t('lifeRealms')}</small><ul>${Object.keys(factions).map(r=>{
+          const visited=story.realms.includes(r);
+          return `<li style="--realm:${factions[r].color}" class="${visited?'visited':''}">${crest(r)}${factions[r].name}<span class="sr-only"> ${t(visited?'lifeSeen':'lifeUnseen')}</span></li>`;
+        }).join('')}</ul></div>
+        <p class="life-goal">${story.goal}</p>
+        <footer><button type="button" data-keepsake="${id}">${A.ui.icon('heart')}${t('lifeMemories')}</button>
+          <button type="button" data-life-picture>${A.ui.icon('camera')}${t('lifeDownload')}</button></footer>
+      </section></div>`;
+      d.querySelector('.life-paper').scrollTop=0;
+      if(focus)d.querySelector(focus)?.focus({preventScroll:true});
+      d.dataset.page=page.kind;
+    }
+    function turn(by) {
+      const n=story.pages.findIndex(p=>p.kind===d.dataset.page);
+      const next=story.pages[(n+by+story.pages.length)%story.pages.length];
+      draw(next,'[data-life-page="'+by+'"]');
+    }
+    function back() {
+      const last=stack.pop();
+      if(!last){d.close();return;}
+      id=last.id;
+      story=lifeStory(id);
+      if(!story){d.close();return;}
+      draw(story.pages.find(p=>p.kind===last.kind),'[data-life-visit]');
+    }
+    d.addEventListener('keydown',e=>{
+      e.stopPropagation();
+      if (e.key==='ArrowRight'||e.key==='ArrowLeft') {e.preventDefault();turn(e.key==='ArrowRight'?1:-1);}
+    });
+    d.addEventListener('cancel',e=>{e.preventDefault();back();});
+    d.addEventListener('click',e=>{
+      const hit=e.target.closest('button');
+      if(!hit)return;
+      const data=hit.dataset;
+      if ('lifeClose' in data) d.close();
+      else if ('lifeBack' in data) back();
+      else if ('lifePage' in data) turn(Number(data.lifePage));
+      else if ('lifeEarned' in data) draw(story.earned,'[data-life-page="1"]');
+      else if ('lifePicture' in data) void A.book.savePicture(id);
+      else if ('lifeVisit' in data) {
+        const target=data.lifeVisit, other=lifeStory(target);
+        if (!other)return;
+        if(stack.at(-1)?.id===target) return back();
+        stack.push({id,kind:d.dataset.page});
+        if(stack.length>12)stack.shift();
+        // Prefer a complementary page from the other legend on this bridge.
+        const reply={cover:'sheltered',sheltered:'cover',give:'receive',receive:'give',duo:'duo',reunion:'reunion'}[d.dataset.page];
+        const fromPage=story.pages.find(p=>p.kind===d.dataset.page);
+        const shared=other.pages.find(p=>p.kind===reply && p.other===id && p.realm===fromPage.realm && p.where===fromPage.where);
+        id=target;story=other;draw(shared??story.worn,'[data-life-back]');
+      } else if ('lifeWear' in data) {
+        const page=story.pages.find(p=>p.kind===d.dataset.page);
+        if(!page || !A.collection.wearTitle(id,page.kind,page.row)) {
+          d.querySelector('[role=status]').textContent=t('lifeChanged');return;
+        }
+        story=lifeStory(id);
+        for(const target of document.querySelectorAll('[data-life="'+id+'"] [data-life-name]'))target.textContent=story.worn.title;
+        draw(story.worn,'[data-life-page="1"]',t(A.collection.persistent?'lifeSaved':'lifeNoSave'));
+      }
+    });
+    d.addEventListener('close',()=>{d.remove();if(from?.isConnected)from.focus({preventScroll:true});},{once:true});
+    document.body.append(d);
+    draw(afterBattle && story.earned ? story.earned : story.worn);
+    d.showModal();
+  }
+  A.chronicle = { show, library, resume, start, react, result, memoryButton, landmark, crest, life, lifeStory, lifeLink };
 })();

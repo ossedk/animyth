@@ -135,6 +135,9 @@ export function coopRules({ battle, cards, playable, factions, tune = {} }) {
       const stands = battle.locate(team, id);
       if (stands) stands.unit.owner = who;
     }
+    // A fallen teammate must still be credited to the right seat on a later reconnect.
+    for (const event of next.history.at(-1).events)
+      if (event.type==='play' && event.side===0) event.owner=merged.played.findIndex(ids=>ids.includes(event.id));
     if (merged.waker !== null) after.wakes[merged.waker] -= 1;
     // What the engine drew for the team came off the top of the shared deck: each card goes to its owner.
     const drawn = state.sides[0].deck.length - team.deck.length, got = [0, 0];

@@ -4,7 +4,7 @@ import { RenderPass } from '../showcase/vendor/three/addons/postprocessing/Rende
 import { UnrealBloomPass } from '../showcase/vendor/three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../showcase/vendor/three/addons/postprocessing/OutputPass.js';
 import { overview as arenaOverview } from './arena-overview.mjs';
-import { buildLegendModel, legendReady, loadLegendModels, packedPictures, restLegends } from './legend-models.mjs';
+import { buildLegendModel, warmCompanion, legendReady, loadLegendModels, packedPictures, restLegends } from './legend-models.mjs';
 import { hollowWarden, wardenStature } from './wardens.mjs';
 import { handheld } from './device.mjs';
 import { score as combatScore, celebration } from './combat-score.mjs';
@@ -3428,6 +3428,17 @@ function processPhase(phase,score) {
       const hue = unitColor(piece.id), rare = ['epic','legendary'].includes(cards[piece.id].rarity);
       const book=event.side?window.Animyth.rivalRun?.copies?.[piece.id]?.keepsake:own?.books?.[piece.id];
       welcomePartner(piece,book,event.side?book?.linked:own?.pair===piece.id);
+      if (event.protectedId) {
+        const friend = pieces.get('0-' + event.protectedId);
+        if (friend) {
+          phaseLabel(t('relayCue',{card:cards[piece.id].name,friend:cards[friend.id].name}));
+          const from=worldPoint(friend), to=worldPoint(piece);
+          energyRibbon(from,to,0xffdb94,.57,.055,.31);
+          ripple(friend.home,unitColor(friend.id),1.18,.49);
+          motes(to,hue,14,.62,{spread:.32,rise:.87,gravity:.2,size:.05});
+          window.Animyth.soundscape?.storyCue?.('reply');
+        }
+      }
       ripple(piece.home,hue,event.side ? 1.45 : .95,.48);
       if (event.side || rare) {
         sigil('rune',piece.home,hue,rare ? 2.45 : 1.85,.64,{ spin:.38 });
@@ -3630,9 +3641,9 @@ function drawPlan(view, plans) {
   }
   if (!plans?.length) return;
   const rows = view.sides[0].board.map(units => units.length);
-  for (const {id,lane} of plans) {
+  for (const {id,lane,cover} of plans) {
     if (id === 'bulo') previewWave(view,lane);
-    const row = rows[lane]++, point = terrainSeat(0,lane,row);
+    const row = cover ? 0 : rows[lane]++, point = terrainSeat(0,lane,row);
     if (!hasRig(id)) {
       // A slow connection still gets an immediate, undoable marker.
       planPreview ??= new T.Group();
@@ -3695,8 +3706,10 @@ function sync(view, phase, score, planned = null) {
     if (unit.shade && !piece.unit && moonMarks.has(key)) shadeReturn(piece,liftMoonMark(key)?.ground);
     piece.unit = unit;
     piece.lane = lane;
-    piece.row = row;
-    piece.wanted.copy(terrainSeat(side,lane,row));
+    // Keep an already-deployed ally, its shadow and its HUD in the same seat
+    // while the player previews the volunteer in front.
+    piece.row = side===0 && planned?.some(p=>p.cover && p.lane===lane) ? 1 : row;
+    piece.wanted.copy(terrainSeat(side,lane,piece.row));
   }
   // A moon whose queen found no room to return does not wait for ever.
   for (const [key,mark] of moonMarks) if (view.round > mark.round+1) liftMoonMark(key);
@@ -3856,6 +3869,89 @@ function projectOverlay(lane = focusedLane()) {
 const tuneQuery = new URLSearchParams(location.search);
 const tune = (key,value) => tuneQuery.has(key) ? Number(tuneQuery.get(key)) : value;
 let lastCamera = 0;
+// Ashbridge's answering knock. The very same rig stands on its real seat.
+// The camera frames the space between the controls (including safe areas),
+// rather than assuming a particular phone height or landscape orientation.
+let greeting;
+function greet(id, frameElement) {
+  greeting?.observer.disconnect();
+  greeting = null;
+  if (!frameElement || !['ombi','mossum','rillik'].includes(id)) return;
+  const shot = greeting = {id,element:frameElement,needsFit:true};
+  shot.observer=new ResizeObserver(()=>{shot.needsFit=true;});
+  shot.observer.observe(frameElement);
+  shot.observer.observe(stage);
+  warmCompanion(id)?.catch(()=>{});
+}
+function meetCompanion() {
+  const shot=greeting;
+  if (!shot.element.isConnected) { greet(null); return; }
+  const piece=pieces.get('0-'+shot.id);
+  if (!piece?.rig || shot.id!==shot.element.dataset.starterId) { shot.piece=null; return; }
+  if (shot.needsFit) {
+    const bounds=stage.getBoundingClientRect(), box=shot.element.getBoundingClientRect();
+    if (!box.height || !bounds.height) return;
+    shot.cy=(box.top-bounds.top+box.height*.52)/bounds.height;
+    shot.cx=(box.left-bounds.left+box.width*.5)/bounds.width;
+    shot.room= Math.min(box.height*.79,box.width*.69)/bounds.height;
+    shot.needsFit=false;
+    shot.piece=null;
+  }
+  if (shot.piece!==piece) {
+    shot.piece=piece;
+    piece.heading=.15;
+    applyRig(piece,piece.home,'idle',0,1,.15);
+    const size=new T.Box3().setFromObject(piece.rig.root);
+    shot.body=Math.max(.56,size.max.y-piece.home.y);
+    shot.start=realNow();
+    shot.sounded=false;
+  }
+  const p=reduce.matches?1:clamp((realNow()-shot.start)/1.28);
+  const reach=3.56+.86*shot.body+.48*(1-smooth(p));
+  const yaw=.07-.21*(1-smooth(p));
+  const target=center.copy(piece.home);
+  target.y+=.49*shot.body;
+  camera.position.copy(target).add(v(Math.sin(yaw)*reach,.61+reach*.158,Math.cos(yaw)*reach));
+  camera.lookAt(target);
+  camera.fov=T.MathUtils.radToDeg(2*Math.atan(shot.body/(2*camera.position.distanceTo(target)*Math.max(.06,shot.room))));
+  camera.setViewOffset(width,height,(.5-shot.cx)*width,(.5-shot.cy)*height,width,height);
+  shot.progress=p;
+}
+function knockBack(piece) {
+  const shot=greeting, p=shot.progress;
+  const bounce=(a,b)=>Math.sin(Math.PI*clamp((p-a)/(b-a)));
+  const listen=bounce(.02,.34),land=bounce(.60,.78);
+  let leap=0, bow=.11*listen, roll=0, yaw=.16;
+  if (piece.id==='ombi') {
+    // A small crouch, a spring and a curious second step.
+    leap=.17*bounce(.3,.61)+.055*bounce(.72,.89);
+    bow+=.14*land-.16*bounce(.29,.50);
+    yaw+=.30*listen-.25*bounce(.34,.88);
+  } else if (piece.id==='mossum') {
+    // Lean on the staff, then answer with the end of it.
+    yaw+=.43*bounce(.13,.74);
+    roll=-.068*bounce(.22,.77);
+    bow+=.15*land-.10*bounce(.36,.58);
+  } else {
+    // Rillik skates in a crescent, turning to face the player.
+    yaw-=.89*bounce(.12,.77);
+    roll=.15*bounce(.25,.68)-.09*bounce(.60,.88);
+    leap=.094*bounce(.31,.61);
+  }
+  applyRig(piece,piece.home,'idle',0,1,yaw,leap,bow,roll);
+  if (!shot.sounded && p>=.60 && !reduce.matches) {
+    shot.sounded=true;
+    const origin=piece.home.clone().add(v(0,.034,.18)), hue=unitColor(piece.id);
+    ripple(origin,hue,1.63,.67);
+    if (piece.id==='ombi') sparks(origin,hue,21,.89,.73);
+    if (piece.id==='mossum') leafBurst(origin,.64);
+    if (piece.id==='rillik') motes(origin,hue,21,.73,{spread:.55,rise:1.55,gravity:1.8,size:.062});
+    if (!shot.element.closest('[inert]')) window.Animyth.soundscape?.storyCue?.(
+      {ombi:'cinder',mossum:'timber',rillik:'drop'}[piece.id]);
+  }
+}
+
+
 function viewCamera() {
   const aspect = width/height;
   const narrow = width < 900 || aspect < .85;
@@ -3973,6 +4069,7 @@ function viewCamera() {
   // Upright phones: the hand covers the lower part of the screen, so the board is lifted into the open part above it.
   const lift = sideDock ? -.065*(1-shot) : narrow && aspect < .85 ? tune('lift',Math.max(.018,(height-dockTop-hudBottom)/height*.48))*(1-shot) : 0;
   camera.setViewOffset(width,height,width*arenaOverview.shiftX*overviewShift,height*(arenaOverview.shiftY*overviewShift+lift-room*(sideDock ? .012 : .031)),width,height);
+  if (greeting) meetCompanion();
   camera.updateMatrixWorld();
   const keyDirection = yaw+.4;
   const mark = center.x;
@@ -3985,6 +4082,10 @@ function viewCamera() {
   portraitRim.position.set(mark-Math.sin(keyDirection)*3.3,3.4,center.z-Math.cos(keyDirection)*3.4);
   portraitRim.target.position.set(mark,1.12,center.z-.28);
   portraitRim.intensity = 8+38*shot;
+  if (greeting?.piece) {
+    portraitKey.intensity=53;
+    portraitRim.intensity=32;
+  }
   const awayFromSun = clamp(.5-.5*(Math.sin(yaw)*-.863+Math.cos(yaw)*.505));
   shotFill.position.set(center.x+Math.sin(yaw)*8,6.5,center.z+Math.cos(yaw)*8);
   shotFill.target.position.copy(center);
@@ -4028,7 +4129,10 @@ function drawBoard(timestamp) {
   updateDuelHud();
   const lane = focusedLane();
   for (const piece of pieces.values()) {
-    updatePiece(piece);
+    if (greeting?.piece===piece) {
+      piece.card.group.visible=false;
+      knockBack(piece);
+    } else updatePiece(piece);
     const visible = lane===undefined || piece.lane===lane || Boolean(currentDuel());
     if (!visible) {
       if (piece.rig) piece.rig.root.visible = false;
@@ -4065,6 +4169,7 @@ function drawBoard(timestamp) {
   if (!composer || width < 790 || reduce.matches) renderer.render(scene,camera);
   else composer.render();
   if (!stage.dataset.live) stage.dataset.live = '1';
+  if (greeting?.piece && greeting.id===greeting.element.dataset.starterId && !greeting.element.hasAttribute('data-alive')) greeting.element.setAttribute('data-alive','');
 }
 
 // A suspended browser can deliver the loss event hours before it lets us draw again.
@@ -4189,6 +4294,7 @@ function makeDisplay(target) {
     renderer.toneMappingExposure = 1.28;
     renderer.shadowMap.enabled = true;
     packedPictures(renderer);
+    if (greeting) warmCompanion(greeting.id)?.catch(()=>{});
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     // The picture goes through the glow pass, where the canvas's own edge smoothing does not reach. The pass draws
     // into a multisampled target instead, so every edge of a creature is smoothed before the glow is added.
@@ -4294,12 +4400,45 @@ function pagePop(className, text, at, seconds = 1.3) {
   element.style.left = at.x.toFixed(1)+'px';
   element.style.top = at.y.toFixed(1)+'px';
   document.body.append(element);
+  if (className==='lane-taken' || className==='lane-tie') {
+    // Side lanes project very close to the glass on an upright phone.
+    // Keep the text (and a little room for the flourish) inside the viewport.
+    const inset=Math.min(innerWidth*.48, (element.firstElementChild ?? element).offsetWidth*.53+12);
+    element.style.left=T.MathUtils.clamp(at.x,inset,innerWidth-inset)+'px';
+  }
   setTimeout(() => element.remove(),seconds*1000);
   return element;
 }
 // The count: lane by lane, a point flies from whoever won it to their score, which counts up as it lands.
 // A lane that changed hands since last round says so. Tapping lands everything at once.
-function scoreMoment({ lanes = [], before = [0,0], after = before, taken = [] } = {}) {
+function celebrateTurn(highlight) {
+  const {kind,heroes,after,deficit,name}=highlight;
+  const [actor,friend]=heroes.map(id=>cards[id]);
+  const banner = document.createElement('aside');
+  banner.className='turn-honour';
+  banner.dataset.kind=kind;
+  banner.setAttribute('role','status');
+  const label = kind==='comeback' ? t('leadTurn') : kind==='relay' ? t('pairStand') : t('pairGain');
+  const why = kind==='comeback' ? t('leadFrom',{deficit,a:after[0],b:after[1]})
+    : t(kind==='relay'?'relaySaved':'pairWon',{friend:friend.name,card:actor.name,lane:name});
+  const medal = card=>card ? `<img alt="" src="assets/${card.art}" style="--shine:${factions[card.faction].color}">` : '';
+  banner.innerHTML=`${medal(actor)}<div><b>${label}</b><span>${why}</span></div>${medal(friend)}`;
+  document.body.append(banner);
+  if (!reduce.matches && renderer && !recovery) {
+    const actors=heroes.map(id=>pieces.get('0-'+id)).filter(p=>p?.rig && p.unit?.life>0 && !p.hit?.fallen);
+    for (const [i,piece] of actors.entries()) {
+      piece.cheer=time+i*.13;
+      ripple(piece.wanted,unitColor(piece.id),1.46,.75);
+    }
+    if (kind==='together' && actors.length===2) {
+      energyRibbon(worldPoint(actors[0]),worldPoint(actors[1]),0xffdb94,.55,.06,.64);
+    }
+    window.Animyth.soundscape?.storyCue?.(kind==='comeback'?'kindle':'reply');
+  }
+  return banner;
+}
+
+function scoreMoment({ lanes = [], before = [0,0], after = before, taken = [], highlight } = {}) {
   const shown = [...before];
   const boards = [document.getElementById('playerScore'),document.getElementById('botScore')];
   const paint = () => boards.forEach((board,side) => { if (board) board.textContent = shown[side]; });
@@ -4318,9 +4457,13 @@ function scoreMoment({ lanes = [], before = [0,0], after = before, taken = [] } 
     settle();
   };
   paint();
+  // Let the score itself tell the player they have turned the match.
+  // Never announce a final score while the tally is still behind.
+  const reversal = highlight?.kind==='comeback' && !reduce.matches && lanes.length;
+  if (highlight && !reversal) pops.push(celebrateTurn(highlight));
   if (reduce.matches || !lanes.length) {
     shown.splice(0,2,...after); paint();
-    timers.push(setTimeout(finish,reduce.matches ? 420 : 0));
+    timers.push(setTimeout(finish,reduce.matches ? (highlight ? 1550 : 420) : 0));
     return { done, finish };
   }
   const gap = 400, flight = 640;
@@ -4387,9 +4530,12 @@ function scoreMoment({ lanes = [], before = [0,0], after = before, taken = [] } 
       paint();
       bump(side);
       sound?.tally?.(side);
+      if (reversal && shown.every((n,i)=>n===after[i])) pops.push(celebrateTurn(highlight));
     };
   },120+turn*gap)));
-  timers.push(setTimeout(finish,counted.length ? 120+(counted.length-1)*gap+flight+380 : 260));
+  const lastLanding=120+(counted.length-1)*gap+flight;
+  const hold=reversal ? 1350 : 380;
+  timers.push(setTimeout(finish,Math.max(highlight ? 1550 : 0,counted.length ? lastLanding+hold : 260)));
   return { done, finish };
 }
 // A small banner at the start of each round says what a lane is worth now. The last round gets a big one,
@@ -4507,6 +4653,7 @@ function clearCrossing() {
   phaseLabel('');
 }
 window.Animyth.arena = {
+  greet,
   // A delayed resize or hand refresh under a modal cannot replace its board.
   sync(...args) { if (!showingCrossing) sync(...args); },
   crossingBoard(view,phase,score) { if(showingCrossing)sync(view,phase,score,[]); },
@@ -4601,6 +4748,7 @@ window.Animyth.arena = {
   // Developer aid: one legend alone, seen from the side, through every beat of an action. Rows are actions.
   async poses(id,actions = ['attack','hit','fall','cheer','idle'],{ frames = 8, classic = false, turn = Math.PI/2, from = 0, to = 1 } = {}) {
     await this.prepare([id]);
+    if (classic) await loadLegendModels([id],{classic:true});
     const rig = buildLegendModel(id,{ classic }), studio = new T.Scene();
     studio.background = new T.Color(0x2a2f3a);
     studio.add(new T.HemisphereLight(0xffffff,0x8a8f99,6));

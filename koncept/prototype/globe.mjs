@@ -5,6 +5,7 @@ import { GLTFLoader } from '../showcase/vendor/three/addons/loaders/GLTFLoader.j
 import { MeshoptDecoder } from '../showcase/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { handheld } from './device.mjs';
 import { faceForward } from './model-turns.mjs';
+import { islands, locations, reached, crossing, paint } from './world-life.mjs';
 
 const { cards, factions, playable } = window.Animyth;
 const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -32,9 +33,9 @@ float vnoise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
              mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float fbm(vec3 p){ float a=.5, s=0.; for(int i=0;i<5;i++){ s+=a*vnoise(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=.5; } return s; }`;
 
-function surfaceMaterial(map, data, light) {
+function surfaceMaterial(map, data, light, life) {
   return new T.ShaderMaterial({
-    uniforms: { uMap: { value: map }, uData: { value: data }, uTime: { value: 0 }, uLight: { value: light },
+    uniforms: { uMap: { value: map }, uData: { value: data }, uTime: { value: 0 }, uLight: { value: light }, uLife:{value:life},
       uTexel: { value: new T.Vector2(1 / 2048, 1 / 1024) }, uDisp: { value: DISPLACE } },
     vertexShader: `
       uniform sampler2D uData; uniform float uDisp;
@@ -49,7 +50,7 @@ function surfaceMaterial(map, data, light) {
         vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;
       }`,
     fragmentShader: `
-      uniform sampler2D uMap, uData; uniform float uTime, uDisp; uniform vec3 uLight; uniform vec2 uTexel;
+      uniform sampler2D uMap, uData, uLife; uniform float uTime, uDisp; uniform vec3 uLight; uniform vec2 uTexel;
       varying vec2 vUv; varying vec3 vN, vT, vB, vW;
       ${noise}
       float height(vec2 uv){ vec4 d=texture2D(uData,uv); return d.r*(.3+.7*d.g); }
@@ -75,6 +76,21 @@ function surfaceMaterial(map, data, light) {
         // Lava and crystal light keep glowing on their own.
         float lava=smoothstep(.3,.62,col.r-col.b)*smoothstep(.5,.9,col.r)*(1.-smoothstep(.62,.8,col.g/max(col.r,.01)));
         c+=col*lava*(.55+.45*sin(uTime*1.6+vUv.x*90.+vUv.y*70.))*1.25;
+        // The Hollow drains the land. Warmth travels outwards from the exact
+        // places that the player restored. Tide carries its lanterns on water.
+        vec4 bloom=texture2D(uLife,vec2(vUv.x,(vUv.y-.25)*2.));
+        float bank=max(land,1.-smoothstep(.049,.1,length((vUv-vec2(.302,.482))*vec2(1.0,.62))));
+        float awake=smoothstep(.03,.93,bloom.a+.12*(swell-.5));
+        float luma=dot(c,vec3(.21,.72,.07));
+        vec3 hush=mix(c,vec3(.52,.67,.91)*luma,.72)*.66;
+        c=mix(c,hush,bank*(1.-awake));
+        float tideGlow=.74+.26*sin(uTime*1.8+vUv.x*92.-vUv.y*49.);
+        // Keep the dunes and reef textured even in direct sun. Only the ink
+        // of a leaf or lantern can cross the emissive threshold, not its halo.
+        float ink=smoothstep(.89,.99,bloom.a)*smoothstep(.80,.97,max(bloom.r,max(bloom.g,bloom.b)));
+        vec3 pigment=bloom.rgb*bloom.rgb;
+        c=c/(1.+c*.49*awake)+awake*pigment*(.075+.08*tideGlow);
+        c=mix(c,pigment*(.56+.32*tideGlow),ink*.8)+ink*.09*pigment;
         float fres=pow(1.-max(dot(N,V),0.),2.6);
         c+=vec3(.45,.74,1.)*fres*.3+vec3(1.,.84,.55)*pow(fres,6.)*.35;
         gl_FragColor=vec4(c,1.);
@@ -212,6 +228,7 @@ function build(root) {
   function showStill() {
     if (life.signal.aborted) return;
     root.dataset.still = 'true';
+    drawStill();
     window.Animyth.stage?.revealWorld();
   }
   canvas.addEventListener('webglcontextlost', event => {
@@ -237,7 +254,12 @@ function build(root) {
   const textures = new T.TextureLoader();
   const map = renderer ? textures.load(folder+'surface.webp?v=1', undefined, undefined, showStill) : new T.Texture(); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; map.wrapS = T.RepeatWrapping;
   const data = renderer ? textures.load(folder+'surface-data.png?v=1', undefined, undefined, showStill) : new T.Texture(); data.wrapS = T.RepeatWrapping;
-  const surface = surfaceMaterial(map, data, light);
+  const atlas = document.createElement('canvas');
+  atlas.width = handheld ? 1024 : 2048; atlas.height = atlas.width/4;
+  const ink = atlas.getContext('2d');
+  const lifeTexture = new T.CanvasTexture(atlas);
+  lifeTexture.generateMipmaps = false; lifeTexture.minFilter = T.LinearFilter;
+  const surface = surfaceMaterial(map, data, light, lifeTexture);
   globe.add(new T.Mesh(new T.SphereGeometry(1, handheld ? 192 : 384, handheld ? 96 : 192), surface));
   const clouds = new T.Mesh(new T.SphereGeometry(1.075, 96, 48), cloudMaterial(light)); pivot.add(clouds);
   pivot.add(new T.Mesh(new T.SphereGeometry(1.19, 64, 32), atmosphereMaterial()));
@@ -267,6 +289,7 @@ function build(root) {
       holder.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(south, up, new T.Vector3().crossVectors(south, up)));
       model.traverse(node => { if (node.isMesh) { node.material.roughness = Math.max(node.material.roughness ?? .8, .7); node.material.metalness = Math.min(node.material.metalness ?? 0, .15); } });
       globe.add(holder); realm.model = holder;
+      lightLandmark(realm,realm.shown ?? 0);
     }).catch(() => {});
   }
 
@@ -353,7 +376,7 @@ function build(root) {
         const refreshed = refreshedModels.has(id);
         const modelUrl = handheld ? `${folder}${id}.glb?v=${refreshed ? 2 : 1}`
           : `assets/${id}-tripo.glb?v=${refreshed ? 'roster-11' : id === 'kazrith' ? 'roster-10' : 'roster-9'}`;
-        loader.loadAsync(modelUrl).then(({ scene: model }) => {
+        loader.loadAsync(window.Animyth?.portal?.asset?.(modelUrl) ?? modelUrl).then(({ scene: model }) => {
           if (life.signal.aborted || !realm.populated || generation !== realm.generation) { disposeModel(model); return; }
           faceForward(id, model, T.Group);
           const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
@@ -407,6 +430,7 @@ function build(root) {
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'world-label'; button.style.setProperty('--faction', faction.color);
     button.innerHTML = `${icon(faction.mark)}<span>${faction.name}</span><small></small>`;
+    button.dataset.realm = realm.id;
     button.addEventListener('click', () => focus(realm));
     labels.append(button); realm.label = button;
   }
@@ -466,7 +490,7 @@ function build(root) {
       mark.type = 'button'; mark.className = 'world-step'; mark.dataset.kind = node.kind;
       mark.style.setProperty('--faction', factions[realm.id].color);
       mark.innerHTML = `<i></i><span>${node.name}</span>`;
-      mark.addEventListener('click', () => { if (mark.dataset.state === 'now') focus(realm); else focus(realm); });
+      mark.addEventListener('click', () => focus(realm, false, mark.dataset.state === 'done' ? index+1 : undefined));
       labels.append(mark);
       steps.push({ realm, index, mark, point: onSphere(u, v, 1.028) });
     });
@@ -503,6 +527,61 @@ function build(root) {
   const here = realms.find(realm => realm.id === campaign?.node()?.realm);
   state.yaw = here ? facing(here) - .2 : facing(realms[2]) + .9;
   const panel = root.querySelector('.world-realm');
+  const { t } = window.AnimythLocale;
+  const painting = document.createElement('canvas');
+  painting.width=painting.height=440;
+  painting.className='world-painting'; painting.setAttribute('aria-hidden','true');
+  root.querySelector('.world-shade').after(painting);
+  const sceneNote = document.createElement('span');
+  sceneNote.className='world-beacon'; sceneNote.hidden=true; sceneNote.setAttribute('aria-hidden','true');
+  labels.append(sceneNote);
+  const staticMap = new Image();
+  staticMap.onload=()=>{if(!life.signal.aborted) drawStill();};
+  function drawStill() {
+    if (!state.survey || !root.dataset.still) return;
+    if (!staticMap.src) staticMap.src=folder+'surface.webp?v=1';
+    if (!staticMap.naturalWidth) return;
+    const ctx=painting.getContext('2d'), [x,y]=islands[state.focused.id].centre;
+    const scale=staticMap.naturalWidth/2048, a=atlas.width/2048;
+    ctx.fillStyle='#061322'; ctx.fillRect(0,0,440,440);
+    ctx.globalAlpha=.48+.45*state.at/7;
+    ctx.drawImage(staticMap,(x-220)*scale,(y-220)*scale,440*scale,440*scale,0,0,440,440);
+    ctx.globalCompositeOperation='screen';ctx.globalAlpha=.82;
+    ctx.drawImage(atlas,(x-220)*a,(y-476)*a,440*a,440*a,0,0,440,440);
+    ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+  }
+  function lightLandmark(realm,shown) {
+    const life=shown/7;
+    realm.model?.traverse(mesh=>{
+      if(!mesh.isMesh || !mesh.material?.color)return;
+      const m=mesh.material;
+      mesh.userData.restoredColour??=m.color.clone();
+      m.color.copy(mesh.userData.restoredColour).multiplyScalar(.38+.69*life);
+      if(m.emissive) {
+        mesh.userData.restoredGlow??=m.emissive.clone();
+        m.emissive.copy(mesh.userData.restoredGlow).add(new T.Color(islands[realm.id].tint).multiplyScalar(.08*life));
+      }
+    });
+  }
+  let paintingKey='';
+  function updateLand() {
+    const saved=campaign.progress(),id=state.survey ? state.focused.id : '';
+    const key=realms.map(r=>{
+      const n=r.id===id?state.at:reached(saved,r.id);
+      if(n!==r.shown) {
+        r.shown=n;
+        lightLandmark(r,n);
+      }
+      if(r.glow)r.glow.holder.visible=n===7;
+      return n+crossing(saved,r.id,n);
+    }).join('/')+saved.tideRoute;
+    if(key!==paintingKey) {
+      paint(ink,saved,id,state.at);
+      lifeTexture.needsUpdate=true;
+      paintingKey=key;
+    }
+    drawStill();
+  }
 
   function owned() { try { return window.Animyth.collection.read().cards; } catch { return {}; } }
 
@@ -551,7 +630,15 @@ function build(root) {
       step.width = null;
       step.mark.title = step.mark.dataset.state === 'locked' ? 'Still ahead' : campaign.paths[step.realm.id][step.index].name;
     }
-    for (const realm of realms) if (campaign?.healed(realm.id)) heal(realm);
+    for (const realm of realms) {
+      const done=reached(saved,realm.id);
+      if(done===7)heal(realm);
+      realm.label.toggleAttribute('data-healed',done===7);
+      if(realm.glow)realm.label.querySelector('.ch-landmark').hidden=done!==7;
+      realm.label.setAttribute('aria-label',t('realmLook',{name:factions[realm.id].name,count:done}));
+    }
+    if(state.survey)seeLand(reached(saved,state.focused.id));
+    else updateLand();
     root.dataset.next = now?.kind === 'story' ? 'Continue' : 'Play';
     for (const realm of realms) realm.label.toggleAttribute('data-route', realm.id === now?.realm);
     destination.textContent = now ? (now.ending ? 'The Seventh Realm' : factions[now.realm].name + ' · ' + now.name) : 'Free battle';
@@ -599,6 +686,14 @@ function build(root) {
         ${window.Animyth.portal?.active ? '' : `<button type="button" class="world-act${window.Animyth.save?.on?.() ? ' is-on' : ''}" data-save>${glyph.save}<span>${window.Animyth.save?.on?.() ? 'Saved' : 'Save'}</span></button>`}
       </nav>`;
     if (hero) journey.querySelector('.world-hero-slot').replaceWith(heroTile(hero, pal));
+    const nextStep=journey.querySelector('.world-next');
+    if(nextStep && now && !now.ending) {
+      const link=document.createElement('button');
+      link.type='button';link.className='world-next world-track';
+      link.innerHTML=nextStep.innerHTML+'<em>'+t('realmReveal')+' ›</em>';
+      link.onclick=()=>focus(realms.find(realm=>realm.id===now.realm));
+      nextStep.replaceWith(link);
+    }
     placeHero(hero, now);
     root.toggleAttribute('data-first', fresh);
     if (first) root.querySelector('.world-play')?.focus({ preventScroll: true });
@@ -627,17 +722,61 @@ function build(root) {
       document.getElementById('battleMenu')?.focus({ preventScroll: true });
     });
   });
-  function focus(realm) {
+  // The scrubber changes only this view. The battle and the next step always
+  // come from the actual journey, even while looking back at a sleeping land.
+  function seeLand(position) {
+    const {id}=state.focused, saved=campaign.progress(), step=campaign.node();
+    const done=reached(saved,id), at=state.at=Math.max(0,Math.min(done,position));
+    const key=id[0].toUpperCase()+id.slice(1);
+    const current=step?.realm===id && !step.ending;
+    const reading=panel.querySelector('.world-reading');
+    const slider=panel.querySelector('[data-world-time]');
+    slider.max=done;slider.value=at;
+    slider.setAttribute('aria-valuetext',t('realmPast',{name:factions[id].name,count:at}));
+    slider.style.setProperty('--extent',at/Math.max(1,done)*100+'%');
+    panel.querySelector('.world-memory').hidden=!done;
+    panel.querySelector('[data-world-before]').setAttribute('aria-pressed',String(at===0));
+    panel.querySelector('[data-world-now]').setAttribute('aria-pressed',String(at===done));
+    reading.querySelector('small').textContent=at===0?t('realmSleeping'):at===7?t('realmHealed'):
+      t('realmStep',{count:at})+' · '+campaign.paths[id][at-1].name;
+    let note=t('realm'+key).split('|')[at];
+    if(id==='tide' && at===2 && ['reef','channel'].includes(saved.tideRoute))
+      note+=' '+t('realmTideChoice',{way:t(saved.tideRoute==='reef'?'realmReef':'realmChannel')});
+    const route=crossing(saved,id,at);
+    if(route) note+=' '+t(route==='bridges'?'realmBridge':'realmCard',{name:cards[campaign.wardens[id]].name});
+    reading.querySelector('p').textContent=note;
+    const clue=panel.querySelector('.world-objective');
+    clue.hidden=done===7;
+    if(current) {
+      const task={story:'realmStory',rival:'realmRival',warden:'realmBoss'}[step.kind]??'realmNext';
+      clue.textContent=t(task,{name:step.name,place:t('realmPlaces'+key).split('|')[step.index]});
+    } else if(done<7){
+      const prior=campaign.order[campaign.order.indexOf(id)-1];
+      clue.textContent=prior?t('realmWaiting',{name:factions[prior].name}):'';
+    }
+    // The last real location and the same colour on the globe identify the
+    // consequence of the step shown in the caption.
+    const [x,y]=locations(id,saved)[Math.max(0,at-1)];
+    state.beacon=onSphere(x/2048,y/1024,1.04);
+    sceneNote.style.setProperty('--faction',islands[id].tint);
+    sceneNote.hidden=at===0;
+    updateLand();
+  }
+  function focus(realm, wild=false, position) {
     root.removeAttribute('data-profile');
     showRealms(false);
     window.Animyth.trail?.mark('realm',realm.id);
-    state.focused = realm; state.inspected = null;
+    state.focused = realm; state.inspected = null; state.survey=!wild;
+    root.toggleAttribute('data-survey',!wild);
+    journey.inert=true;
+    labels.inert=!wild;
     window.Animyth.soundscape?.start?.(); window.Animyth.soundscape?.ambience?.(realm.id);
     populate(realm); dressRealm(realm);
-    const turn = Math.PI / 2 - (realm.u * .2 + realm.mark[0] * .8) * Math.PI * 2;
+    const [cx,cy]=islands[realm.id].centre;
+    const turn = Math.PI / 2 - (wild ? realm.u * .2 + realm.mark[0] * .8 : cx/2048) * Math.PI * 2;
     state.target.yaw = state.yaw + Math.atan2(Math.sin(turn - state.yaw), Math.cos(turn - state.yaw));
     // Look across the realm from above its southern shore, so landmarks stand up against the sky.
-    state.target.pitch = (.5 - realm.mark[1]) * Math.PI - 1;
+    state.target.pitch = wild ? (.5 - realm.mark[1]) * Math.PI - 1 : (.5-cy/1024)*Math.PI-.21;
     state.target.distance = 2.5;
     for (const other of realms) other.label.toggleAttribute('data-current', other === realm);
     const faction = factions[realm.id], have = owned();
@@ -646,29 +785,47 @@ function build(root) {
     const found = list.filter(id => have[id]).length;
     panel.style.setProperty('--faction', faction.color);
     panel.innerHTML = `
-      <button type="button" class="close world-back" aria-label="Back to the whole world">${icon('close')}</button>
+      <button type="button" class="close world-back" aria-label="${t('realmBack')}">${icon('close')}</button>
       <p class="world-realm-kicker">Realm of</p>
       <h2>${icon(faction.mark)}${faction.name}</h2>
+      ${!wild?`<div class="world-reading" role="status" aria-atomic="true"><small></small><p></p></div>
+        <div class="world-memory">
+          <button type="button" data-world-before>${t('realmBefore')}</button>
+          <input type="range" min="0" step="1" data-world-time aria-label="${t('realmReveal')}">
+          <button type="button" data-world-now>${t('realmNow')}</button>
+        </div>
+        <p class="world-objective"></p>`:''}
       ${campaign.healed(realm.id)
         ? `<button type="button" class="ch-visit">${window.Animyth.chronicle.crest(realm.id)}<span>${window.Animyth.chronicle.landmark(realm.id)} <b>Revisit ›</b></span></button>`
-        : `<p class="world-realm-line">${realm.line}</p>`}
+        : wild?`<p class="world-realm-line">${realm.line}</p>`:''}
+      <button type="button" class="world-wild">${icon(wild?'globe':'stack')}${wild?t('realmMap'):t('realmWild',{found,all:list.length})} ›</button>
+      ${wild?`
       <p class="world-realm-count"><strong>${found}</strong> of ${list.length} creatures found</p>
       <div class="world-creatures">${list.map(id => `<button type="button" data-creature="${id}" class="${have[id] ? 'found' : 'unknown'}" title="${have[id] ? cards[id].name : 'Not found yet'}">
-        <img alt="" loading="lazy" src="assets/${cards[id].art}"><span>${have[id] ? cards[id].name : '???'}</span></button>`).join('')}</div>`;
+        <img alt="" loading="lazy" src="assets/${cards[id].art}"><span>${have[id] ? cards[id].name : '???'}</span></button>`).join('')}</div>`:''}`;
     panel.hidden = false;
     panel.querySelector('.world-back').addEventListener('click', overview);
     panel.querySelector('.ch-visit')?.addEventListener('click', () => {
       window.Animyth.soundscape?.storyCue?.(({ember:'hammer',grove:'door',bastion:'knock',lumen:'rainbow',veil:'count',tide:'bell'})[realm.id]);
       window.Animyth.chronicle.library(realm.id + '-6');
     });
-    panel.querySelector('.world-creatures').addEventListener('click', event => { const id = event.target.closest('[data-creature]')?.dataset.creature; if (id) inspect(id); });
+    panel.querySelector('.world-creatures')?.addEventListener('click', event => { const id = event.target.closest('[data-creature]')?.dataset.creature; if (id) inspect(id); });
+    panel.querySelector('.world-wild').onclick=()=>focus(realm,!wild);
+    if(!wild){
+      panel.querySelector('[data-world-time]').oninput=e=>seeLand(Number(e.target.value));
+      panel.querySelector('[data-world-before]').onclick=()=>seeLand(0);
+      panel.querySelector('[data-world-now]').onclick=()=>seeLand(7);
+      seeLand(position??7);
+    } else { sceneNote.hidden=true; updateLand(); }
     root.toggleAttribute('data-focused', true);
+    panel.scrollTop=0;
+    panel.querySelector('.world-back').focus({preventScroll:true});
     window.Animyth.soundscape?.cry?.(list.find(id => have[id]) ?? list[0]);
   }
   // A closer look at one creature: who it is, what it does, or that it is still to be found.
   function inspect(id) {
     const card = cards[id], realm = realms.find(item => item.id === card.faction), faction = factions[card.faction];
-    if (state.focused !== realm) focus(realm);
+    if (state.focused !== realm || state.survey) focus(realm,true);
     const entry = creatures.find(item => item.id === id), found = Boolean(owned()[id]);
     state.inspected = id;
     if (entry) {
@@ -691,14 +848,19 @@ function build(root) {
       ${about.lore ? `<p class="world-realm-line">${about.lore}</p>` : ''}`
       : `<p class="world-realm-line">A shape in the ${faction.name} wilds that no keeper has named yet. Win battles to earn packs and find it.</p>`}`;
     panel.hidden = false;
-    panel.querySelector('.world-back').addEventListener('click', () => focus(realm));
+    panel.querySelector('.world-back').addEventListener('click', () => focus(realm,true));
     if (found) window.Animyth.soundscape?.cry?.(id);
   }
   function overview() {
     showRealms(false);
+    const back=state.focused;
+    state.survey=false; sceneNote.hidden=true;root.removeAttribute('data-survey');
+    journey.inert=labels.inert=false;
+    if(back)updateLand();
     state.focused = null; state.inspected = null; window.Animyth.soundscape?.ambience?.(null); state.target.yaw = null; state.target.pitch = .18; state.target.distance = 4.45;
     panel.hidden = true; root.removeAttribute('data-focused');
     for (const realm of realms) realm.label.removeAttribute('data-current');
+    if(back && state.dive===null)(root.dataset.still?back.label:index).focus({preventScroll:true});
   }
 
   // Input: drag with inertia, wheel and pinch zoom, tap to pick a realm.
@@ -736,8 +898,9 @@ function build(root) {
     root.toggleAttribute('data-touched', true);
   }, { passive: false });
   root.addEventListener('keydown', event => {
+    if(event.target.matches('[data-world-time]') && event.key!=='Escape')return;
     if (event.key === 'Escape' && root.hasAttribute('data-map')) { showRealms(false); index.focus(); return; }
-    if (event.key === 'Escape' && state.focused) { state.inspected ? focus(state.focused) : overview(); event.stopPropagation(); }
+    if (event.key === 'Escape' && state.focused) { state.inspected ? focus(state.focused,true) : overview(); event.stopPropagation(); }
     if (event.key === 'ArrowLeft') state.spin = .03; if (event.key === 'ArrowRight') state.spin = -.03;
   }, { signal: life.signal });
 
@@ -786,7 +949,9 @@ function build(root) {
   const pool = new T.Mesh(new T.CircleGeometry(1, 40), new T.MeshBasicMaterial({ map: dot, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, side: T.DoubleSide }));
   const ping = new T.Mesh(new T.RingGeometry(.9, 1, 64), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, side: T.DoubleSide }));
   pool.renderOrder = ping.renderOrder = 5; heroGround.add(pool, ping);
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  let calm=motion.matches;
+  motion.addEventListener('change',()=>{calm=motion.matches;},{signal:life.signal});
   function paintHero(hero) {
     const tint = factions[hero.realm]?.color ?? '#f3c672';
     const draw = image => {
@@ -894,7 +1059,21 @@ function build(root) {
     if (document.hidden || document.body.classList.contains('intro-open') || (painted && document.querySelector('dialog[open]'))) return;
     if (handheld && !state.dragging && state.dive === null && stamp - lastDraw < 32) return;
     lastDraw = stamp;
-    const delta = Math.min(clock.getDelta(), .05), time = clock.elapsedTime, ease = 1 - Math.exp(-delta * 3.2);
+    const delta = Math.min(clock.getDelta(), .05), time = calm?0:clock.elapsedTime, ease = calm?1:1-Math.exp(-delta*3.2);
+    // Fit the painted island into the free space beside or above its caption.
+    // During a rewind the camera stays put, so the two views line up.
+    const survey=state.survey && realmBounds;
+    let mapShift=0,mapLift=0;
+    if(survey){
+      const width=root.clientWidth,height=root.clientHeight;
+      const side=realmBounds.left>width*.5;
+      const roomX=side?realmBounds.left:width, roomY=(side?height-74:realmBounds.top)-56;
+      const focal=height*.5/Math.tan(camera.fov*Math.PI/360);
+      const pixel=Math.max(1.34/roomX,1.12/Math.max(1,roomY));
+      state.target.distance=1+focal*pixel;
+      mapShift=(roomX-width)*pixel*.5;
+      mapLift=((height-roomY)*.5-56)*pixel-.19;
+    }
     if (state.dive !== null) {
       // The dive into battle: swing over the realm where the next battle lies, then fall through the clouds.
       const fall = time - state.dive > .75, home = realms.find(realm => realm.id === state.next) ?? realms[0], turn = Math.PI / 2 - home.u * Math.PI * 2;
@@ -905,14 +1084,14 @@ function build(root) {
       state.yaw += (state.target.yaw - state.yaw) * (1 - Math.exp(-delta * 6)); state.pitch += (state.target.pitch - state.pitch) * (1 - Math.exp(-delta * 4));
     }
     if (state.target.yaw !== null) state.yaw += (state.target.yaw - state.yaw) * ease;
-    else if (!state.dragging) { state.yaw += state.spin; state.spin += ((state.focused ? 0 : -.0011) - state.spin) * (1 - Math.exp(-delta * 1.6)); }
+    else if (!state.dragging) { state.yaw += state.spin; state.spin = calm?0:state.spin+((state.focused ? 0 : -.0011) - state.spin) * (1 - Math.exp(-delta * 1.6)); }
     state.pitch += (state.target.pitch - state.pitch) * ease;
-    state.distance += (state.target.distance - state.distance) * (1 - Math.exp(-delta * 2.1));
+    state.distance += (state.target.distance - state.distance) * (calm?1:1 - Math.exp(-delta * 2.1));
     // On narrow screens the panel sits below the globe, so the realm rides higher to stay in view.
-    state.lift += ((state.dive !== null ? 0 : state.focused ? (camera.aspect > 1.25 ? -.74 : -.42) : -.06) - state.lift) * ease;
+    state.lift += ((state.dive !== null ? 0 : survey?mapLift:state.focused ? (camera.aspect > 1.25 ? -.74 : -.42) : -.06) - state.lift) * ease;
     const wide = camera.aspect > 1.25;
     const sidePanel = wide && root.clientWidth <= 1024 && root.clientHeight <= 540;
-    state.shift += ((sidePanel && state.dive === null ? -.68 : state.focused && wide ? -.34 : 0) - state.shift) * ease;
+    state.shift += ((survey?mapShift:sidePanel && state.dive === null ? -.68 : state.focused && wide ? -.34 : 0) - state.shift) * ease;
     pivot.position.set(state.shift, state.lift, 0);
     if (state.dragging && !state.focused) root.dataset.turned = String(state.yaw);
     globe.rotation.y = state.yaw; pivot.rotation.x = state.pitch;
@@ -949,7 +1128,17 @@ function build(root) {
       lantern.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
       lantern.style.opacity = T.MathUtils.smoothstep(front, .15, .55).toFixed(2);
     }
-    standHero(delta, time);
+    if(state.survey) {
+      heroCard.visible=heroLight.visible=heroGround.visible=false;
+      if(!sceneNote.hidden){
+        projected.copy(state.beacon).applyMatrix4(globe.matrixWorld);
+        normal.copy(projected).sub(pivot.position).normalize();
+        const front=normal.dot(eye.copy(camera.position).sub(projected).normalize());
+        projected.project(camera);
+        sceneNote.style.opacity=T.MathUtils.smoothstep(front,.14,.5);
+        sceneNote.style.transform=`translate(-50%,-50%) translate(${((1+projected.x)*.5*root.clientWidth).toFixed(1)}px,${((1-projected.y)*.5*root.clientHeight).toFixed(1)}px)`;
+      }
+    }else standHero(calm?10:delta, time);
     for (const step of steps) {
       if (step.mark.hidden) continue;
       projected.copy(step.point).applyMatrix4(globe.matrixWorld);
@@ -990,8 +1179,11 @@ function build(root) {
     }
     for (const realm of glows) {
       const { light, sparks, seeds, born } = realm.glow, rise = T.MathUtils.clamp((time - born) / 2.2,0,1), at = sparks.geometry.attributes.position;
-      if (calm) { sparks.visible = false; light.material.opacity = .6; continue; }
-      light.material.opacity = (.6 + Math.sin(time * 1.3) * .1) * rise;
+      if (!realm.glow.holder.visible)continue;
+      sparks.visible=!calm;
+      const brightness=state.survey?.22:.50;
+      if (calm) { light.material.opacity = brightness; continue; }
+      light.material.opacity = (brightness + Math.sin(time * 1.3) * .06) * rise;
       light.scale.setScalar(realm.size * (1.9 + Math.sin(time * .9) * .15) * (.4 + rise * .6));
       for (let i = 0; i < at.count; i++) {
         const life = (time * .11 * seeds[i * 4 + 3] + seeds[i * 4 + 2]) % 1, angle = seeds[i * 4] + time * .25 * seeds[i * 4 + 3], reach = realm.size * seeds[i * 4 + 1] * (.5 + life * .5);
@@ -1007,8 +1199,8 @@ function build(root) {
     const tagRight = realmBounds && realmBounds.left > mapWidth * .5 ? realmBounds.left : mapWidth;
     const tagBottom = realmBounds && tagRight === mapWidth ? realmBounds.top : mapHeight;
     for (const entry of creatures) {
-      const shown = state.focused === entry.realm;
-      entry.grow += ((shown ? 1 : 0) - entry.grow) * (1 - Math.exp(-delta * 5));
+      const shown = state.focused === entry.realm && !state.survey;
+      entry.grow += ((shown ? 1 : 0) - entry.grow) * (calm?1:1 - Math.exp(-delta * 5));
       const hideTag = !shown || !entry.holder || entry.grow < .5;
       if (entry.tag.hidden !== hideTag) entry.tag.hidden = hideTag;
       if (!entry.holder) continue;
@@ -1067,6 +1259,7 @@ function build(root) {
       disposeModel(scene);
       shadow.dispose();
       plate.width = plate.height = 0;
+      atlas.width=atlas.height=painting.width=painting.height=0;
       canvas.dataset.freed = '1';
       renderer?.dispose();
       renderer?.forceContextLoss();
@@ -1081,7 +1274,7 @@ function build(root) {
       const realm = realms.find(item => item.id === id), whole = id === 'kalyra';
       if (!realm && !whole) return;
       if (whole) { for (const each of realms) { heal(each); each.glow.born = clock.elapsedTime + .4; } overview(); state.spin = -.012; }
-      else { heal(realm); realm.glow.born = clock.elapsedTime + .6; setTimeout(() => { if (!life.signal.aborted && running) focus(realm); }, 500); }
+      else { heal(realm); realm.glow.born = clock.elapsedTime + .6; setTimeout(() => { if (!life.signal.aborted && running && !state.focused && state.dive===null) focus(realm); }, 500); }
       const left = realms.length - (campaign?.healedCount() ?? 0);
       const banner = document.createElement('div');
       banner.className = 'world-healed'; banner.setAttribute('role', 'status'); banner.style.setProperty('--faction', whole ? '#ffd98a' : factions[id].color);

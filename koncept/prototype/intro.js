@@ -569,18 +569,22 @@
 
   // A starter is a real move. Use the same pack and checkpoint as the cinematic path.
   async function firstPlay(preview) {
+    const {t} = window.AnimythLocale;
     const field = document.getElementById('match');
     const panel = document.createElement('section');
     panel.className = preview ? 'first-play first-bridge' : 'first-play';
     panel.setAttribute('aria-labelledby','first-play-title');
     panel.innerHTML = `<header><p><span></span> First Spark <span></span></p>
       <h1 id="first-play-title">Who will cross Ashbridge?</h1>
-      <div>${preview ? 'Pick a companion to see them on the bridge.' : 'Play a card to wake your first companion.'}</div></header>
+      <div>${preview ? t('bridgeKnock') : 'Play a card to wake your first companion.'}</div></header>
       ${preview ? `<div class="first-options">
         <button type="button" class="quiet" data-first-film>${icon('play')} Watch the film · <span data-film-time>${clock(duration)}</span></button>
         ${A.portal?.active ? '' : '<button type="button" class="quiet" data-save="enter">Load saved game</button>'}
       </div>
-      <div class="first-preview" aria-live="polite"></div>` : ''}
+      <div class="first-preview" aria-live="polite" aria-atomic="true">
+        <div class="first-stage" aria-hidden="true"><i></i><i></i></div>
+        <strong>${t('bridgePick')}</strong>
+      </div>` : ''}
       <div class="first-hand">${starters.map(([id,desc]) =>
         `<button type="button" data-starter="${id}" ${preview ? 'aria-pressed="false"' : ''} aria-label="${preview ? 'Preview' : 'Play'} ${cards[id].name} on Ashbridge. ${desc}." style="--element:${factions[cards[id].faction].color}">
           <span class="first-face">${A.cardFace(id,{alive:false})}</span>
@@ -592,9 +596,10 @@
     A.bodies = [];
     // Let the real arena paint behind the three choices. The illustrated board remains
     // playable on a slow connection or during WebGL recovery.
-    if (!A.arena) {
+    if (!document.getElementById('arenaStage')?.dataset.live) {
       // The exact same camera and Tripo terrain as the live view below.
       const poster=new Image();
+      poster.fetchPriority='high';
       poster.src='assets/arena/ashbridge-'+(matchMedia('(orientation:portrait)').matches?'portrait':'wide')+'.jpg';
     }
     const board = A.stage.arena().then(() => A.arena?.prepare([]));
@@ -627,7 +632,17 @@
       panel.inert = true;
       play(() => { panel.inert = false; filmButton.focus({preventScroll:true}); }, true, {fromResult:true});
     });
-    const showPreview = () => { if (choice && panel.isConnected) A.ui.previewStarter(choice.dataset.starter); };
+    // Give the existing arena one live framing target. No extra canvas or
+    // permanent renderer. Brief swipes through the cards only update the art.
+    const stage = panel.querySelector('.first-stage');
+    let previewTimer;
+    const showPreview = () => {
+      if (!choice || !panel.isConnected || !A.arena || busy) return;
+      clearTimeout(previewTimer);
+      const id = choice.dataset.starter;
+      A.arena.greet?.(id,stage);
+      A.ui.previewStarter(id);
+    };
     window.addEventListener('animyth:arena',showPreview);
     panel.addEventListener('click',async e => {
       if (busy || !panel.isConnected) return;
@@ -639,9 +654,14 @@
         const confirm = panel.querySelector('.first-confirm');
         confirm.disabled = false;
         confirm.textContent = 'Play ' + name;
-        panel.querySelector('.first-preview').innerHTML = `<img alt="" src="assets/${cards[id].art}"><strong>${name} · Front</strong>`;
-        panel.querySelector('header div').textContent = 'Choose another card or play your pick.';
-        showPreview();
+        panel.style.setProperty('--first-light',factions[cards[id].faction].color);
+        panel.querySelector('header div').textContent = t('bridgeReply_'+id);
+        stage.innerHTML = `<img alt="" src="assets/${cards[id].art}">`;
+        stage.dataset.starterId=id;
+        stage.removeAttribute('data-alive');
+        panel.querySelector('.first-preview strong').textContent = t('bridgeRole_'+id);
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(showPreview,105);
         window.dispatchEvent(new CustomEvent('animyth:starter-preview',{detail:{id}}));
         return;
       }
@@ -659,7 +679,9 @@
       if (!reserved) { location.reload(); return; }
       if (preview) window.dispatchEvent(new CustomEvent('animyth:starter-confirm',{detail:{id}}));
       A.funnel?.mark('companion_picked');
+      clearTimeout(previewTimer);
       window.removeEventListener('animyth:arena',showPreview);
+      A.arena?.greet?.(null);
       document.body.classList.remove('first-battle');
       panel.remove();
       field.inert = false;

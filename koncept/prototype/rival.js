@@ -38,12 +38,16 @@
   let streakHere = 0;
 
   async function ask(path, body = {}, account = store.get(KEY)) {
-    const roomRequest = path.startsWith('/live/room') || path === '/live/enter' || (path === '/live/poll' && body.room);
-    const signal = roomRequest ? globalThis.AbortSignal?.timeout?.(8000) : undefined;
-    const response = await fetch(BASE + path, { method: 'POST', signal, credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'content-type': 'application/json', ...(account ? { authorization: `Bearer ${account.id}.${account.secret}` } : {}) }, body: JSON.stringify(body) });
-    const answer = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(answer.error ?? 'server'), { status: response.status, answer });
-    return answer;
+    // Bound the entire read, including a stalled body, on every live endpoint. AbortController
+    // also works in older WebKit versions without AbortSignal.timeout.
+    const controller = path.startsWith('/live/') || path === '/hide' ? new AbortController() : null;
+    const timer = controller && setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(BASE + path, { method: 'POST', signal:controller?.signal, credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'content-type': 'application/json', ...(account ? { authorization: `Bearer ${account.id}.${account.secret}` } : {}) }, body: JSON.stringify(body) });
+      if (response.ok) return await response.json();
+      const answer = await response.json().catch(() => ({}));
+      throw Object.assign(new Error(answer.error ?? 'server'), { status: response.status, answer });
+    } finally { if (timer) clearTimeout(timer); }
   }
   // The account is made the first time it is needed, and remade if the server no longer knows it.
   async function account(fresh = false) {
@@ -266,7 +270,10 @@
   // Storing the deck. If the server has not yet seen some of its legends, they are named.
   async function storeDeck() {
     await sync().catch(() => {});
-    return ask('/deck', mine(store.get(KEY)?.hidden ?? false));
+    const account=store.get(KEY);
+    const answer=await ask('/deck', mine(account?.hidden ?? false));
+    if (answer.me?.hidden && account && store.get(KEY)?.id===account.id) store.set(KEY,{...store.get(KEY),hidden:true});
+    return answer;
   }
   const notYet = error => error.status === 409 ? `Some legends in your deck have not reached the arena yet (${(error.answer?.missing ?? []).slice(0, 3).map(id => A.cards[id]?.name ?? id).join(', ')}). A few arrive each day. Choose a deck without them for now.` : null;
   async function show() {
@@ -284,8 +291,17 @@
   }
   async function hide(box) {
     const account = store.get(KEY); if (!account) return;
-    store.set(KEY, { ...account, hidden: box.checked });
-    ask('/hide', { hidden: box.checked }).catch(() => { box.checked = !box.checked; });
+    const label=box.closest('label');
+    label.querySelector('[role=status]')?.remove();
+    box.disabled=true;
+    try {
+      const {hidden}=await ask('/hide',{hidden:box.checked});
+      if (store.get(KEY)?.id===account.id) store.set(KEY,{...store.get(KEY),hidden});
+      box.checked=hidden;
+    } catch {
+      box.checked=Boolean(account.hidden);
+      label.insertAdjacentHTML('beforeend','<small role="status">Could not confirm. Check your connection and try again.</small>');
+    } finally { box.disabled=false; }
   }
   // The public Arena page on the website: my name and hero appear there only if I turn this on. Off by default, and nothing is won by it.
   function showPublic(box) {
@@ -302,14 +318,14 @@
     panel().innerHTML = shell('<p class="rival-kicker">Rival matches</p><p class="rival-wait" role="status">Your rival record is deleted. Opening rival matches again starts a new one in Spark.</p>');
   }
   // Friends: a code typed in, never a search. A friendly match changes nothing in the league.
-  const row = (who, extra = '') => `<img alt="" src="${who.look ? `assets/awakener/ready/${who.look}.webp` : 'assets/brand/emblem.webp'}"><span><strong>${who.name ? A.awakener.nameOf({ name: who.name }) : 'A hidden rival'}</strong><small>${place(who)}</small></span>${extra}`;
+  const row = (who, extra = '') => `<img alt="" src="${who.look ? `assets/awakener/ready/${who.look}.webp` : 'assets/brand/emblem.webp'}"><span><strong>${who.name ? A.awakener.nameOf({ name: who.name }) : who.code ? 'Friend · …'+who.code.slice(-2) : 'A hidden rival'}</strong><small>${place(who)}</small></span>${extra}`;
   async function friends(path = '/friends', body = {}, note = '') {
     // A code that came in a link waits in the add box once; the child still presses Add.
     const linked = friendLink ?? ''; friendLink = null;
     try {
       const answer = await ask(path, body);
       panel().innerHTML = shell(`<div class="arena-friends">
-        <div class="rival-code"><span>Your friend code</span><b aria-label="${answer.code.split('').join(' ')}">${answer.code}</b><button type="button" class="quiet arena-copy" data-copy="${answer.code}">Copy</button><small>Give it only to friends you know. It shows them your Awakener's name and league, nothing else.</small></div>
+        <div class="rival-code"><span>Your friend code</span><b aria-label="${answer.code.split('').join(' ')}">${answer.code}</b><button type="button" class="quiet arena-copy" data-copy="${answer.code}">Copy</button><small>Give it only to friends you know. Your league is visible. You can hide your name and look under Privacy.</small></div>
         <div class="arena-add"><p class="arena-label">Add a friend</p><div class="rival-add"><input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="7" placeholder="FRIEND CODE" aria-label="A friend's code" data-code value="${linked}"><button type="button" class="primary" data-add>Add</button></div>
           ${note ? `<p class="rival-note" role="status">${note}</p>` : linked ? '<p class="rival-note" role="status">A friend\'s code from a link is filled in. Press Add if you know who gave it to you.</p>' : ''}
           <p class="rival-how">A friend code adds someone to this list. To join a room now, choose Play a friend under League. Friendly matches never change your league.</p></div></div>
@@ -430,7 +446,7 @@
     const answer = Object.keys(A.factions).find(id => A.factions[id].beats === rival.faction);
     return `<span class="rival-element" style="--faction:${lead.color}"><svg class="icon" aria-hidden="true"><use href="#i-${lead.mark}"/></svg>Mostly ${lead.name}${answer ? ` · <b style="color:${A.factions[answer].color}">${A.factions[answer].name} beats it</b>` : ''}</span>`;
   }
-  A.rival = { api: { ask, account, hasAccount: () => Boolean(store.get(KEY)), key: KEY, base: BASE }, ui: { shell, crest, panel, place, face, title, element, storeDeck, withAccount }, open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, calls: () => store.get(KEY) ? store.get(ME)?.calls ?? [] : [], callProgress: id => { const at = store.get(KEY) ? store.get(ME)?.callProgress : null; return at?.id === id ? at : null; }, chapter: currentChapter, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
+  A.rival = { api: { ask, account, hasAccount: () => Boolean(store.get(KEY)), key: KEY, base: BASE }, ui: { shell, crest, panel, place, face, title, element, storeDeck, withAccount, canCelebrate: () => !store.get(KEY)?.hidden }, open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, calls: () => store.get(KEY) ? store.get(ME)?.calls ?? [] : [], callProgress: id => { const at = store.get(KEY) ? store.get(ME)?.callProgress : null; return at?.id === id ? at : null; }, chapter: currentChapter, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
   document.addEventListener('click', event => { if (event.target.closest('[data-rival]')) show(); });
   // The world hub's arena card: this chapter, my league and the outfit pieces, one tap from the arena.
   const monday = time => { const day = new Date(time); day.setUTCHours(0, 0, 0, 0); day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7); return day.getTime(); };

@@ -605,7 +605,7 @@ ${facts.length || item.ability ? `<section class="lg-facts">
   </div>
 </section>
 </main>
-${foot(root)}`;
+${foot(root, V + '-rig1')}`;
 }
 
 // ---- Write everything ---------------------------------------------------------------------------------------------

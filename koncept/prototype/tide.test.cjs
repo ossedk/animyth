@@ -107,7 +107,8 @@ test('Previously healed Tide stays healed. A checkpoint from the original versio
   s=B.resolveRound(s,[a,B.chooseBot(s)],false).state;
   J.advance(a,s);
   const old=JSON.parse(storage.get(soloKey));
-  for (const field of ['version','route','place','tactics'])delete old[field];
+  for (const field of ['version','route','place','tactics','relay'])delete old[field];
+  delete s.relay; // This position predates the campaign front swap.
   storage.set(soloKey,JSON.stringify(old));
   enabled=true;
   assert.deepEqual(J.restore(options(C.node().match()),C.node()).state,s);

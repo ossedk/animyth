@@ -111,3 +111,60 @@ test('six companion memories × five legal cases, 30 near misses, duplicate tabs
   assert(K.clear());assert.deepEqual(K.list(),[]);
   assert.deepEqual([...data],[['animyth.collection','unmodified']]);
 });
+test('a portal can never claim site or unscoped tapes. Each portal profile reads and edits only its own local shelf',()=>{
+  const slot='animyth.arena.slot',portalA=new Map(),portalB=new Map();
+  let active=portalA, writes=0;
+  const siteTape=scene('ombi','held',1);
+  const old=K.record(siteTape);
+  assert.equal(old.length,1);assert(K.pin(old[0].id));
+  const siteRaw=data.get(key);
+  const portal=Animyth.portal={active:true,state:{mirror:true},storage:{
+    getItem:k=>active.get(k)??null,
+    setItem(k,v){assert.equal(k,slot);assert.match(v,/^[a-f0-9-]{36}$/);active.set(k,v);writes++},
+  }};
+  try{
+    assert.deepEqual(K.list(),[]);assert.equal(writes,0);
+    assert.deepEqual(K.record(scene('ombi','held',1,true)),[]);assert.equal(writes,0);
+    const a=K.record(scene('mossum','root',2));
+    assert.equal(a.length,1);assert(K.pin(a[0].id));assert.equal(writes,1);
+    const shelfA=key+'.portal.'+portalA.get(slot);
+    const first=data.get(shelfA);
+    assert(first);
+    active=portalB;
+    assert.deepEqual(K.list(),[]);assert(!K.remove(a[0].id));assert(!K.clear());
+    const b=K.record(scene('rillik','rally',3));
+    assert.equal(b.length,1);assert.equal(writes,2);
+    assert.notEqual(active.get(slot),portalA.get(slot));
+    assert.deepEqual(K.list().map(item=>item.card),['rillik']);
+    assert(K.clear());
+    assert.equal(data.get(shelfA),first);
+    active=portalA;
+    assert.equal(K.list()[0].pinned,true);
+    portal.party=true;
+    assert.deepEqual(K.list(),[]);assert.deepEqual(K.record(siteTape),[]);assert(!K.clear());
+    portal.party=false;portal.state.mirror=false;
+    assert.deepEqual(K.list(),[]);assert.deepEqual(K.record(siteTape),[]);assert(!K.clear());
+    assert.equal(data.get(shelfA),first);assert.equal(data.get(key),siteRaw);
+    portal.state.mirror=true;
+    assert(K.clear());assert.equal(portalA.size,1);assert.equal(portalB.size,1);
+  }finally{delete Animyth.portal}
+  assert.equal(data.get(key),siteRaw);
+  assert.equal(K.list()[0].id,old[0].id);assert.equal(K.list()[0].pinned,true);
+  assert(K.clear());
+});
+test('a second portal tab discovers an existing shelf before recording and retains all its entries',()=>{
+  const slot='animyth.arena.slot';
+  let active=null,other=null;
+  Animyth.portal={active:true,state:{mirror:true},storage:{
+    getItem:k=>k===slot?active:null,
+    setItem(k,v){assert.equal(k,slot);active=other=v},
+    refresh(){active=other},
+  }};
+  try{
+    assert.equal(K.record(scene('ombi','held',1)).length,1);
+    active=null;
+    assert.equal(K.record(scene('mossum','held',1)).length,1);
+    assert.deepEqual(K.list().map(x=>x.card),['mossum','ombi']);
+    assert(K.clear());assert(!data.has(key));
+  }finally{delete Animyth.portal}
+});

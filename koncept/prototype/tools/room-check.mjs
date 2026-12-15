@@ -7,7 +7,7 @@ import '../cards.js';
 const {chromium, webkit} = createRequire(import.meta.url)('playwright');
 const url = new URL(process.argv[2]);
 assert(['127.0.0.1','localhost','[::1]'].includes(url.hostname));
-const arena = isolatedArena(), useWebKit = process.argv[3] === 'webkit';
+const arena = isolatedArena(), useWebKit = process.argv[3] === 'webkit', desktopKit=process.argv[4] === 'webkit';
 const errors = [], shots = process.env.ANIMYTH_SHOTS;
 let browser, phone, pages=[];
 async function shot(page, name) {
@@ -15,8 +15,9 @@ async function shot(page, name) {
 }
 try {
   const {origin} = await arena.start();
-  browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH, args:['--enable-unsafe-swiftshader','--mute-audio']});
-  phone = useWebKit ? await webkit.launch() : browser;
+  const launch = kit=>kit ? webkit.launch() : chromium.launch({executablePath:process.env.CHROMIUM_PATH, args:['--enable-unsafe-swiftshader','--mute-audio']});
+  browser = await launch(desktopKit);
+  phone = useWebKit===desktopKit ? browser : await launch(useWebKit);
   const host = await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
   const guest = await phone.newPage({viewport:{width:402,height:714},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   pages = [host,guest];
@@ -36,12 +37,49 @@ try {
   await both(async (p,i)=>{
     p.setDefaultTimeout(22000);
     await mutePage(p);
+    // Faults operate on the browser fetch promise, preserving the real AbortController and timer.
+    // "after" lets the server accept a plan but withholds its reply. "before" drops the request.
+    await p.addInitScript(()=>{
+      const network=window.fetch.bind(window);
+      const stall=(signal,f)=>{
+        f.stalled++;
+        return new Promise((resolve,reject)=>{
+          const aborted=()=>{f.aborted++;reject(new DOMException('Aborted','AbortError'));};
+          if(signal?.aborted) aborted(); else signal?.addEventListener('abort',aborted,{once:true});
+        });
+      };
+      window.fetch=async (path,options)=>{
+        const f=window.fault;
+        if(!f || typeof path!=='string' || !path.includes('/live/')) return network(path,options);
+        if(path.endsWith('/live/plan')) {
+          f.plans++;
+          if (f.plans===1) {
+            if(f.drop==='after') await network(path,options);
+            return stall(options.signal,f);
+          }
+          f.checked=f.events.some(step=>step==='confirmed open');
+        }
+        if(path.endsWith('/live/poll') && f.plans) {
+          if (f.terminal==='idle') return new Response('{"idle":true}',{status:200});
+          if (f.terminal) return new Response('{"error":"closed"}',{status:f.terminal});
+          if(f.dropPoll) { f.dropPoll=false; return stall(options.signal,f); }
+          const check=f.aborted>0;
+          const response=await network(path,options);
+          if(check) {
+            const answer=await response.clone().json();
+            if(answer.round===1 && !answer.locked[0] && !answer.decided) f.events.push('confirmed open');
+          }
+          return response;
+        }
+        return network(path,options);
+      };
+    });
     p.on('pageerror', e=>{ errors.push(e.message); console.error('page',i,e.message); });
     await p.addInitScript(deck=>{
       localStorage.setItem('animyth.rival.base','/rival');
       if(localStorage.getItem('animyth.intro.v1')) return;
       localStorage.setItem('animyth.awakener.v1',JSON.stringify({name:[3,10],realm:'grove',call:'twin',sigil:'star',companion:'mossum',portrait:'assets/awakener/ready/tan-curly-chestnut-grove-mossum.webp'}));
-      localStorage.setItem('animyth.collection.v3',JSON.stringify({starterOpened:6,deck,matches:48,wins:42,packs:0,cards:Object.fromEntries(deck.map(id=>[id,{copies:1,finish:'standard'}]))}));
+      localStorage.setItem('animyth.collection.v3',JSON.stringify({starterOpened:6,deck,matches:48,wins:42,packs:0,favorite:'ombi',cards:Object.fromEntries(deck.map(id=>[id,{copies:1,finish:id==='ombi'?'foil':'standard'}]))}));
       for(const key of ['intro','cardLesson','packLesson','elementLesson','awakenLesson']) localStorage.setItem('animyth.'+key+'.v1','1');
     },globalThis.Animyth.starterDeck);
     await p.route('**/*',async r=>{
@@ -80,12 +118,17 @@ try {
     const sessions=await both(p=>p.evaluate(()=>Animyth.live.session().match));
     assert(sessions[0] && sessions[0]===sessions[1]);
   }
-  async function play() {
-    await both(async (p,i)=>{
+  const fault=(p,settings)=>p.evaluate(options=>{window.fault={events:[],plans:0,stalled:0,aborted:0,...options};},settings);
+  async function play(testRetry=false) {
+    await both(async p=>{
       await hit(p,'#hand button:not(.insufficient):not([aria-disabled=true])');
-      await hit(p,'.placement-target[data-lane="'+(i===0?0:2)+'"]');
+      await hit(p,'.placement-target[data-lane="1"]');
       await p.waitForSelector('.is-planned');
     });
+    if(testRetry){
+      await fault(host,{drop:'after'});
+      await fault(guest,{drop:'before',dropPoll:true});
+    }
     for(let n=1;n<=6;n++){
       await both(async p=>{
         await hit(p,'#commit');
@@ -93,25 +136,53 @@ try {
         if(n<6) await p.waitForFunction(step=>Animyth.live.session()?.have===step && !document.querySelector('#commit').disabled,n+1);
         else await p.waitForSelector('#resultDialog[open]');
       });
+      if(n===1 && testRetry) {
+        const [left,right]=await both(p=>p.evaluate(()=>{const f=window.fault; window.fault=null; return f;}));
+        assert.equal(left.plans,1); assert.equal(right.plans,2);
+        assert.equal(right.checked,true); assert.equal(right.aborted,2);
+        console.log('PASS stalled plan and poll, only missing plan sent again after fresh unlocked poll');
+        const prior=await guest.evaluate(()=>Animyth.live.session().view.history[0].events.filter(e=>e.side===0 && e.type==='play').map(e=>e.id));
+        await guest.reload({waitUntil:'domcontentloaded'});
+        await hit(guest,'[data-live-return]');
+        await guest.waitForFunction(()=>Animyth.live.session()?.have===2 && !document.querySelector('#commit').disabled);
+        const restored=await guest.evaluate(()=>{
+          const {run,view}=Animyth.live.session();
+          return {played:view.history[0].events.filter(e=>e.side===0 && e.type==='play').map(e=>e.id),own:run.ownedPlays};
+        });
+        assert.deepEqual(restored.played,prior);
+        assert.equal(restored.own.length,1);
+        assert(prior.includes(restored.own[0]));
+        console.log('PASS Web reload restored co-op history and exactly one owned play');
+      }
     }
   }
+  // The same switch is forced off when the portal disables chat.
+  await guest.evaluate(()=>localStorage.setItem('animyth.live.v1',JSON.stringify({emotes:false})));
   await join('duel');
+  assert.deepEqual(await both(p=>p.locator('[data-mascot]').count()),[1,0]);
+  await guest.evaluate(()=>localStorage.removeItem('animyth.live.v1'));
   await hit(guest,'[data-live-cancel]');
   await host.locator('#rivalTitle').filter({hasText:'left the room'}).waitFor();
-  console.log('PASS declined duel');
+  console.log('PASS disabled social controls and declined duel');
   await hit(host,'[data-room]'); await hit(guest,'[data-room]');
   await join('coop');
   failNext=true;
   await guest.locator('[data-room-status]').filter({hasText:'Connection lost'}).waitFor();
   await guest.locator('[data-room-status]').filter({hasText:'friend is here'}).waitFor();
+  await hit(host,'[data-mascot]');
   await hit(host,'[data-room-ready]');
   await guest.locator('[data-room-status]').filter({hasText:'friend is ready'}).waitFor();
+  assert.equal(await host.locator('[data-mascot]').getAttribute('aria-pressed'),'true');
   await hit(guest,'[data-room-role=shield]');
   await host.waitForSelector('[data-room-role=spark][aria-pressed=true]');
   assert.equal(await host.locator('[data-room-ready]').getAttribute('aria-pressed'),'false');
   await guest.reload({waitUntil:'domcontentloaded'});
   await guest.waitForSelector('[data-room-role=shield][aria-pressed=true]');
   console.log('PASS network recovery, role consent reset, guest reload');
+  assert.deepEqual(await both(p=>p.locator('[data-mascot-select]').inputValue()),['ombi','ombi']);
+  assert.deepEqual(await both(p=>p.locator('[data-mascot]').getAttribute('aria-pressed')),['false','false']);
+  await guest.locator('[data-mascot-select]').selectOption('mossum');
+  await both(p=>hit(p,'[data-mascot][aria-pressed=false]'));
   for(const [w,h] of [[320,568],[844,390],[402,714]]) {
     await guest.setViewportSize({width:w,height:h});
     await guest.waitForTimeout(300);
@@ -129,13 +200,45 @@ try {
   }));
   assert.deepEqual(decks,hands);
   console.log('PASS agreed first hands and prices');
-  await play();
+  await both(p=>hit(p,'.live-emote-open'));
+  await guest.locator('#liveEmotes .friend-medal').filter({hasText:'Ombi'}).filter({hasText:'Foil'}).waitFor();
+  await host.locator('#liveEmotes .friend-medal').filter({hasText:'Mossum'}).waitFor();
+  await shot(guest,'mascot-phone'); await shot(host,'mascot-desktop');
+  await both(p=>hit(p,'.live-emote-open'));
+  console.log('PASS both mascots, collection finish and emote tray');
+  await play(true);
   assert.deepEqual(await snapshots(),before);
   await both(p=>p.locator('#resultPath').filter({hasText:'Loaned cards'}).waitFor());
+  assert.deepEqual(await both(p=>p.locator('#resultDialog > .result-reward[hidden]').count()),[1,1]);
+  assert.deepEqual(await both(p=>p.locator('.result-details[hidden]').count()),[1,1]);
   console.log('PASS full co-op, no permanent rewards');
-  await both(p=>hit(p,'#rematch'));
+  await both(p=>p.waitForSelector('#friendResult .friend-scene'));
+  const [ours,theirs]=await both(p=>p.locator('.friend-scene').innerText());
+  assert.equal(ours,theirs);
+  const moment=await host.evaluate(()=>Animyth.live.session().celebration.moment);
+  if (moment.kind==='together') {
+    assert.equal(moment.lane,1);
+    assert(moment.points>0 && hands.every(hand=>hand.some(([id])=>moment.ids.includes(id))));
+  }
+  console.log('PASS matching co-op moment',moment.kind,'round',moment.round);
+  await hit(host,'[data-give-star]');
+  await guest.locator('#friendResult [role=status]').filter({hasText:'sent you a star'}).waitFor();
+  await shot(guest,'star-phone');
+  assert(await guest.locator('[data-give-star]').evaluate(el=>{const b=el.getBoundingClientRect();return b.height>=44 && b.top>=0 && b.bottom<=document.querySelector('#rematch').getBoundingClientRect().top;}));
+  await hit(guest,'#friendDetails summary');
+  await guest.waitForSelector('#friendDetails[open] #resultRecap');
+  await hit(guest,'#friendDetails summary');
+  await hit(guest,'[data-give-star]');
+  await host.locator('#friendResult [role=status]').filter({hasText:'both sent'}).waitFor();
+  await shot(host,'star-desktop');
+  await hit(host,'#rematch');
+  await guest.locator('#friendResult [role=status]').filter({hasText:'wants a rematch'}).waitFor();
+  await shot(guest,'replay-phone');
+  await hit(guest,'#rematch');
+  console.log('PASS shared highlight, mutual star and rematch notice');
   await both(p=>p.waitForSelector('[data-room-ready][aria-pressed=false]'));
   assert.deepEqual(await both(p=>p.locator('[data-loan]').count()),[12,12]);
+  assert.deepEqual(await both(p=>p.locator('[data-mascot]').getAttribute('aria-pressed')),['false','false']);
   await hit(host,'[data-room-ready]');
   await guest.locator('[data-room-status]').filter({hasText:'friend is ready'}).waitFor();
   await hit(guest,'[data-live-cancel]');
@@ -144,14 +247,44 @@ try {
   console.log('PASS co-op rematch is reviewed again and can be declined');
   await both(p=>hit(p,'[data-room]'));
   await join('duel');
-  await start(); await play();
-  console.log('PASS six rounds in duel');
+  await start();
+  assert.deepEqual(await both(p=>p.locator('.live-emote-open img').count()),[0,0]);
+  await play();
+  await both(p=>p.waitForSelector('#friendResult .friend-scene'));
+  await shot(guest,'duel-phone');
+  await shot(host,'duel-desktop');
+  await both(async p=>{
+    const rewards=p.locator('#resultDialog .result-details');
+    const trigger='#resultDialog .result-details summary';
+    await hit(p,trigger);
+    await rewards.locator('.result-reward #resultRewardText').waitFor();
+    assert((await rewards.locator('#resultRewardText').innerText()).trim().length>0);
+    await hit(p,trigger);
+    for(const id of ['#resultHome','#rematch']) {
+      assert(await p.locator(id).evaluate(el=>{const b=el.getBoundingClientRect();return b.height>=44 && b.top>=0 && b.bottom<=innerHeight+1;}));
+    }
+  });
+  console.log('PASS pack information under rewards, duel controls visible');
+  await both(p=>hit(p,'#resultHome'));
+  assert.deepEqual(await both(p=>p.locator('#friendResult,#friendDetails').count()),[0,0]);
+  assert.deepEqual(await both(p=>p.locator('#resultDialog > #resultRecap').count()),[1,1]);
+  console.log('PASS six rounds in duel, no automatic mascot sharing, result cleanup');
+  await both(open); await join('duel'); await start();
+  await fault(host,{terminal:desktopKit?401:404});
+  await fault(guest,{terminal:'idle'});
+  await both(async p=>{
+    await hit(p,'#commit');
+    if(await p.locator('#passConfirm').isVisible()) await hit(p,'#passConfirm');
+    await p.waitForFunction(()=>!Animyth.live.session() && document.body.classList.contains('world-open'));
+    assert.equal(await p.evaluate(()=>window.fault.plans),1);
+  });
+  console.log('PASS idle and HTTP '+(desktopKit?401:404)+' wake both waiting players');
   assert.deepEqual(errors,[]);
-  console.log('PASS Chromium desktop + '+(useWebKit?'WebKit':'Chromium')+' phone emulation, audio muted');
+  console.log('PASS '+(desktopKit?'WebKit':'Chromium')+' desktop + '+(useWebKit?'WebKit':'Chromium')+' phone emulation, audio muted');
 } catch(error) {
   for(const [i,p] of pages.entries()) {
     await shot(p,'failure-'+i).catch(()=>{});
-    console.log(i,await p.evaluate(()=>document.body.innerText.trim().slice(-440)).catch(()=>''));
+    console.log(i,await p.evaluate(()=>[window.fault,document.body.innerText.trim().slice(-280)]).catch(()=>''));
   }
   throw error;
 } finally {

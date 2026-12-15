@@ -38,7 +38,7 @@
     matchesAtStart = collection.read().matches;
     rivalRun = Animyth.rivalRun ?? null;
     activeSolo = !rivalRun && !tryout.length;
-    ownedPlays = new Set(); undo = [];
+    ownedPlays = new Set(rivalRun?.live ? (rivalRun.ownedPlays ?? []) : []); undo = [];
     if (rivalRun) { step = null; return structuredClone(rivalRun.state); }
     const options = matchOptions();
     return activeSolo ? journey.start(matchIndex,options,step) : battle.createMatch(matchIndex,options);
@@ -437,8 +437,28 @@
     </details>`;
   }
 
+  function volunteer(lane) {
+    if (!state.relay || resolving || state.outcome !== null || selected || callPick || state.sides[0].board[lane]?.length !== 1) return;
+    return plans.find(p => p.lane === lane && (p.cover || !plans.some(other => other.cover)));
+  }
+  function relayText(play) {
+    return t(play.cover ? 'takeFrontDone' : 'takeFrontAction', {
+      card:nameOf(play.id),friend:nameOf(state.sides[0].board[play.lane][0].id)
+    });
+  }
+  function swapFront(lane) {
+    const play = volunteer(lane);
+    if (!play) return;
+    remember();
+    plans = plans.map(p => p!==play ? p : play.cover ? {id:p.id,lane} : {...p,cover:true});
+    render();
+    announce(relayText(volunteer(lane)));
+    soundscape.placement('lift');
+  }
+
   function renderBoard(view, phase, score, collectionView) {
     $('lanes').innerHTML = lanes.map((name, lane) => {
+      const swap = volunteer(lane);
       const result = score?.lanes[lane];
       // While planning, the lane is counted as it will stand after the fight, not before it.
       const totals = result?.totals ?? (phase ? null : outlook?.lanes[lane].totals) ?? [battle.lanePower(view, 0, lane), battle.lanePower(view, 1, lane)];
@@ -451,7 +471,7 @@
           ${!resolving && callPick && battle.canCall(state, 0, lane) ? `<button type="button" class="call-target" data-action="call-lane" data-lane="${lane}" data-focus="call-${lane}" aria-label="${t('callHere', { call: Animyth.calls[state.sides[0].call].name, lane: name })}"><img alt="" src="assets/awakener/calls/${state.sides[0].call}.webp"><span>${t('callHereShort')}</span></button>`
             : !resolving && call === lane ? `<span class="call-mark" aria-label="${t('callOn', { call: Animyth.calls[state.sides[0].call].name, lane: name })}"><img alt="" src="assets/awakener/calls/${state.sides[0].call}.webp"></span>`
             : phase?.name === 'call' ? phase.events.filter(event => event.lane === lane).map(event => `<span class="call-mark is-live" data-side="${event.side}"><img alt="" src="assets/awakener/calls/${event.kind}.webp"></span>`).join('') : ''}
-          <div class="lane-divider" role="button" tabindex="${closed || resolving ? -1 : 0}"><h3>${name}</h3><span class="lane-points" aria-label="${t('lanePoints', { value: worth })}">${worth}</span>${[0, 1].filter(side => view.sides[side].crest === lane).map(side => `<span class="lane-crest" data-side="${side}" aria-label="Crest: worth ${Animyth.calls.crest.n} more to ${side === 0 ? 'you' : 'your rival'} here"><img alt="" src="assets/awakener/calls/crest.webp">+${Animyth.calls.crest.n}</span>`).join('')}</div>
+          ${swap ? `<button type="button" class="take-front" data-action="relay" data-lane="${lane}" data-focus="relay-${lane}" aria-pressed="${!!swap.cover}" aria-label="${name}. ${relayText(swap)} ${t(swap.cover?'holdFront':'takeFront')}" title="${t('takeFrontHelp')}"><small>${name} · ${worth}</small><b>${icon(swap.cover?'check':'shield')}${t(swap.cover?'holdFront':'takeFront')}</b></button>` : `<div class="lane-divider" role="button" tabindex="${closed || resolving ? -1 : 0}"><h3>${name}</h3><span class="lane-points" aria-label="${t('lanePoints', { value: worth })}">${worth}</span>${[0, 1].filter(side => view.sides[side].crest === lane).map(side => `<span class="lane-crest" data-side="${side}" aria-label="Crest: worth ${Animyth.calls.crest.n} more to ${side === 0 ? 'you' : 'your rival'} here"><img alt="" src="assets/awakener/calls/crest.webp">+${Animyth.calls.crest.n}</span>`).join('')}</div>`}
           <div class="lane-meta">${laneTrait(view, lane, name)}
             ${totals.some(Boolean) && !closed ? `<span class="lane-power" ${!phase && outlook && !result ? 'data-forecast role="button" tabindex="0" title="Estimate if your opponent passes"' : ''} data-lead="${totals[0] > totals[1] ? 'you' : totals[1] > totals[0] ? 'bot' : 'tie'}" aria-label="${t('yourPower', { power: totals[0] })} · ${t('keeperPower', { power: totals[1] })}"><b>${totals[0]}</b><span aria-hidden="true">–</span><b>${totals[1]}</b><em>${totals[0] > totals[1] ? t('laneLeadYou', { value: worth }) : totals[1] > totals[0] ? t('laneLeadBot', { value: worth, name: $('botName').textContent }) : t('laneTied')}</em></span>` : ''}
           </div>
@@ -569,6 +589,12 @@
       delete stage.dataset.callLane;
       delete stage.dataset.callKind;
     }
+    const swap = !guiding && plans.find(p=>volunteer(p.lane));
+    if (swap) {
+      title = swap.cover ? lanes[swap.lane] : t('takeFrontOnce');
+      crest = 'shield';
+      prompt = relayText(swap);
+    }
     $('turnSummary').toggleAttribute('data-guiding',Boolean(guiding && !needsLane));
     $('actionTitle').textContent = title;
     $('actionCrest').innerHTML = crest ? icon(crest) : '';
@@ -616,7 +642,9 @@
     $('coachTitle').textContent = support ? 'Play behind ' + args.ally : t(title, args);
     const litForge = second && title === 'coachSupport' && state.history[0]?.scored[0] > 0;
     $('coachHelp').textContent = support ? (selected ? 'Tap + on the bridge to add Power.' : 'Pick a card, then tap + on the bridge.') : litForge ? t('coachForge') : t(title + 'Help', args);
-    coach.toggleAttribute('data-forge', litForge);
+    coach.toggleAttribute('data-forge',litForge);
+    if (litForge && front) coach.style.setProperty('--coach-art','url("assets/thumbs/'+front.id+'.webp")');
+    else coach.style.removeProperty('--coach-art');
     for (const target of document.querySelectorAll(selector)) {
       target.dataset.coachTarget = '';
       target.setAttribute('aria-describedby', 'coachCount coachTitle coachHelp');
@@ -670,6 +698,7 @@
     const card = nameOf(event.id);
     const target = event.target ? nameOf(event.target) : null;
     const side = event.side === 0 ? t('you') : $('botName').textContent;
+    if (event.type === 'play' && event.protectedId) return t('takeFrontLog', { lane:lanes[event.lane],card,friend:nameOf(event.protectedId) });
     if (event.type === 'play') return t('sidePlayed', { side, card, lane: lanes[event.lane] });
     if (event.type === 'wake') return t('sideAwake', { side, card });
     switch (cards[event.id].ability?.id) {
@@ -1179,22 +1208,39 @@
   function renderRecap() {
     const recap = matchRecap(), box = $('resultRecap');
     const parts = [];
-    if (step?.realm==='tide' && step.index===4) {
+    const turn = state.history.reduce((acc,r)=>{
+      const lead=acc.lead+r.scored[0]-r.scored[1];
+      return {lead,round:lead>0 && acc.lead<0 ? r.round : acc.round};
+    },{lead:0});
+    if (state.outcome===1 && turn.round) {
+      parts.push(`<p class="spark-memory">${t('leadTurn')} · ${t('round',{round:turn.round,count:state.rounds})}</p>`);
+    } else if (step?.realm==='tide' && step.index===4) {
       const wonBack = state.history.find((r,i,h)=>r.lanes.some((l,j)=>l.winner===1 && h.slice(0,i).some(old=>old.lanes[j].winner===-1)));
       if(wonBack) parts.push('<p class="spark-memory">Bridge reclaimed in round '+wonBack.round+'!</p>');
     }
     const spark = state.history.flatMap(r=>r.events).find(e=>e.side===0 && e.kind==='gnist' && cards[e.target]);
     if (spark) parts.push('<p class="spark-memory">Ombi gave ' + nameOf(spark.target) + ' +1 Power on a neighbouring bridge.</p>');
     if (recap.wins.length) parts.push(`<p class="recap-wins">${recap.wins.map(text => `<span>${icon('spark')}${text}</span>`).join('')}</p>`);
+    let linked = false;
     if (recap.star) {
       const key=recap.star.id;
       const eligible=collection.read().books[key];
       const memory=eligible && collection.chronicle(state.history,key,state.place??step?.realm);
       const note=memory?.kind==='last'?'<small class="ks-stand">1 Health · Round&nbsp;'+memory.round+'</small>':'';
       const tag=eligible?'button':'div';
-      parts.push(`<${tag} ${eligible?'type="button" data-keepsake="'+key+'"':''} class="recap-star" style="${factionStyle(cards[recap.star.id])}"><img alt="" src="assets/${cards[recap.star.id].art}"><span><small>${t('recapStar')}</small><b>${nameOf(recap.star.id)}</b><em>${t('recapDealt', { damage: recap.star.damage })}</em>${note}</span>${eligible?'<strong class="ks-more">Memories ›</strong>':''}</${tag}>`);
+      const life=eligible && Animyth.chronicle?.lifeLink?.(key,collection.read(),{damage:recap.star.damage});
+      if (life) { parts.push(life); linked = true; }
+      else parts.push(`<${tag} ${eligible?'type="button" data-keepsake="'+key+'"':''} class="recap-star" style="${factionStyle(cards[recap.star.id])}"><img alt="" src="assets/${cards[recap.star.id].art}"><span><small>${t('recapStar')}</small><b>${nameOf(recap.star.id)}</b><em>${t('recapDealt', { damage: recap.star.damage })}</em>${note}</span>${eligible?'<strong class="ks-more">Memories ›</strong>':''}</${tag}>`);
     }
-    if (!spark && recap.turn) {
+    if (state.lesson && !linked) {
+      // A loan can be the star, but a first companion still has a story of their own.
+      const progress = collection.read(), pal = progress.starterPal;
+      if (pal && state.history.some(r=>r.events.some(e=>e.side===0 && e.type==='play' && e.id===pal))) {
+        const first = Animyth.chronicle?.lifeLink?.(pal,progress);
+        if (first) parts.push(first);
+      }
+    }
+    if (!spark && recap.turn && !(state.outcome===1 && recap.turn.round===turn.round)) {
       const round = state.history.find(record => record.round === recap.turn.round);
       parts.unshift(`<p class="recap-turn">${icon('crown')}${t(recap.turn.swing > 0 ? 'recapBest' : 'recapTurn', { round: recap.turn.round })}<b>+${round.scored[0]} / +${round.scored[1]}</b></p>`);
     }
@@ -1574,7 +1620,9 @@
     if (rivalRun) {
       // The server decides: it gets the plan, plays the rival's deck, and sends the rival's plan back.
       resolving = true; $('commit').disabled = true;
-      const answer = await rivalRun.round(plan).catch(() => null);
+      const active = rivalRun;
+      const answer = await active.round(plan).catch(() => null);
+      if (active !== rivalRun) return;
       resolving = false; $('commit').disabled = false;
       if (!answer?.bot) {
         announce(answer?.gone ? 'This rival match has ended.' : 'No answer from the rival server. Try again in a moment.');
@@ -1654,7 +1702,10 @@
     });
     const ofPhase = name => next.phases.find(phase => phase.name === name)?.events ?? [];
     const palSpeaks = step && !state.lesson && round.round % 2 === 1 && round.scored[0] !== round.scored[1];
-    const reaction = palSpeaks || next.state.outcome !== null ? null
+    const before = state.sides.map(side=>side.points);
+    const highlight = battle.highlight(round,before,next.phases.find(phase=>phase.name==='score').state);
+    if (highlight?.lane != null) highlight.name = lanes[highlight.lane];
+    const reaction = highlight || palSpeaks || next.state.outcome !== null ? null
       : ofPhase('clash').some(hit => hit.fallen?.[1]) ? ['Fell', 'clash']
       : round.lanes.some((lane, index) => taken[index] && lane.winner === 1) || (round.lanes.filter(lane => lane.winner === 1).length >= 2 && round.scored[0] > round.scored[1]) ? ['Lane', 'score']
       : ofPhase('awaken').some(event => event.type === 'wake' && event.side === 0 && ['epic', 'legendary'].includes(cards[event.id]?.rarity)) ? ['Awake', 'awaken'] : null;
@@ -1709,7 +1760,7 @@
       } else if (phase.name === 'score' && Animyth.arena?.scoreMoment) {
         // The count: each lane's point flies to its score, which counts up as it lands. A tap lands them all.
         document.body.dataset.skippable = '';
-        const moment = Animyth.arena.scoreMoment({ lanes: round.lanes, before: state.sides.map(side => side.points), after: phase.state.sides.map(side => side.points), taken });
+        const moment = Animyth.arena.scoreMoment({ lanes:round.lanes, before, after:phase.state.sides.map(side=>side.points), taken, highlight });
         await Promise.race([moment.done, new Promise(resolve => { skipShow = resolve; })]);
         moment.finish();
         skipShow = null; delete document.body.dataset.skippable;
@@ -1980,6 +2031,9 @@
         renderArchive();
         $('archiveGrid').querySelector(`[data-card="${card}"]`)?.focus({ preventScroll: true });
         Animyth.book.openDetail();
+        break;
+      case 'relay':
+        swapFront(Number(lane));
         break;
       case 'unplan':
         unplan(card);

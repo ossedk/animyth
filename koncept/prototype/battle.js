@@ -48,6 +48,7 @@
       toss: Math.floor(random() * 2147483647),
       // Only a new solo journey opts in. Existing saves and server games keep their old rules.
       ...(options.tactics === true && { tactics: true }),
+      ...(options.relay === true && !lesson && { relay: true }),
       ...(options.tide && { tide: structuredClone(options.tide) }),
       outcome: null,
       gentle,
@@ -254,7 +255,17 @@
 
   const playsOf = plan => plan?.plays ?? (plan?.play ? [plan.play] : []);
 
-  function place(state, sideIndex, { id, lane }) {
+  // One volunteer can take the front for a veteran. Never on a server match,
+  // never between two cards still in hand. Spending it belongs to the draft
+  // until reveal, so removing that card or undoing cannot spend the real turn.
+  function place(state, sideIndex, { id, lane, cover }) {
+    if (cover !== undefined) {
+      const row = state.sides[sideIndex].board[lane];
+      if (cover !== true || sideIndex !== 0 || state.relay !== true || row.length !== 1 || row[0].planned) {
+        throw new Error('Cannot take the front here.');
+      }
+      state.relay = false;
+    }
     const side = state.sides[sideIndex];
     side.hand.splice(side.hand.indexOf(id), 1);
     side.energy -= cards[id].cost;
@@ -269,7 +280,8 @@
     if (own) side.kin = true;
     unit.life += more; unit.maxLife += more;
     side.played = true;
-    side.board[lane].push(unit);
+    if (cover) side.board[lane].unshift(unit);
+    else side.board[lane].push(unit);
     return unit;
   }
 
@@ -608,7 +620,8 @@
     for (const [index, plan] of plans.entries()) {
       for (const play of playsOf(plan)) {
         place(next, index, play);
-        plays.push({ type: 'play', side: index, id: play.id, lane: play.lane });
+        plays.push({ type: 'play', side: index, id: play.id, lane: play.lane,
+          ...(play.cover && { protectedId: next.sides[index].board[play.lane][1].id }) });
       }
     }
     refresh(next);
@@ -796,7 +809,29 @@
     return best ? { plays: [best.play], wake: null } : pass;
   }
 
+  // Describe a resolved turn without changing its tape or inferring the other
+  // hand. Use the scoring snapshot, before a new round can move or heal anyone.
+  function highlight(record, before, scored) {
+    const {events,lanes,round}=record;
+    const friends=scored.sides[0].board, lead=before[0]-before[1];
+    const after=scored.sides.map(s=>s.points);
+    const living=id=>friends.findIndex(row=>row.some(u=>u.id===id && u.life>0));
+    if (lead<0 && after[0]>after[1]) {
+      const winners=lanes.flatMap((lane,i)=>lane.winner===1 && friends[i].length ? [i] : []);
+      winners.sort((a,b)=>lanes[b].value-lanes[a].value);
+      return {kind:'comeback',heroes:winners.slice(0,2).map(i=>friends[i][0].id),round,after,deficit:-lead};
+    }
+    const guard=events.find(e=>e.side===0 && e.type==='play' && e.protectedId && living(e.protectedId)===e.lane &&
+      events.some(hit=>hit.type==='hit' && hit.lane===e.lane && hit.ids[0]===e.id && hit.damage[0]>0));
+    if (guard) return {kind:'relay',heroes:[guard.id,guard.protectedId],lane:guard.lane,round};
+    const pair=events.find(e=>e.side===0 && e.type==='ability' && ['gnist','rally','bolster','heling'].includes(e.kind)
+      && e.target && e.target!==e.id && e.amount>0 && living(e.id)>=0 && lanes[living(e.target)]?.winner===1);
+    if (pair) return {kind:'together',heroes:[pair.id,pair.target],lane:living(pair.target),round};
+    return null;
+  }
+
   Animyth.battle = {
+    highlight,
     createMatch, canPlay, canWake, canCall, lanePower, laneValue, roundStakes, power, locate, priority, resolveRound, preview, refresh, advantage, traitActive,
     chooseBot: (state, seen) => state.lesson ? lessonPlan(state, seen) : choosePlan(state, 1), lessonPlan, choosePlan, waveDestination, awakenBonus, awakenings, energyByRound, laneValues,
   };

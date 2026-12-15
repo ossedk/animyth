@@ -22,6 +22,8 @@
   const ROOM_PROTOCOL = 2, ROOM_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ROOM_LENGTH = 5, ROOM_SECONDS = 600;
   const roomTidy = value => [...String(value ?? '').toUpperCase()].filter(letter => ROOM_LETTERS.includes(letter)).slice(0, ROOM_LENGTH).join('');
   // The six Wardens two friends can face, in the order of the realms.
+  const canCelebrate = () => settings().emotes && ui.canCelebrate?.() === true;
+  const laneWord = lane => t(['friendWest','friendMiddle','friendEast'][lane]);
   const WARDENS = { ember: 'kazrith', grove: 'cindervale', bastion: 'aegisaur', lumen: 'prismane', veil: 'lunessa', tide: 'bulo' };
   const nameOf = who => who?.name ? A.awakener.nameOf({ name: who.name }) : t('coopVersusFriend');
   const myName = () => /^[a-z0-9._]{1,24}$/i.test(portal?.profile?.name ?? '') ? portal.profile.name : A.awakener.name();
@@ -48,7 +50,7 @@
     if (!dialog.open) dialog.showModal();
     try {
       await ui.withAccount(ui.storeDeck);
-      let answer = await ask('/live/join', friend ? { friend } : {});
+      let answer = await ask('/live/join', friend ? { friend, celebrate:canCelebrate() } : {});
       const began = performance.now();
       while (mine === search && !answer.match) {
         const waited = (performance.now() - began) / 1000;
@@ -58,7 +60,7 @@
         await wait(1000);
         if (mine !== search) return;
         answer = await ask('/live/poll', { view: true });
-        if (answer.idle) answer = await ask('/live/join', friend ? { friend } : {});
+        if (answer.idle) answer = await ask('/live/join', friend ? { friend, celebrate:canCelebrate() } : {});
       }
       if (mine !== search) return;
       if (answer.match) { versus(answer); return; }
@@ -155,6 +157,21 @@
     <div class="room-loans">${list(cards.slice(0,4), t('roomHand'))}${list(cards.slice(4), t('roomDeck'))}</div>
     <p class="rival-small">${t('roomLoan')}</p>`;
   }
+  // Only an explicit selection on this deal is sent, and only on Ready. Start from the player's
+  // favourite, but never require changing their favourite or risking their hand to bring a mascot.
+  function mascotPicker(note) {
+    if (!note.celebrate || !canCelebrate()) return '';
+    const progress=A.collection.read();
+    const ids=Object.keys(progress.cards).filter(id=>Object.hasOwn(A.cards,id))
+      .sort((a,b)=>A.cards[a].name.localeCompare(A.cards[b].name));
+    if (!ids.length) return '';
+    const pick=[progress.favorite,progress.starterPal,A.awakener.get()?.companion,...ids].find(id=>ids.includes(id));
+    return `<div class="friend-pick">
+      <label><img alt="" src="assets/thumbs/${pick}.webp"><span aria-hidden="true">⌄</span>
+      <select aria-label="${t('friendMascotChoose')}" data-mascot-select>${ids.map(id=>`<option value="${id}"${pick===id?' selected':''}>${A.cards[id].name}</option>`).join('')}</select></label>
+      <button type="button" class="quiet" data-mascot aria-pressed="false"><span>${t('friendBring',{name:A.cards[pick].name})}</span>
+      <small>${t('friendMascotNote')}</small><i aria-hidden="true">✦</i></button></div>`;
+  }
   function roomPair(note) {
     if (portal) portal.reportRoom(note.room, false);
     return `<div class="live-wait room-pair" data-team="${Boolean(note.role)}">
@@ -163,6 +180,7 @@
         <span class="rival-small" data-room-time></span>
       </div>
       ${note.role ? loanGallery(note) : `<p class="rival-how">${t('roomDuelHow')}</p>`}
+      ${mascotPicker(note)}
       <footer><p role="status" data-room-status></p>
         <div class="rival-actions"><button type="button" class="quiet" data-live-cancel>${t('roomDecline')}</button>
           <button type="button" class="primary" data-room-ready></button></div>
@@ -181,6 +199,27 @@
   function watchRoom(initial, mine) {
     if (!dialog.open) dialog.showModal();
     let note, revision, request = 0, reviewUntil = 0;
+    let share = false, restoreMascot;
+    function bindMascot() {
+      const button=dialog.querySelector('[data-mascot]'), select=dialog.querySelector('[data-mascot-select]');
+      share=false; restoreMascot=null;
+      if (!button) return;
+      function choose(enabled) {
+        share=enabled;
+        const id=select.value;
+        select.parentNode.querySelector('img').src='assets/thumbs/'+id+'.webp';
+        button.querySelector('span').textContent=t(share?'friendBringing':'friendBring',{name:A.cards[id].name});
+        button.setAttribute('aria-pressed',String(share));
+      }
+      button.onclick=()=>choose(!share);
+      select.onchange=()=>choose(false);
+      restoreMascot=id=>{
+        if (id && Object.hasOwn(A.cards,id) && [...select.options].some(option=>option.value===id)) {
+          if (share && select.value===id) return;
+          select.value=id; choose(true);
+        } else if (share) choose(false);
+      };
+    }
     currentRoom = initial.room;
     function draw(next) {
       if (mine !== search) return;
@@ -193,6 +232,7 @@
       if (key !== revision) {
         revision = key;
         dialog.innerHTML = ui.shell(note.paired ? roomPair(note) : roomInvite(note));
+        bindMascot();
         if (note.paired) dialog.querySelector('#rivalTitle').focus({preventScroll:true});
       }
       const clock = dialog.querySelector('[data-room-time]');
@@ -209,7 +249,16 @@
         ready.textContent = t(note.accepted ? 'roomUndo' : 'roomReady');
         ready.className = note.accepted ? 'quiet' : 'primary'; ready.disabled = false;
         ready.setAttribute('aria-pressed', String(note.accepted));
-        ready.onclick = () => update({accept:!note.accepted});
+        const selector=dialog.querySelector('[data-mascot-select]');
+        if (selector) {
+          if (note.accepted) restoreMascot(note.myMascot);
+          selector.disabled=note.accepted;
+          dialog.querySelector('[data-mascot]').disabled=note.accepted;
+        }
+        ready.onclick = () => {
+          const celebrate=!note.accepted && canCelebrate();
+          update({accept:!note.accepted, celebrate, ...(celebrate && share && selector ? {mascot:selector.value} : {})});
+        };
         const swap = dialog.querySelector('[data-room-role][aria-pressed=false]');
         if (swap) { swap.disabled = false; swap.onclick = () => update({swap:true}); }
       }
@@ -219,7 +268,7 @@
       clearTimeout(timer);
       if (mine !== search || currentRoom !== initial.room) return;
       const token = ++request;
-      if (change) for (const button of dialog.querySelectorAll('[data-room-ready],[data-room-role]')) button.disabled = true;
+      if (change) for (const button of dialog.querySelectorAll('[data-room-ready],[data-room-role],[data-mascot],[data-mascot-select]')) button.disabled = true;
       try {
         const response = change
           ? await ask('/live/room-ready', { roomProtocol:ROOM_PROTOCOL, code:note.room, role:note.role, revision:note.revision, ...change })
@@ -271,6 +320,19 @@
   dialog.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.closest('[data-room-code]')) { event.preventDefault(); roomJoin(); } });
 
   // Two friends and a Warden: who stands where, and what is different from a match against each other.
+  const portrait = id => {
+    const card=A.cards[id], point=card.portrait ?? {x:.5,y:.36};
+    return `<img alt="" src="assets/thumbs/${id}.webp" style="object-position:${point.x*100}% ${point.y*100}%">`;
+  };
+  function friendMedal(star) {
+    if (!star || !Object.hasOwn(A.cards,star.id)) return '';
+    const card=A.cards[star.id], rarity=A.rarities[card.rarity], faction=A.factions[card.faction];
+    const finish=A.finishes[star.finish]?.name;
+    return `<section class="friend-medal" style="--flame:${faction.color};--metal:${rarity.color}" data-shine="${star.finish!=='standard'}">
+      <div>${portrait(star.id)}</div><p><strong>${t('friendMascot',{name:card.name})}</strong>
+      <span>${faction.name} · ${rarity.name}${finish && star.finish!=='standard'?' · '+finish:''}</span>
+      <small>${star.played?t('friendMascotPlayed',{round:star.played.round,lane:laneWord(star.played.lane)}):t('friendCompanion')}</small></p></section>`;
+  }
   async function versusWarden(answer, back) {
     const mine = ++search, team = answer.coop, boss = answer.rival.warden, realm = answer.rival.realm, friend = nameOf(team.mate);
     const side = home => t(home === 0 ? 'coopWest' : 'coopEast'), lent = team.lent?.length ?? 0;
@@ -283,6 +345,7 @@
       <p class="rival-how">${back ? `${t('coopStill')} ` : ''}${team.role ? t('roomBattlePlan', { role: roleName(team.role), side: side(team.home) }) : t('coopHow', { friend, home: side(team.home), other: side(2 - team.home) })}</p>
       <p class="rival-note room-rule">${t(`coopRule_${realm}`)}</p>
       ${lent ? `<p class="rival-small">${lent === 1 ? t('coopLentOne') : t('coopLent', { count: lent })}</p>` : ''}
+      ${canCelebrate()?friendMedal(answer.celebration?.mascot):''}
       <p class="live-count" role="status">${ring(6, 6)}<span>${t('coopBegins')}</span></p>`);
     if (!dialog.open) dialog.showModal();
     A.soundscape?.cue?.('call-ready', { volume: .7 });
@@ -312,6 +375,7 @@
         <b aria-hidden="true"><i></i>VS</b>
         <figure><img alt="" src="${ui.face(rival)}"><figcaption><strong>${ui.title(rival)}</strong><span><em class="live-here">Here now</em> · ${ui.place(rival)}</span>${ui.element?.(rival) ?? ''}</figcaption></figure></div>
       <p class="rival-how">${back ? 'Your live match is still going.' : `${rival.name ? ui.title(rival) : 'Another Awakener'} is here right now and plays their own cards.`} You each have 40 seconds a round. ${settings().emotes ? 'You can send eight emotes, and nobody can write to anybody.' : 'Emotes are switched off on this device.'}${answer.friendly ? ' Nothing changes in your league.' : ''}</p>
+      ${canCelebrate()?friendMedal(answer.celebration?.mascot):''}
       <p class="live-count" role="status">${ring(4, 4)}<span>The match begins…</span></p>`);
     if (!dialog.open) dialog.showModal();
     A.soundscape?.cue?.('call-ready', { volume: .7 });
@@ -329,7 +393,7 @@
   function enter(answer) {
     const rival = answer.rival, match = answer.match, team = answer.coop ?? null;
     const run = {
-      live: true, loan: Boolean(team?.role || rival.loan), state: answer.state, copies: answer.copies, result: null, forced: false, ...(team ? { place: rival.realm } : {}),
+      live: true, loan: Boolean(team?.role || rival.loan), state: answer.state, ownedPlays:answer.ownedPlays ?? [], copies: answer.copies, result: null, forced: false, ...(team ? { place: rival.realm } : {}),
       rival: team ? { ...rival, title: A.cards[rival.warden].name, line: t('coopLine', { title: `${myName()} & ${nameOf(team.mate)}` }) }
         : { ...rival, title: ui.title(rival), line: answer.friendly ? 'Live · friendly' : `Live · ${ui.place(rival)}` },
       // My plan goes up, and the answer comes when both have chosen or the time is up.
@@ -339,13 +403,18 @@
         if (mine.gone) return { gone: true };
         if (mine.decided?.round !== number) {
           mine.sent = true; paint();
-          try { take(await ask('/live/plan', { match, round: number, plan })); }
-          catch (error) { if (error.status === 404) { mine.gone = true; return { gone: true }; } }
+          // Polling can settle this round even if its POST is still hanging. On a reload an
+          // accepted plan is already on the server and is returned only after both seats reveal.
+          if (!mine.locked[0]) {
+            mine.delivery={round:number,plan:structuredClone(plan),attempt:0,check:false};
+            deliver(mine,mine.delivery);
+          }
           while (session === mine && !mine.gone && mine.decided?.round !== number) await new Promise(resolve => { mine.waiter = resolve; });
+          mine.delivery=null;
         }
         if (session !== mine || mine.gone) return { gone: true };
         const decided = mine.decided;
-        mine.decided = null; mine.next = decided.next; mine.sent = false; mine.showing = true;
+        mine.decided = null; mine.next = decided.next; mine.sent = false; mine.showing = true; mine.restore = false;
         // Co-op: what my friend played, and the team's energy, are known only now.
         mine.team = decided.team ?? null;
         mine.note = decided.team?.kept ? t('coopWakeKept') : decided.team?.woke === 'mate' ? t('coopWakeFriend', { friend: nameOf(mine.coop?.mate) }) : '';
@@ -356,6 +425,11 @@
       // The rival's cards are put in their hand only now, so the round can be played out here.
       reveal(state, bot) {
         const hand = state.sides[1].hand, shared = session?.team;
+        const star = session?.celebration?.mascot;
+        if (star?.played?.round===state.round && canCelebrate()) {
+          strip?.querySelector('.live-emote-open')?.classList.add('friend-arrives');
+          A.ui.announce(t('friendMascotPlays',{name:A.cards[star.id].name}));
+        }
         // Co-op: my friend's cards join my side, with the energy and Awakenings of the two of us, so the team's
         // one plan can be played out here exactly as the server played it.
         if (shared) { const side = state.sides[0]; side.own = { energy: side.energy, wakes: side.wakes }; side.hand.push(...shared.cards); side.energy = shared.energy; side.wakes = shared.wakes; delete side.lanes; session.team = null; }
@@ -365,7 +439,7 @@
       adopt(next) { if (session?.next) { const { history, ...rest } = session.next; Object.assign(next, rest); session.next = null; session.view = next; } },
       ready(state) { if (session) { session.showing = false; session.ready = state.round; paint(); } },
     };
-    session = { match, run, have: answer.state.round, ready: 0, left: null, at: 0, locked: [false, false], decided: null, next: null, waiter: null, sent: false, showing: false, over: false, gone: false, emoteAt: 0, emoteN: answer.emote?.n ?? 0, rival, friendly: answer.friendly, coop: team, team: null, note: '', view: answer.state };
+    session = { match, run, celebration:answer.celebration, have: answer.state.round, ready: 0, left: null, at: 0, locked: answer.locked ?? [false,false], restore:Boolean(answer.locked?.[0]), decided: null, next: null, waiter: null, sent: false, showing: false, over: false, gone: false, emoteAt: 0, emoteN: answer.emote?.n ?? 0, rival, friendly: answer.friendly, coop: team, team: null, note: '', view: answer.state };
     A.rivalRun = run;
     search += 1;
     if (dialog.open) dialog.close();
@@ -373,6 +447,34 @@
     $('skipOpening')?.click();
     hud().hidden = false;
     loop(session);
+  }
+  function endWait(mine) {
+    if (!mine) return;
+    mine.gone=true;
+    mine.delivery=null;
+    const wake=mine.waiter;
+    mine.waiter=null;
+    wake?.();
+  }
+  async function deliver(mine,message) {
+    const current=()=>session===mine && mine.delivery===message && mine.have===message.round && !mine.gone && !mine.decided;
+    message.attempt++;
+    message.check=false;
+    try {
+      const answer=await ask('/live/plan',{match:mine.match,round:message.round,plan:message.plan});
+      if (!current()) return;
+      if (answer.match!==mine.match) { endWait(mine); return; }
+      take(answer);
+    } catch (error) {
+      if (!current()) return;
+      if (error.status===401 || error.status===404) { endWait(mine); return; }
+      // A late or invalid plan is never retried. A transport failure needs a fresh poll
+      // started *after* the failure, since an earlier poll could predate server acceptance.
+      if (![400,409].includes(error.status)) {
+        message.check=message.attempt<5;
+        mine.offline=true; paint();
+      }
+    }
   }
   // What the server says, taken in.
   function take(answer) {
@@ -382,6 +484,7 @@
     mine.offline = false;
     mine.left = answer.left; mine.at = performance.now(); mine.locked = answer.locked; mine.rivalAway = answer.rivalAway; mine.rivalGone = answer.rivalGone;
     if (answer.coop) mine.coop = answer.coop;
+    if (Object.hasOwn(answer,'celebration')) mine.celebration=answer.celebration;
     if (answer.decided && answer.decided.round === mine.have && !mine.showing && !mine.over) mine.decided = answer.decided;
     if (answer.emote && answer.emote.n !== mine.emoteN) { mine.emoteN = answer.emote.n; if (settings().emotes) bubble(answer.emote.id, false); }
     // The computer took my seat while I was away, or the match ended without me: there is nothing left to play here.
@@ -396,18 +499,140 @@
       const inBattle = fighting();
       if (!mine.ready && inBattle) mine.ready = mine.have;
       if (!mine.over) {
-        try { take(await ask('/live/poll', { match: mine.match, have: mine.have, ready: mine.ready })); }
-        catch (error) { if (error.status === 401 || error.status === 404) mine.gone = true; else mine.offline = true; }
+        const have=mine.have, retry=mine.delivery?.check ? mine.delivery : null;
+        try {
+          const answer=await ask('/live/poll', { match:mine.match, have, ready:mine.ready, restore:mine.restore });
+          if (session!==mine) return;
+          if (!mine.over && have===mine.have && !mine.gone) {
+            if (answer.idle || answer.match!==mine.match) endWait(mine);
+            else {
+              take(answer);
+              if (retry && retry===mine.delivery && !mine.gone && !mine.decided && !answer.over && answer.round===have) {
+                if (answer.locked[0]) retry.check=false;
+                else if (answer.left==null || answer.left>0) deliver(mine,retry);
+              }
+            }
+          }
+        } catch (error) {
+          if (session!==mine) return;
+          if (have===mine.have && !mine.over) {
+            if (error.status===401 || error.status===404) endWait(mine);
+            else mine.offline=true;
+          }
+        }
         if (session !== mine) return;
         // The round was decided without my plan (the time ran out), or the match is gone: the game moves on now.
-        if ((mine.decided || mine.gone) && !mine.sent && !mine.showing && inBattle) commit();
+        if ((mine.decided || mine.gone || mine.restore) && !mine.sent && !mine.showing && !mine.over && inBattle) commit();
         if (mine.gone && !inBattle) { stop(); return; }
         paint();
       }
       await wait(mine.sent ? 700 : 1000);
     }
   }
-  function stop() { session = null; portal?.reportRoom(null); hud().hidden = true; $('liveBubbles')?.replaceChildren(); unmark(); }
+  function stop() {
+    endWait(session);
+    session = null;
+    portal?.reportRoom(null);
+    const panel=hud();
+    panel.hidden = true;
+    panel.querySelector('.live-emotes').hidden=true;
+    panel.querySelector('.live-emote-open').setAttribute('aria-expanded','false');
+    $('liveBubbles')?.replaceChildren(); unmark(); clearCelebration();
+  }
+
+  // This social panel is scoped to the current friendly result, including after a dialog reopen.
+  // A tiny poll runs only while looking at the result. It never advances the match.
+  let cheeringTimer, cheeringRun=0;
+  function clearCelebration() {
+    clearTimeout(cheeringTimer); cheeringRun++;
+    const details=$('friendDetails');
+    if (details) details.replaceWith($('resultRecap'));
+    $('friendResult')?.remove();
+  }
+  function showCelebration() {
+    const result=$('resultDialog'), mine=session;
+    clearCelebration();
+    if (!result.open || !mine?.friendly || !mine.over || !mine.celebration || !canCelebrate()) return;
+    const token=cheeringRun;
+    const box=document.createElement('section');
+    box.id='friendResult';
+    const moment=mine.celebration.moment;
+    if (moment) {
+      const [a,b]=moment.ids.map(id=>A.cards[id].name);
+      const mirrored = a===b && (moment.kind==='last-heart' || moment.kind==='clash');
+      const caption=mirrored?'friendMirror':({'last-heart':'friendLastHeart',clash:!moment.points?'friendClash':moment.points===1?'friendHitOne':'friendHit',play:'friendPlay',wake:'friendWake',
+        together:moment.points===1?'friendTogetherOne':'friendTogether'})[moment.kind];
+      box.innerHTML=`<div class="friend-scene" style="--flame:${A.factions[A.cards[moment.ids[0]].faction].color}">
+        ${portrait(moment.ids[0])}<div><small>${t('friendMoment')}</small><em>${t('friendRound',{round:moment.round,lane:laneWord(moment.lane)})}</em>
+        <strong>${t(caption,{a,b,count:moment.points})}</strong></div>${b?portrait(moment.ids[1]):''}</div>`;
+    }
+    box.insertAdjacentHTML('beforeend',`<div class="friend-applause">
+      <button type="button" class="quiet" data-give-star><i aria-hidden="true">✦</i><span></span></button>
+      <p role="status" aria-live="polite"></p></div>`);
+    // Keep the shared moment and Play again visible even on small phones. Preserve the full
+    // individual breakdown (including every keepsake button) behind a native disclosure.
+    const recap=$('resultRecap');
+    $('resultScore').after(box);
+    const rewards=result.querySelector('.result-details'), pack=result.querySelector('.result-reward');
+    if (!mine.run.loan && !pack.hidden) {
+      rewards.hidden=false;
+      rewards.append(pack);
+    }
+    if (!recap.hidden) {
+      const details=document.createElement('details');
+      details.id='friendDetails';
+      details.innerHTML=`<summary>${t('friendDetails')}</summary>`;
+      recap.before(details); details.append(recap);
+    }
+    const star=box.querySelector('button'), label=star.querySelector('span'), status=box.querySelector('p');
+    const active=()=>session===mine && token===cheeringRun && result.open && canCelebrate();
+    let pending=false, retry=false;
+    function draw() {
+      const party=mine.celebration;
+      star.disabled=!!(pending || party.sent || !party.here);
+      label.textContent=t(party.sent?'friendSent':retry?'friendRetry':'friendCheer');
+      star.classList.toggle('is-sent',!!party.sent);
+      const words=[];
+      if (party.received) words.push(t(party.sent?'friendBoth':'friendReceived'));
+      if (party.again) words.push(t('friendWaiting'));
+      if (!party.here && !party.received) words.push(t(party.ended?'friendCheersOver':'friendGone'));
+      const text=words.join(' ');
+      if (status.textContent!==text) status.textContent=text;
+    }
+    star.onclick=async()=>{
+      if (!active() || star.disabled) return;
+      pending=true; draw();
+      try {
+        const response=await ask('/live/emote',{match:mine.match,star:true});
+        if (response.sent) mine.celebration.sent=true;
+      } catch (error) { if (error.status===404) mine.celebration.here=false; else retry=true; }
+      pending=false;
+      if (active()) draw();
+    };
+    async function listen() {
+      if (!active()) { if(token===cheeringRun)clearCelebration(); return; }
+      if (!document.hidden) {
+        try {
+          const response=await ask('/live/poll',{match:mine.match,celebration:true});
+          if (!active()) return;
+          const party=response.celebration;
+          if (!party) { clearCelebration(); return; }
+          mine.celebration={...party,sent:party.sent || mine.celebration.sent}; draw();
+        } catch (error) {
+          if (!active()) return;
+          if ([401,404].includes(error.status)) { mine.celebration.here=false; draw(); }
+        }
+      }
+      if (active() && mine.celebration.here) {
+        if (performance.now()<until) cheeringTimer=setTimeout(listen,2000);
+        else { mine.celebration.here=false; mine.celebration.ended=true; draw(); }
+      }
+    }
+    const until=performance.now()+90000;
+    draw();
+    cheeringTimer=setTimeout(listen,1200);
+  }
+  new MutationObserver(showCelebration).observe($('resultDialog'),{attributes:true,attributeFilter:['open']});
   // Giving up a live match hands my side to the computer, and the game goes back to the arena.
   document.addEventListener('click', event => {
     if (!session || !event.target.closest('#giveUpConfirm')) return;
@@ -489,7 +714,19 @@
     }
     strip.dataset.foe = mine.rivalGone ? 'gone' : mine.rivalAway ? 'away' : mine.locked[1] ? 'ready' : 'choosing';
     const emotes = settings().emotes;
-    strip.querySelector('.live-emote-open').hidden = !emotes;
+    const opener = strip.querySelector('.live-emote-open'), tray=strip.querySelector('.live-emotes');
+    opener.hidden = !emotes;
+    // The existing emote button doubles as a compact portrait, never an extra target over a lane.
+    const star=emotes && mine.celebration?.mascot;
+    const key=star ? star.id+'-'+star.finish+'-'+(star.played?.round??0) : '';
+    if (opener.dataset.star!==key) {
+      opener.dataset.star=key;
+      opener.classList.remove('friend-arrives');
+      opener.innerHTML=star ? portrait(star.id)+'<i aria-hidden="true">✦</i>' : '<i aria-hidden="true">☺</i>';
+      opener.setAttribute('aria-label',star?t('friendMeet',{name:A.cards[star.id].name}):t('emoteSend'));
+      tray.querySelector('.friend-medal')?.remove();
+      if (star) tray.insertAdjacentHTML('afterbegin',friendMedal(star));
+    }
     if (!emotes) strip.querySelector('.live-emotes').hidden = true;
     strip.querySelector('.live-emotes').toggleAttribute('data-cooling', performance.now() - mine.emoteAt < 2700);
     settle();
@@ -548,7 +785,7 @@
       const record = foot.querySelector('.arena-record');
       if (record && !record.querySelector('[data-live-set]')) record.querySelector('.rival-hide')?.insertAdjacentHTML('afterend', `
         <label class="rival-hide"><input type="checkbox" data-live-set="live" ${on.live ? 'checked' : ''}> Allow live matches against players who are here now</label>
-        <label class="rival-hide"><input type="checkbox" data-live-set="emotes" ${on.emotes ? 'checked' : ''} ${portal?.disableChat ? 'disabled' : ''}> Allow the eight emotes in live matches</label>
+        <label class="rival-hide"><input type="checkbox" data-live-set="emotes" ${on.emotes ? 'checked' : ''} ${portal?.disableChat ? 'disabled' : ''}> Allow emotes, mascots and stars in live matches</label>
         <label class="rival-hide"><input type="checkbox" data-live-set="rooms" ${on.rooms ? 'checked' : ''}> ${t('roomAllow')}</label>`);
     }
     if (dialog.querySelector('.arena-body[data-view="friends"]') && on.live) {
@@ -663,7 +900,7 @@
       <button type="button" class="quiet" data-live-cancel>Leave room</button></div>`);
     if (!dialog.open) dialog.showModal();
     try {
-      let next = await ask('/live/replay', { match, roomProtocol:ROOM_PROTOCOL });
+      let next = await ask('/live/replay', { match, roomProtocol:ROOM_PROTOCOL, celebrate:canCelebrate() });
       for (let left = WAIT_FRIEND; mine === search && next.waiting && !next.room && left; left--) {
         await wait(1000);
         if (mine !== search) return;

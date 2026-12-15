@@ -384,3 +384,131 @@ dialog.chronicle.ch-player {
   .ch-player h2 {font-size:17px}
   .ch-player video {max-height:calc(96dvh - 52px)}
 }
+
+/* The player's illustrated record. One scroll surface and a fixed exit.
+   The same crest and portrait crop are used on a battle result and in Legends. */
+.life-invite { margin:0; color:#f5d399; font:italic 16px/1.35 Georgia,serif; }
+button.life-link {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+  gap:clamp(7px,1vw,12px); padding:8px 11px; margin:0; width:100%; min-width:0;
+  text-align:left; color:#ffedc4; border:1px solid #aa895c; border-radius:12px;
+  background:radial-gradient(ellipse at 2% 20%,color-mix(in srgb,var(--ink-colour) 22%,transparent),transparent 80%),linear-gradient(110deg,#161c21,#0c1016);
+  box-shadow:inset 0 0 0 3px #080f1577,inset 0 1px 5px #f7d27255,0 4px 8px #0003;
+}
+button.life-link img,.life-book .life-visit img {
+  width:clamp(42px,5vw,58px); aspect-ratio:1; object-fit:cover; border-radius:50%;
+  border:2px solid var(--ink-colour); box-shadow:0 0 0 2px #17100a,0 0 14px color-mix(in srgb,var(--ink-colour) 30%,transparent);
+}
+button.life-link span,.life-book .life-visit span { display:grid; gap:1px; min-width:0; overflow-wrap:anywhere; }
+button.life-link small { color:#f6d69d; font:600 12px/1.24 var(--reading,system-ui); }
+button.life-link b { font:700 clamp(16px,1.3vw,20px)/1.08 var(--title,Georgia); letter-spacing:.025em; }
+button.life-link em,.life-book .life-visit em {font:italic 15px/1.2 Georgia,serif; color:var(--ink-colour)}
+button.life-link strong { text-align:center; text-wrap:balance; max-width:9ch; font:650 14px/1.26 var(--reading,system-ui); color:#ffe0a2; }
+button.life-link:hover,.life-book button:enabled:hover {border-color:#ffe2a2;box-shadow:inset 0 0 17px #f8bd5126}
+button.life-link:focus-visible,.life-book button:focus-visible {outline:3px solid #fff4bd;outline-offset:2px}
+dialog.life-book {
+  --lc-gold:#ffe3a2;position:fixed;inset:0;margin:auto;padding:0;width:min(952px,95vw);max-width:none;
+  height:min(718px,94dvh);max-height:none;box-sizing:border-box;overflow:hidden;
+  background:radial-gradient(ellipse at 62% -15%,color-mix(in srgb,var(--ink-colour) 16%,transparent),transparent 58%),linear-gradient(128deg,#15212a,#090e15 70%);
+  color:#fff0d3;border:1px solid #e6b866;border-radius:20px;box-shadow:0 0 0 3px #080e15,0 0 0 4px #826436,0 24px 80px #000b;
+  text-align:center;font:500 16px/1.4 var(--reading,system-ui);
+}
+dialog.life-book[open] {display:grid;grid-template-rows:auto minmax(0,1fr)}
+.life-book::backdrop {background:#03060bea}
+.life-book h2,.life-book h3,.life-book p,.life-book ul,.life-book figure {padding:0;margin:0}
+.life-book :is(button,small,footer,header){letter-spacing:normal;text-transform:none}
+.life-book button {
+  min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:6px 12px;color:#ffe8b7;border:1px solid #a87b41;border-radius:10px;
+  background:linear-gradient(#2b302f,#0c1118);font:650 15px/1.22 var(--reading,system-ui);touch-action:manipulation;
+}
+.life-book button[hidden] {display:none}
+.life-book svg {width:20px;height:20px;flex-shrink:0}
+.life-book>header {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 18px;border-bottom:1px solid #e4ab4944}
+.life-book>header span {display:flex;align-items:center;gap:10px;color:var(--lc-gold);font:700 19px/1.1 var(--title,Georgia);letter-spacing:.07em}
+.life-book>header span svg {color:var(--ink-colour);width:30px;height:30px}
+.life-book>header [data-life-close] {border-radius:50%;padding:0}
+.life-paper {
+  overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:45% minmax(0,1fr);align-items:start;
+  padding:clamp(12px,2.4vw,25px);gap:clamp(16px,2.5vw,30px);scrollbar-width:thin;scrollbar-color:#b78a51 transparent;
+}
+.life-book figure.life-portrait {
+  position:sticky;top:0;isolation:isolate;width:100%;height:min(588px,calc(94dvh - 118px));min-height:320px;
+  display:flex;align-items:end;overflow:hidden;border:1px solid #dbb26a;border-radius:35px 9px;
+  background:#101a24;box-shadow:0 7px 23px #0006;
+}
+.life-portrait::before,.life-portrait::after {content:""}
+.life-portrait::before,.life-portrait::after,.life-portrait>img {
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;
+}
+.life-portrait::before {background:linear-gradient(transparent 36%,#050d12bb 69%,#06090cf5 92%);z-index:-1}
+.life-portrait::after {inset:6px;width:auto;height:auto;pointer-events:none;border:1px solid #facc8277;border-radius:30px 6px;z-index:1}
+.life-portrait figcaption {width:100%;padding:24px;color:#fff4d6;text-shadow:0 2px 6px #000}
+.life-book h2 {font:700 clamp(24px,3vw,39px)/1.05 var(--title,Georgia);letter-spacing:.025em}
+.life-portrait figcaption p {margin-top:10px;font:italic clamp(16px,1.7vw,21px)/1.33 Georgia,serif;text-wrap:pretty}
+.life-medallion {position:absolute;right:5%;top:5%;display:grid;justify-items:center;filter:drop-shadow(0 3px 4px #0008)}
+.life-medallion img {width:clamp(65px,8vw,104px);border:2px solid #f3cb84;border-radius:50%;aspect-ratio:1;object-fit:cover}
+.life-medallion b {margin-top:-10px;padding:3px 8px;background:#0b0e13;border:1px solid #e7af60;border-radius:6px;font:650 14px/1.1 var(--reading)}
+.life-book section {display:grid;align-content:center;gap:16px;min-width:0;min-height:100%}
+.life-book small {font:650 12px/1.2 var(--reading,system-ui);color:#e7ca93;letter-spacing:.045em}
+.life-turn {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
+.life-turn button {font:400 33px/1 Georgia,serif;border-radius:50%;padding:0 0 4px}
+.life-turn div {grid-column:2}
+.life-book h3 {margin-top:3px;font:700 clamp(23px,2.3vw,32px)/1.04 Georgia,serif;color:#ffdf9a;text-wrap:balance}
+.life-evidence {padding:14px 10px;border-block:1px solid #f1c78244;background:linear-gradient(90deg,transparent,#e1bc6c0c,transparent)}
+.life-evidence small {display:flex;align-items:center;justify-content:center;gap:7px;color:var(--ink-colour)}
+.life-evidence p {margin-top:6px;font-size:17px;text-wrap:pretty}
+.life-book .life-wear {justify-self:center;min-height:46px;padding:7px 23px;background:linear-gradient(#ffe49e,#d49348);color:#211306;border-color:#ffc35c}
+.life-book .life-wear:disabled {opacity:1;cursor:default;background:#141a1d;color:#ffde9e;border-color:#b18b5c}
+.life-book [role=status]:empty {display:none}
+.life-book [role=status] {color:var(--ink-colour);font-size:14px}
+.life-book .life-visit {display:grid;grid-template-columns:auto minmax(0,1fr) auto;text-align:left;background:#070b116b;color:#ffe1a3;gap:13px;width:100%}
+.life-book .life-visit img {width:42px}
+.life-book .life-latest {font-size:14px;color:#ebdfca}
+.life-book button.life-latest {display:grid;gap:3px;background:#070b116b;border-color:#ac8c55aa}
+.life-latest b {display:block;font-size:13px;color:var(--ink-colour)}
+.life-worlds ul {list-style:none;display:flex;margin-top:8px;justify-content:center;gap:4px}
+.life-worlds li {flex:1;display:grid;gap:4px;justify-items:center;color:#aba699;font:500 12px/1.15 var(--reading,system-ui)}
+.life-worlds svg {width:31px;height:31px;padding:4px;border:1px dashed #928977;border-radius:50%}
+.life-worlds .visited {color:var(--realm)}
+.life-worlds .visited svg {box-shadow:0 0 10px color-mix(in srgb,var(--realm) 33%,transparent);border-style:solid;border-color:currentColor;background:#0a0e14}
+.life-book .life-goal {color:#eddcb2;text-wrap:balance}
+.life-book footer {padding:0;margin:0;max-width:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border:none}
+.life-book footer button {padding-inline:7px;font-size:14px}
+@media (max-width:760px) and (orientation:portrait), (max-width:560px) {
+  .life-book>header {padding:6px 10px}
+  .life-paper {grid-template-columns:minmax(0,1fr);padding:11px 12px 20px;gap:12px}
+  .life-book figure.life-portrait {position:relative;min-height:clamp(210px,34dvh,320px);height:auto;border-radius:21px 8px}
+  .life-portrait::before {background:linear-gradient(transparent 15%,#030607aa 63%,#04090ff5)}
+  .life-portrait::after {border-radius:15px 4px}
+  .life-portrait figcaption {padding:15px 12px}
+  .life-portrait figcaption p {margin-top:4px;font-size:16px;line-height:1.2}
+  .life-medallion {top:8%;right:4%}
+  .life-medallion img {width:59px}
+  .life-medallion b {font-size:12px}
+  .life-book section {gap:11px;min-height:0}
+  .life-evidence {padding:9px 5px}
+  .life-evidence p {font-size:15px}
+  .life-worlds li {font-size:11px}
+  .life-book footer {gap:6px}
+}
+@media (max-width:365px) {
+  .life-paper {padding-inline:9px}
+  .life-worlds ul {gap:1px}
+  .life-book footer button {font-size:13px;gap:4px}
+  button.life-link strong {max-width:6ch}
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .life-book>header {padding:4px 12px}
+  .life-paper {grid-template-columns:37% minmax(0,1fr);padding:10px;gap:14px}
+  .life-book figure.life-portrait {height:calc(94dvh - 78px);min-height:210px}
+  .life-portrait::before {background:linear-gradient(transparent,#030607da 65%)}
+  .life-portrait figcaption {padding:13px}
+  .life-portrait figcaption p {font-size:14px;line-height:1.19;margin-top:5px}
+  .life-medallion b {font-size:12px}
+  .life-medallion img {width:48px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .life-book[open] .life-portrait {animation:life-arrive .32s ease-out both}
+  @keyframes life-arrive {from{opacity:.5;transform:translateY(4px)}}
+}
