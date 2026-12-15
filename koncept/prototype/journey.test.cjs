@@ -42,6 +42,22 @@ test('Solo replay restores next round, current plan and priority without applyin
   assert.equal(journey.restore(options,null),null);
   storage.set('animyth.solo.v1','{');assert.equal(journey.restore(options,null),null);
 });
+test('Resuming The Two Gates recovers the bonus draw using the seed without saving a hand',()=>{
+  storage.clear();
+  const node={realm:'ember',index:1};
+  const options={...campaign.paths.ember[1].match(),deck:starterDeck,keeper:0,gifts:[[],[]],calls:[null,null],realms:['ember','ember'],bridges:true,teachDraw:true};
+  const s=journey.start(3,options,node);
+  assert.ok(s.sides[0].hand.includes('halowl'));
+  const bonus=s.sides[0].deck[0];
+  const plan={plays:[{id:'halowl',lane:1}],wake:null,call:null};
+  const after=battle.resolveRound(s,[plan,battle.chooseBot(s,plan)]).state;
+  journey.advance(plan,after);
+  assert.ok(!storage.get('animyth.solo.v1').includes('priorHand'));
+  const restored=journey.restore(options,node);
+  assert.deepEqual(restored.state,after);
+  assert.deepEqual(restored.priorHand,s.sides[0].hand);
+  assert.equal(restored.state.sides[0].hand.find(id=>!restored.priorHand.includes(id)),bonus);
+});
 test('Last-round plays include fallen legends, omit cancelled choices, aliases and partner cards',()=>{
   const history=[{events:[]},{events:[{type:'play',side:0,id:'ombi'},{type:'hit',fallen:[true,false]},
     {type:'play',side:0,id:'ombi'},{type:'play',side:0,id:'mossum'},{type:'play',side:1,id:'rillik'}]}];

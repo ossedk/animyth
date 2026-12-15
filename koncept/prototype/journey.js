@@ -48,13 +48,17 @@
       }
       let state = battle.createMatch(r.index,config);
       const wakes = state.sides[0].wakes;
+      // Reconstruct the start of the last reveal to recover private draw
+      // badges. The checkpoint itself still stores only the plans and seed.
+      let priorHand = null;
       for (const plan of r.rounds) {
+        priorHand = state.sides[0].hand;
         state = battle.resolveRound(state,[plan,battle.chooseBot(state,plan)],false).state;
         if (state.outcome !== null) throw Error();
       }
       battle.resolveRound(state,[r.plan,{}],false,false);
       run = r;
-      return {state,plan:r.plan,wakes,index:r.index};
+      return {state,plan:r.plan,wakes,index:r.index,priorHand};
     } catch { persist(null); return null; }
   }
   function checkpoint(state,plan) {

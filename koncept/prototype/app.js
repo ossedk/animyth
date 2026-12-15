@@ -519,7 +519,7 @@
   }
 
   // Scroll only the hand and only once, after the new planning layout is in place.
-  function showBonusCards() {
+  function showBonusCards(restored = false) {
     const hand = $('hand');
     const cards = [...hand.querySelectorAll('.draw-bonus')].map(mark => mark.parentElement.getBoundingClientRect());
     if (!cards.length) return;
@@ -532,7 +532,7 @@
     };
     hand.scrollLeft += centreIfClipped('left', 'right');
     hand.scrollTop += centreIfClipped('top', 'bottom');
-    if (!state.bridges || tryout.length) return;
+    if (restored || !state.bridges || tryout.length) return;
     const turn = state;
     // Allow native scroll snapping to settle. Count only the visible planning
     // screen before selection. No card IDs or screen dimensions leave the page.
@@ -2086,9 +2086,11 @@
   Animyth.ui.pending = () => Boolean(pending);
   Animyth.ui.canResume = () => Boolean(pending) || !document.body.classList.contains('opening') && state.outcome === null;
   Animyth.ui.resume = () => {
+    let restoredDraw;
     if (pending) {
       matchIndex = pending.index;
       ({plays:plans,wake = null,call = null} = pending.plan);
+      if (pending.priorHand) restoredDraw = noteDraws(state, new Set(pending.priorHand));
       wakesAtStart = pending.wakes;
       ownedPlays = new Set(state.history.flatMap(r=>r.events.filter(e=>e.side===0 && e.type==='play').map(e=>e.id)));
       Animyth.chronicle.start(step,state);
@@ -2099,6 +2101,7 @@
     soundscape.scene('battle');
     if (!resolving) {
       render();
+      if (restoredDraw?.notes.size) showBonusCards(true);
       if (Animyth.stage?.mobile && Animyth.bodies) void Animyth.arena?.warm?.(Animyth.bodies);
     }
     $('hand').querySelector('[aria-pressed=true], button')?.focus({ preventScroll: true });
