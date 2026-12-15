@@ -15,18 +15,22 @@
 <meta name="theme-color" content="#0a0d13">
 <link rel="icon" href="../../assets/brand/icon-128.png">
 <link rel="preload" href="../../assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../site.css?v=3">
+<style>@view-transition { navigation: auto; }</style>
+<link rel="stylesheet" href="../site.css?v=4">
 <link rel="stylesheet" href="parent.css?v=1">
 </head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="bar">
   <a class="home" href="../" aria-label="Animyth, the world of Kalyra"><img src="../../assets/brand/emblem.webp" alt="" width="42" height="42"><img src="../../assets/brand/wordmark-560.webp" alt="Animyth" height="26"></a>
   <nav aria-label="Pages">
-    <a href="../">World</a>
-    <a href="../legends/">Legends</a>
-    <a href="../awakener/">Awakener</a>
-    <a href="../arena/">Arena</a>
-    <a href="../parents/" aria-current="page">Parents</a>
+    <button class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="pages"></button>
+    <div class="pages" id="pages">
+      <a href="../">World</a>
+      <a href="../legends/">Legends</a>
+      <a href="../awakener/">Awakener</a>
+      <a href="../arena/">Arena</a>
+      <a href="../parents/" aria-current="page">Parents</a>
+    </div>
     <a class="play" href="https://play.animyth.gg/">Play</a>
   </nav>
 </header>
@@ -39,7 +43,7 @@
 <div class="read">
   <ul class="short">
     <li><b>Nothing to buy</b><span>There are no purchases in the game. Card packs are earned by playing.</span></li>
-    <li><b>No chat</b><span>Nobody can write to your child. Most opponents are played by the game. Live matches use preset reactions. You can turn off live matches or friend rooms.</span></li>
+    <li><b>No chat</b><span>Nobody can write to your child. Live matches use preset reactions. You can turn off live matches or friend rooms.</span></li>
     <li><b>No account</b><span>We ask your child for no name, e-mail or birthday. Progress stays in the browser on your device.</span></li>
     <li><b>No streaks</b><span>Nothing is taken away for missing a day.</span></li>
   </ul>
@@ -47,7 +51,7 @@
   <h2>What kind of game it is</h2>
   <p>The first battle lasts three rounds on one bridge. Later battles open up to three bridges and six rounds. At the end of each round, the stronger side on each bridge scores points. The numbers are small, the rules open one at a time, and a guiding hand shows the first moves instead of explaining them.</p>
   <p>Battles are shown as bumps, light and magic. Defeated legends go back to sleep in their cards. There is no blood and nothing frightening beyond a storybook villain called the Hollow.</p>
-  <p>The game is in English. A battle takes a few minutes, and it can be put down at any time.</p>
+  <p>The game is in English. A battle takes a few minutes. In a live match the clock keeps running, even if your child puts down the game.</p>
 
   <h2>How card packs work</h2>
   <p>The first battle unlocks the starter collection of 30 cards in six packs. One opens with your chosen companion. The rest wait in Legends. Finishing that first battle also earns a pack. Later wins normally earn one pack each. A draw or a loss earns one mark. After the daily pack goal, a win also earns one mark. Three marks make a pack.</p>
@@ -75,7 +79,7 @@
     <li>Collect legends, build decks and name a deck (up to 18 letters, kept on the device).</li>
     <li>Build a Bond by playing a legend. After ten battles a player can opt in to show a mark, greeting, matching brooch link and realm after the card is played. The memory itself stays private. These choices do not affect a battle’s outcome.</li>
     <li>Design an Awakener, the character who represents them, from a fixed set of looks. No photo is taken or uploaded.</li>
-    <li>Play a live match against another player who is there at the same time. Players see each other’s league and can send eight preset emotes. Each player can hide their Awakener’s name and look. Live matches and emotes can each be switched off under "Privacy and my record" in the rival panel.</li>
+    <li>Join a ranked Live match. Players can see the rival’s league and send eight preset emotes. Under “Privacy and my record” in Rivals, you can hide your child’s Awakener name and look or turn off live matches and emotes. <a href="../terms/#live">How the game chooses a rival</a>.</li>
     <li>Play with a friend by room code. Share the five characters with one friend to duel or face a Warden together. The code expires when used or after ten minutes. Friends can choose to show a card, see a highlight from their match, send a star and ask to play again. Switch off “Allow room codes” in the same panel to disable rooms.</li>
     <li>On CrazyGames, a friend invitation can open a match before the solo tutorial. New players borrow a deck for the match and keep their solo progress. Share links privately. Anyone who has the link can try to take the open seat. CrazyGames handles its own friends list and invitations. <a href="../privacy/#live">Read how live matches work</a>.</li>
     <li>They cannot write to, be written to, or be searched for by other players.</li>
@@ -125,11 +129,11 @@
 </main>
 <footer>
   <img src="../../assets/brand/emblem.webp" alt="" width="56" height="56" loading="lazy">
-  <nav aria-label="More"><a href="../">The world</a><a href="../parents/">For parents</a><a href="../privacy/">Privacy</a><a class="needs-play" href="https://play.animyth.gg/">Play</a></nav>
+  <nav aria-label="More"><a href="../">The world</a><a href="../parents/">For parents</a><a href="../terms/">Terms &amp; Conditions</a><a href="../privacy/">Privacy</a><a class="needs-play" href="https://play.animyth.gg/">Play</a></nav>
   <p>Animyth · Wake the legends of Kalyra.</p>
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
-<script src="../site.js?v=3"></script>
+<script src="../site.js?v=4"></script>
 <script src="parent.js?v=1"></script>
 </body>
 </html>

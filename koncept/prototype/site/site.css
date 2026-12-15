@@ -1,4 +1,4 @@
-/* The pages around the game: the world of Kalyra, the page for parents and the privacy page. */
+/* Pages for families, game terms and privacy. */
 @font-face { font-family: 'Cinzel'; src: url("../assets/fonts/cinzel.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
 @font-face { font-family: 'Alegreya'; src: url("../assets/fonts/alegreya.woff2") format("woff2"); font-weight: 400 800; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Alegreya'; src: url("../assets/fonts/alegreya-italic.woff2") format("woff2"); font-weight: 400 800; font-style: italic; font-display: swap; }
@@ -32,7 +32,9 @@ p { margin: 0; text-wrap: pretty; }
 .skip:focus { left: 8px; }
 
 /* Top bar */
-.bar { position: fixed; z-index: 20; inset: 0 0 auto 0; display: flex; align-items: center; gap: 14px; padding: 10px var(--pad); transition: background .3s, box-shadow .3s; }
+.bar { position: fixed; z-index: 20; inset: 0 0 auto 0; display: flex; align-items: center; gap: 14px; padding: 10px var(--pad); padding-top: max(10px, env(safe-area-inset-top)); transition: background .3s, box-shadow .3s; }
+.bar .pages { display: contents; }
+.bar .menu { display: none; }
 .bar.solid { background: #0a0d13e8; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 1px 0 #ffffff14, 0 10px 30px #0009; }
 .bar .home { display: flex; align-items: center; gap: 10px; margin-right: auto; text-decoration: none; }
 .bar .home img:first-child { width: 42px; height: 42px; filter: drop-shadow(0 2px 6px #000a); }
@@ -147,7 +149,7 @@ dialog.close-up::backdrop { background: #05070be0; -webkit-backdrop-filter: blur
 .page-top h1 { margin-top: .4em; font-size: clamp(32px, 4vw + 12px, 68px); text-shadow: 0 3px 20px #000; }
 .page-top p { margin: .9em auto 0; max-width: 44ch; font-size: 1.1em; color: #efe5d1; text-shadow: 0 1px 10px #000; }
 .read { max-width: 800px; margin: 0 auto; padding: clamp(30px, 5vw, 70px) var(--pad) clamp(60px, 8vw, 120px); }
-.read h2 { margin: 2em 0 .5em; font-size: clamp(23px, 1.6vw + 13px, 36px); color: var(--gold-bright); }
+.read h2 { margin: 2em 0 .5em; font-size: clamp(23px, 1.6vw + 13px, 36px); color: var(--gold-bright); scroll-margin-top: calc(88px + env(safe-area-inset-top)); }
 .read h2:first-child { margin-top: 0; }
 .read h3 { margin: 1.5em 0 .3em; font-size: clamp(18px, .8vw + 13px, 23px); }
 .read p + p, .read ul + p, .read p + ul { margin-top: .85em; }
@@ -186,7 +188,7 @@ footer nav a:hover { color: var(--gold-bright); }
   .steps { grid-template-columns: minmax(0, 1fr); gap: 44px; }
 }
 @media (max-width: 620px) {
-  .bar { padding-block: 8px; gap: 8px; }
+  .bar { padding-block: max(8px, env(safe-area-inset-top)) 8px; gap: 8px; }
   .bar .home img:last-child { display: none; }
   .bar nav a:not(.play) { font-size: 13px; letter-spacing: .06em; }
   .bar .play { min-height: 44px; padding-inline: 1.05em; font-size: 14px; }
@@ -205,6 +207,8 @@ footer nav a:hover { color: var(--gold-bright); }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  .bar { transition: none; }
   .rise { opacity: 1; translate: 0 0; transition: none; }
   .beat img, .realm img, .legend, .play { transition: none; }
 }
@@ -212,9 +216,13 @@ footer nav a:hover { color: var(--gold-bright); }
 footer .imprint { max-width: 62ch; margin: 12px auto 0; font-size: .86em; line-height: 1.6; color: var(--quiet); }
 footer .imprint a { color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
 footer .imprint a:hover { color: var(--gold-bright); }
-/* The five pages fit a phone as a strip you can swipe. */
-@media (max-width: 720px) {
-  .bar nav { overflow-x: auto; scrollbar-width: none; max-width: calc(100vw - 80px); gap: 14px; }
-  .bar nav::-webkit-scrollbar { display: none; }
-  .bar nav a { flex: 0 0 auto; }
+@media (max-width: 980px) {
+  .no-js .bar nav { overflow-x: auto; max-width: calc(100vw - 88px); }
+  .no-js .bar nav a { flex: none; }
+  html:not(.no-js) .bar .menu { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; cursor: pointer; border: 1px solid #ffffff40; background: #07090dcc; color: var(--ink); }
+  .bar .menu::before { content: ''; width: 18px; height: 2px; background: currentColor; box-shadow: 0 -6px, 0 6px; }
+  .bar .menu[aria-expanded=true]::before { content: '×'; width: auto; height: auto; font: 28px/1 system-ui; background: none; box-shadow: none; }
+  html:not(.no-js) .bar .pages { display: none; }
+  html:not(.no-js) .bar .menu[aria-expanded=true] + .pages { display: grid; position: absolute; inset: 100% var(--pad) auto; gap: 4px; padding: 10px; max-height: calc(100svh - 90px - env(safe-area-inset-top)); overflow-y: auto; background: #0b0f16fa; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 30px 60px #000c; }
+  .bar nav .pages a:not(.play) { padding: 16px 14px; font-size: 16px; }
 }

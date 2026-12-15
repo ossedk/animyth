@@ -571,11 +571,20 @@ AnimythLocale.register('en', {
     hollowAwake1: 'I heard your knock.',
     hollowAwake2: 'How did you get an answer?',
     hollowAwake3: 'The light went right through the card.',
+    // Show the same matchmaking disclosure every time the public queue is offered.
+    liveDoor: 'Live match', liveRanked: 'Ranked · 40s rounds', liveTerms: 'Terms',
+    liveDisclosure: 'We look for a player first. After 5 seconds, you may face an AI opponent.',
+    liveSearch: 'Finding a rival', liveQueue: 'Searching…', liveLongQueue: 'Still searching…',
+    liveRoundHint: 'Plan your cards in secret. Both sides reveal their moves together.',
+    liveNoMatch: 'No match this time', liveRetry: 'Try live again',
+    liveRankedHint: 'You have 40 seconds per round. Lead a bridge to earn points. Later rounds are worth more.',
+    liveRecover: 'Your place in round {round} is still open. Return now to keep playing.', liveLeave: 'Leave match',
+    liveAllow: 'Allow ranked live matches and live duels with friends',
     // Live matches: the eight emotes. A picture and a word each; nothing else can be sent.
     emote0: 'Hello', emote1: 'Good move', emote2: 'Wow', emote3: 'Fun!', emote4: 'Thinking', emote5: 'Well played', emote6: 'Thank you', emote7: 'You can do it',
     emoteFromRival: 'Your rival', emoteFromFriend: 'Your friend', emoteSend: 'Send an emote', emotesGroup: 'Emotes',
     // Rooms: two friends meet by a short code.
-    roomDoor: 'Play a friend', roomDoorSmall: 'With a room code, at the same time',
+    roomDoor: 'Play a friend', roomDoorSmall: 'With a room code, at the same time', roomModes: 'Room code · duel or co-op',
     roomKicker: 'Play a friend', roomTitle: 'Play with a friend who is here now',
     roomMake: 'Make a room', roomMakeHow: 'You get a short code to read to your friend.',
     roomDuel: 'Play each other', roomDuelSmall: 'A friendly match, your cards against theirs',

@@ -13,6 +13,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { liveRoutes, deckVersion } from './rival-live.mjs';
+import { livePool } from './live-pool.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -363,9 +364,9 @@ function start(player, mine, found, friendly) {
 }
 // A finished match that counts: points, the hidden strength number, the week's three matches, the chapter's outfit piece
 // and the chapter's Call. `outcome` is 1, 0 or -1 as this player saw it; `rivalId` is the other player, if there was one.
-export function settle(player, outcome, rivalId = null, version = null) {
+export function settle(player, outcome, rivalId = null, version = null, computer = null) {
   const won = outcome === 1, before = standing(player.points), week = weekOf(), chapter = chapterOf(), result = outcome === 0 ? null : score(player, won);
-  const foe = rivalId ? db.prepare('select rating, rd from players where id = ?').get(rivalId) : null;
+  const foe = computer ?? (rivalId ? db.prepare('select rating, rd from players where id = ?').get(rivalId) : null);
   const rated = rate(player, foe ?? { rating: player.rating, rd: 200 }, outcome === 1 ? 1 : outcome === 0 ? 0.5 : 0);
   const weekMatches = (player.week === week ? player.week_matches : 0) + 1, chapterMatches = (player.chapter_no === chapter ? player.chapter_matches : 0) + 1;
   db.prepare('update players set points = ?, streak = ?, shield = ?, rating = ?, rd = ?, vol = ?, week = ?, week_matches = ?, chapter_no = ?, chapter_matches = ?, wins = wins + ?, matches = matches + 1, seen = ? where id = ?')
@@ -450,6 +451,7 @@ const cached = (key, make) => {
 const ACTIVE = 14 * 864e5;
 const leagueArg = (value, optional = false) => value == null && optional ? null : Number.isInteger(value) && value >= 0 && value <= 4 ? value : undefined;
 const pointsIn = league => [league * 300, league === 4 ? 1e9 : league * 300 + 299];
+const pool = livePool({db, now, score, strength, seeded});
 
 const routes = {
   // A new anonymous account. The secret is shown once and kept on the device.
@@ -606,7 +608,9 @@ const routes = {
     const all = db.prepare('select id, name0, name1, look, points, hidden from players where points between ? and ? and (matches > 0 or id = ?) and seen > ?').all(low, high, player.id, now() - 14 * 864e5);
     // Groups of forty, shuffled anew each week.
     const order = all.map(row => [hash(row.id + week), row]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(pair => pair[1]);
-    const group = Math.floor(order.findIndex(row => row.id === player.id) / BOARD), rows = order.slice(group * BOARD, (group + 1) * BOARD).sort((a, b) => b.points - a.points);
+    const group = Math.floor(order.findIndex(row => row.id === player.id) / BOARD), rows = order.slice(group * BOARD, (group + 1) * BOARD);
+    rows.push(...pool.board(low,high,now()-ACTIVE,BOARD-rows.length));
+    rows.sort((a,b)=>b.points-a.points);
     return [200, { league, leagueName: leagueNames[league], publicName: Boolean(player.public_name), hidden: Boolean(player.hidden), rows: rows.map(row => ({ me: row.id === player.id, name: row.hidden && row.id !== player.id ? null : row.name0 == null ? null : [row.name0, row.name1], look: row.hidden && row.id !== player.id ? null : row.look, ...standing(row.points) })) }];
   },
   // ---- Saving the game, only for those who ask: a save code moves it to another device or browser. ----
@@ -704,8 +708,10 @@ const routes = {
   'POST /public/board': body => {
     const league = leagueArg(body?.league);
     if (league === undefined) return [400, { error: 'league' }];
-    return [200, cached('board:' + league, () => {
+    return [200, cached('board:' + league + ':' + pool.limit(), () => {
       const rows = db.prepare('select name0, name1, look, points, hidden, public_name from players where points between ? and ? and matches > 0 and seen > ? order by points desc limit 100').all(...pointsIn(league), now() - ACTIVE);
+      rows.push(...pool.board(...pointsIn(league),now()-ACTIVE,100-rows.length));
+      rows.sort((a,b)=>b.points-a.points);
       // Equal points share a place.
       let rank = 0;
       return { league, leagueName: leagueNames[league], week: weekOf(), rows: rows.map((row, index) => {
@@ -736,6 +742,7 @@ const routes = {
   },
   // Delete everything about this account, at once.
   'POST /forget': (body, request, player) => {
+    forgetLive(player.id);
     for (const sql of ['delete from deck_scores where player = ?', 'delete from matches where player = ?', 'delete from decks where player = ?', 'delete from owned where player = ?', 'delete from sealed where player = ?', 'delete from prizes where player = ?', 'delete from saves where player = ?', 'delete from devices where player = ?', 'delete from parents where player = ?', 'delete from friends where player = ? or friend = ?', 'delete from live where a = ? or b = ?', 'delete from players where id = ?']) db.prepare(sql).run(...Array(sql.split('?').length - 1).fill(player.id));
     db.prepare('update matches set rival = null where rival = ?').run(player.id);
     publicCache.clear();
@@ -744,7 +751,12 @@ const routes = {
 };
 
 // Live matches (two players at the same time) have their own file.
-Object.assign(routes, liveRoutes({ db, now, allowed, tidy, standing, settle, publicPlayer, battle, seeded, evenBuilds, leadFaction }));
+const { forgetLive, ...liveHandlers } = liveRoutes({ db, now, allowed, tidy, standing, settle, publicPlayer, battle, seeded, evenBuilds, leadFaction, pool,
+  refreshBoards() {
+    for (const key of publicCache.keys()) if (key.startsWith('board:') || key.startsWith('season:')) publicCache.delete(key);
+  },
+});
+Object.assign(routes, liveHandlers);
 
 // Crash trails: what a game was doing when its page died. No account, no key, nothing that names a player:
 // the last steps of the session, the screen and the browser family. Kept 60 days, at most 5000.
@@ -847,7 +859,7 @@ export function adminStats(body, request) {
     (select count(*) from friends f where f.player = p.id) as friends from players p left join owned o on o.player = p.id order by p.seen desc limit 1000`).all()
     .map(({ cards, ...row }) => ({ ...row, rating: Math.round(row.rating), league: leagueNames[leagueOf(row.points)], cards: owns(cards) }));
   return [200, {
-    at, version: process.env.RIVAL_VERSION ?? '',
+    at, version: process.env.RIVAL_VERSION ?? '', matchmaking: pool.stats(),
     totals: {
       players: one('select count(*) from players'), today: one('select count(*) from players where seen > ?', at - day), week: one('select count(*) from players where seen > ?', at - 7 * day),
       month: one('select count(*) from players where seen > ?', at - 30 * day), newWeek: one('select count(*) from players where created > ?', at - 7 * day),

@@ -138,9 +138,9 @@ const bar = (root, here) => `<a class="skip" href="#main">Skip to content</a>
     <a class="play needs-play" href="${PLAY}">Play</a>
   </nav>
 </header>`;
-const foot = (root, version = V) => `<footer>
+const foot = (root, version = V, { showTerms = false } = {}) => `<footer>
   <img src="${root}assets/brand/emblem.webp" alt="" width="56" height="56" loading="lazy">
-  <nav aria-label="More"><a href="${at(root)}">The world</a><a href="${at(root)}legends/">All legends</a><a href="${at(root)}parents/">For parents</a><a href="${at(root)}privacy/">Privacy</a><a class="needs-play" href="${PLAY}">Play</a></nav>
+  <nav aria-label="More"><a href="${at(root)}">The world</a><a href="${at(root)}legends/">All legends</a><a href="${at(root)}parents/">For parents</a>${showTerms ? `<a href="${at(root)}terms/">Terms &amp; Conditions</a>` : ''}<a href="${at(root)}privacy/">Privacy</a><a class="needs-play" href="${PLAY}">Play</a></nav>
   <p>Animyth · Every legend wakes.</p>
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
@@ -316,7 +316,7 @@ ${filmLibrary(root)}
     </a>
     <a class="tease-card rise" href="arena/" style="--hue:#7fd0ff">
       <div class="tease-art arena-art"><img src="${root}assets/awakener/ready/${growHeroes[0]}-o-wavecrest.webp" alt="" width="640" height="960" loading="lazy" decoding="async"></div>
-      <div class="tease-words"><p class="eyebrow">The Arena</p><h2>Climb the leagues</h2><p>Challenge a live rival, test your deck against a friend or team up to face a Warden together.</p><span class="ghost">Open the Arena</span></div>
+      <div class="tease-words"><p class="eyebrow">The Arena</p><h2>Climb the leagues</h2><p>Play a ranked match, test your deck against a friend or team up to face a Warden together.</p><span class="ghost">Open the Arena</span></div>
     </a>
   </div>
 </section>
@@ -341,7 +341,7 @@ ${filmLibrary(root)}
   </div>
 </section>
 </main>
-${foot(root, V + "-seven2-ash4")}`;
+${foot(root, V + "-seven2-ash4", { showTerms: true })}`;
 }
 
 // ---- Your Awakener: the hero, the looks, the Call, the Forge and the outfit leagues ------------------------------------
@@ -474,7 +474,7 @@ function arenaPage() {
 </div></section>
 
 <section class="arena-board" id="board"><div class="wrap">
-  <div class="head rise"><p class="eyebrow">The top 100</p><h2>Who leads each league</h2><p>Players only show their name and hero here if they chose to. Everyone else is a hidden Awakener.</p></div>
+  <div class="head rise"><p class="eyebrow">The top 100</p><h2>Who leads each league</h2><p>Your name and hero stay hidden here unless you choose to show them. Tied scores share a place.</p></div>
   <div class="tabs league-tabs" role="group" aria-label="League">${arenaLeagues.map((name, index) => `<button type="button" data-league="${index}" aria-pressed="${index === 4}">${name}</button>`).join('')}</div>
   <ol class="board-list" aria-live="polite"><li class="board-wait">The board is waking up…</li></ol>
 </div></section>
@@ -497,7 +497,7 @@ function arenaPage() {
       <div>
         <p>When the cards turn, look for a matching mark on a legend and its Awakener. At ten battles with that legend, you can choose to share your mark, greeting, link and realm in live play. Your memory stays private. <a href="../awakener/?legend=forgepup#studio">Try a pair with Forgepup</a></p>
         <p class="eyebrow">Rival matches</p><h3>Choose your opponent</h3>
-        <p>After three battles and creating your Awakener, open Rivals to face a live opponent or let the computer play another player's deck. Your cards are safe either way.</p>
+        <p>Once you’ve played three battles and created your Awakener, open Rivals. Choose <b>Live match</b> for timed rounds or face a saved deck played by the computer. <a href="../terms/#live">How matchmaking works</a></p>
         <p>Choose <b>Play a friend</b> for a private duel or a Warden battle. Share the five-character room code within ten minutes. On CrazyGames you can use the invite link. Both of you choose when you’re ready. Private matches leave your league unchanged.</p>
         <ul>
           <li><b>Face a Warden together.</b> Shield defends and Spark attacks. Review your first four cards and energy costs, or swap roles before you start. Loan cards stay in the room.</li>
@@ -510,7 +510,7 @@ function arenaPage() {
   <div class="closing rise"><a class="play big needs-play" href="${PLAY}">Play free</a><a href="../parents/">How we keep it safe, for parents</a></div>
 </div></section>
 </main>
-${foot(root, V + '-arena2')}`;
+${foot(root, V + '-arena3', { showTerms: true })}`;
 }
 
 // ---- The codex ----------------------------------------------------------------------------------------------------
@@ -619,12 +619,12 @@ put(join(site, 'legends', 'index.html'), codex());
 for (const item of all) put(join(site, 'legends', item.id, 'index.html'), legend(item));
 put(join(site, 'legends.json'), JSON.stringify(all.map(({ id, name, realm, rarity, title, line, sound }) => ({ id, name, realm, rarity, title, line, sound, t: print(`thumbs/${id}.webp`) }))));
 // The sitemap and robots file live at the top of the domain, next to the game.
-// These two pages are maintained by hand. Keep the same robots policy as the generated pages.
-for (const name of ['parents','privacy']) {
+// These pages are maintained by hand. Keep the same robots policy as the generated pages.
+for (const name of ['parents','privacy','terms']) {
   const page = join(site,name,'index.html');
   put(page,readFileSync(page,'utf8').replace(/<meta name="robots" content="[^"]+">/,`<meta name="robots" content="${robots}">`));
 }
-const pagesForMap = ['', 'legends/', 'awakener/', 'arena/', 'parents/', 'privacy/', ...all.map(item => `legends/${item.id}/`)];
+const pagesForMap = ['', 'legends/', 'awakener/', 'arena/', 'parents/', 'privacy/', 'terms/', ...all.map(item => `legends/${item.id}/`)];
 put(join(site, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pagesForMap.map(path => `<url><loc>${SITE}${path}</loc></url>`).join('\n')}\n</urlset>\n`);
 put(join(site, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /painter/\nDisallow: /site/\n\nSitemap: ${SITE}sitemap.xml\n`);
 // The game's own domain: the game may be found, its services, the owner's panel and its copy of the website may not.

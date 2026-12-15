@@ -1,4 +1,4 @@
-// Live rival matches: step 3 of the PvP plan. Two players, both here now, each choosing their round at the same time.
+// Public live rivals search for a human first. A house rival may fill an empty seat after five seconds.
 // The server holds the one true copy of the match. Each player is sent only what they may know: their own hand and
 // deck, the board, and how many cards the rival holds. A rival's cards are shown when the round is decided, not before.
 // Nothing a player types ever reaches another player: eight fixed emotes, and the two name words they already have.
@@ -6,6 +6,7 @@
 // against a Warden (see rival-coop.mjs). A room lives in memory only, for a few minutes, and is never written down.
 import { randomBytes } from 'node:crypto';
 import { coopRules, WARDENS, HOME, LOANS } from './rival-coop.mjs';
+import { WAIT_FOR_HUMAN } from './live-pool.mjs';
 
 export const ROUND_MS = 40e3, GRACE_MS = 2500, READY_MS = 45e3, AWAY_MS = 8e3, GONE_MS = 45e3, QUEUE_MS = 6e3, EMOTES = 8, EMOTE_GAP_MS = 2500, ROOM_MS = 10 * 60e3, ROOM_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ROOM_LENGTH = 5;
 export const deckVersion = ids => [...ids].sort().join('.');
@@ -14,11 +15,9 @@ const pass = () => ({ plays: [], wake: null });
 const protocolOf = body => body?.roomProtocol === undefined ? 1 : body.roomProtocol === 2 ? 2 : 0;
 const updateRoomClient = () => [409, {error:'room-version'}];
 
-export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatch, publicPlayer, battle, seeded, evenBuilds = (a, b) => [a, b], leadFaction = () => null,
+export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatch, publicPlayer, battle, seeded, pool, refreshBoards, evenBuilds = (a, b) => [a, b], leadFaction = () => null,
   cards = globalThis.Animyth.cards, playable = globalThis.Animyth.playable, factions = globalThis.Animyth.factions }) {
   const coop = coopRules({ battle, cards, playable, factions });
-  db.exec('create table if not exists live (id text primary key, a text not null, b text not null, data text not null, done integer not null default 0, started integer not null)');
-  db.exec('create index if not exists live_open on live (done, a, b)');
 
   // Waiting players and running matches are kept in memory; a match is also written down whenever it changes,
   // so a restart of the server does not end it.
@@ -92,13 +91,14 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     return { ...reply, moment:party.moment, sent:party.stars[side], received:party.stars[other],
       ended, here, again:here && waiting?.replay===match.id && now()-waiting.polled<=QUEUE_MS };
   }
-  const keep = match => db.prepare('insert into live (id, a, b, data, done, started) values (?, ?, ?, ?, ?, ?) on conflict(id) do update set data = excluded.data, done = excluded.done')
-    .run(match.id, match.players[0], match.players[1], JSON.stringify(match), match.done ? 1 : 0, match.created);
+  const save = db.prepare('insert into live (id, a, b, data, done, started, pairing) values (?, ?, ?, ?, ?, ?, ?) on conflict(id) do update set data = excluded.data, done = excluded.done');
+  const keep = match => save.run(match.id, match.players[0], match.players[1], JSON.stringify(match), match.done ? 1 : 0,
+    match.created, match.friendly ? 'private' : match.ai ? 'ai' : 'public');
   for (const row of db.prepare('select data from live where done = 0').all()) {
     const match = JSON.parse(row.data);
     // After a restart everyone gets a fresh moment to come back.
     match.last = [now(), now()]; match.readyBy = now() + READY_MS; match.startAt = null;
-    matches.set(match.id, match); for (const id of match.players) seat.set(id, match.id);
+    matches.set(match.id, match); for (const id of match.players) if (id !== match.ai) seat.set(id, match.id);
   }
   const rowOf = id => db.prepare('select * from players where id = ?').get(id);
   const deckOf = id => db.prepare('select * from decks where player = ?').get(id);
@@ -167,6 +167,29 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
 
   // ---- The end of a match: the same points and strength rules as a match against a stored deck, for both players ----
   function settle(match) {
+    if (match.ai) {
+      // One durable commit for both standings and the seat release, including a process restart.
+      // An abandoned fallback cannot play itself to farm wins, weekly pieces or a board position.
+      const human = rowOf(match.players[0]), outcome = match.state.outcome;
+      const abandoned = match.bot[0] || !match.state.history.some(r=>r.events.some(e=>e.type==='play' && e.side===0));
+      db.exec('begin immediate');
+      try {
+        let result = null;
+        if (human && !abandoned) {
+          result = scoreMatch(human, outcome, null, match.versions[0], {rating:match.aiRating,rd:100});
+          pool.record(match.ai, -outcome);
+        }
+        const finished = {...match, done:true, ended:now(), results:[result,null]};
+        keep(finished);
+        db.exec('commit');
+        Object.assign(match,finished);
+        refreshBoards();
+      } catch (error) {
+        db.exec('rollback');
+        throw error;
+      }
+      return;
+    }
     const outcome = match.state.outcome, rows = match.players.map(rowOf);
     match.results = rows.map((player, side) => {
       if (!player) return null;
@@ -183,14 +206,22 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     for (let turn = 0; turn < 12 && !match.done; turn += 1) {
       const time = now();
       // A player silent for a long while has left: the computer plays the rest for them.
-      for (const side of [0, 1]) if (!match.bot[side] && time - match.last[side] > GONE_MS) { match.bot[side] = true; match.changed = true; }
-      const here = side => match.bot[side] || match.ready[side] >= match.state.round;
+      for (const side of [0, 1]) if (!(match.ai && side===1) && !match.bot[side] && time - match.last[side] > GONE_MS) { match.bot[side] = true; match.changed = true; }
+      if (match.ai && match.bot[0]) { settle(match); break; }
+      const here = side => (match.ai && side===1) || match.bot[side] || match.ready[side] >= match.state.round;
       // The round's clock starts when both have seen the last round play out, or after a fair wait.
       if (match.startAt === null) {
         if (!(here(0) && here(1)) && time < match.readyBy) break;
         match.startAt = time; match.changed = true;
+        if (match.ai) match.thinkUntil = time + pool.thinkMs(match.state, match.ai);
       }
       const deadline = match.startAt + ROUND_MS;
+      // An original computer seat is distinct from a disconnected player. The clock
+      // and choice are independent of when (or what) the other seat submits.
+      if (match.ai && !match.plans[1] && time >= match.thinkUntil) {
+        match.plans[1] = pool.plan(match.state, match.ai);
+        match.changed = true;
+      }
       for (const side of [0, 1]) {
         if (match.plans[side] || !match.bot[side]) continue;
         // The computer answers once the other player has chosen, so it never hurries anyone.
@@ -234,8 +265,9 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   }
   setInterval(sweep, 5000).unref();
 
-  function begin(a, b, friendly) {
-    const rows = [a, b].map(rowOf), decks = [a, b].map(deckOf), id = randomBytes(12).toString('base64url');
+  function begin(a, b, friendly, ai = null) {
+    const rows = [rowOf(a), ai ?? rowOf(b)], home = deckOf(a), id = randomBytes(12).toString('base64url');
+    const decks = [home, ai ? {deck:JSON.stringify(ai.deck), build:JSON.stringify(ai.build), call:home.call ? ai.call : null} : deckOf(b)];
     const displays = decks.map((deck, side) => deck.display && !rows[side].hidden ? JSON.parse(deck.display) : {});
     const state = battle.createMatch(randomBytes(1)[0] % 2, {
       deck: JSON.parse(decks[0].deck), foe: JSON.parse(decks[1].deck), random: seeded(randomBytes(4).readUInt32LE(0)), keeper: 1,
@@ -245,8 +277,15 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       shown: null, emotes: [null, null], displays, faces: [1, 0].map(side => ({
         ...face(rows[side], friendly, JSON.parse(decks[side].deck)), artifact: displays[side].artifact, sigil: displays[side].sigil,
       })), results: null, done: false };
-    matches.set(id, match); for (const player of [a, b]) { seat.set(player, id); queue.delete(player); }
+    if (ai) {
+      match.ai = ai.id;
+      match.aiRating = ai.rating;
+      match.faces[0].ai = true;
+    }
     keep(match);
+    if (!friendly && !ai) pool.paired();
+    matches.set(id, match);
+    for (const player of ai ? [a] : [a,b]) { seat.set(player, id); queue.delete(player); }
     return match;
   }
   // Deal before consent. Both previews and the actual match use the same orders, including after a role swap.
@@ -330,20 +369,37 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     return note;
   }
   // Someone else who is waiting right now: my friend who waits for me, or a stranger of about my strength.
-  function meet(player) {
+  function meet(player, canStartAI = false) {
     const mine = queue.get(player.id);
     // Whoever waits in a room is found by its code and by nothing else.
     if (!mine || mine.room || mine.replay) return null;
-    const waiting = [...queue.entries()].filter(([id, entry]) => id !== player.id && !entry.room && !entry.replay && now() - entry.polled <= QUEUE_MS && !seat.has(id));
+    const time = now();
+    if (mine.paused) return null;
+    const waiting = [...queue.entries()].filter(([id, entry]) => id !== player.id && !entry.paused && !entry.room && !entry.replay && time - entry.polled <= QUEUE_MS && !seat.has(id));
     if (mine.friend) {
       const pair = waiting.find(([id, entry]) => id === mine.friend && entry.friend === player.id);
       return pair ? gather(begin(pair[0], player.id, true),pair[1].invite,mine.invite) : null;
     }
-    // The same band as a match against a stored deck; the reach doubles for those who have waited a while.
-    const near = waiting.filter(([, entry]) => !entry.friend && Math.abs(entry.strength - mine.strength) <= 6
-      && Math.abs(entry.rating - mine.rating) <= (Math.max(now() - mine.at, now() - entry.at) > 15e3 ? 700 : 350))
-      .sort((one, two) => Math.abs(one[1].rating - mine.rating) - Math.abs(two[1].rating - mine.rating));
-    return near.length ? begin(near[0][0], player.id, false) : null;
+    // At the deadline widen the skill band before considering a house rival.
+    // A human arriving on the boundary can claim the waiting seat on that very join.
+    const due = entry => entry.allowAI && time - entry.at >= WAIT_FOR_HUMAN;
+    let best, distance = Infinity;
+    for (const [id, entry] of waiting) {
+      if (entry.friend) continue;
+      const gap = Math.abs(entry.strength - mine.strength), diff = Math.abs(entry.rating - mine.rating);
+      if (!due(mine) && !due(entry) && (gap>6 || diff>(time-Math.min(entry.at,mine.at)>15e3 ? 700 : 350))) continue;
+      const cost = gap * 15 + diff;
+      if (cost < distance) { best = id; distance = cost; }
+    }
+    if (best) return begin(best,player.id,false);
+    if (!canStartAI || !due(mine)) return null;
+    const ai = pool.pick(player, mine.strength);
+    return ai ? begin(player.id, ai.id, false, ai) : null;
+  }
+  function waitingForMatch(entry) {
+    const waited = now() - entry.at;
+    return [200, {waiting:true, waited, friend:Boolean(entry.friend),
+      ...(entry.allowAI ? {aiAfterMs:pool.limit() && waited < WAIT_FOR_HUMAN ? WAIT_FOR_HUMAN-waited : null} : {})}];
   }
   const current = player => { const match = matches.get(seat.get(player.id)); return match && match.players.includes(player.id) ? match : null; };
 
@@ -359,7 +415,8 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       left: match.startAt === null ? null : Math.max(0, match.startAt + ROUND_MS - time), limit: ROUND_MS,
       locked: [Boolean(match.plans[side]), Boolean(match.plans[other])],
       rivalAway: !match.bot[other] && time - match.last[other] > AWAY_MS, rivalGone: match.bot[other], taken: match.bot[side] };
-    const privatePeer = privacy.get(match.players[other])?.hidden !== 0;
+    if (match.ai) { answer.rivalAway = false; answer.rivalGone = false; }
+    const privatePeer = !match.ai && privacy.get(match.players[other])?.hidden !== 0;
     if (privatePeer) {
       if (!match.coop) answer.rival={...answer.rival,name:null,look:null,artifact:undefined,sigil:undefined};
       if (gatherings.delete(match)) answer.celebration=null;
@@ -401,6 +458,13 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   }
 
   return {
+    forgetLive(id) {
+      queue.delete(id);
+      closeRoom(id);
+      const match = current({id});
+      if (match?.ai) matches.delete(match.id);
+      seat.delete(id);
+    },
     // Both original seats must opt in. Never match a waiting pair against strangers.
     'POST /live/replay': (body, request, player) => {
       const last = current(player);
@@ -442,10 +506,13 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       if (match) seat.delete(player.id);
       closeRoom(player.id);
       const deck = deckOf(player.id);
-      queue.set(player.id, { at: now(), polled: now(), friend, strength: deck.strength, rating: player.rating,
+      const allowAI = !friend && body?.aiVersion === 1;
+      const previous = queue.get(player.id), time = now();
+      const retry = previous?.allowAI && allowAI && time - previous.polled <= QUEUE_MS;
+      queue.set(player.id, { at: retry ? previous.at : time, polled: time, friend, allowAI, paused:allowAI && body?.visible===false, strength: deck.strength, rating: player.rating,
         invite: friend ? invitation(player,body) : null });
       const made = meet(player);
-      return made ? tell(made, player, { view: true }) : [200, { waiting: true, waited: 0, friend: Boolean(friend) }];
+      return made ? tell(made, player, { view: true }) : waitingForMatch(queue.get(player.id));
     },
     // Open a room and wait in it. The answer is a short code to read to a friend: nothing is typed but the code,
     // and nothing about the room is written down. `mode` is 'duel' (play each other) or 'coop' (a Warden, together).
@@ -531,8 +598,10 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       // Whoever stopped asking for a while is no longer waiting.
       if (!mine || now() - mine.polled > QUEUE_MS) { queue.delete(player.id); return [200, { idle: true }]; }
       mine.polled = now();
-      const made = meet(player);
-      return made ? tell(made, player, { view: true }) : [200, { waiting: true, waited: now() - mine.at, friend: Boolean(mine.friend) }];
+      // A background tab cannot reserve a public opponent while its player is away.
+      if (mine.allowAI) mine.paused = body?.visible === false;
+      const made = meet(player, body?.aiVersion === 1 && body?.visible !== false);
+      return made ? tell(made, player, { view: true }) : waitingForMatch(mine);
     },
     // My plan for the round. It is kept hidden from the rival until both have chosen, or the time is up.
     'POST /live/plan': (body, request, player) => {
@@ -562,7 +631,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
         gatherings.get(match).stars[side]=true;
         return [200,{sent:true}];
       }
-      if (!match || match.done || match.id !== body?.match) return [404, { error: 'match' }];
+      if (!match || match.done || match.ai || match.id !== body?.match) return [404, { error: 'match' }];
       const side = match.players.indexOf(player.id), id = body.emote, last = match.emotes[side];
       if (!Number.isInteger(id) || id < 0 || id >= EMOTES) return [400, { error: 'emote' }];
       if ((last && now() - last.at < EMOTE_GAP_MS) || !allowed('emote:' + player.id, 10, 60e3)) return [429, { error: 'slow' }];
@@ -574,7 +643,15 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       if (body?.room && membership.get(player.id) !== tidy(body.room)) return [200, { left: false }];
       queue.delete(player.id); closeRoom(player.id);
       const match = current(player);
-      if (match && !match.done && body?.match === match.id) { match.bot[match.players.indexOf(player.id)] = true; match.changed = true; advance(match); }
+      // Cancel can cross the poll that assigns a house rival. The waiting screen has no
+      // match id yet. Only release an unstarted AI match here, never a duel in progress.
+      const pendingAI = match?.ai && !body?.match && !body?.room && !match.ready[0]
+        && match.state.round===1 && match.startAt===null;
+      if (match && !match.done && (body?.match === match.id || pendingAI)) {
+        match.bot[match.players.indexOf(player.id)] = true;
+        match.changed = true;
+        advance(match);
+      }
       if (match?.done) seat.delete(player.id);
       return [200, { left: true }];
     },

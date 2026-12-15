@@ -820,6 +820,8 @@ void main() {
       const left = Math.max(0, endsAt - Date.now()), days = Math.floor(left / 864e5), hours = Math.floor(left / 36e5) % 24, minutes = Math.floor(left / 6e4) % 60;
       $('.season-left').textContent = days ? `${days}d ${hours}h` : `${hours}h ${minutes}m`;
     };
+    // The season and the first league load in parallel. Neither may override a later tab selection.
+    let leagueChosen = false, boardRequest = 0;
     ask('/public/season').then(season => {
       endsAt = season.weekEnds || endsAt; tick();
       const chapter = $('.season-chapter'), titles = JSON.parse(chapter.dataset.titles || '{}');
@@ -835,24 +837,30 @@ void main() {
         }
       }
       $('.season-players').textContent = (season.leagues ?? []).reduce((sum, row) => sum + (row.players || 0), 0).toLocaleString('en');
-      // Start on the highest league that has anyone in it.
+      // Start on the highest league with active players. The initial request already covers Legend.
       const top = [...(season.leagues ?? [])].reverse().find(row => row.players > 0);
-      if (top) board(top.league);
+      if (top && !leagueChosen && top.league !== 4) board(top.league);
     }).catch(() => {});
     tick(); setInterval(tick, 30e3);
 
     const board = league => {
+      const request = ++boardRequest;
       $$('.league-tabs button').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.league) === league)));
       quiet(list, 'Reading the board…');
       ask('/public/board', { league }).then(answer => {
+        if (request !== boardRequest) return;
         if (!answer.rows?.length) return quiet(list, `Nobody has reached the ${esc(answer.leagueName ?? '')} league recently. Could it be you?`);
         list.innerHTML = answer.rows.map(row => {
           const name = nameOf(row.name), shown = !!name;
           return `<li><span class="rank">${row.rank}</span><span class="face${row.look ? '' : ' hidden'}"><img src="${row.look ? face(row.look) : `${assets}brand/emblem.webp`}" alt="" loading="lazy" decoding="async"></span><span class="who${shown ? '' : ' hidden'}">${shown ? esc(name) : 'A hidden Awakener'}</span><span class="pts">${row.points}</span></li>`;
         }).join('');
-      }).catch(() => quiet(list, 'The board is resting right now. Try again a little later.'));
+      }).catch(() => { if (request === boardRequest) quiet(list, 'The board is resting right now. Try again a little later.'); });
     };
-    $$('.league-tabs button').forEach(button => button.addEventListener('click', () => { board(Number(button.dataset.league)); sound.one('card-lift', .4); }));
+    $$('.league-tabs button').forEach(button => button.addEventListener('click', () => {
+      leagueChosen = true;
+      board(Number(button.dataset.league));
+      sound.one('card-lift', .4);
+    }));
     board(4);
 
     Promise.all([ask('/public/decks'), legends]).then(([answer, cards]) => {

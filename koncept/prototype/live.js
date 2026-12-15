@@ -1,4 +1,4 @@
-// Live rival matches (step 3 of the PvP plan): two players, both here now, each choosing their round at the same time.
+// Public live matches search for a player first. Only the public queue can fill a seat with an AI rival.
 // The server holds the match and tells this game only what the player may know. The rival's cards arrive when a round
 // is decided. Nobody can write to anybody: eight fixed emotes, which a parent can switch off, as they can live matches.
 // Two friends can also meet by a room code one reads to the other: to play each other, or to face a Warden together.
@@ -33,42 +33,53 @@
   const dialog = ui.panel();
   const ring = (seconds, total) => `<span class="live-ring" style="--left:${Math.max(0, seconds / total)}" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="track" cx="22" cy="22" r="19"/><circle class="fill" cx="22" cy="22" r="19" pathLength="1"/></svg><b>${Math.max(0, Math.ceil(seconds))}</b></span>`;
 
-  // ---- Looking for someone who is here right now ----
+  // Every entry to public matchmaking, including retry, shows the same rules before play.
+  const liveDoor = (retry = false) => `<button type="button" class="quiet live-door" data-live aria-describedby="liveMatchRules">
+    <i aria-hidden="true"></i>${t(retry ? 'liveRetry' : 'liveDoor')}<small>${t('liveRanked')}</small></button>
+    <p id="liveMatchRules" class="live-rules">${t('liveDisclosure')}${A.portal?.active ? '' : ` <a href="site/terms/#live" target="_blank" rel="noopener noreferrer">${t('liveTerms')}</a>`}</p>`;
+  const AI_VERSION = 1;
   let search = 0;
   async function look(friend = null, friendName = '') {
     const mine = ++search, limit = friend ? WAIT_FRIEND : WAIT_OPEN;
-    const draw = waited => {
-      dialog.innerHTML = ui.shell(`<div class="live-wait" role="status">
+    const join = () => ask('/live/join', friend ? { friend, celebrate:canCelebrate() } : { aiVersion:AI_VERSION, visible:!document.hidden });
+    dialog.innerHTML = ui.shell(`<div class="live-wait" role="status">
         <div class="live-radar" aria-hidden="true"><i></i><i></i><i></i><img alt="" src="${A.farArt(A.awakener.get().portrait)}"></div>
-        <p class="rival-kicker">Live match</p>
-        <h2 id="rivalTitle" class="live-title">${friend ? `Waiting for ${friendName || 'your friend'}` : 'Looking for an Awakener who is here right now'}</h2>
-        <p class="rival-how">${friend ? 'Ask your friend to open Friends and press <strong>Live</strong> on your name. The match starts as soon as you both wait for each other.' : 'You will play another player, round by round, at the same time. You each get 40 seconds a round.'}</p>
-        <p class="live-count">${ring(limit - waited, limit)}<span>${friend ? 'Still waiting…' : 'Searching…'}</span></p>
+        <p class="rival-kicker">${t('liveDoor')}</p>
+        <h2 id="rivalTitle" class="live-title">${friend ? `Waiting for ${friendName || 'your friend'}` : t('liveSearch')}</h2>
+        <p class="rival-how">${friend ? 'Ask your friend to open Friends and press <strong>Live</strong> on your name. The match starts as soon as you both wait for each other.' : t('liveRoundHint')}</p>
+        <p class="live-count">${friend ? ring(limit, limit) : ''}<span>${friend ? 'Still waiting…' : t('liveQueue')}</span></p>
         <div class="rival-actions"><button type="button" class="quiet" data-live-cancel>Cancel</button></div></div>`);
-    };
-    draw(0);
     if (!dialog.open) dialog.showModal();
     try {
       await ui.withAccount(ui.storeDeck);
-      let answer = await ask('/live/join', friend ? { friend, celebrate:canCelebrate() } : {});
+      if (mine !== search) return;
+      let answer = await join();
       const began = performance.now();
       while (mine === search && !answer.match) {
         const waited = (performance.now() - began) / 1000;
         if (waited >= limit) break;
         const count = dialog.querySelector('.live-count');
-        if (count) count.firstElementChild.outerHTML = ring(limit - waited, limit);
-        await wait(1000);
+        if (count && (friend || waited >= 5)) {
+          if (!count.querySelector('.live-ring')) {
+            count.querySelector('span').textContent = t('liveLongQueue');
+            count.insertAdjacentHTML('afterbegin', ring(limit - waited, limit));
+          } else count.firstElementChild.outerHTML = ring(limit - waited, limit);
+        }
+        // The server owns the five-second threshold. Account for the previous polls'
+        // round trips rather than adding up to another second after the threshold.
+        await wait(!friend && answer.aiAfterMs > 0 ? Math.min(1000, answer.aiAfterMs) : 1000);
         if (mine !== search) return;
-        answer = await ask('/live/poll', { view: true });
-        if (answer.idle) answer = await ask('/live/join', friend ? { friend, celebrate:canCelebrate() } : {});
+        answer = await ask('/live/poll', friend ? { view:true } : { view:true, visible:!document.hidden, aiVersion:AI_VERSION });
+        if (mine !== search) return;
+        if (answer.idle) answer = await join();
       }
       if (mine !== search) return;
       if (answer.match) { versus(answer); return; }
       ask('/live/leave').catch(() => {});
       dialog.innerHTML = ui.shell(`<div class="live-wait">
-        <p class="rival-kicker">Live match</p><h2 id="rivalTitle" class="live-title">${friend ? `${friendName || 'Your friend'} is not here right now` : 'Nobody near your strength is here right now'}</h2>
+        <p class="rival-kicker">${t('liveDoor')}</p><h2 id="rivalTitle" class="live-title">${friend ? `${friendName || 'Your friend'} is not here right now` : t('liveNoMatch')}</h2>
         <p class="rival-how">${friend ? 'Try again when you are both playing. A friendly match against their deck is always there.' : 'You can play a rival\'s deck instead. The computer plays it for them, and it counts for your league just the same.'}</p>
-        <div class="rival-actions">${friend ? '<button type="button" class="primary" data-friends>Back to friends</button>' : '<button type="button" class="primary" data-find>Find a rival</button><button type="button" class="quiet" data-live>Try live again</button>'}<button type="button" class="quiet" data-back>Not now</button></div></div>`);
+        <div class="rival-actions">${friend ? '<button type="button" class="primary" data-friends>Back to friends</button>' : `${liveDoor(true)}<button type="button" class="primary" data-find>Rival deck</button>`}<button type="button" class="quiet" data-back>Not now</button></div></div>`);
     } catch (error) {
       if (mine !== search) return;
       dialog.innerHTML = ui.shell(`<p class="rival-kicker">Live match</p><p class="rival-wait" role="status">${error.status === 404 ? 'That friend is not on your list any more.' : error.status === 429 ? 'That was many tries in a short while. Take a breather and come back soon.' : error.status === 409 ? 'Some legends in your deck have not reached the arena yet. Choose a deck without them for now.' : 'The arena is resting right now. Try again a little later.'}</p>
@@ -358,7 +369,7 @@
     enter(answer);
   }
 
-  // Both are here: a short look at each other, and the match begins by itself.
+  // Both seats are ready. Keep online presence and chat claims out of ranked introductions.
   async function versus(answer, back = false) {
     portal?.reportRoom(answer.match);
     // Use the countdown to prepare the actual terrain and hand. On phones the
@@ -373,8 +384,8 @@
       <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>Live${answer.friendly ? ' · friendly' : ''}</p>
       <div class="rival-versus live-versus"><figure><img alt="" src="${A.farArt(A.awakener.get().portrait)}"><figcaption><strong>${myName()}</strong><span>You</span></figcaption></figure>
         <b aria-hidden="true"><i></i>VS</b>
-        <figure><img alt="" src="${ui.face(rival)}"><figcaption><strong>${ui.title(rival)}</strong><span><em class="live-here">Here now</em> · ${ui.place(rival)}</span>${ui.element?.(rival) ?? ''}</figcaption></figure></div>
-      <p class="rival-how">${back ? 'Your live match is still going.' : `${rival.name ? ui.title(rival) : 'Another Awakener'} is here right now and plays their own cards.`} You each have 40 seconds a round. ${settings().emotes ? 'You can send eight emotes, and nobody can write to anybody.' : 'Emotes are switched off on this device.'}${answer.friendly ? ' Nothing changes in your league.' : ''}</p>
+        <figure><img alt="" src="${ui.face(rival)}"><figcaption><strong>${ui.title(rival)}</strong><span>${ui.place(rival)}</span>${ui.element?.(rival) ?? ''}</figcaption></figure></div>
+      <p class="rival-how">${back ? 'Your live match is still going. ' : ''}${answer.friendly ? `You each have 40 seconds a round. ${settings().emotes ? 'You can send eight emotes, and nobody can write to anybody.' : 'Emotes are switched off on this device.'} Nothing changes in your league.` : t('liveRankedHint')}</p>
       ${canCelebrate()?friendMedal(answer.celebration?.mascot):''}
       <p class="live-count" role="status">${ring(4, 4)}<span>The match begins…</span></p>`);
     if (!dialog.open) dialog.showModal();
@@ -501,7 +512,7 @@
       if (!mine.over) {
         const have=mine.have, retry=mine.delivery?.check ? mine.delivery : null;
         try {
-          const answer=await ask('/live/poll', { match:mine.match, have, ready:mine.ready, restore:mine.restore });
+          const answer=await ask('/live/poll', { match:mine.match, have, ready:mine.ready, restore:mine.restore, aiVersion:AI_VERSION });
           if (session!==mine) return;
           if (!mine.over && have===mine.have && !mine.gone) {
             if (answer.idle || answer.match!==mine.match) endWait(mine);
@@ -633,7 +644,7 @@
     cheeringTimer=setTimeout(listen,1200);
   }
   new MutationObserver(showCelebration).observe($('resultDialog'),{attributes:true,attributeFilter:['open']});
-  // Giving up a live match hands my side to the computer, and the game goes back to the arena.
+  // Giving up a live match returns to the arena. The server handles the abandoned seat.
   document.addEventListener('click', event => {
     if (!session || !event.target.closest('#giveUpConfirm')) return;
     const mine = session;
@@ -662,7 +673,7 @@
     opener.addEventListener('click', () => { tray.hidden = !tray.hidden; opener.setAttribute('aria-expanded', String(!tray.hidden)); });
     tray.addEventListener('click', event => {
       const button = event.target.closest('[data-emote]');
-      if (!button || !session || performance.now() - session.emoteAt < 2700) return;
+      if (!button || !session || session.rival.ai || performance.now() - session.emoteAt < 2700) return;
       const id = Number(button.dataset.emote);
       session.emoteAt = performance.now(); shut(); paint();
       ask('/live/emote', { match: session.match, emote: id }).then(() => bubble(id, true), () => {});
@@ -713,7 +724,7 @@
       mark(mine);
     }
     strip.dataset.foe = mine.rivalGone ? 'gone' : mine.rivalAway ? 'away' : mine.locked[1] ? 'ready' : 'choosing';
-    const emotes = settings().emotes;
+    const emotes = !mine.rival.ai && settings().emotes;
     const opener = strip.querySelector('.live-emote-open'), tray=strip.querySelector('.live-emotes');
     opener.hidden = !emotes;
     // The existing emote button doubles as a compact portrait, never an extra target over a lane.
@@ -778,13 +789,17 @@
     const foot = dialog.querySelector('.arena-body[data-view="league"] .arena-foot');
     if (foot) {
       const actions = foot.querySelector('.rival-actions');
-      if (on.live && actions && !actions.querySelector('[data-live]')) actions.insertAdjacentHTML('beforeend', '<button type="button" class="quiet live-door" data-live><i aria-hidden="true"></i>Live match<small>Ranked · both players online</small></button>');
-      if (!on.live) actions?.querySelector('[data-live]')?.remove();
-      if (on.rooms && actions && !actions.querySelector('[data-room]')) actions.insertAdjacentHTML('beforeend', `<button type="button" class="quiet live-door room-door" data-room><svg class="icon" aria-hidden="true"><use href="#i-stack"/></svg>${t('roomDoor')}<small>Room code · duel or face a Warden together</small></button>`);
+      if (on.live && actions && !actions.querySelector('[data-live]')) {
+        const room = actions.querySelector('[data-room]');
+        if (room) room.insertAdjacentHTML('beforebegin', liveDoor());
+        else actions.insertAdjacentHTML('beforeend', liveDoor());
+      }
+      if (!on.live) actions?.querySelectorAll('[data-live], .live-rules').forEach(item => item.remove());
+      if (on.rooms && actions && !actions.querySelector('[data-room]')) actions.insertAdjacentHTML('beforeend', `<button type="button" class="quiet live-door room-door" data-room><svg class="icon" aria-hidden="true"><use href="#i-stack"/></svg>${t('roomDoor')}<small>${t('roomModes')}</small></button>`);
       if (!on.rooms) actions?.querySelector('[data-room]')?.remove();
       const record = foot.querySelector('.arena-record');
       if (record && !record.querySelector('[data-live-set]')) record.querySelector('.rival-hide')?.insertAdjacentHTML('afterend', `
-        <label class="rival-hide"><input type="checkbox" data-live-set="live" ${on.live ? 'checked' : ''}> Allow live matches against players who are here now</label>
+        <label class="rival-hide"><input type="checkbox" data-live-set="live" ${on.live ? 'checked' : ''}> ${t('liveAllow')}</label>
         <label class="rival-hide"><input type="checkbox" data-live-set="emotes" ${on.emotes ? 'checked' : ''} ${portal?.disableChat ? 'disabled' : ''}> Allow emotes, mascots and stars in live matches</label>
         <label class="rival-hide"><input type="checkbox" data-live-set="rooms" ${on.rooms ? 'checked' : ''}> ${t('roomAllow')}</label>`);
     }
@@ -857,6 +872,7 @@
     if (!A.rival.api.hasAccount() || !A.rival.ready() || session || portal?.party || currentRoom) return;
     const previous = search;
     try {
+      // Recovery can resume a match but must never trigger a new fallback after a reload.
       const answer = await ask('/live/poll', { view: true, visible:!document.hidden });
       if (previous !== search) return;
       if (answer.room && answer.roomProtocol === ROOM_PROTOCOL && settings().rooms) {
@@ -866,12 +882,12 @@
       }
       if (!answer.match || answer.over || answer.taken || !answer.state) return;
       const offer = left => {
-        if (session) return;
+        if (session || previous !== search) return;
         if (!calm()) { if (left > 0) setTimeout(() => offer(left - 1), 1500); return; }
         returning = answer;
         dialog.innerHTML = ui.shell(`<div class="live-wait"><p class="rival-kicker live-kicker"><i aria-hidden="true"></i>Live</p><h2 id="rivalTitle" class="live-title">Your live match is still going</h2>
-          <p class="rival-how">You were away for a moment. Your place in round ${answer.round} is kept. If you do not go back, the computer plays the rest for you.</p>
-          <div class="rival-actions"><button type="button" class="primary" data-live-return>Return to the match</button><button type="button" class="quiet" data-live-cancel>Leave it to the computer</button></div></div>`);
+          <p class="rival-how">${t('liveRecover', {round:answer.round})}</p>
+          <div class="rival-actions"><button type="button" class="primary" data-live-return>Return to the match</button><button type="button" class="quiet" data-live-cancel>${t('liveLeave')}</button></div></div>`);
         if (!dialog.open) dialog.showModal();
       };
       offer(tries);

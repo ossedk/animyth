@@ -454,14 +454,22 @@ function terrainSeat(side,lane,row) {
 // Deck geometry may arrive while a card is already being aimed.
 function fitPlacementFields() {
   dropFields.sync(overlay,terrain);
-  measurePlacementLabels();
+  measureAnchors();
 }
 
-function measurePlacementLabels() {
-  // Read only on a new selection / resize. Some front labels gain an extra
-  // advantage line, and landscape phones put the label below the target.
-  for (const entry of overlay) if (entry.dropRow === 0) {
-    const button = entry.element.firstElementChild;
+// Sizes change on rotation and when the fallback grid returns to a 3D board.
+// Keep layout reads out of the animation loop.
+function measureAnchors() {
+  for (const entry of overlay) {
+    const { element } = entry;
+    entry.gutter = element.offsetWidth/2+8;
+    entry.half = element.offsetHeight/2;
+    // Reserve room above a plate for its projected damage or KO badge.
+    const forecast = entry.kind === 'seat' && element.querySelector('.forecast-flag');
+    entry.overhang = forecast ? Math.max(0,-forecast.offsetTop) : 0;
+    if (entry.dropRow !== 0) continue;
+    // Some labels gain an advantage line. A landscape phone puts the label below the target.
+    const button = element.firstElementChild;
     const label = button.querySelector('.placement-label');
     entry.labelRise = Math.max(0,button.offsetHeight/2-label.offsetTop);
   }
@@ -3728,14 +3736,11 @@ function sync(view, phase, score, planned = null) {
       : approachAnchor(Number(a),[-.02,.12,.46][Number(a)]);
     if (kind === 'lane') point.y = terrain.heightAt(point.x,point.z)+.065;
     const clearance = isDrop ? 61 : kind === 'lane' ? 27 : a === '0' ? 79 : 0;
-    // Reserve room above a plate for its projected damage or KO badge.
-    const forecast = kind === 'seat' ? element.querySelector('.forecast-flag') : null;
-    const overhang = forecast ? Math.max(0,-forecast.offsetTop) : 0;
     // Reserve the rear button just like a second creature's plate. Keep it between the front stats
     // and lane name, even on a short screen. Front targets stay pinned to the terrain inlay.
     const rear = isDrop && b === '1';
-    return { element, point, clearance, overhang, kind, far:kind === 'seat' && a !== '0', dropLane:isDrop ? Number(a) : null, dropRow:isDrop ? Number(b) : null,
-      piece:pieces.get(element.dataset.pawn), gutter:element.offsetWidth/2+8, half:element.offsetHeight/2,
+    return { element, point, clearance, kind, far:kind === 'seat' && a !== '0', dropLane:isDrop ? Number(a) : null, dropRow:isDrop ? Number(b) : null,
+      piece:pieces.get(element.dataset.pawn),
       own:kind === 'seat' && a === '0' ? Number(b) : kind === 'lane' || rear ? Number(a) : null,
       foe:kind === 'seat' && a !== '0' ? Number(b) : null, rank:kind === 'lane' ? -1 : rear ? 1 : Number(c) };
   });
@@ -3763,7 +3768,7 @@ function resize() {
   height = dims.height;
   renderer.setSize(width,height,false);
   composer?.setSize(width,height);
-  measurePlacementLabels();
+  measureAnchors();
   measureDock();
   projectOverlay();
 }
@@ -4279,6 +4284,9 @@ function recoverDisplay(timestamp) {
   }
   document.body.classList.remove('arena-offline');
   stage.dataset.renderer = 'ready';
+  measureAnchors();
+  measureDock();
+  projectOverlay();
   status.textContent = t('frontFight');
   if (window.Animyth.bodies) void window.Animyth.arena.warm(window.Animyth.bodies);
 }

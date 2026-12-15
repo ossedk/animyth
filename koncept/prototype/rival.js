@@ -224,8 +224,8 @@
         ${chapter(me)}${ability(me)}
       </section>
       <footer class="arena-foot">
-        <div class="rival-actions"><button type="button" class="primary" data-find><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Rival deck<small>League · computer plays a rival’s deck</small></button></div>
-        <p class="rival-how">You meet another Awakener's deck, played by the computer. You never talk to anyone, and you can never fall out of a league you reached${league < 2 ? '. In this league a loss costs nothing' : ''}.</p>
+        <div class="rival-actions"><button type="button" class="primary" data-find><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Rival deck<small>Ranked · computer plays</small></button></div>
+        <p class="rival-how">You keep every league you reach.${league < 2 ? ' A loss costs no points in this league.' : ''}</p>
         <details class="arena-record"><summary>Privacy and my record</summary>
           ${me.deckRecord ? `<p class="rival-small">This deck · ${me.deckRecord.wins} wins in ${me.deckRecord.matches} matches</p>` : ''}
           <p class="rival-small">All decks · ${me.wins} wins in ${me.matches} matches</p>
@@ -318,7 +318,7 @@
     panel().innerHTML = shell('<p class="rival-kicker">Rival matches</p><p class="rival-wait" role="status">Your rival record is deleted. Opening rival matches again starts a new one in Spark.</p>');
   }
   // Friends: a code typed in, never a search. A friendly match changes nothing in the league.
-  const row = (who, extra = '') => `<img alt="" src="${who.look ? `assets/awakener/ready/${who.look}.webp` : 'assets/brand/emblem.webp'}"><span><strong>${who.name ? A.awakener.nameOf({ name: who.name }) : who.code ? 'Friend · …'+who.code.slice(-2) : 'A hidden rival'}</strong><small>${place(who)}</small></span>${extra}`;
+  const row = (who, extra = '') => `<img alt="" src="${face(who)}"><span><strong>${who.name ? A.awakener.nameOf({ name: who.name }) : who.code ? 'Friend · …'+who.code.slice(-2) : 'A hidden rival'}</strong><small>${place(who)}</small></span>${extra}`;
   async function friends(path = '/friends', body = {}, note = '') {
     // A code that came in a link waits in the add box once; the child still presses Add.
     const linked = friendLink ?? ''; friendLink = null;

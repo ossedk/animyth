@@ -11,6 +11,15 @@
   const bar = document.querySelector('.bar');
   const shade = () => bar?.classList.toggle('solid', scrollY > 40);
   addEventListener('scroll', shade, { passive: true }); shade();
+  const menu = bar?.querySelector('.menu');
+  if (menu) {
+    const expanded = () => menu.getAttribute('aria-expanded') === 'true';
+    const close = () => menu.setAttribute('aria-expanded', 'false');
+    menu.addEventListener('click', () => menu.setAttribute('aria-expanded', String(!expanded())));
+    document.addEventListener('click', e => { if (!menu.contains(e.target)) close(); });
+    document.addEventListener('focusin', e => { if (!bar.contains(e.target)) close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && expanded()) { close(); menu.focus(); } });
+  }
 
   const seen = new IntersectionObserver(entries => {
     for (const entry of entries) if (entry.isIntersecting) { entry.target.classList.add('seen'); seen.unobserve(entry.target); }

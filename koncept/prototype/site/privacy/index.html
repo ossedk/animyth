@@ -15,17 +15,21 @@
 <meta name="theme-color" content="#0a0d13">
 <link rel="icon" href="../../assets/brand/icon-128.png">
 <link rel="preload" href="../../assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../site.css?v=3">
+<style>@view-transition { navigation: auto; }</style>
+<link rel="stylesheet" href="../site.css?v=4">
 </head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="bar">
   <a class="home" href="../" aria-label="Animyth, the world of Kalyra"><img src="../../assets/brand/emblem.webp" alt="" width="42" height="42"><img src="../../assets/brand/wordmark-560.webp" alt="Animyth" height="26"></a>
   <nav aria-label="Pages">
-    <a href="../">World</a>
-    <a href="../legends/">Legends</a>
-    <a href="../awakener/">Awakener</a>
-    <a href="../arena/">Arena</a>
-    <a href="../parents/">Parents</a>
+    <button class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="pages"></button>
+    <div class="pages" id="pages">
+      <a href="../">World</a>
+      <a href="../legends/">Legends</a>
+      <a href="../awakener/">Awakener</a>
+      <a href="../arena/">Arena</a>
+      <a href="../parents/">Parents</a>
+    </div>
     <a class="play" href="https://play.animyth.gg/">Play</a>
   </nav>
 </header>
@@ -63,7 +67,7 @@
   <p>When you follow the Animyth website link in the CrazyGames game menu, the website counts that visit separately. It remembers the date in your browser to count one visit per day and indicate whether you have visited through that link before. The counter receives the source and the visit and return events. It has no player ID. Daily totals are deleted after 400 days.</p>
 
   <h2>Rival matches</h2>
-  <p>In a rival match you play against another player's deck, and the computer plays it for them. For that to work, our server keeps a small record for the device. It is made the first time you open rival matches, without anyone typing anything:</p>
+  <p>In Rivals you can face a saved deck played by the computer or choose a live match. When you first use Rivals, our server creates a small record for your device. It contains the following information.</p>
   <ul>
     <li>a random number that stands for the device, and a secret key that only the device knows</li>
     <li>your Awakener's two name words (chosen from our lists, never typed), their realm, and which ready-made picture they use</li>
@@ -72,18 +76,18 @@
     <li>how many card packs you have earned and not yet opened, and the packs the server has decided for you. The server keeps this count so that packs are only ever earned by playing</li>
     <li>the outfit pieces, prize legends and Calls you have won, and how many rival matches you have played in the current chapter</li>
     <li>your league, your points, how many rival matches you have played and won, the results for each version of your deck and a hidden number used only to find fair rivals</li>
-    <li>the matches themselves, kept for 30 days</li>
+    <li>matches against saved decks, kept for up to 30 days</li>
   </ul>
   <p>There is no name, no e-mail, no age, no photo and no location in it, and nothing a player writes. A picture you painted yourself is never shown to others. Other players see only the Awakener's name words, look and league, and you can hide those with one tick in the rival panel. Players cannot write to or find each other.</p>
   <p>You can delete the record at once with "Delete my rival record" in the rival panel. A record that has not been used for a year is deleted by itself. Because the record is tied to the device and not to a person, we cannot look one up for you by name.</p>
 
   <h2 id="live">Live matches</h2>
-  <p>In a live match two players play each other at the same time, round by round, with 40 seconds for each round. It is a choice: the normal rival match, where the computer plays the other deck, is always there too.</p>
+  <p>In a live match you have 40 seconds to choose your moves each round. Our <a href="../terms/#live">matchmaking terms</a> explain who you can face and how results count towards your league.</p>
   <ul>
     <li>Each player sees the other's Awakener name words, look and league, the same as in any rival match, and the cards the other plays once a round is decided. A player who ticked "Hide my name and look" appears as a hidden rival.</li>
     <li>There is no chat. A player can send eight fixed emotes, each a small picture with a word or two such as "Good move". Nothing a player types can ever reach another player.</li>
-    <li>While a match runs, our server holds the match itself: both decks, the moves of each round and which emotes were sent. It is deleted one day after the match. The result changes the league in the same way as any rival match; a live match between friends changes nothing.</li>
-    <li>To know that both players are still there, the server notes when each device last asked for the match. That note is part of the match and is deleted with it.</li>
+    <li>The server keeps both decks, the moves each round and recent emotes. It clears finished match records about a day after the match starts. Your league points and deck totals stay in your rival record.</li>
+    <li>To spot a lost connection, the server notes when your device last asked for the match. That note is part of the match and is deleted with it.</li>
     <li>Two friends can meet with a five-character room code to duel or face a Warden together. Our server keeps the open room in memory. The code expires after ten minutes or as soon as someone joins. A friendly match leaves your league unchanged.</li>
     <li>In a friend room you can choose to show one legend and its card finish. After the match, you can share a highlight, send a star and ask to play again. The server keeps those choices in memory for the session.</li>
     <li>Under "Privacy and my record" in the rival panel, live matches can be switched off, and so can emotes, which are then neither sent nor shown, and so can room codes. The switches are kept on the device.</li>
@@ -132,15 +136,15 @@
 
   <h2>Changes</h2>
   <p>If we ever add something that collects information, such as a newsletter for parents, it will be described here before it is switched on.</p>
-  <p class="updated">Updated 15 December 2026 to explain how we count early play on Animyth and CrazyGames and keep match totals for each deck.</p>
+  <p class="updated">Updated 15 December 2026 to explain early play, live matches and deck records.</p>
 </div>
 </main>
 <footer>
   <img src="../../assets/brand/emblem.webp" alt="" width="56" height="56" loading="lazy">
-  <nav aria-label="More"><a href="../">The world</a><a href="../parents/">For parents</a><a href="../privacy/">Privacy</a><a class="needs-play" href="https://play.animyth.gg/">Play</a></nav>
+  <nav aria-label="More"><a href="../">The world</a><a href="../parents/">For parents</a><a href="../terms/">Terms &amp; Conditions</a><a href="../privacy/">Privacy</a><a class="needs-play" href="https://play.animyth.gg/">Play</a></nav>
   <p>Animyth · Wake the legends of Kalyra.</p>
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
-<script src="../site.js?v=3"></script>
+<script src="../site.js?v=4"></script>
 </body>
 </html>

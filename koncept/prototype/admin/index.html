@@ -227,7 +227,9 @@
       const t = data.totals;
       $('stamp').textContent = `Hentet ${when(data.at)}`;
       $('totals').innerHTML = [[t.players, 'Profiler i alt'], [t.today, 'Aktive seneste døgn'], [t.week, 'Aktive 7 dage'], [t.month, 'Aktive 30 dage'], [t.newWeek, 'Nye 7 dage'], [t.withCode, 'Med gemmekode'], [t.parents, 'Forældre bekræftet'],
-        [t.matches, 'Rivalkampe'], [t.liveRunning, 'Live-kampe i gang'], [t.packsOpened, 'Pakker åbnet'], [t.crashesWeek, 'Mulige nedbrud 7 dage', t.crashesWeek > 0], [t.errorsWeek, 'Fejl 7 dage', t.errorsWeek > 0]]
+        [t.matches, 'Rivalkampe'], [t.liveRunning, 'Live-kampe i gang'],
+        ...(data.matchmaking ? [[data.matchmaking.playing, 'Heraf mod AI'], [data.matchmaking.limit, 'Aktuelt AI-loft'], [data.matchmaking.recentHumans, 'Unikke spillere mod hinanden · åben kø, 15 min.']] : []),
+        [t.packsOpened, 'Pakker åbnet'], [t.crashesWeek, 'Mulige nedbrud 7 dage', t.crashesWeek > 0], [t.errorsWeek, 'Fejl 7 dage', t.errorsWeek > 0]]
         .map(([value, label, warn]) => `<div class="tile${warn ? ' warn' : ''}"><b>${number(value)}</b><span>${label}</span></div>`).join('');
 
       const since = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);

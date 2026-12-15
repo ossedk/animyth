@@ -1272,6 +1272,9 @@ body[data-lift-glow] .hand .mini-card[aria-pressed="true"]::after {
   .battle-live .placement-label { bottom: calc(50% + 13px); padding: 2px 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  /* The global .001ms transition can leave WebKit measuring the full-width
+     fallback slots while switching to the projected 3D board. */
+  .battle-live [data-anchor] { transition: none !important; }
   .trail-dashes, .trail-light, body[data-lift-glow] .hand .mini-card[aria-pressed="true"]::after { animation: none; }
   .placement-target::before, .placement-mark { transition: none; }
 }
