@@ -578,6 +578,8 @@ AnimythLocale.register('en', {
     liveRoundHint: 'Plan your cards in secret. Both sides reveal their moves together.',
     liveNoMatch: 'No match this time', liveRetry: 'Try live again',
     liveRankedHint: 'You have 40 seconds per round. Lead a bridge to earn points. Later rounds are worth more.',
+    liveTimeLeft: '{seconds} seconds left', liveOneSecond: '1 second left',
+    liveChooseLane: 'Choose a lane', livePlayOrPass: 'Play or pass', livePlayNow: 'Play round now',
     liveRecover: 'Your place in round {round} is still open. Return now to keep playing.', liveLeave: 'Leave match',
     liveAllow: 'Allow ranked live matches and live duels with friends',
     // Live matches: the eight emotes. A picture and a word each; nothing else can be sent.

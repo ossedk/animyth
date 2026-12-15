@@ -18,6 +18,11 @@
   const campaign = Animyth.campaign;
   // Helpers the Legends book shares with the match screen.
   Animyth.ui = {
+    // The disabled Play button cannot dispatch a click while a card awaits a lane.
+    // A server deadline still submits the moves that are already on the board.
+    finishLiveRound(run) {
+      if (run?.live && run === rivalRun && state.outcome === null) return commit(true);
+    },
     icon, cardText, announce: message => announce(message), refreshCollection: () => refreshCollection(), renderArchive: () => renderArchive(),
     portraitFrame: (id, options) => portraitFrame(id, options), say: (voice, text, hold) => say(voice, text, hold),
     stepLegend, openPacks,
@@ -1595,7 +1600,7 @@
     return state.lesson && !plans.length && !state.sides[0].board.flat().length
       && state.sides[0].hand.some(id => state.openLanes.some(lane => battle.canPlay(state, 0, id, lane)));
   }
-  async function commit() {
+  async function commit(fromClock = false) {
     if (resolving || presentingResult) return;
     if (state.outcome !== null) {
       onward();
@@ -1603,8 +1608,11 @@
     }
     showcase.close();
     // In a live match the clock can end the round: whatever is planned so far is played.
-    if (callPick && !rivalRun?.forced) return;
-    if (selected) { if (!rivalRun?.forced) return; selected = null; }
+    if (callPick || selected) {
+      if (!rivalRun?.live || fromClock !== true) return;
+      selected = null;
+      callPick = false;
+    }
     // In the lesson a round is never passed while the player's side is empty.
     if (requiresFirstPlay()) {
       coachEnabled = true;
@@ -1867,7 +1875,7 @@
   }
   $('sound').disabled = !soundscape.supported;
   $('sound').addEventListener('click', toggleSound);
-  $('commit').addEventListener('click', commit);
+  $('commit').addEventListener('click', () => commit());
   $('clear').addEventListener('click', () => {
     const prior = selected || plans.at(-1)?.id;
     previousAction();

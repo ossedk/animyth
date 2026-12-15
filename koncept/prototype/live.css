@@ -95,9 +95,54 @@
 @keyframes live-in { from { opacity: 0; translate: -50% -10px; } }
 .live-hud .live-ring { width: 40px; height: 40px; }
 .live-hud[data-state="locked"] .live-ring, .live-hud[data-state="showing"] .live-ring, .live-hud[data-state="waiting"] .live-ring { --ink: #8fb6c9; }
-.live-hud[data-state="late"] .live-ring { --ink: #ffa64d; animation: live-late 1s ease-in-out infinite; }
-.live-hud[data-state="late"] { border-color: #ffa64d99; }
-@keyframes live-late { 50% { scale: 1.08; } }
+/* The last ten seconds stay inside the existing clock and action button.
+   The markers count down even with motion disabled or sound off. */
+#liveHud[data-state="late"], #commit[data-live-time="late"], .rival-portrait [data-live-time="late"] {
+  --ember: #ffb64b; --coal: #582907;
+}
+#liveHud[data-state="urgent"], #commit[data-live-time="urgent"], .rival-portrait [data-live-time="urgent"] {
+  --ember: #ff7953; --coal: #741d12;
+}
+#liveHud:is([data-state="late"],[data-state="urgent"]) {
+  background: linear-gradient(105deg, var(--coal), #221416 48%, #100e12 100%);
+  border-color: var(--ember);
+  box-shadow: inset 0 0 0 2px #160e0a, inset 0 0 0 3px #ffda8b42, 0 5px 16px #000b, 0 0 16px color-mix(in srgb,var(--ember) 45%, transparent);
+}
+#liveHud:is([data-state="late"],[data-state="urgent"]) .live-ring {
+  --ink: #ffeda5;
+  background: radial-gradient(circle,#33110a 40%,var(--coal) 54%,var(--ember) 62%,#21130a 69%,transparent 71%);
+}
+#liveHud:is([data-state="late"],[data-state="urgent"]) .live-ring b {
+  font-size: 21px; color: #fff6cf; text-shadow: 0 1px 3px #170801;
+}
+#liveHud:is([data-state="late"],[data-state="urgent"]) .live-status { flex: 1; }
+#liveHud:is([data-state="late"],[data-state="urgent"]) .live-status strong { color: #fff3cc; }
+#liveHud:is([data-state="late"],[data-state="urgent"]) .live-status::after {
+  content: ""; height: 4px; max-width: 190px; width: 100%; margin-top: 1px;
+  background: linear-gradient(90deg, var(--ember), #fff5b9) left / calc(var(--ticks) * 10%) 100% no-repeat, #ffe2ae38;
+  mask-image: repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent calc(10% - 2px) 10%);
+  transform: skew(-18deg);
+}
+/* Keep the time visible beside the hand even when a selection disables Play. */
+.battle-live #commit[data-live-time] { position: relative; }
+.battle-live #commit[data-live-time]:enabled { box-shadow: inset 0 0 16px var(--coal); }
+.battle-live #commit[data-live-time]::before, .battle-live #commit[data-live-time]::after {
+  content: ""; pointer-events: none; position: absolute; inset: auto 9% 9%; height: 4px;
+  border-radius: 4px; background: #210d0680;
+}
+.battle-live #commit[data-live-time]::after {
+  background: linear-gradient(90deg, var(--coal), var(--ember) 75%, #fffbd3);
+  transform-origin: left center; transform: scaleX(var(--time-left));
+  box-shadow: 0 0 0 1px #4616049e, 0 0 8px var(--ember);
+}
+.rival-portrait [data-clock][data-live-time]:not(:empty) {
+  background: var(--coal); color:#fff5cb; box-shadow: 0 0 0 1px var(--ember), 0 0 16px #000a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #liveHud[data-state="urgent"] .live-ring { animation: live-heartbeat 1s ease-out infinite; }
+  @keyframes live-heartbeat { 0%, 60%, 100% { transform: scale(1); } 18% { transform: scale(1.11); } }
+  .battle-live #commit[data-live-time]::after { transition: transform .25s linear; }
+}
 .live-status { display: grid; gap: 2px; min-width: 0; margin: 0; padding-right: 4px; }
 .live-status strong { font: 700 12px/1.1 var(--title); letter-spacing: .12em; text-transform: uppercase; color: #fff3d2; white-space: nowrap; }
 .live-status span { font: 500 12.5px/1.15 var(--display); color: #b9c8c2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
@@ -140,7 +185,7 @@
   .live-friend > i { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .live-radar i, .live-door > i::after, .live-friend > i::after, .live-kicker > i::after, .rival-list li.is-calling .live-friend, .live-hud, .live-hud[data-state="late"] .live-ring, .live-emotes { animation: none; }
+  .live-radar i, .live-door > i::after, .live-friend > i::after, .live-kicker > i::after, .rival-list li.is-calling .live-friend, .live-hud, .live-emotes { animation: none; }
   .live-radar i { opacity: .35; } .live-radar i:nth-child(2) { scale: 1.6; } .live-radar i:nth-child(3) { scale: 2.2; }
   .live-bubble { animation: none; }
 }

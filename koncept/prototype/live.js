@@ -404,13 +404,12 @@
   function enter(answer) {
     const rival = answer.rival, match = answer.match, team = answer.coop ?? null;
     const run = {
-      live: true, loan: Boolean(team?.role || rival.loan), state: answer.state, ownedPlays:answer.ownedPlays ?? [], copies: answer.copies, result: null, forced: false, ...(team ? { place: rival.realm } : {}),
+      live: true, loan: Boolean(team?.role || rival.loan), state: answer.state, ownedPlays:answer.ownedPlays ?? [], copies: answer.copies, result: null, ...(team ? { place: rival.realm } : {}),
       rival: team ? { ...rival, title: A.cards[rival.warden].name, line: t('coopLine', { title: `${myName()} & ${nameOf(team.mate)}` }) }
         : { ...rival, title: ui.title(rival), line: answer.friendly ? 'Live · friendly' : `Live · ${ui.place(rival)}` },
       // My plan goes up, and the answer comes when both have chosen or the time is up.
       async round(plan) {
         const mine = session, number = mine.have;
-        run.forced = false;
         if (mine.gone) return { gone: true };
         if (mine.decided?.round !== number) {
           mine.sent = true; paint();
@@ -502,7 +501,7 @@
     if (answer.taken || (answer.over && !mine.decided && !mine.over)) { mine.gone = true; mine.result = answer.result ?? null; }
     if (mine.waiter && (mine.decided || mine.gone)) { const go = mine.waiter; mine.waiter = null; go(); }
   }
-  const commit = () => { session.run.forced = true; $('commit')?.click(); };
+  const commit = () => A.ui.finishLiveRound(session.run);
   async function loop(mine) {
     while (session === mine) {
       // The game left the match by another door (the result was read, or the page moved on).
@@ -546,6 +545,7 @@
     portal?.reportRoom(null);
     const panel=hud();
     panel.hidden = true;
+    clearClock();
     panel.querySelector('.live-emotes').hidden=true;
     panel.querySelector('.live-emote-open').setAttribute('aria-expanded','false');
     $('liveBubbles')?.replaceChildren(); unmark(); clearCelebration();
@@ -660,8 +660,8 @@
     if (strip) return strip;
     strip = document.createElement('aside');
     strip.id = 'liveHud'; strip.className = 'live-hud'; strip.hidden = true; strip.setAttribute('aria-label', 'Live match');
-    strip.innerHTML = `<span class="live-ring" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="track" cx="22" cy="22" r="19"/><circle class="fill" cx="22" cy="22" r="19" pathLength="1"/></svg><b></b></span>
-      <p class="live-status" role="status"><strong></strong><span></span></p>
+    strip.innerHTML = `<span class="live-ring" role="timer" aria-live="off"><svg aria-hidden="true" viewBox="0 0 44 44"><circle class="track" cx="22" cy="22" r="19"/><circle class="fill" cx="22" cy="22" r="19" pathLength="1"/></svg><b></b></span>
+      <p class="live-status" role="status" aria-atomic="true"><strong></strong><span></span></p>
       <p class="live-team" hidden><img alt=""><span><b></b><em></em></span></p>
       <button type="button" class="live-emote-open" aria-expanded="false" aria-controls="liveEmotes" aria-label="${t('emoteSend')}"><i aria-hidden="true">☺</i></button>
       <div class="live-emotes" id="liveEmotes" role="group" aria-label="${t('emotesGroup')}" hidden>${EMOTES.map(([icon, word], id) => `<button type="button" data-emote="${id}"><i aria-hidden="true">${icon}</i><span>${word}</span></button>`).join('')}</div>`;
@@ -693,26 +693,57 @@
     strip.style.top = `${Math.round(top)}px`;
     strip.style.left = `${Math.round(Math.min(innerWidth - half - 6, Math.max(half + 6, middle)))}px`;
   }
+  function clearClock() {
+    const button = $('commit');
+    if (button?.hasAttribute('data-live-time')) {
+      delete button.dataset.liveTime;
+      button.style.removeProperty('--time-left');
+    }
+    const profile = document.querySelector('.rival-portrait [data-live-time]');
+    if (profile) delete profile.dataset.liveTime;
+  }
+  // Keep the numeric countdown out of the live region. Screen readers hear a time
+  // warning on each threshold, without a new announcement at every clock tick.
+  function setText(el, value) {
+    if (el.textContent !== value) el.textContent = value;
+  }
   function paint() {
     const mine = session;
     if (!strip || !mine) return;
     const inBattle = fighting() && !document.querySelector('#resultDialog[open]');
     strip.hidden = !inBattle || mine.over;
-    if (strip.hidden) return;
+    if (strip.hidden) { clearClock(); return; }
     const left = mine.left === null || mine.showing ? null : Math.max(0, mine.left - (performance.now() - mine.at)) / 1000;
     const clock = strip.querySelector('.live-ring'), [head, line] = strip.querySelector('.live-status').children;
+    const button = $('commit'), locked = mine.sent || mine.locked[0];
+    const state = mine.showing ? 'showing' : locked ? 'locked' : left === null ? 'waiting'
+      : left <= 5 ? 'urgent' : left <= 10 ? 'late' : 'choosing';
+    const ending = state === 'late' || state === 'urgent', seconds = Math.ceil(left);
+    const changed = strip.dataset.state !== state;
+    if (changed) strip.dataset.state = state;
     clock.style.setProperty('--left', left === null ? 1 : left / 40);
-    clock.querySelector('b').textContent = left === null ? '' : Math.ceil(left);
+    setText(clock.querySelector('b'), left === null ? '' : String(seconds));
+    const timeLabel = left === null ? '' : seconds === 1 ? t('liveOneSecond') : t('liveTimeLeft', {seconds});
+    if (clock.getAttribute('aria-label') !== timeLabel) clock.setAttribute('aria-label', timeLabel);
     const profileClock = document.querySelector('.rival-portrait[open] [data-clock]');
-    if (profileClock) profileClock.textContent = left === null ? '' : Math.ceil(left) + 's left';
-    strip.dataset.state = mine.showing ? 'showing' : mine.sent || mine.locked[0] ? 'locked' : left === null ? 'waiting' : left <= 10 ? 'late' : 'choosing';
+    if (profileClock) setText(profileClock, left === null ? '' : seconds + 's left');
+    if (ending) {
+      // One segment per remaining second, plus a smooth fuse on the action itself.
+      strip.style.setProperty('--ticks', seconds);
+      if (button.dataset.liveTime !== state) button.dataset.liveTime = state;
+      button.style.setProperty('--time-left', left / 10);
+      if (profileClock) profileClock.dataset.liveTime = state;
+      if (changed && seconds > 0) A.ui.announce(timeLabel);
+    } else if (changed || button.hasAttribute('data-live-time')) clearClock();
     const team = mine.coop, friend = team ? nameOf(team.mate) : '';
     const who = mine.rival.name ? ui.title(mine.rival) : 'Your rival';
-    head.textContent = mine.showing ? 'The round plays out' : mine.sent || mine.locked[0] ? 'Your round is locked' : left === null ? 'Getting ready…' : left <= 10 ? 'Time is almost up' : 'Choose your round';
+    setText(head, mine.showing ? 'The round plays out' : locked ? 'Your round is locked' : left === null ? 'Getting ready…'
+      : !ending ? 'Choose your round' : button.disabled ? t('liveChooseLane')
+      : button.classList.contains('pass') ? t('livePlayOrPass') : t('livePlayNow'));
     strip.toggleAttribute('data-offline', Boolean(mine.offline));
-    line.textContent = mine.offline ? 'Finding the arena again…'
+    setText(line, mine.offline ? 'Finding the arena again…'
       : team ? (mine.rivalGone ? t('coopFriendGone') : mine.rivalAway ? t('coopFriendAway') : mine.showing ? mine.note : mine.locked[1] ? t('coopFriendReady', { friend }) : left === null ? t('coopFriendWaiting', { friend }) : t('coopFriendChoosing', { friend }))
-      : mine.rivalGone ? 'The computer plays on' : mine.rivalAway ? 'Connection lost. Waiting…' : mine.showing ? '' : mine.locked[1] ? `${who} is ready` : left === null ? `Waiting for ${who}` : `${who} is choosing`;
+      : mine.rivalGone ? 'The computer plays on' : mine.rivalAway ? 'Connection lost. Waiting…' : mine.showing ? '' : mine.locked[1] ? `${who} is ready` : left === null ? `Waiting for ${who}` : `${who} is choosing`);
     // Co-op: my friend beside the clock, with the cards they hold and who lays their cards first this round.
     const mate = strip.querySelector('.live-team');
     mate.hidden = !team;
