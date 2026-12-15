@@ -22,6 +22,20 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   // Waiting players and running matches are kept in memory; a match is also written down whenever it changes,
   // so a restart of the server does not end it.
   const queue = new Map(), matches = new Map(), seat = new Map();
+  // Only authenticated clients can refresh presence. Never infer it from seats,
+  // saved games or standings, which can include AI and disconnected players.
+  const online = new Map(), presenceMs = 20_000;
+  function prunePresence(time) {
+    // Refreshing moves an account to the end, so only expired entries are scanned.
+    for (const [id, at] of online) {
+      if (time - at < presenceMs) break;
+      online.delete(id);
+    }
+  }
+  function seen(id, time) {
+    online.delete(id);
+    online.set(id, time);
+  }
   // Open rooms, by their code: who made it, when, and what it is for. Kept in memory only.
   const rooms = new Map(), membership = new Map(), closed = new Map();
 
@@ -253,6 +267,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     return match;
   }
   function sweep() {
+    prunePresence(now());
     for (const [id, entry] of queue) if (now() - entry.polled > QUEUE_MS) queue.delete(id);
     for (const room of rooms.values()) if (now() >= room.until) endRoom(room, 'expired');
     for (const [key, note] of closed) if (now() >= note.until) closed.delete(key);
@@ -459,11 +474,20 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
 
   return {
     forgetLive(id) {
+      online.delete(id);
       queue.delete(id);
       closeRoom(id);
       const match = current({id});
       if (match?.ai) matches.delete(match.id);
       seat.delete(id);
+    },
+    // A visible Live Match button is a heartbeat, not a request to join a queue.
+    'POST /live/presence': (body, request, player) => {
+      if (!allowed('presence:' + player.id, 24, 60e3)) return [429, { error: 'slow' }];
+      const time = now();
+      prunePresence(time);
+      if (body?.visible === true) seen(player.id, time);
+      return [200, { online: online.size, decks: pool.rotation().size }];
     },
     // Both original seats must opt in. Never match a waiting pair against strangers.
     'POST /live/replay': (body, request, player) => {
@@ -508,6 +532,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       const deck = deckOf(player.id);
       const allowAI = !friend && body?.aiVersion === 1;
       const previous = queue.get(player.id), time = now();
+      if (!friend && body?.visible === true) seen(player.id, time);
       const retry = previous?.allowAI && allowAI && time - previous.polled <= QUEUE_MS;
       queue.set(player.id, { at: retry ? previous.at : time, polled: time, friend, allowAI, paused:allowAI && body?.visible===false, strength: deck.strength, rating: player.rating,
         invite: friend ? invitation(player,body) : null });
@@ -590,7 +615,10 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
         }
         return [200,{match:match.id,celebration:celebration(match,side)}];
       }
-      if (match && (!match.done || body?.match === match.id)) return tell(match, player, body);
+      if (match && (!match.done || body?.match === match.id)) {
+        if (!match.done && !match.friendly && body?.visible === true) seen(player.id, now());
+        return tell(match, player, body);
+      }
       const code = membership.get(player.id) ?? tidy(body?.room), room = validRoom(code);
       if (room?.players.includes(player.id)) return [200, roomNote(room, player.id, body?.visible !== false)];
       if (code && closed.has(code)) return [200, { idle: true, closed: true, reason: closed.get(code).reason }];
@@ -598,6 +626,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       // Whoever stopped asking for a while is no longer waiting.
       if (!mine || now() - mine.polled > QUEUE_MS) { queue.delete(player.id); return [200, { idle: true }]; }
       mine.polled = now();
+      if (!mine.friend && !mine.room && !mine.replay && body?.visible === true) seen(player.id, mine.polled);
       // A background tab cannot reserve a public opponent while its player is away.
       if (mine.allowAI) mine.paused = body?.visible === false;
       const made = meet(player, body?.aiVersion === 1 && body?.visible !== false);

@@ -9,6 +9,19 @@ export function capacity(humans, limit = 100) {
   return Math.max(0, Math.min(100 - Math.floor(humans / 10), limit));
 }
 
+// Rotate a real selection of decks. Each 8s slot adds or retires one or two
+// profiles. Every 40 slots a different half of the roster comes to the front.
+// Adjacent profiles cycle through the five skill bands. A small or disabled
+// roster stays within its configured limit, even with no human traffic.
+export function deckRotation(time, limit) {
+  const slot = Math.floor(time / 8000);
+  const step = Math.floor(slot * 50 / 40);
+  const phase = step % 100;
+  const size = Math.min(limit, 50 + Math.min(phase, 100 - phase));
+  const start = Math.floor(step / 100) * 50 + Math.max(0, phase - 50);
+  return { size, includes: index => index < limit && (index + limit - start % limit) % limit < size };
+}
+
 export function livePool({db, now, score, strength, seeded, config = process.env.RIVAL_AI_LIMIT}) {
   const max = config == null ? 100 : /^\d+$/.test(config) ? Math.min(Number(config),100) : 0;
   const {roster,plan,thinkMs} = createOpponents({...globalThis.Animyth, seeded});
@@ -49,9 +62,11 @@ export function livePool({db, now, score, strength, seeded, config = process.env
     return capacity(people,max);
   }
   function paired() { measured = -Infinity; }
+  const rotation = () => deckRotation(now(), limit());
   function pick(player, deckStrength) {
     const n = limit();
     if (!n) return null;
+    const active = rotation();
     const busy = new Set(seats.all().map(s=>s.b));
     if (busy.size >= n) return null;
     const previous = recent.all(player.id).map(s=>s.b);
@@ -65,9 +80,11 @@ export function livePool({db, now, score, strength, seeded, config = process.env
       const distance = Math.abs(rank-player.points) + 10*Math.abs(deckStrength-p.strength)
         + 0.3*Math.abs(p.rating-player.rating) + (repeat<0 ? 0 : (4-repeat)*105)
         + (p.name0===player.name0 && p.name1===player.name1 ? 600 : 0) + randomInt(100);
-      options.push({p, rank, distance, last: repeat===0});
+      options.push({p, rank, distance, last: repeat===0, reserve: !active.includes(p.index)});
     }
-    options.sort((a,b)=>a.last-b.last || a.distance-b.distance);
+    // Keep an immediate rematch as the last resort. Reserves let a busy
+    // rotation fill all existing seats without touching an ongoing game.
+    options.sort((a,b)=>a.last-b.last || a.reserve-b.reserve || a.distance-b.distance);
     const first = options[0];
     return first ? {...first.p, points:first.rank} : null;
   }
@@ -90,7 +107,7 @@ export function livePool({db, now, score, strength, seeded, config = process.env
     const next = outcome===0 ? old : score(old,outcome===1);
     write.run(id,next.points,next.streak,next.shield,Number(outcome===1),now());
   }
-  return {limit, paired, pick, board, record,
+  return {limit, paired, pick, board, record, rotation,
     stats:()=>({limit:limit(), playing:seats.all().length, recentHumans:people}),
     thinkMs:(state,id)=>thinkMs(state,1,byId.get(id)),
     plan:(state,id)=>plan(state,1,byId.get(id))};

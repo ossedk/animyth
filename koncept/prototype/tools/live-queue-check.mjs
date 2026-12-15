@@ -85,8 +85,13 @@ async function run(mobile) {
     await hit('[data-rival]');
     await page.waitForSelector('[data-live]');
     await page.locator('[data-live]').first().scrollIntoViewIfNeeded();
-    assert.match(await page.locator('#liveMatchRules').innerText(),/AI/i);
+    assert.match(await page.locator('#liveMatchRules').innerText(),/Match terms/i);
     assert.equal(await page.locator('#liveMatchRules a').count(),portal?0:1);
+    if (portal) {
+      await hit('#liveMatchRules summary');
+      assert.match(await page.locator('#liveMatchRules p').innerText(),/AI opponent/);
+      await hit('#liveMatchRules summary');
+    } else assert.equal(await page.locator('#liveMatchRules a').getAttribute('href'),'site/terms/#live');
     await shot('entry');
     await hit('[data-live]');
     await page.waitForSelector('.live-versus');

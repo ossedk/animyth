@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {capacity} from './tools/live-pool.mjs';
+import {capacity, deckRotation} from './tools/live-pool.mjs';
 process.env.RIVAL_DB=':memory:';
 process.env.RIVAL_ADMIN_KEY=randomUUID();
 process.env.RIVAL_MAIL='off';
@@ -61,8 +61,102 @@ async function fixture(t,limit=100) {
       if(n===6){assert(reply.over);return reply;}
     }
   };
-  return {post,wait,make,join,poll,ai,finish,strong:playable.filter(id=>['epic','legendary'].includes(cards[id].rarity)).slice(0,12)};
+  return {post,wait,make,join,poll,ai,finish,clock,strong:playable.filter(id=>['epic','legendary'].includes(cards[id].rarity)).slice(0,12)};
 }
+
+test('the counted decks rotate across every skill band and stay within the configured cap',()=>{
+  const seen=new Set(), sizes=new Set();
+  for(let step=0;step<160;step++) {
+    const active=deckRotation(step*8000,100);
+    const ids=Array.from({length:100},(_,i)=>i).filter(active.includes);
+    assert.equal(ids.length,active.size);
+    assert.equal(new Set(ids.map(i=>i%5)).size,5);
+    assert(active.size>=50 && active.size<=100);
+    if(step) assert(Math.abs(active.size-deckRotation((step-1)*8000,100).size)<=2);
+    for(const id of ids) seen.add(id);
+    sizes.add(active.size);
+  }
+  assert.equal(seen.size,100);
+  assert(sizes.has(50) && sizes.has(100));
+  assert.equal(deckRotation(0,0).size,0);
+  assert(!deckRotation(0,0).includes(0));
+  assert.equal(deckRotation(540000,12).size,12);
+});
+
+test('AI selection uses the advertised rotation while the human total remains independent',async t=>{
+  const {post,wait,make,join,poll,clock}=await fixture(t);
+  const observer=make();
+  for(let i=0;i<12;i++){
+    const user=make();
+    assert(join(user).waiting);
+    wait(5000);
+    const active=deckRotation(Date.now()+clock.shift,100);
+    const reply=post('/live/presence',observer,{visible:true});
+    assert.deepEqual(reply,{online:1,decks:active.size});
+    const {rival,match}=poll(user);
+    assert(rival.ai);
+    assert(Array.from({length:100},(_,i)=>i).some(index=>active.includes(index) &&
+      rival.name[0]===index%24 && rival.name[1]===(index*7+Math.floor(index/24)*5+2)%24));
+    post('/live/leave',user,{match});
+    wait(24000);
+  }
+});
+
+test('public arena presence is temporary, authenticated and counts an account only once',async t=>{
+  const {post,wait,make,clock}=await fixture(t);
+  const a=make(), b=make(), path='/live/presence';
+  const expected=online=>({online,decks:deckRotation(Date.now()+clock.shift,100).size});
+  const count=p=>post(path,p,{visible:true});
+  post(path,null,{visible:true},401);
+  assert.deepEqual(post(path,a,{visible:false,online:88}),expected(0));
+  assert.deepEqual(count(a),expected(1));
+  assert.deepEqual(count({...a}),expected(1));
+  wait(8000);
+  assert.deepEqual(count(b),expected(2));
+  wait(8000);
+  assert.deepEqual(count(a),expected(2));
+  wait(12000);
+  assert.deepEqual(post(path,b,{visible:false}),expected(1));
+  assert.deepEqual(count(b),expected(2));
+  post('/forget',a);
+  assert.deepEqual(count(b),expected(1));
+  wait(20000);
+  assert.deepEqual(post(path,b,{}),expected(0));
+  const c=make();
+  for(let i=0;i<24;i++) count(c);
+  post(path,c,{visible:true},429);
+  wait(21000);
+  const {room}=post('/live/room',b,{mode:'duel',roomProtocol:2});
+  assert(room);
+  post('/live/poll',b,{room,visible:true});
+  assert.deepEqual(count(make()),expected(1));
+});
+
+test('opening Rivals does not join the queue, count the AI or bypass human priority',async t=>{
+  const {post,wait,make,join,poll}=await fixture(t);
+  const a=make(), b=make(), observer=make();
+  const activity=()=>post('/live/presence',observer,{visible:true}).online;
+  assert.equal(activity(),1);
+  assert(join(a,{visible:true}).waiting);
+  assert.equal(activity(),2);
+  wait(5000);
+  const match=poll(a,{visible:true});
+  assert(match.rival.ai);
+  assert.equal(activity(),2);
+  wait(17000);
+  assert.equal(poll(a,{visible:true,match:match.match}).match,match.match);
+  wait(4000);
+  assert.equal(activity(),2);
+  assert(join(b,{visible:false}).waiting);
+  assert.equal(activity(),2);
+  assert(poll(b,{visible:true}).waiting);
+  assert.equal(activity(),3);
+  const human=join(observer,{visible:true});
+  assert(human.match && !human.rival.ai);
+  wait(21000);
+  poll(a,{visible:false,match:match.match});
+  assert.equal(activity(),1);
+});
 
 test('server deadline, duplicate join, hidden tab, back-compat and cancellation',async t=>{
   const {post,wait,make,join,poll}=await fixture(t);

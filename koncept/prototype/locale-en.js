@@ -572,7 +572,9 @@ AnimythLocale.register('en', {
     hollowAwake2: 'How did you get an answer?',
     hollowAwake3: 'The light went right through the card.',
     // Show the same matchmaking disclosure every time the public queue is offered.
-    liveDoor: 'Live match', liveRanked: 'Ranked · 40s rounds', liveTerms: 'Terms',
+    liveDoor: 'Live match', liveRanked: 'Ranked · 40s rounds', liveTerms: 'Match terms',
+    liveOnline: 'players online', liveRotation: 'Decks in rotation',
+    liveCountTerms: 'Decks in rotation counts AI decks, including those in play. Players online counts people active in the public arena in the last 20 seconds, including you.',
     liveDisclosure: 'We look for a player first. After 5 seconds, you may face an AI opponent.',
     liveSearch: 'Finding a rival', liveQueue: 'Searching…', liveLongQueue: 'Still searching…',
     liveRoundHint: 'Plan your cards in secret. Both sides reveal their moves together.',

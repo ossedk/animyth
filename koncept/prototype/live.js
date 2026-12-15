@@ -33,10 +33,14 @@
   const dialog = ui.panel();
   const ring = (seconds, total) => `<span class="live-ring" style="--left:${Math.max(0, seconds / total)}" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="track" cx="22" cy="22" r="19"/><circle class="fill" cx="22" cy="22" r="19" pathLength="1"/></svg><b>${Math.max(0, Math.ceil(seconds))}</b></span>`;
 
-  // Every entry to public matchmaking, including retry, shows the same rules before play.
+  // Keep the terms available beside the public button, including retry.
+  // The packaged game can open them without leaving the portal.
   const liveDoor = (retry = false) => `<button type="button" class="quiet live-door" data-live aria-describedby="liveMatchRules">
-    <i aria-hidden="true"></i>${t(retry ? 'liveRetry' : 'liveDoor')}<small>${t('liveRanked')}</small></button>
-    <p id="liveMatchRules" class="live-rules">${t('liveDisclosure')}${A.portal?.active ? '' : ` <a href="site/terms/#live" target="_blank" rel="noopener noreferrer">${t('liveTerms')}</a>`}</p>`;
+    <span class="live-entry"><span>${t(retry ? 'liveRetry' : 'liveDoor')}</span><small>${t('liveRanked')}</small></span>
+    <span data-live-presence hidden><b></b> <span></span></span></button>
+    ${A.portal?.active
+      ? `<details id="liveMatchRules" class="live-rules"><summary>${t('liveTerms')}</summary><p>${t('liveDisclosure')} ${t('liveCountTerms')}</p></details>`
+      : `<p id="liveMatchRules" class="live-rules"><a href="site/terms/#live" target="_blank" rel="noopener noreferrer">${t('liveTerms')}</a></p>`}`;
   const AI_VERSION = 1;
   let search = 0;
   async function look(friend = null, friendName = '') {
@@ -511,7 +515,7 @@
       if (!mine.over) {
         const have=mine.have, retry=mine.delivery?.check ? mine.delivery : null;
         try {
-          const answer=await ask('/live/poll', { match:mine.match, have, ready:mine.ready, restore:mine.restore, aiVersion:AI_VERSION });
+          const answer=await ask('/live/poll', { match:mine.match, have, ready:mine.ready, restore:mine.restore, aiVersion:AI_VERSION, visible:!document.hidden });
           if (session!==mine) return;
           if (!mine.over && have===mine.have && !mine.gone) {
             if (answer.idle || answer.match!==mine.match) endWait(mine);
@@ -814,6 +818,37 @@
   }
 
   // ---- The arena's own views get the live doors: one in the League view, one on every friend, two switches for parents ----
+  // Only watch the current public door. A delayed response must not update a
+  // reopened popup or keep a hidden tab active. The match has its own poll.
+  let presence = null;
+  function watchPresence() {
+    const label = dialog.open && !document.hidden && !session && settings().live
+      ? dialog.querySelector('[data-live-presence]') : null;
+    if (presence?.label === label) return;
+    if (presence) {
+      clearTimeout(presence.timer);
+      presence.label.hidden = true;
+      presence = null;
+    }
+    if (!label) return;
+    const watch = presence = { label };
+    async function refresh() {
+      if (presence !== watch || !dialog.open || document.hidden || !label.isConnected) return;
+      const reply = await ask('/live/presence', {visible:true}).catch(() => null);
+      if (presence !== watch || !dialog.open || document.hidden || !label.isConnected) return;
+      const {online, decks} = reply ?? {};
+      const rotation = online < 50 && Number.isInteger(decks) && decks > 0 && decks <= 100;
+      label.hidden = !Number.isSafeInteger(online) || online < 1 || (!rotation && online < 2);
+      if (!label.hidden) {
+        label.toggleAttribute('data-rotation', rotation);
+        setText(label.querySelector('b'), (rotation ? decks : online).toLocaleString('en-US'));
+        setText(label.querySelector('span'), t(rotation ? 'liveRotation' : 'liveOnline'));
+      }
+      watch.timer = setTimeout(refresh, 8000);
+    }
+    refresh();
+  }
+  document.addEventListener('visibilitychange', watchPresence);
   let invitesAt = 0;
   function decorate() {
     const on = settings();
@@ -834,6 +869,7 @@
         <label class="rival-hide"><input type="checkbox" data-live-set="emotes" ${on.emotes ? 'checked' : ''} ${portal?.disableChat ? 'disabled' : ''}> Allow emotes, mascots and stars in live matches</label>
         <label class="rival-hide"><input type="checkbox" data-live-set="rooms" ${on.rooms ? 'checked' : ''}> ${t('roomAllow')}</label>`);
     }
+    watchPresence();
     if (dialog.querySelector('.arena-body[data-view="friends"]') && on.live) {
       for (const play of dialog.querySelectorAll('.rival-list [data-friendly]')) {
         if (play.parentElement.querySelector('[data-live-friend]')) continue;
@@ -859,7 +895,7 @@
     } catch {}
   }
   setInterval(() => { if (dialog.open && !session && dialog.querySelector('.arena-body[data-view="friends"] [data-live-friend]')) invites(); }, 4000);
-  new MutationObserver(decorate).observe(dialog, { childList: true });
+  new MutationObserver(decorate).observe(dialog, { childList: true, attributeFilter:['open'] });
   dialog.addEventListener('click', event => {
     const copy = event.target.closest('[data-room-copy]');
     if (copy) {
