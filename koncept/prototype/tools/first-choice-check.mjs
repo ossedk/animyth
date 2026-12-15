@@ -216,8 +216,27 @@ async function run([name,width,height,pal,trial,mode,scenario]){
       assert.equal(await p.evaluate(()=>Animyth.awakener.get().companion),pal);
       return;
     }
-    await tap('#rematch');
+    // Closing the result leaves the same action on the board, inside a narrower gold frame.
+    if (name==='desktop-retry' || name==='mobile-retry') {
+      await p.evaluate(()=>document.getElementById('resultDialog').close());
+      await p.waitForSelector('#commit[data-post-match]');
+      assert.equal(await p.textContent('#commit'),'Play The Two Gates');
+      for (const size of [phone ? {width:320,height:568} : {width:1920,height:1080}, viewport]) {
+        await p.setViewportSize(size);
+        const fits=await p.locator('#commit').evaluate(async button=>{
+          await document.fonts.ready;
+          const range=document.createRange(), box=button.getBoundingClientRect();
+          range.selectNodeContents(button);
+          const ink=range.getBoundingClientRect();
+          return ink.left>=box.left+12 && ink.right<=box.right-12 &&
+            ink.top>=box.top+6 && ink.bottom<=box.bottom-6 && range.getClientRects().length<=2;
+        });
+        assert(fits,'Campaign button exceeds gold frame at '+size.width);
+      }
+      await tap('#commit');
+    } else await tap('#rematch');
     await p.waitForSelector('body:not(.opening) #hand button');
+    assert.equal(await p.locator('#commit[data-post-match]').count(),0);
     assert.match(await p.textContent('#rounds'),/1\/4/);assert.match(await p.textContent('#announcement'),/1 of 4/);
     assert.deepEqual(await get(),won);
     if(scenario==='retry'){

@@ -11,7 +11,7 @@ export function launch() {
   return chromium.launch({executablePath:process.env.CHROMIUM_PATH,
     args:['--mute-audio','--disable-background-networking','--enable-unsafe-swiftshader']});
 }
-export async function freshPage(browser,width,height,campaign,reduce=false,trial='all') {
+export async function freshPage(browser,width,height,campaign,reduce=false,trial='all',beforeLoad) {
   const page=await browser.newPage({viewport:{width,height},isMobile:width<500,hasTouch:width<500,
     reducedMotion:reduce?'reduce':'no-preference',serviceWorkers:'block'});
   page.setDefaultTimeout(45000);
@@ -35,6 +35,7 @@ export async function freshPage(browser,width,height,campaign,reduce=false,trial
     for(const k of ['intro','cardLesson','packLesson','elementLesson','awakenLesson'])localStorage.setItem('animyth.'+k+'.v1','1');
     localStorage.setItem('animyth.campaign.v1',JSON.stringify(progress));
   },campaign);
+  if(beforeLoad)await beforeLoad(page);
   await page.goto(origin+(trial?'/?trial='+encodeURIComponent(trial):'/'),{waitUntil:'domcontentloaded'});
   await page.waitForSelector('.world-play');
   return {page,errors,loads};

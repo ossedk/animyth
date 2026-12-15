@@ -341,7 +341,7 @@ ${filmLibrary(root)}
   </div>
 </section>
 </main>
-${foot(root, V + "-seven2-ash4", { showTerms: true })}`;
+${foot(root, V + '-arena3', { showTerms: true })}`;
 }
 
 // ---- Your Awakener: the hero, the looks, the Call, the Forge and the outfit leagues ------------------------------------

@@ -94,6 +94,13 @@ h1, h2, h3, .brand, .brand strong,
     min-height: clamp(48px,7.4vh,68px);
     font: 800 clamp(16px,1.42vw,24px)/1 var(--title); letter-spacing: .05em; white-space: nowrap;
   }
+  /* The board repeats the result action here. Keep longer campaign names inside the gold rim. */
+  .battle-live .turn-buttons #commit[data-post-match] {
+    padding-inline: 15px;
+    font-size: clamp(14px,1.08vw,20px);
+    line-height: 1.08; letter-spacing: .01em;
+    white-space: normal; text-wrap: balance;
+  }
   .battle-live .turn-buttons .quiet, .battle-live .turn-buttons .clear-button {
     min-height: 0; height: clamp(26px,3.6vh,32px); padding: 0 10px;
     font: 700 clamp(10px,.82vw,13px)/1 var(--title); letter-spacing: .09em; text-transform: uppercase; white-space: nowrap;

@@ -513,6 +513,7 @@
     const mustPlace = !ended && !resolving && requiresFirstPlay();
     commit.disabled = resolving || needsLane || mustPlace;
     commit.toggleAttribute('data-must-place', mustPlace);
+    commit.toggleAttribute('data-post-match', ended);
     commit.classList.toggle('pass', !resolving && !ended && !selected && !wake && !plans.length && call === null);
     const hasPlanned = Boolean(wake || plans.length || call !== null);
     // The Call: one a match. The button shows whether it is ready, laid on a bridge, or spent.

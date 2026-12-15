@@ -1434,18 +1434,43 @@ body:has(#arenaStage:is(.cinematic,[data-phase="reveal"],[data-phase="clash"])) 
 @media (max-width: 700px) {
   .call-button { min-height: 34px; padding: 2px 9px 2px 2px; gap: 6px; } .call-button img { width: 28px; height: 28px; } .call-button b { font-size: 11px; } .call-button small { font-size: 9.5px; }
   .call-target img { width: 38px; height: 38px; }
-  /* On a phone the hero fills the middle of the screen above the hand, and the Call is named across their chest. */
-  .call-hero { left: 50%; margin-left: -41vw; width: 82vw; bottom: var(--hand-top, 30%); -webkit-mask-image: linear-gradient(0deg,transparent,#000 34%), linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent); mask-image: linear-gradient(0deg,transparent,#000 30%,#000 92%,transparent), linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
-  .call-show[data-side="1"] .call-hero { right: auto; }
-  .call-show.has-hero[data-side="0"] .call-core { left: 50%; top: auto; bottom: calc(var(--hand-top, 30%) + 6px); translate: -50% 0; gap: 4px; }
-  .call-show.has-hero .call-flare { width: 26vw; }
-  .call-show.has-hero .call-banner { padding: 10px 26px 12px; background: radial-gradient(ellipse at 50% 50%,#05070ce6,#05070c99 55%,transparent 75%); }
 }
 .call-relic { position: absolute; left: 4%; top: 12%; display: grid; justify-items: center; gap: 6px; animation: call-banner 2.3s ease both; }
 .call-relic img { width: min(15vh,120px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: #000; border: 2px solid var(--glow); box-shadow: 0 0 0 3px #1b1408, 0 0 44px var(--glow); animation: call-relic 1.2s ease-in-out infinite alternate; }
 .call-relic span { font: 700 clamp(11px,1.7vh,15px)/1 var(--title); letter-spacing: .12em; text-transform: uppercase; color: #fff3cf; text-shadow: 0 2px 8px #000, 0 0 14px #000; }
 @keyframes call-relic { to { box-shadow: 0 0 0 3px #1b1408, 0 0 70px var(--glow); scale: 1.05; } }
-@media (max-width: 700px) { .call-relic { z-index: 2; left: 5%; top: 15%; } .call-relic img { width: 17vw; } }
+/* Portrait Calls share a single composition above the hand, whichever side casts.
+   Cap the full portrait by the space between the scoreboard and the current hand. */
+@media (max-width: 1024px) and (orientation: portrait) {
+  .call-show {
+    --call-floor: var(--hand-top, 30dvh);
+    --call-room: calc(100dvh - var(--call-floor) - 72px);
+  }
+  .call-show[data-side] .call-hero {
+    left: 0; right: 0; margin-inline: auto; bottom: var(--call-floor);
+    width: min(82%, var(--call-room) * 2 / 3);
+    -webkit-mask-image: linear-gradient(0deg,transparent,#000 30%,#000 92%,transparent), linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+    mask-image: linear-gradient(0deg,transparent,#000 30%,#000 92%,transparent), linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+    -webkit-mask-composite: source-in; mask-composite: intersect;
+  }
+  .call-show.has-hero[data-side] .call-core { left: 50%; top: auto; bottom: calc(var(--call-floor) + 6px); translate: -50% 0; gap: 4px; }
+  .call-show .call-flare { width: min(26vw, var(--call-room) * .23); }
+  .call-show .call-banner { padding: 8px 14px; background: radial-gradient(ellipse at 50% 50%,#05070ce6,#05070c99 55%,transparent 75%); }
+  .call-banner strong { font-size: min(9.8vw, 7dvh, 48px); }
+  .call-relic { top: max(76px, 13dvh); left: 3%; }
+  .call-relic img { width: min(16vw, 10dvh); }
+  .call-relic span { font-size: clamp(9px, 2.8vw, 14px); letter-spacing: .04em; }
+}
+/* The landscape hand occupies a separate rail. Use the remaining stage width. */
+@media (max-width: 1024px) and (max-height: 540px) and (orientation: landscape) {
+  .call-show.has-hero[data-side] .call-core { left: 69%; top: 57%; }
+  .call-show.has-hero[data-side="1"] .call-core { left: 31%; }
+  .call-banner strong { font-size: min(4.2vw, 6.4dvh); }
+  .call-relic { top: auto; bottom: 6%; left: 3%; }
+  .call-show[data-side="1"] .call-relic { left: auto; right: 3%; }
+  .call-relic img { width: min(10vw, 14dvh); }
+  .call-relic span { font-size: 10px; letter-spacing: .04em; }
+}
 @media (prefers-reduced-motion: reduce) { .call-show, .call-show *, .call-button, .call-target, .call-mark { animation: none !important; } }
 
 /* ---- The hero walks in when a match opens ---------------------------------------------------------------- */
