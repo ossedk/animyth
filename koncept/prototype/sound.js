@@ -753,6 +753,26 @@
     tone({ pitch: root * 1.335, after: 0.035, duration: 0.16, volume: 0.025, attack: 0.003, pan: side ? 0.35 : -0.35 });
   }
 
+  // The live clock owns the cadence. Only sound the current beat, so locking
+  // a move or leaving the arena never leaves a countdown playing in the tail.
+  function liveTick(seconds) {
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 10) return false;
+    if (!sound || quietSources.size || document.hidden || context?.state !== 'running') return false;
+    const urgent = seconds <= 5;
+    const accent = seconds === 10 || seconds === 5 || seconds === 1;
+    // Alternate the two sides of an escapement. Raise both notes a fifth
+    // for the final seconds, with a short bell partial at each threshold.
+    const pitch = urgent ? (seconds % 2 ? 880 : 659.25) : (seconds % 2 ? 440 : 587.33);
+    grit({ pitch: urgent ? 3200 : 2400, end: 920, duration: .034, volume: urgent ? .085 : .06 });
+    tone({ wave: 'triangle', pitch: pitch * 1.08, end: pitch, attack: .003, duration: .09, volume: urgent ? .095 : .072 });
+    if (accent) tone({ pitch: pitch * 2, end: pitch * 1.996, attack: .004, duration: .21, volume: .04 });
+    return true;
+  }
+
+  function cue(name, options) {
+    return name === 'liveTick' ? liveTick(options?.seconds) : sample([name], options);
+  }
+
   // A new round is called: one soft drum and a bell.
   function roundCue() {
     if (!context || !sound) return;
@@ -862,5 +882,5 @@
         after, attack:.006, duration:short?.12:fx==='bell'?1.9:.64});
     });
   }
-  Animyth.soundscape = { chapterVoice, storyCue, on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue: (name, options) => sample([name], options), supported: Boolean(Audio), laneScore, tally, roundCue, finalRound };
+  Animyth.soundscape = { chapterVoice, storyCue, on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue, supported: Boolean(Audio), laneScore, tally, roundCue, finalRound };
 })();

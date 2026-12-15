@@ -40,7 +40,8 @@ async function player(browser,mobile,server) {
     });
   });
   const hit=selector=>page.locator(selector).first()[mobile?'tap':'click']();
-  const button=page.locator('[data-live]');
+  const actions=page.locator('.rival-panel .arena-body[data-view=league] .arena-foot .rival-actions');
+  const button=actions.locator('[data-live]');
   const label=button.locator('[data-live-presence]');
   const next=()=>page.waitForResponse(r=>r.url()===base+statusPath,{timeout:16000});
   const respond=json=>{fixture=json && {status:200,json};};
@@ -64,6 +65,23 @@ async function player(browser,mobile,server) {
     await page.screenshot({path:join(output,name+'.jpg'),quality:90});
     console.log(name,await button.innerText());
   }
+  async function checkActions() {
+    const buttons=await actions.locator('button').evaluateAll(nodes=>nodes.map(node=>{
+      const {top,right,bottom,left,width,height}=node.getBoundingClientRect();
+      return {id:['live','room','find'].find(key=>node.hasAttribute('data-'+key)),
+        primary:node.classList.contains('primary'),top,right,bottom,left,width,height,layoutHeight:node.offsetHeight};
+    }));
+    assert.deepEqual(buttons.map(b=>b.id),['live','room','find'],'Keyboard order must follow the visual order');
+    assert.deepEqual(buttons.map(b=>b.primary),[true,false,false],'Only Live Match is primary');
+    const [live,friend,deck]=buttons;
+    assert(live.layoutHeight>=66,'Live Match must be at least 66px tall');
+    for (const other of [friend,deck]) {
+      assert(live.bottom<=other.top && other.height>0 && other.width>0,'Live Match must sit above both secondary buttons');
+      assert(live.height>other.height && live.height*live.width>other.height*other.width,'Live Match must be the largest button');
+    }
+    if(mobile) assert(friend.right<=deck.left && Math.abs(friend.top-deck.top)<=1,'Play a friend must sit left of Rival deck');
+    else assert(friend.bottom<=deck.top,'Play a friend must sit above Rival deck on desktop');
+  }
   async function check(humans,state) {
     const {online,decks}=replies.at(-1);
     assert.equal(online,humans);
@@ -82,6 +100,7 @@ async function player(browser,mobile,server) {
         && rules.top>=door.bottom-1 && Boolean(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.closest('[data-live]'));
     });
     await shot(state);
+    await checkActions();
     assert(fits,'The count must fit inside the tappable button above the rules link');
   }
   return {page,errors,replies,open,close,button,label,shot,check,next,respond,

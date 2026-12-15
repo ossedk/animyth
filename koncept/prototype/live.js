@@ -35,7 +35,7 @@
 
   // Keep the terms available beside the public button, including retry.
   // The packaged game can open them without leaving the portal.
-  const liveDoor = (retry = false) => `<button type="button" class="quiet live-door" data-live aria-describedby="liveMatchRules">
+  const liveDoor = (retry = false) => `<button type="button" class="primary live-door" data-live aria-describedby="liveMatchRules">
     <span class="live-entry"><span>${t(retry ? 'liveRetry' : 'liveDoor')}</span><small>${t('liveRanked')}</small></span>
     <span data-live-presence hidden><b></b> <span></span></span></button>
     ${A.portal?.active
@@ -738,6 +738,14 @@
       button.style.setProperty('--time-left', left / 10);
       if (profileClock) profileClock.dataset.liveTime = state;
       if (changed && seconds > 0) A.ui.announce(timeLabel);
+      // Paint also runs during resizes and server clock corrections. Only sound
+      // each lower number once. Never replay missed ticks after a hidden tab.
+      if (seconds > 0 && !mine.offline && !mine.gone && !mine.decided && mine.timedOut !== mine.have &&
+          (mine.tickRound !== mine.have || seconds < mine.lastTick)) {
+        mine.tickRound = mine.have;
+        mine.lastTick = seconds;
+        if (!document.hidden) A.soundscape?.cue?.('liveTick', {seconds});
+      }
     } else if (changed || button.hasAttribute('data-live-time')) clearClock();
     const team = mine.coop, friend = team ? nameOf(team.mate) : '';
     const who = mine.rival.name ? ui.title(mine.rival) : 'Your rival';
@@ -855,14 +863,18 @@
     const foot = dialog.querySelector('.arena-body[data-view="league"] .arena-foot');
     if (foot) {
       const actions = foot.querySelector('.rival-actions');
-      if (on.live && actions && !actions.querySelector('[data-live]')) {
-        const room = actions.querySelector('[data-room]');
-        if (room) room.insertAdjacentHTML('beforebegin', liveDoor());
-        else actions.insertAdjacentHTML('beforeend', liveDoor());
+      const deck = actions?.querySelector('[data-find]');
+      if (deck) {
+        deck.classList.toggle('primary', !on.live);
+        deck.classList.toggle('quiet', on.live);
+        if (on.live && !actions.querySelector('[data-live]')) {
+          actions.insertAdjacentHTML('afterbegin', liveDoor());
+          actions.append(actions.querySelector('.live-rules'));
+        }
+        if (!on.live) actions.querySelectorAll('[data-live], .live-rules').forEach(item => item.remove());
+        if (on.rooms && !actions.querySelector('[data-room]')) deck.insertAdjacentHTML('beforebegin', `<button type="button" class="quiet live-door room-door" data-room><svg class="icon" aria-hidden="true"><use href="#i-stack"/></svg>${t('roomDoor')}<small>${t('roomModes')}</small></button>`);
+        if (!on.rooms) actions.querySelector('[data-room]')?.remove();
       }
-      if (!on.live) actions?.querySelectorAll('[data-live], .live-rules').forEach(item => item.remove());
-      if (on.rooms && actions && !actions.querySelector('[data-room]')) actions.insertAdjacentHTML('beforeend', `<button type="button" class="quiet live-door room-door" data-room><svg class="icon" aria-hidden="true"><use href="#i-stack"/></svg>${t('roomDoor')}<small>${t('roomModes')}</small></button>`);
-      if (!on.rooms) actions?.querySelector('[data-room]')?.remove();
       const record = foot.querySelector('.arena-record');
       if (record && !record.querySelector('[data-live-set]')) record.querySelector('.rival-hide')?.insertAdjacentHTML('afterend', `
         <label class="rival-hide"><input type="checkbox" data-live-set="live" ${on.live ? 'checked' : ''}> ${t('liveAllow')}</label>

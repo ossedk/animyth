@@ -40,7 +40,7 @@
   grid-auto-flow: row;
   justify-items: stretch;
 }
-/* Keep the terms adjacent to public matchmaking, above the private room. */
+/* Keep the main action full width above both alternatives. */
 @media (max-width: 720px) {
   .rival-panel .arena-body[data-view=league] .arena-foot .rival-actions:has([data-live]) {
     background: linear-gradient(180deg,#14181ffb,#080a0f);
@@ -48,7 +48,7 @@
   }
   .arena-foot .rival-actions [data-live], .arena-foot .rival-actions .live-rules { grid-column: 1 / -1; }
   .rival-panel .arena-body[data-view=league] .arena-foot .rival-actions:has([data-live]) :is([data-find], [data-room]) {
-    order: 2;
+    order: 0;
     grid-column: auto;
     grid-template-columns: minmax(0,1fr);
     padding: 8px 4px;
@@ -75,32 +75,53 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 0;
-  padding: 7px 8px;
-  min-height: 60px;
+  gap: 6px;
+  padding: 10px 12px;
+  min-height: 84px;
   white-space: normal;
-  background: radial-gradient(ellipse at 50% 0%, #ffc37419, transparent 75%), linear-gradient(#21262c, #0d1119);
-  border-color: #cfaa66;
-  box-shadow: inset 0 0 0 2px #100f10, inset 0 0 0 3px #d5ab6747, 0 3px 8px #0006;
 }
-.rival-panel .arena-body .rival-actions button.live-door[data-live]:has([data-live-presence]:not([hidden])) {
-  background: radial-gradient(ellipse at 88% 40%, #16755a52, transparent 62%), linear-gradient(#21262c, #0d1119);
+.rival-panel .arena-body[data-view=league] .arena-foot .rival-actions:has([data-live]) :is([data-room],[data-find]) {
+  min-height: 58px;
+  border-radius: 6px;
+  color: #ffebc4;
+  border: 1px solid #aa854b;
+  background: linear-gradient(#262527,#11141a);
+  box-shadow: inset 0 0 0 2px #0c0d10, inset 0 0 0 3px #f4bc5d22;
+  animation: none;
+  padding: 8px 4px;
+  display: grid;
+  align-content: center;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  justify-items: center;
+  align-items: center;
+  gap: 4px 8px;
+  font: 700 15px/1.1 var(--title);
+  letter-spacing: .05em;
+  text-shadow: 0 1px 3px #000;
 }
-.rival-panel .arena-body .rival-actions button.live-door[data-live]:is(:focus-visible,:hover) {
-  border-color: #ffe198;
-  filter: brightness(1.13);
+.rival-panel .arena-body[data-view=league] .arena-foot .rival-actions:has([data-live]) :is([data-room],[data-find]):hover {
+  border-color: #ffdc94;
+  background: linear-gradient(#36312b,#19191e);
+}
+.rival-panel .arena-body[data-view=league] .arena-foot .rival-actions:has([data-live]) :is([data-room],[data-find]) small {
+  grid-column: 1 / -1;
+  font: 500 13px/1.15 var(--display);
+  color: #e6d5b7;
 }
 .live-entry {
   display: grid;
-  gap: 4px;
+  flex: 1;
+  gap: 5px;
   min-width: 0;
+  font-size: 19px;
   text-align: center;
-  letter-spacing: .06em;
+  letter-spacing: .015em;
 }
 .rival-panel .arena-body[data-view=league] .arena-foot .rival-actions [data-live] .live-entry small,
 .rival-panel .live-door .live-entry small {
-  color: #e6cd9e;
-  font-size: 13px;
+  color: #4b290f;
+  font-size: 14px;
   line-height: 1.15;
 }
 .live-entry:has(+ [data-live-presence][hidden]) > span {
@@ -115,8 +136,8 @@
   width: 6px;
   height: 6px;
   transform: rotate(45deg);
-  background: #e6bd77;
-  box-shadow: 0 0 8px #ffc44d80;
+  background: #814411;
+  box-shadow: 0 1px 0 #ffefb5;
 }
 .live-door [data-live-presence]:not([hidden]) {
   position: relative;
@@ -124,20 +145,32 @@
   justify-items: center;
   gap: 2px;
   min-width: 0;
-  padding-left: clamp(12px, 4vw, 22px);
-  margin-left: clamp(12px, 4vw, 22px);
-  font: 600 13px/1.1 var(--display);
-  color: #c3f4db;
+  padding: 7px 9px;
+  border: 1px solid #794017;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #eac57b55, 0 1px 0 #fff0b9;
+  background: radial-gradient(ellipse at 50% 0%, #29473f, transparent 90%), #10161a;
+  font: 600 13px/1.12 var(--display);
+  color: #e5f7e9;
+  text-shadow: 0 1px 2px #000;
   text-align: center;
   text-transform: none;
   letter-spacing: 0;
 }
-.live-door [data-live-presence]::before {
-  content: "";
-  position: absolute;
-  inset: -2px auto -2px 0;
-  width: 1px;
-  background: linear-gradient(transparent, #d9b677 50%, transparent);
+@media (max-width: 720px) {
+  .rival-panel .arena-body[data-view=league] .arena-foot .rival-actions button.live-door[data-live] {
+    min-height: 74px;
+    padding: 8px 10px;
+  }
+  .rival-panel .arena-body[data-view=league] .arena-foot .rival-actions:has([data-live]) :is([data-room],[data-find]) {
+    grid-template-columns: minmax(0,1fr);
+    min-height: 54px;
+    font-size: clamp(12px, 3.6vw, 15px);
+  }
+  .rival-panel .arena-body[data-view=league] .arena-foot .rival-actions:has([data-live]) :is([data-room],[data-find]) small {
+    font-size: clamp(11px, 3.1vw, 13px);
+  }
+  .live-entry { font-size: clamp(16px,5vw,20px); }
 }
 .live-door [data-live-presence] b {
   display: flex;

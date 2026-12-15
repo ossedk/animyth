@@ -39,6 +39,18 @@ async function player(browser,mobile,server) {
   if(!await page.locator('[data-rival]').first().isVisible()) await hit('.journey-toggle');
   await hit('[data-rival]');
   await page.waitForSelector('[data-live]');
+  // Observe cue requests before the muted soundscape, never create an audio output.
+  await page.evaluate(()=>{
+    const sound=Animyth.soundscape, cue=sound.cue;
+    window.clockTicks=[];
+    sound.cue=(name,options)=>{
+      if(name!=='liveTick') return cue(name,options);
+      const mine=Animyth.live.session();
+      window.clockTicks.push({seconds:options?.seconds,round:mine?.have,
+        active:Boolean(mine && !mine.sent && !mine.locked[0] && !mine.showing && !mine.over)});
+    };
+  });
+  const ticks=()=>page.evaluate(()=>window.clockTicks);
   const state=key=>page.waitForSelector('#liveHud[data-state="'+key+'"]');
   async function check(key) {
     await state(key);
@@ -63,7 +75,7 @@ async function player(browser,mobile,server) {
     if(key==='late') assert(info.time>5 && info.time<=10,label);
     if(key==='urgent') assert(info.time>0 && info.time<=5,label);
   }
-  return {page,hit,errors,check,submitted};
+  return {page,hit,errors,check,submitted,ticks};
 }
 
 try {
@@ -80,6 +92,7 @@ try {
     await p.hit('.placement-target[data-lane="1"]');
     await p.page.waitForSelector('.is-planned');
     await p.check('choosing');
+    assert.deepEqual(await p.ticks(),[]);
   }));
   const matches=await Promise.all(players.map(p=>p.page.evaluate(()=>Animyth.live.session().match)));
   assert(matches[0] && matches[0]===matches[1]);
@@ -97,6 +110,10 @@ try {
   await Promise.all(players.map(p=>p.check('urgent')));
   await phone.hit('#commit');
   await phone.check('locked');
+  const countdown=Array.from({length:10},(_,i)=>({seconds:10-i,round:1,active:true}));
+  const atLock=await phone.ticks();
+  assert(atLock.length>=6,'Mobile reaches the five-second warning before locking');
+  assert.deepEqual(atLock,countdown.slice(0,atLock.length),'One mobile cue per second even through rotation');
   assert.equal(desktop.submitted.length,0);
   await Promise.all(players.map(async p=>{
     await p.page.waitForFunction(()=>Animyth.live.session()?.have===2 && !Animyth.live.session().showing);
@@ -104,8 +121,10 @@ try {
     assert.deepEqual(p.submitted,[{status:200,plays:[{id:p.placed,lane:1}]}]);
     assert.deepEqual(p.errors,[]);
   }));
+  assert.deepEqual(await phone.ticks(),atLock,'No mobile cues after locking or at the round change');
+  assert.deepEqual(await desktop.ticks(),countdown,'One desktop cue per second from ten to one, then silence');
   assert.equal(await desktop.page.locator('#hand [data-card="'+pending+'"]').count(),1);
-  console.log('PASS warning stages, rotation, lock, timeout with an unplaced selection and fresh round');
+  console.log('PASS warning stages, countdown cues, rotation, lock, timeout with an unplaced selection and fresh round');
 } finally {
   await Promise.all(browsers.map(browser=>browser.close()));
   await arena.close();
