@@ -9,7 +9,7 @@ process.env.RIVAL_MAIL='off';
 async function fixture(t,limit=100) {
   t.mock.timers.enable({apis:['Date'],now:Date.UTC(2026,11,15,12)});
   process.env.RIVAL_AI_LIMIT=String(limit);
-  const {handle,clock}=await import('./tools/rival-server.mjs?test='+randomUUID());
+  const {handle,clock,settle}=await import('./tools/rival-server.mjs?test='+randomUUID());
   const {cards,playable,starterDeck,battle}=globalThis.Animyth;
   const wait = ms=>{clock.shift+=ms;};
   let remote=0;
@@ -19,10 +19,11 @@ async function fixture(t,limit=100) {
     assert.equal(status,expected,path+' '+(data?.error ?? ''));
     return data;
   };
+  const register=(user,deck=starterDeck)=>post('/deck',user,{deck,build:[],call:null,realm:'ember',name:[3,7],portrait:'tan-braids-brown-ember-rillik'});
   const make=(deck=starterDeck)=>{
     const user=post('/account');
     post('/collection',user,{cards:Object.fromEntries(deck.map(id=>[id,{copies:1,finish:'standard'}]))});
-    post('/deck',user,{deck,build:[],call:null,realm:'ember',name:[3,7],portrait:'tan-braids-brown-ember-rillik'});
+    register(user,deck);
     return user;
   };
   const join=(p,more)=>post('/live/join',p,{aiVersion:1,...more});
@@ -61,8 +62,105 @@ async function fixture(t,limit=100) {
       if(n===6){assert(reply.over);return reply;}
     }
   };
-  return {post,wait,make,join,poll,ai,finish,clock,strong:playable.filter(id=>['epic','legendary'].includes(cards[id].rarity)).slice(0,12)};
+  // Use the real scorer to create standings without playing a hundred six-round games.
+  const win=(p,prior=0)=>settle({id:p.id,points:prior*10,streak:prior,shield:0,rating:1500,rd:350,vol:0.06},1);
+  return {post,wait,make,join,poll,ai,finish,clock,register,win,strong:playable.filter(id=>['epic','legendary'].includes(cards[id].rarity)).slice(0,12)};
 }
+
+const world={scope:'world'};
+test('World fills only open places, never counts save-only accounts or creates fake activity',async t=>{
+  const {post,make,register,wait}=await fixture(t);
+  const spectator=post('/account'), board=()=>post('/board',spectator,world);
+  post('/save/code',spectator);
+  post('/board',null,world,401);
+  const initial=board();
+  assert.equal(initial.total,100);
+  assert(!initial.rows.some(r=>r.me));
+  assert.equal(new Set(initial.rows.map(r=>r.look)).size,100);
+  assert.equal(new Set(initial.rows.map(r=>r.name.join('-'))).size,100);
+  assert.deepEqual(initial.rows.map(r=>r.points),Array.from({length:100},(_,i)=>(99-i)*15));
+  const humans=[make()];
+  register(humans[0]);
+  for(const n of [1,99,100,101]){
+    while(humans.length<n) humans.push(make());
+    const pub=post('/public/board',null,world);
+    assert.equal(pub.total,Math.max(100,n));
+    assert.equal(pub.rows.length,100);
+    assert.equal(pub.rows.filter(r=>r.name===null).length,Math.min(n,100));
+    assert.equal(board().rows.length,100);
+  }
+  wait(15*864e5);
+  assert.equal(board().total,101);
+  const stats=post('/admin/stats');
+  assert.equal(stats.totals.players,102);
+  assert.equal(stats.totals.matches,0);
+  assert.deepEqual(stats.matchmaking,{playing:0,limit:100,recentHumans:0});
+  assert.equal(post('/public/season').leagues.reduce((n,l)=>n+l.players,0),0);
+});
+
+test('World shares ties, keeps scored accounts without decks, and appends the viewer outside the top 100',async t=>{
+  const {post,make,win}=await fixture(t,0);
+  assert.equal(post('/public/board',null,world).total,0);
+  const viewer=make(), winner=post('/account');
+  win(winner); win(winner,1); win(make()); win(make());
+  for(const data of [post('/board',viewer,world),post('/public/board',null,world)]){
+    assert.equal(data.total,4);
+    assert.deepEqual(data.rows.map(r=>[r.rank,r.points]),[[1,23],[2,10],[2,10],[4,0]]);
+  }
+  for(let i=0;i<97;i++) win(make());
+  const {total,rows}=post('/board',viewer,world);
+  assert.equal(total,101);
+  assert.equal(rows.length,101);
+  assert.equal(rows.filter(r=>r.me).length,1);
+  assert(rows[100].me && rows[100].rank===101);
+  assert.equal(post('/board',winner,world).rows.length,100);
+  assert.equal(post('/public/board',null,world).rows.length,100);
+});
+
+test('World respects the configured roster and public and private identity settings',async t=>{
+  const {post,make}=await fixture(t,3);
+  const me=make(), stranger=post('/account');
+  const pub=()=>post('/public/board',null,world);
+  const self=()=>post('/board',me,world).rows.find(r=>r.me);
+  assert.equal(pub().total,4);
+  assert.deepEqual(self().name,[3,7]);
+  assert(pub().rows.some(r=>r.name===null && r.look===null));
+  post('/public-name',me,{on:true});
+  assert(pub().rows.some(r=>r.name==='Riverseeker' && r.look===self().look));
+  post('/hide',me,{hidden:true});
+  for(const data of [pub(),post('/board',stranger,world)]){
+    assert(data.rows.some(r=>r.name===null && r.look===null));
+    assert(!JSON.stringify(data).includes(me.id));
+    assert(!JSON.stringify(data).includes('ai:'));
+  }
+  post('/forget',me);
+  assert.equal(pub().total,3);
+});
+
+test('World replaces a seeded rival score with the persisted result of a real match',async t=>{
+  const {post,make,ai,wait,poll}=await fixture(t,1);
+  const p=make(), rival=()=>post('/board',p,world).rows.find(r=>!r.me);
+  const before=rival(), seat=ai(p);
+  assert.deepEqual(before.name,seat.rival.name);
+  assert.equal(before.points,seat.rival.points);
+  assert(post('/public/board',null,world).rows.some(r=>r.look===before.look && r.points===before.points));
+  assert.equal(post('/public/board',null,{league:0}).rows.length,0);
+  // Make a single play in the last round, so this is scored rather than abandoned.
+  for(let round=1;round<=6;round++){
+    const {state}=poll(p,{match:seat.match,ready:round,have:round});
+    wait(7000);
+    const plays=round<6 ? [] : [{id:state.sides[0].hand[0],lane:1}];
+    post('/live/plan',p,{match:seat.match,round,plan:{plays,wake:null}});
+  }
+  const scored=post('/board',p).rows.find(r=>!r.me);
+  assert.equal(scored.points,before.points+10);
+  assert.equal(rival().points,scored.points);
+  assert(post('/public/board',null,world).rows.some(r=>r.look===before.look && r.points===scored.points));
+  assert.equal(post('/admin/stats').totals.matches,1);
+  wait(15*864e5);
+  assert.equal(rival().points,scored.points);
+  assert.equal(post('/public/board',null,{league:0}).rows.length,0);
+});
 
 test('the counted decks rotate across every skill band and stay within the configured cap',()=>{
   const seen=new Set(), sizes=new Set();

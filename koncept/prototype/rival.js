@@ -40,7 +40,7 @@
   async function ask(path, body = {}, account = store.get(KEY)) {
     // Bound the entire read, including a stalled body, on every live endpoint. AbortController
     // also works in older WebKit versions without AbortSignal.timeout.
-    const controller = path.startsWith('/live/') || path === '/hide' ? new AbortController() : null;
+    const controller = path.startsWith('/live/') || path === '/hide' || path === '/board' || path === '/public-name' ? new AbortController() : null;
     const timer = controller && setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch(BASE + path, { method: 'POST', signal:controller?.signal, credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'content-type': 'application/json', ...(account ? { authorization: `Bearer ${account.id}.${account.secret}` } : {}) }, body: JSON.stringify(body) });
@@ -142,6 +142,7 @@
       else if (event.target.closest('[data-find]')) find();
       else if (event.target.closest('[data-friends]')) friends();
       else if (event.target.closest('[data-board]')) board();
+      else if (event.target.closest('[data-board-jump]')) jumpToRank(event.target.closest('[data-board-jump]').dataset.boardJump);
       else if (event.target.closest('[data-back]')) show();
       else if (event.target.closest('[data-add]')) addFriend();
       else if (event.target.closest('[data-unfriend]')) friends('/friend/remove', { code: event.target.closest('[data-unfriend]').dataset.unfriend });
@@ -306,7 +307,12 @@
   // The public Arena page on the website: my name and hero appear there only if I turn this on. Off by default, and nothing is won by it.
   function showPublic(box) {
     box.disabled = true;
-    ask('/public-name', { on: box.checked }).then(answer => { box.checked = answer.publicName; }, () => { box.checked = !box.checked; }).finally(() => { box.disabled = false; });
+    const status = box.closest('.arena-public').querySelector('[role=status]');
+    status.textContent = '';
+    ask('/public-name', { on: box.checked }).then(answer => { box.checked = answer.publicName; }, () => {
+      box.checked = !box.checked;
+      status.textContent = 'Could not confirm your choice. Please try again.';
+    }).finally(() => { box.disabled = false; });
   }
   // Deleting takes two presses, so it is never done by accident. It removes the record on the server and the key here.
   async function forget(button) {
@@ -340,21 +346,61 @@
     const typed = dialog.querySelector('[data-code]').value.trim();
     if (typed) friends('/friend/add', { code: typed });
   }
-  // The board: a small group from my own league. It is only for looking; no prize hangs on it.
+  function jumpToRank(where) {
+    const list = dialog.querySelector('.board-scroll');
+    const target = where === 'top' ? list : list.querySelector(where === 'me' ? '.is-me' : '.arena-public');
+    if (!target) return;
+    if (target === list) list.scrollTop = 0;
+    else target.scrollIntoView({ block: 'center' });
+    target.focus({preventScroll:true});
+  }
+  // Use the five shared crests instead of fetching and decoding a portrait for every row.
+  const scoreText = points => points.toLocaleString('en-US');
+  function rankRow(entry, index) {
+    const league = A.rival.leagues[entry.league], tier = roman[entry.tier - 1] ?? '';
+    const name = entry.me ? A.awakener.name() : title(entry);
+    return `<li data-place="${entry.rank}"${entry.me ? ' class="is-me" aria-current="true" tabindex="-1"' : ''}>
+      ${entry.me && index >= 100 ? '<div class="board-gap">Your place</div>' : ''}
+      <i>#${scoreText(entry.rank)}</i>${crest(entry.league, 0, true)}
+      <span><strong>${name}</strong><small>${league} ${tier}${entry.me ? '<em>You</em>' : ''}</small></span>
+      <b class="board-score">${scoreText(entry.points)} <span>pts</span></b></li>`;
+  }
   async function board() {
+    panel().innerHTML = shell('<p class="rival-wait" role="status"><i class="arena-spin" aria-hidden="true"></i>Loading rankings…</p>', 'board');
+    const view = dialog.querySelector('[data-view=board]');
+    dialog.querySelector('[data-board]').focus({ preventScroll:true });
     try {
-      const answer = await ask('/board');
-      const at = answer.rows.findIndex(entry => entry.me);
-      panel().dataset.league = answer.league;
-      panel().innerHTML = shell(`<div class="arena-board-head">${crest(answer.league, 0, true)}<div><p class="arena-label">This week's group</p><h2 id="rivalTitle">${answer.leagueName} league</h2></div>
-          <p class="arena-place"><b>${at + 1}</b><span>of ${answer.rows.length}</span></p></div>
-        <ol class="rival-list rival-board">${answer.rows.map((entry, index) => `<li${entry.me ? ' class="is-me" aria-current="true"' : ''} data-place="${index + 1}"><i>${index + 1}</i>${row(entry.me ? { ...entry, name: A.awakener.get().name, look: mine(false).portrait } : entry, entry.me ? '<em>You</em>' : '')}</li>`).join('')}</ol>
-        <p class="rival-how">A small group of Awakeners in your league, new every week. There are no prizes for a place here: it is just for looking.</p>
-        <div class="arena-public"><label class="rival-hide"><input type="checkbox" data-public ${answer.publicName ? 'checked' : ''}> Show my name and hero on the Arena page</label>
-          <p class="rival-small">Anyone can see the Arena page. Your friend code and matches are never shown.${answer.hidden ? ' While "Hide my name and look" is on, you stay hidden there too.' : ''}</p></div>`, 'board');
-      if (portal) dialog.querySelector('.arena-public')?.remove();
-      dialog.querySelector('.rival-board .is-me')?.scrollIntoView({ block: 'center' });
-    } catch { panel().innerHTML = shell('<p class="rival-wait" role="status">The arena is resting right now. Try again a little later.</p>', 'board'); }
+      const answer = await ask('/board', {scope:'world'});
+      if (!view.isConnected || !dialog.open) return;
+      // Older servers only send a weekly league group, without global ranks or a total.
+      const world = Number.isSafeInteger(answer.total), rows = answer.rows;
+      rows.forEach((entry,index) => {
+        entry.rank ??= rows[index - 1]?.points === entry.points ? rows[index - 1].rank : index + 1;
+      });
+      const me = rows.find(entry => entry.me);
+      const chapter = currentChapter();
+      dialog.dataset.league = answer.league;
+      view.innerHTML = `<div class="board-summary">
+        <div class="arena-board-head"${chapters[chapter] ? ` style="--art:url('assets/arena/chapter-${chapter}.webp')"` : ''}>
+          <div><p class="arena-label">${world ? 'All leagues' : 'This week’s group'}</p><h2 id="rivalTitle">${world ? 'World rankings' : A.rival.leagues[answer.league] + ' league'}</h2></div>
+          ${me ? `<div class="board-standing"><small>Your rank</small><b>#${scoreText(me.rank)}</b></div>
+            <div class="board-standing"><small>League pts</small><b>${scoreText(me.points)}</b></div>` : ''}
+        </div>
+        <div class="board-nav">
+          <button type="button" data-board-jump="top"><svg class="icon" aria-hidden="true"><use href="#i-crown"/></svg>Top${world && answer.total >= 100 ? ' 100' : ''}</button>
+          ${me ? '<button type="button" data-board-jump="me"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>Find me</button>' : ''}
+          ${portal ? '' : '<button type="button" data-board-jump="privacy"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Privacy</button>'}
+        </div></div>
+        <div class="board-scroll" role="region" aria-labelledby="rivalTitle" tabindex="0">
+          <ol class="rival-list rival-board">${rows.map(rankRow).join('')}</ol>
+          <p class="rival-how">Equal points share a rank.</p>
+          ${portal ? '' : `<div class="arena-public" tabindex="-1"><label class="rival-hide"><input type="checkbox" data-public ${answer.publicName ? 'checked' : ''}> Show my name and hero on the Arena page</label>
+            <p class="rival-small">Anyone can see the Arena page. Your friend code and matches are never shown.${answer.hidden ? ' While "Hide my name and look" is on, you stay hidden there too.' : ''}</p>
+            <p role="status"></p></div>`}
+        </div>`;
+    } catch {
+      view.innerHTML = '<div class="rival-wait"><p id="rivalTitle" role="status">Could not load the rankings.</p><button class="quiet" type="button" data-board>Try again</button></div>';
+    }
   }
   let found = null;
   async function find(friend = null) {

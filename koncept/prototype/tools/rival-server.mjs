@@ -36,6 +36,7 @@ db.exec(`
     week text, week_matches integer not null default 0, wins integer not null default 0, matches integer not null default 0,
     defended integer not null default 0, hidden integer not null default 0, created integer not null, seen integer not null);
   create table if not exists decks (player text primary key, deck text not null, build text not null, call text, strength integer not null, updated integer not null);
+  create index if not exists world_points on players (points desc, id) where name0 is not null or matches > 0;
   create table if not exists matches (id text primary key, player text not null, rival text, training integer not null, state text not null, started integer not null, done integer not null default 0);
   create index if not exists matches_player on matches (player, started);
   -- The collection, kept by the server: what a player owns, and how long since the last epic and legendary.
@@ -371,6 +372,7 @@ export function settle(player, outcome, rivalId = null, version = null, computer
   const weekMatches = (player.week === week ? player.week_matches : 0) + 1, chapterMatches = (player.chapter_no === chapter ? player.chapter_matches : 0) + 1;
   db.prepare('update players set points = ?, streak = ?, shield = ?, rating = ?, rd = ?, vol = ?, week = ?, week_matches = ?, chapter_no = ?, chapter_matches = ?, wins = wins + ?, matches = matches + 1, seen = ? where id = ?')
     .run(result?.points ?? player.points, result?.streak ?? player.streak, result?.shield ?? player.shield, rated.rating, rated.rd, rated.vol, week, weekMatches, chapter, chapterMatches, won ? 1 : 0, now(), player.id);
+  refreshBoards();
   if (version) {
     db.prepare(`insert into deck_scores (player, version, wins, matches) values (?, ?, ?, 1)
       on conflict (player, version) do update set wins = wins + excluded.wins, matches = matches + 1`).run(player.id, version, won ? 1 : 0);
@@ -453,6 +455,50 @@ const leagueArg = (value, optional = false) => value == null && optional ? null 
 const pointsIn = league => [league * 300, league === 4 ? 1e9 : league * 300 + 299];
 const pool = livePool({db, now, score, strength, seeded});
 
+// A successful /deck sets name0 when the player first enters Rivals. Accounts made
+// only for saves never take a place, and the same account has one place on all devices.
+const WORLD = 100;
+const entrants = 'from players where (name0 is not null or matches > 0)';
+const worldSize = db.prepare('select count(*) n ' + entrants);
+const worldLeaders = db.prepare('select id,name0,name1,look,points,hidden,public_name ' + entrants + ' order by points desc, id limit ?');
+const worldAhead = db.prepare('select count(*) n ' + entrants + ' and points > ?');
+function refreshBoards() {
+  for (const key of publicCache.keys()) if (key.startsWith('board:') || key.startsWith('season:')) publicCache.delete(key);
+}
+function worldBoard(viewer) {
+  const people = worldSize.get().n;
+  const rivals = pool.world(WORLD - people);
+  const leaders = worldLeaders.all(WORLD);
+  // Stable sort preserves human priority on equal scores. Ties share the same rank.
+  leaders.push(...rivals);
+  leaders.sort((a,b) => b.points - a.points);
+  let rank = 0;
+  const rows = leaders.map((row, i) => {
+    if (!i || leaders[i-1].points !== row.points) rank = i + 1;
+    return { ...row, rank };
+  });
+  // Beyond the first 100 everyone is human. Compute the viewer's exact rank in
+  // the index, including a tie spanning the cutoff, without sending every account.
+  if (viewer && people > WORLD && (viewer.name0 != null || viewer.matches > 0) && !rows.some(row => row.id === viewer.id)) {
+    rows.push({ ...viewer, rank: worldAhead.get(viewer.points).n + 1 });
+  }
+  return { total:people + rivals.length, rows:rows.map(row => {
+    const place = { rank:row.rank, ...standing(row.points) };
+    if (!viewer) return { ...place, name:publicName(row), look:shown(row) ? row.look : null };
+    const me = row.id === viewer.id, visible = me || !row.hidden;
+    return { ...place, me, name:visible && row.name0 != null ? [row.name0,row.name1] : null, look:visible ? row.look : null };
+  }) };
+}
+// Older clients and the website's per-league tabs still show recent results only.
+// Retired rivals must not return through one of these views.
+function leagueRivals(low, high, slots) {
+  if (slots <= 0) return [];
+  const limit = pool.limit(), since = now() - ACTIVE;
+  return pool.world(WORLD - worldSize.get().n)
+    .filter(row => row.played > since && row.index < limit && row.points >= low && row.points <= high)
+    .sort((a,b) => b.points - a.points || a.index - b.index).slice(0, slots);
+}
+
 const routes = {
   // A new anonymous account. The secret is shown once and kept on the device.
   // Sign in on another device with the save code. The device gets its own key; the code itself is never stored.
@@ -482,6 +528,8 @@ const routes = {
     // A cached deck on another device cannot opt someone back in. Only the explicit /hide switch may do that.
     const hidden = Boolean(player.hidden || body.hidden);
     if (hidden && !player.hidden) publicCache.clear();
+    if (player.name0 == null || player.name0 !== look.name[0] || player.name1 !== look.name[1] ||
+        player.look !== look.look || player.seen <= now() - ACTIVE) refreshBoards();
     db.prepare('update players set name0 = ?, name1 = ?, look = ?, realm = ?, hidden = ?, seen = ? where id = ?').run(look.name[0], look.name[1], look.look, look.realm, hidden ? 1 : 0, now(), player.id);
     db.prepare('insert into decks (player, deck, build, call, strength, updated, display) values (?, ?, ?, ?, ?, ?, ?) on conflict(player) do update set deck = excluded.deck, build = excluded.build, call = excluded.call, strength = excluded.strength, updated = excluded.updated, display = excluded.display')
       .run(player.id, JSON.stringify(deck.deck), JSON.stringify(deck.build), deck.call, strength(deck.deck), now(), JSON.stringify(deckDisplay({ ...body,hidden }, deck.deck, mine.cards)));
@@ -602,14 +650,17 @@ const routes = {
     db.prepare('delete from friends where player = ? and friend = (select id from players where code = ?)').run(player.id, tidy(body?.code));
     return [200, { code: friendCode(player), friends: friendsOf(player.id) }];
   },
-  // ---- The board: a small group in my own league, this week. No prizes hang on it. ----
+  // World standings and the previous weekly group for older game clients.
   'POST /board': (body, request, player) => {
     const league = leagueOf(player.points), low = league * 300, high = league === 4 ? 1e9 : low + 299, week = weekOf();
+    if (body?.scope === 'world') return [200, {
+      league, leagueName: leagueNames[league], publicName: Boolean(player.public_name), hidden: Boolean(player.hidden), ...worldBoard(player),
+    }];
     const all = db.prepare('select id, name0, name1, look, points, hidden from players where points between ? and ? and (matches > 0 or id = ?) and seen > ?').all(low, high, player.id, now() - 14 * 864e5);
     // Groups of forty, shuffled anew each week.
     const order = all.map(row => [hash(row.id + week), row]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(pair => pair[1]);
     const group = Math.floor(order.findIndex(row => row.id === player.id) / BOARD), rows = order.slice(group * BOARD, (group + 1) * BOARD);
-    rows.push(...pool.board(low,high,now()-ACTIVE,BOARD-rows.length));
+    rows.push(...leagueRivals(low,high,BOARD-rows.length));
     rows.sort((a,b)=>b.points-a.points);
     return [200, { league, leagueName: leagueNames[league], publicName: Boolean(player.public_name), hidden: Boolean(player.hidden), rows: rows.map(row => ({ me: row.id === player.id, name: row.hidden && row.id !== player.id ? null : row.name0 == null ? null : [row.name0, row.name1], look: row.hidden && row.id !== player.id ? null : row.look, ...standing(row.points) })) }];
   },
@@ -706,11 +757,12 @@ const routes = {
       leagues: leagueNames.map((name, league) => ({ league, name, players: counts[league] })) };
   })],
   'POST /public/board': body => {
+    if (body?.scope === 'world') return [200, cached('board:world', () => worldBoard())];
     const league = leagueArg(body?.league);
     if (league === undefined) return [400, { error: 'league' }];
     return [200, cached('board:' + league + ':' + pool.limit(), () => {
       const rows = db.prepare('select name0, name1, look, points, hidden, public_name from players where points between ? and ? and matches > 0 and seen > ? order by points desc limit 100').all(...pointsIn(league), now() - ACTIVE);
-      rows.push(...pool.board(...pointsIn(league),now()-ACTIVE,100-rows.length));
+      rows.push(...leagueRivals(...pointsIn(league),100-rows.length));
       rows.sort((a,b)=>b.points-a.points);
       // Equal points share a place.
       let rank = 0;
@@ -752,9 +804,7 @@ const routes = {
 
 // Live matches (two players at the same time) have their own file.
 const { forgetLive, ...liveHandlers } = liveRoutes({ db, now, allowed, tidy, standing, settle, publicPlayer, battle, seeded, evenBuilds, leadFaction, pool,
-  refreshBoards() {
-    for (const key of publicCache.keys()) if (key.startsWith('board:') || key.startsWith('season:')) publicCache.delete(key);
-  },
+  refreshBoards,
 });
 Object.assign(routes, liveHandlers);
 
@@ -882,7 +932,7 @@ function sweep() {
   for (const table of ['decks', 'deck_scores', 'owned', 'sealed', 'prizes', 'saves', 'devices', 'parents', 'friends']) db.prepare(`delete from ${table} where player in (select id from players where seen < ?)`).run(old);
   db.prepare('delete from sealed where opened = 1 and made < ?').run(now() - 30 * 864e5);
   db.prepare('delete from matches where player in (select id from players where seen < ?) or started < ?').run(old, now() - 30 * 864e5);
-  db.prepare('delete from players where seen < ?').run(old);
+  if (db.prepare('delete from players where seen < ?').run(old).changes) publicCache.clear();
   acquisition.prune(now());
   db.prepare('delete from counts where day < ?').run(countDay(now() - 400 * 864e5));
   db.prepare('delete from trails where at < ? or id <= (select max(id) from trails) - 5000').run(now() - 60 * 864e5);

@@ -140,13 +140,29 @@ async function run(mobile) {
     await page.waitForSelector('.rival-board .is-me');
     await shot('board');
     assert(!/\bAI\b/.test(await page.locator('.rival-board').innerText()));
+    assert.equal(board.length,100);
+    const mine=board.find(row=>row.me);
+    assert.equal(mine.points,score.me.points);
+    assert.equal(mine.rank,1+board.filter(row=>row.points>mine.points).length);
+    const scores=await page.locator('.rival-board .board-score').allTextContents();
+    assert.deepEqual(scores.map(text=>Number(text.replace(/\D/g,''))),board.map(row=>row.points));
+    await hit('[data-board-jump=me]');
+    await page.waitForFunction(()=> {
+      const el=document.querySelector('.rival-board .is-me'), box=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+    });
+    await shot('my-rank');
+    await hit('[data-board-jump=top]');
+    await page.waitForFunction(()=>document.querySelector('.board-scroll').scrollTop===0);
+    const world=await fetch(origin+'/public/board',{method:'POST',body:JSON.stringify({scope:'world'})}).then(r=>r.json());
+    assert.deepEqual(world.rows.map(r=>[r.rank,r.points]),board.map(r=>[r.rank,r.points]));
     const record = arena.inspect(db=>db.prepare('select points,matches from live_ai').get());
     assert.equal(record.matches,1);
     if(Math.floor(record.points/300)===score.me.league)assert(board.some(row=>!row.me&&row.look===rival.look));
     const pub=await fetch(origin+'/public/board',{method:'POST',body:JSON.stringify({league:Math.min(4,Math.floor(record.points/300))})}).then(r=>r.json());
     assert(pub.rows.some(row=>row.look===rival.look&&row.points===record.points));
     assert.deepEqual(errors,[]);
-    console.log('PASS',name,'queue, portrait, six rounds, restart, score, group and public board');
+    console.log('PASS',name,'queue, portrait, six rounds, restart, score, world standings, rank navigation and public board');
   } catch(e) {
     if(page){await shot('failed').catch(()=>{});console.error(name,errors,(await page.locator('body').innerText().catch(()=>'' )).slice(-470));}
     throw e;

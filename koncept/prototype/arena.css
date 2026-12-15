@@ -168,3 +168,105 @@
 }
 @media (max-width: 1180px) and (min-width: 901px) { .world-arena { width: min(280px, 30vw); } .world-arena-line { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .world-arena { animation: none; } }
+
+/* Board. The summary and the three arena tabs stay in reach while just the standings scroll. */
+@media (min-width:721px) {
+  .rival-panel:not(.save-panel):has([data-view=board]) { width:min(820px,96vw); height:min(830px,94svh); }
+}
+.rival-panel .arena-body[data-view=board] {
+  --inset:clamp(10px,2.4vw,24px);
+  grid-template: auto minmax(0,1fr) / minmax(0,1fr); gap:0; align-content:stretch;
+  min-height:0; overflow:hidden; padding:0; animation:none; -webkit-mask:none; mask:none;
+}
+.board-summary { padding:var(--inset) var(--inset) 0; }
+.board-summary .arena-board-head {
+  grid-template-columns:minmax(0,1fr) auto auto; gap:clamp(10px,2vw,24px); padding:18px 22px;
+  background:linear-gradient(100deg,#08101cea,#07101c90 42%,#06090ee8 76%),var(--art,linear-gradient(90deg,#2c506a,#151322)) center 45% / cover;
+  border-radius:14px; box-shadow:inset 0 0 0 1px #e4ba766e,0 6px 18px #0006; text-shadow:0 2px 6px #000;
+}
+.board-summary .arena-label { color:#ffe2a8; }
+.board-standing { display:grid; justify-items:center; gap:4px; padding-left:clamp(10px,2vw,24px); border-left:1px solid #e6ca854a; }
+.board-standing small { color:#eee0c2; font:650 13px/1.2 var(--display); }
+.board-standing b { color:#ffdd91; font:800 30px/1 var(--title); }
+.board-nav { display:flex; gap:8px; padding:10px 0; }
+.board-nav button {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 18px;
+  border:1px solid #bc995e80; border-radius:10px; background:linear-gradient(#1b2230,#0e1016);
+  color:#ffe3a7; cursor:pointer; font:700 14px/1 var(--title); letter-spacing:.03em;
+}
+.board-nav button[data-board-jump=privacy] { margin-left:auto; }
+.board-nav .icon { width:18px; height:18px; flex:none; }
+.board-nav button:hover, .board-nav button:focus-visible { color:#fff5da; border-color:#ffda8b; }
+.board-nav button:active { background:#493520; }
+.board-nav button:focus-visible, .board-scroll:focus-visible, .board-scroll .arena-public:focus-visible {
+  outline:2px solid #ffdc8c; outline-offset:-2px;
+}
+.board-scroll {
+  overflow:auto; overscroll-behavior:contain; padding:0 var(--inset) calc(var(--inset) + env(safe-area-inset-bottom));
+  scrollbar-width:thin; scrollbar-color:#a78650 transparent;
+}
+.board-scroll .rival-board li {
+  grid-template-columns:minmax(50px,auto) 44px minmax(0,1fr) auto;
+  gap:14px; min-height:64px; padding:8px 20px 8px 12px; border-radius:12px;
+}
+.board-scroll .rival-board li > i { width:auto; min-width:36px; justify-self:center; font-size:15px; }
+.board-scroll .rival-board li:not(:is([data-place="1"],[data-place="2"],[data-place="3"])) > i {
+  background:none; box-shadow:none; color:#d5c6aa;
+}
+.board-scroll .rival-board li[data-place="1"] { background:linear-gradient(100deg,#bd7b2c4a,#f7bd4c0d); box-shadow:inset 0 0 0 1px #edba6d88; }
+.board-scroll .rival-board li.is-me {
+  position:static; z-index:auto; backdrop-filter:none; background:linear-gradient(90deg,#4c361e,#201b15);
+  box-shadow:inset 0 0 0 2px #f4c161,inset 0 0 16px #f4c16133;
+}
+.board-scroll .rival-board .arena-crest { width:100%; filter:none; }
+.board-scroll .rival-board .arena-crest img { border-radius:0; box-shadow:none; object-position:center; }
+.board-scroll .rival-board strong { overflow:visible; white-space:normal; overflow-wrap:anywhere; }
+.board-scroll .rival-board small { display:flex; align-items:center; gap:8px; margin-top:3px; color:#c8b99a; }
+.board-scroll .rival-board em { padding:4px 7px; }
+.board-score { display:flex; align-items:baseline; gap:5px; font:750 22px/1 var(--title); color:#ffdf9a; }
+.board-score span { font:600 12px/1 var(--display); color:#d4be95; }
+.board-gap { grid-column:1/-1; text-align:center; font:700 12px/1 var(--title); color:#ffda85; letter-spacing:.12em; }
+.board-scroll .rival-board li:has(.board-gap) { margin-top:16px; }
+.board-scroll .arena-public { padding:4px 10px 12px; border-radius:10px; background:#ffffff06; }
+.board-scroll .rival-hide { margin:0; color:#ffedc8; }
+.board-scroll .rival-hide input { flex:none; }
+.board-scroll .rival-small { color:#c8bca9; }
+.board-scroll [role=status]:empty { display:none; }
+@media (max-width:620px) {
+  .board-summary .arena-board-head { padding:12px; gap:10px; }
+  .board-summary .arena-board-head h2 { font-size:clamp(17px,4.8vw,22px) !important; }
+  .board-summary .arena-label { font-size:9px; letter-spacing:.12em; }
+  .board-standing small { font-size:12px; }
+  .board-standing b { font-size:22px; }
+  .board-nav { gap:6px; padding:8px 0; }
+  .board-nav button { flex:1; padding:0; gap:5px; font-size:13px; letter-spacing:0; }
+  .board-nav .icon { width:15px; height:15px; }
+  .board-scroll .rival-board li { gap:8px; padding:8px 10px; grid-template-columns:minmax(38px,auto) 36px minmax(0,1fr) auto; min-height:58px; }
+  .board-scroll .rival-board strong { font-size:15px; letter-spacing:0; }
+  .board-scroll .rival-board li > i { font-size:14px; }
+  .board-score { font-size:19px; }
+}
+@media (max-width:370px) {
+  .board-summary .arena-board-head { padding:10px; gap:7px; }
+  .board-standing { padding-left:7px; }
+  .board-standing small { font-size:11px; }
+  .board-standing b { font-size:19px; }
+  .board-nav button { font-size:12px; }
+  .board-scroll .rival-board li { padding:7px; gap:6px; grid-template-columns:minmax(36px,auto) 30px minmax(0,1fr) auto; }
+  .board-scroll .rival-board strong { font-size:14px; }
+  .board-score { flex-direction:column; align-items:flex-end; gap:3px; font-size:17px; }
+}
+@media (max-height:480px) and (orientation:landscape) {
+  .rival-panel:has([data-view=board]) .arena-head { grid-template-columns:1fr auto; padding:5px 10px; }
+  .rival-panel:has([data-view=board]) .arena-name { display:none; }
+  .rival-panel:has([data-view=board]) .arena-tabs { grid-area:1/1; }
+  .rival-panel:has([data-view=board]) .rival-close { grid-area:1/2; }
+  .board-summary { display:flex; align-items:center; gap:10px; padding-block:6px; }
+  .board-summary .arena-board-head { flex:1; gap:9px; padding:9px; }
+  .board-summary .arena-board-head h2 { font-size:16px !important; }
+  .board-standing { padding-left:8px; }
+  .board-standing b { font-size:18px; }
+  .board-standing small { font-size:11px; }
+  .board-nav button { padding:0 8px; font-size:12px; white-space:nowrap; }
+  .board-nav .icon { display:none; }
+}

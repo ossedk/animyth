@@ -15,7 +15,7 @@
 <link rel="icon" href="../../assets/brand/icon-128.png"><link rel="apple-touch-icon" href="../../assets/brand/icon-192.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Animyth","item":"https://animyth.gg/"},{"@type":"ListItem","position":2,"name":"Arena","item":"https://animyth.gg/arena/"}]}</script>
 <link rel="preload" href="../../assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../living.css?v=28"><style>@media(min-width:901px){.win-list{grid-template-columns:repeat(auto-fit,minmax(16%,1fr))}}</style>
+<link rel="stylesheet" href="../living.css?v=28-world-board-1"><style>@media(min-width:901px){.win-list{grid-template-columns:repeat(auto-fit,minmax(16%,1fr))}}</style>
 </head>
 <body class="page-arena"><a class="skip" href="#main">Skip to content</a>
 <canvas class="motes" aria-hidden="true"></canvas><div class="glow" aria-hidden="true"></div>
@@ -41,10 +41,16 @@
   <ul class="win-list"><template data-season-outfit="wavecrest"><li class="win-prize rise"><span class="win-art"><img alt="" loading="lazy" src="../../assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-wavecrest.webp"></span><b>Wavecrest outfit</b><small>Play three ranked matches in a week for a piece. Collect three pieces.</small></li></template><template data-season-outfit="stormfeather"><li class="win-prize rise"><span class="win-art"><img alt="" loading="lazy" src="../../assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-stormfeather.webp"></span><b>Stormfeather outfit</b><small>Play three ranked matches in a week for a piece. Collect three pieces.</small></li></template><template data-season-call="1"><li class="win-prize rise"><span class="win-art"><img class="is-round" alt="" loading="lazy" src="../../assets/awakener/calls/crest.webp"></span><b>The Crest Call</b><small>Play ten ranked matches this chapter, win or lose.</small></li></template><li class="win-prize rise"><span class="win-art"><img alt="" loading="lazy" src="../../assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-dragonscale.webp"><img class="win-crest" alt="" loading="lazy" src="../../assets/arena/crest-blaze.webp"></span><b>Dragonscale outfit</b><small>Reach Blaze</small></li><li class="win-prize rise"><span class="win-art"><img alt="" loading="lazy" src="../../assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-starborn.webp"><img class="win-crest" alt="" loading="lazy" src="../../assets/arena/crest-legend.webp"><em>Legendary</em></span><b>Starborn outfit</b><small>Reach Legend</small></li><li class="win-prize rise" data-big><span class="win-art"><span class="win-fan"><img alt="" loading="lazy" src="../../assets/thumbs/cairnflare.webp?v=6032cb4f"><img alt="" loading="lazy" src="../../assets/thumbs/coalossus.webp?v=36cfd37b"><img alt="" loading="lazy" src="../../assets/thumbs/calderon.webp?v=cbcd6531"></span><em>Foil</em></span><b>A legend to keep</b><small>Play three ranked matches in a week. At chapter end, choose one of three foils.</small></li></ul>
 </div></section>
 
-<section class="arena-board" id="board"><div class="wrap">
-  <div class="head rise"><p class="eyebrow">The top 100</p><h2>Who leads each league</h2><p>Your name and hero stay hidden here unless you choose to show them. Tied scores share a place.</p></div>
-  <div class="tabs league-tabs" role="group" aria-label="League"><button type="button" data-league="0" aria-pressed="false">Spark</button><button type="button" data-league="1" aria-pressed="false">Kindle</button><button type="button" data-league="2" aria-pressed="false">Blaze</button><button type="button" data-league="3" aria-pressed="false">Radiant</button><button type="button" data-league="4" aria-pressed="true">Legend</button></div>
-  <ol class="board-list" aria-live="polite"><li class="board-wait">The board is waking up…</li></ol>
+<section class="arena-board" id="board" aria-labelledby="board-title"><div class="wrap narrow">
+  <div class="head rise"><p class="eyebrow">Top 100</p><h2 id="board-title">Arena standings</h2><p>Your name and hero stay hidden here unless you choose to show them. Tied scores share a place.</p></div>
+  <div class="tabs league-tabs" role="group" aria-label="Standings">
+    <button type="button" data-scope="world" aria-pressed="true">World</button>
+    <button type="button" data-league="0" aria-pressed="false">Spark</button><button type="button" data-league="1" aria-pressed="false">Kindle</button><button type="button" data-league="2" aria-pressed="false">Blaze</button><button type="button" data-league="3" aria-pressed="false">Radiant</button><button type="button" data-league="4" aria-pressed="false">Legend</button>
+  </div>
+  <p class="board-scope" role="status">Reading the board…</p>
+  <div class="board-columns" aria-hidden="true" hidden><span>Rank</span><span>Awakener</span><span>Points</span></div>
+  <ol class="board-list" id="standings" aria-label="World standings"></ol>
+  <button type="button" class="ghost board-more" aria-controls="standings" aria-expanded="false" hidden>Show all</button>
 </div></section>
 
 <section class="arena-decks" id="decks"><div class="wrap">
@@ -69,7 +75,7 @@
         <p>Choose <b>Play a friend</b> for a private duel or a Warden battle. Share the five-character room code within ten minutes. On CrazyGames you can use the invite link. Both of you choose when you’re ready. Private matches leave your league unchanged.</p>
         <ul>
           <li><b>Face a Warden together.</b> Shield defends and Spark attacks. Review your first four cards and energy costs, or swap roles before you start. Loan cards stay in the room.</li>
-          <li><b>Friends and a league board.</b> Swap six-letter friend codes to play a friendly match against a friend's deck, and see a small group from your own league. No chat, no searching for strangers.</li>
+          <li><b>Friends and rivals.</b> Swap six-character friend codes to play against a friend’s deck. Check the <a href="#board">World board</a> to see who leads across all five leagues.</li>
           <li><b>One legend to keep.</b> Finish three ranked matches in a week to choose a foil when the eight-week chapter ends.</li>
           <li><b>Fair packs.</b> Every pack follows the same published odds for everyone, and once you play rival matches our server decides what is in it before it is opened. Packs are only ever earned by playing.</li>
         </ul>
@@ -84,6 +90,6 @@
   <p>Animyth · Every legend wakes.</p>
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
-<script src="../living.js?v=28-arena3" data-root="../../"></script>
+<script src="../living.js?v=28-world-board-1" data-root="../../"></script>
 </body>
 </html>

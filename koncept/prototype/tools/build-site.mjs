@@ -13,6 +13,7 @@ createRequire(import.meta.url)(join(here, 'cards.js'));
 const { cards, factions, placeRules, outfits, calls, forge, leagues } = globalThis.Animyth;
 const growHeroes = ['tan-braids-brown-ember-rillik', 'olive-scarf-black-veil-ombi', 'beige-curly-chestnut-lumen-mossum', 'ebony-braids-black-grove-mossum'];
 const V = 28;  // bump when living.css, living.js or the stage change
+const arenaVersion = V + '-world-board-1';
 // Link previews need whole addresses, so shared pictures point at the live site.
 const SITE = 'https://animyth.gg/';
 // The website is the top of its own domain (the site folder is what the web server serves there), and the game lives beside it.
@@ -121,7 +122,7 @@ const head = ({ root, title, about, path, share, ld, extra = '' }) => {
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(about)}"><meta name="twitter:image" content="${picture}">
 <link rel="icon" href="${root}assets/brand/icon-128.png"><link rel="apple-touch-icon" href="${root}assets/brand/icon-192.png">
 ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>\n` : ''}<link rel="preload" href="${root}assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${at(root)}living.css?v=${V}${path === '' ? '-crossing1' : ''}">${extra}
+<link rel="stylesheet" href="${at(root)}living.css?v=${path === 'arena/' ? arenaVersion : V}${path === '' ? '-crossing1' : ''}">${extra}
 </head>`;
 };
 // Structured data: who makes the game, and where a page sits.
@@ -436,7 +437,7 @@ function awakenerPage() {
 ${foot(root)}`;
 }
 
-// ---- The Arena: the season, the top of each league, this week's top decks, and friends by code ----------------------
+// ---- The Arena: the season, World and league boards, this week's top decks, and friends by code ----------------------
 const arenaLeagues = ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'];
 // Static rewards work offline. The live season response selects optional outfit and Call templates.
 const arenaChapters = { 1: 'The Wavecrest Tide', 2: 'The Stormfeather Sky' };
@@ -473,10 +474,16 @@ function arenaPage() {
   <ul class="win-list">${arenaPrizes(root)}</ul>
 </div></section>
 
-<section class="arena-board" id="board"><div class="wrap">
-  <div class="head rise"><p class="eyebrow">The top 100</p><h2>Who leads each league</h2><p>Your name and hero stay hidden here unless you choose to show them. Tied scores share a place.</p></div>
-  <div class="tabs league-tabs" role="group" aria-label="League">${arenaLeagues.map((name, index) => `<button type="button" data-league="${index}" aria-pressed="${index === 4}">${name}</button>`).join('')}</div>
-  <ol class="board-list" aria-live="polite"><li class="board-wait">The board is waking up…</li></ol>
+<section class="arena-board" id="board" aria-labelledby="board-title"><div class="wrap narrow">
+  <div class="head rise"><p class="eyebrow">Top 100</p><h2 id="board-title">Arena standings</h2><p>Your name and hero stay hidden here unless you choose to show them. Tied scores share a place.</p></div>
+  <div class="tabs league-tabs" role="group" aria-label="Standings">
+    <button type="button" data-scope="world" aria-pressed="true">World</button>
+    ${arenaLeagues.map((name, index) => `<button type="button" data-league="${index}" aria-pressed="false">${name}</button>`).join('')}
+  </div>
+  <p class="board-scope" role="status">Reading the board…</p>
+  <div class="board-columns" aria-hidden="true" hidden><span>Rank</span><span>Awakener</span><span>Points</span></div>
+  <ol class="board-list" id="standings" aria-label="World standings"></ol>
+  <button type="button" class="ghost board-more" aria-controls="standings" aria-expanded="false" hidden>Show all</button>
 </div></section>
 
 <section class="arena-decks" id="decks"><div class="wrap">
@@ -501,7 +508,7 @@ function arenaPage() {
         <p>Choose <b>Play a friend</b> for a private duel or a Warden battle. Share the five-character room code within ten minutes. On CrazyGames you can use the invite link. Both of you choose when you’re ready. Private matches leave your league unchanged.</p>
         <ul>
           <li><b>Face a Warden together.</b> Shield defends and Spark attacks. Review your first four cards and energy costs, or swap roles before you start. Loan cards stay in the room.</li>
-          <li><b>Friends and a league board.</b> Swap six-letter friend codes to play a friendly match against a friend's deck, and see a small group from your own league. No chat, no searching for strangers.</li>
+          <li><b>Friends and rivals.</b> Swap six-character friend codes to play against a friend’s deck. Check the <a href="#board">World board</a> to see who leads across all five leagues.</li>
           <li><b>One legend to keep.</b> Finish three ranked matches in a week to choose a foil when the eight-week chapter ends.</li>
           <li><b>Fair packs.</b> Every pack follows the same published odds for everyone, and once you play rival matches our server decides what is in it before it is opened. Packs are only ever earned by playing.</li>
         </ul>
@@ -510,7 +517,7 @@ function arenaPage() {
   <div class="closing rise"><a class="play big needs-play" href="${PLAY}">Play free</a><a href="../parents/">How we keep it safe, for parents</a></div>
 </div></section>
 </main>
-${foot(root, V + '-arena3', { showTerms: true })}`;
+${foot(root, arenaVersion, { showTerms: true })}`;
 }
 
 // ---- The codex ----------------------------------------------------------------------------------------------------

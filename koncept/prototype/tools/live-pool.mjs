@@ -89,25 +89,25 @@ export function livePool({db, now, score, strength, seeded, config = process.env
     return first ? {...first.p, points:first.rank} : null;
   }
 
-  // Only completed games against actual players create board entries. Existing groups
-  // are preserved and a character never pushes a person out of a full board.
-  function board(low, high, since, slots) {
-    if (slots<=0) return [];
-    const n = limit();
-    if (!n) return [];
-    return standings.all().filter(r=>r.played>since && r.points>=low && r.points<=high && byId.get(r.id)?.index<n)
-      .sort((a,b)=>b.points-a.points || a.id.localeCompare(b.id)).slice(0,slots)
-      .map(row=>{
-        const {id,name0,name1,look} = byId.get(row.id);
-        return {id,name0,name1,look,points:row.points,public_name:1,hidden:0};
-      });
+  // Board places are independent of concurrent matchmaking seats. Retain played rivals
+  // first and keep a stable order for the rest. Never create games, wins or accounts.
+  function world(slots) {
+    if (slots <= 0 || !max) return [];
+    const earned = new Map(standings.all().map(row => [row.id, row]));
+    return [...byId.values()].slice(0, max)
+      .sort((a,b) => (earned.get(b.id)?.played ?? 0) - (earned.get(a.id)?.played ?? 0) || a.index - b.index)
+      .slice(0, slots)
+      .map(({id, name0, name1, look, points, index}) => ({
+        id, name0, name1, look, index, public_name:1, hidden:0,
+        points:earned.get(id)?.points ?? points, played:earned.get(id)?.played ?? 0,
+      }));
   }
   function record(id, outcome) {
     const old = get.get(id) ?? {points:byId.get(id).points,streak:0,shield:0};
     const next = outcome===0 ? old : score(old,outcome===1);
     write.run(id,next.points,next.streak,next.shield,Number(outcome===1),now());
   }
-  return {limit, paired, pick, board, record, rotation,
+  return {limit, paired, pick, world, record, rotation,
     stats:()=>({limit:limit(), playing:seats.all().length, recentHumans:people}),
     thinkMs:(state,id)=>thinkMs(state,1,byId.get(id)),
     plan:(state,id)=>plan(state,1,byId.get(id))};

@@ -796,7 +796,7 @@ void main() {
     const mark = () => { let on = 0; parts.forEach((part, index) => { if (part.getBoundingClientRect().top < innerHeight * .55) on = index; }); if (keepsake.dataset.part !== String(on)) { keepsake.dataset.part = on; if (on === 2) sound.one('awaken', .5); } };
     addEventListener('scroll', mark, { passive: true }); mark();
   }
-  // ---- The Arena: the season, the top 100 of a league and this week's top decks, read from the rival server ----
+  // ---- The Arena: World, recent league standings and this week's top decks ----
   // Only what the server makes public: a name and a hero for players who chose to show them, never ids, codes or history.
   const arena = $('.arena');
   if (arena) {
@@ -820,8 +820,7 @@ void main() {
       const left = Math.max(0, endsAt - Date.now()), days = Math.floor(left / 864e5), hours = Math.floor(left / 36e5) % 24, minutes = Math.floor(left / 6e4) % 60;
       $('.season-left').textContent = days ? `${days}d ${hours}h` : `${hours}h ${minutes}m`;
     };
-    // The season and the first league load in parallel. Neither may override a later tab selection.
-    let leagueChosen = false, boardRequest = 0;
+    // The active player count is independent of the World standings.
     ask('/public/season').then(season => {
       endsAt = season.weekEnds || endsAt; tick();
       const chapter = $('.season-chapter'), titles = JSON.parse(chapter.dataset.titles || '{}');
@@ -837,31 +836,56 @@ void main() {
         }
       }
       $('.season-players').textContent = (season.leagues ?? []).reduce((sum, row) => sum + (row.players || 0), 0).toLocaleString('en');
-      // Start on the highest league with active players. The initial request already covers Legend.
-      const top = [...(season.leagues ?? [])].reverse().find(row => row.players > 0);
-      if (top && !leagueChosen && top.league !== 4) board(top.league);
     }).catch(() => {});
     tick(); setInterval(tick, 30e3);
 
-    const board = league => {
+    const scope = $('.board-scope'), columns = $('.board-columns'), more = $('.board-more');
+    let boardRequest = 0;
+    const board = button => {
       const request = ++boardRequest;
-      $$('.league-tabs button').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.league) === league)));
-      quiet(list, 'Reading the board…');
-      ask('/public/board', { league }).then(answer => {
+      const world = button.dataset.scope === 'world', title = button.textContent;
+      $$('.league-tabs button').forEach(tab => tab.setAttribute('aria-pressed', String(tab === button)));
+      list.replaceChildren();
+      list.setAttribute('aria-label', title + ' standings');
+      more.hidden = columns.hidden = true;
+      more.setAttribute('aria-expanded', 'false');
+      scope.textContent = 'Reading the board…';
+      ask('/public/board', world ? { scope: 'world' } : { league: Number(button.dataset.league) }).then(answer => {
         if (request !== boardRequest) return;
-        if (!answer.rows?.length) return quiet(list, `Nobody has reached the ${esc(answer.leagueName ?? '')} league recently. Could it be you?`);
-        list.innerHTML = answer.rows.map(row => {
-          const name = nameOf(row.name), shown = !!name;
-          return `<li><span class="rank">${row.rank}</span><span class="face${row.look ? '' : ' hidden'}"><img src="${row.look ? face(row.look) : `${assets}brand/emblem.webp`}" alt="" loading="lazy" decoding="async"></span><span class="who${shown ? '' : ' hidden'}">${shown ? esc(name) : 'A hidden Awakener'}</span><span class="pts">${row.points}</span></li>`;
+        if (!answer.rows?.length) {
+          scope.textContent = world ? 'No World standings yet.' : `No active ${title} rivals in the last 14 days.`;
+          return;
+        }
+        scope.textContent = world ? 'Across all five leagues' : `${title} league · Active in the last 14 days`;
+        columns.hidden = false;
+        list.innerHTML = answer.rows.map(({ name, look, rank, points, leagueName, tier }, index) => {
+          const label = nameOf(name), portrait = label && look, level = ['I', 'II', 'III'][tier - 1];
+          return `<li${rank <= 3 ? ' class="podium"' : ''}${index >= 10 ? ' hidden' : ''}>
+            <span class="rank"><span class="sr">Rank </span>${esc(rank)}</span>
+            <span class="face${portrait ? '' : ' hidden'}"><img src="${portrait ? face(look) : `${assets}brand/emblem.webp`}" alt="" loading="lazy" decoding="async" width="52" height="52"></span>
+            <div class="identity"><span class="who${label ? '' : ' hidden'}">${label ? esc(label) : 'A hidden Awakener'}</span>
+              <span class="division">${esc(leagueName || title)}${level ? ' ' + level : ''}</span></div>
+            <span class="pts">${esc(points)}<span class="sr"> points</span></span></li>`;
         }).join('');
-      }).catch(() => { if (request === boardRequest) quiet(list, 'The board is resting right now. Try again a little later.'); });
+        more.hidden = answer.rows.length <= 10;
+        more.textContent = 'Show all ' + answer.rows.length;
+      }).catch(() => { if (request === boardRequest) scope.textContent = 'The board is resting. Choose a tab to try again.'; });
     };
+    more.addEventListener('click', () => {
+      const expand = more.getAttribute('aria-expanded') === 'false';
+      for (const row of $$('li:nth-child(n+11)', list)) row.hidden = !expand;
+      more.setAttribute('aria-expanded', String(expand));
+      more.textContent = expand ? 'Show top 10' : 'Show all ' + list.childElementCount;
+      const target = expand ? list.children[10] : list.firstElementChild;
+      target.tabIndex = -1;
+      target.focus({preventScroll: true});
+      target.scrollIntoView({block: 'start'});
+    });
     $$('.league-tabs button').forEach(button => button.addEventListener('click', () => {
-      leagueChosen = true;
-      board(Number(button.dataset.league));
+      board(button);
       sound.one('card-lift', .4);
     }));
-    board(4);
+    board($('.league-tabs [data-scope="world"]'));
 
     Promise.all([ask('/public/decks'), legends]).then(([answer, cards]) => {
       if (!answer.decks?.length) return quiet(deckList, 'No recent decks to show yet. Look again soon.');

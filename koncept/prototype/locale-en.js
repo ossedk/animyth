@@ -574,7 +574,7 @@ AnimythLocale.register('en', {
     // Show the same matchmaking disclosure every time the public queue is offered.
     liveDoor: 'Live match', liveRanked: 'Ranked · 40s rounds', liveTerms: 'Match terms',
     liveOnline: 'players online', liveRotation: 'Decks in rotation',
-    liveCountTerms: 'Decks in rotation counts AI decks, including those in play. Players online counts people active in the public arena in the last 20 seconds, including you.',
+    liveCountTerms: 'Decks in rotation counts AI decks, including those in play. Players online counts people active in the public arena in the last 20 seconds, including you. AI rivals fill open places on the World Board, using their starting points until they play. Each new player entering Rivals with a deck replaces one until all 100 places belong to people. Matches and standings do not label individual AI rivals.',
     liveDisclosure: 'We look for a player first. After 5 seconds, you may face an AI opponent.',
     liveSearch: 'Finding a rival', liveQueue: 'Searching…', liveLongQueue: 'Still searching…',
     liveRoundHint: 'Plan your cards in secret. Both sides reveal their moves together.',
