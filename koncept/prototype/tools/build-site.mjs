@@ -10,6 +10,11 @@ import { fileURLToPath } from 'node:url';
 const here = join(dirname(fileURLToPath(import.meta.url)), '..'), site = join(here, 'site');
 globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
+// Use the game's generated descriptions for the newer cards and alternate
+// rules. The original, hand-written entries still come from locale-en below.
+createRequire(import.meta.url)(join(here, 'locale.js'));
+const locale = globalThis.AnimythLocale;
+locale.register('en', { cards: {} });
 const { cards, factions, placeRules, outfits, calls, forge, leagues } = globalThis.Animyth;
 const growHeroes = ['tan-braids-brown-ember-rillik', 'olive-scarf-black-veil-ombi', 'beige-curly-chestnut-lumen-mossum', 'ebony-braids-black-grove-mossum'];
 const V = 28;  // bump when living.css, living.js or the stage change
@@ -122,7 +127,7 @@ const head = ({ root, title, about, path, share, ld, extra = '' }) => {
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(about)}"><meta name="twitter:image" content="${picture}">
 <link rel="icon" href="${root}assets/brand/icon-128.png"><link rel="apple-touch-icon" href="${root}assets/brand/icon-192.png">
 ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>\n` : ''}<link rel="preload" href="${root}assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${at(root)}living.css?v=${path === 'arena/' ? arenaVersion : V}${path === '' ? '-crossing1' : ''}">${extra}
+<link rel="stylesheet" href="${at(root)}living.css?v=${path === 'arena/' ? arenaVersion : V}${path === '' ? '-crossing1' : ''}-bridges1">${extra}
 </head>`;
 };
 // Structured data: who makes the game, and where a page sits.
@@ -507,6 +512,8 @@ function arenaPage() {
         <p>Once you’ve played three battles and created your Awakener, open Rivals. Choose <b>Live match</b> for timed rounds or face a saved deck played by the computer. <a href="../terms/#live">How matchmaking works</a></p>
         <p>Choose <b>Play a friend</b> for a private duel or a Warden battle. Share the five-character room code within ten minutes. On CrazyGames you can use the invite link. Both of you choose when you’re ready. Private matches leave your league unchanged.</p>
         <ul>
+          <li><b>Bridge trials.</b> Choose this option in Play a friend to try the same eight abilities as in solo battles after the first lesson. Let <a href="../legends/cindrel/">Cindrel</a> land a hit, then play <a href="../legends/pyrrit/">Pyrrit</a> next door and <a href="../legends/mirrow/">Mirrow</a> on the far side. Practise in Legends → Card guide → Bridges. Ranked battles, regular duels and co-op keep the classic abilities.</li>
+          <li><b>Overtime.</b> Only in a private Bridge trial, a tie after six rounds clears the board. Draw four fresh cards from your original deck and get one Awakening. No Calls, Gifts or lane traits. Each bridge earns one point. Take the lead at the end of a round to win. Still tied after three extra rounds? Higher total Power wins, or it’s a draw.</li>
           <li><b>Face a Warden together.</b> Shield defends and Spark attacks. Review your first four cards and energy costs, or swap roles before you start. Loan cards stay in the room.</li>
           <li><b>Friends and rivals.</b> Swap six-character friend codes to play against a friend’s deck. Check the <a href="#board">World board</a> to see who leads across all five leagues.</li>
           <li><b>One legend to keep.</b> Finish three ranked matches in a week to choose a foil when the eight-week chapter ends.</li>
@@ -550,6 +557,10 @@ function legend(item) {
   const road = roads[item.id], traveller = by[road?.friend];
   const friend = by[item.friend], numerals = ['1', '2', '3'];
   const isWarden = realms[realm].warden === item.id;
+  const effect = cards[item.id].ability?.id;
+  const alternate = Object.hasOwn(globalThis.Animyth.bridgeAbilities, item.id) || effect === 'drain';
+  const classic = item.ability ?? ((alternate || ['tempo', 'stjernekort'].includes(effect)) ? locale.card(item.id).ability : null);
+  const bridge = alternate ? locale.card(item.id, true).ability : null;
   const facts = [['Home', item.home], ['Loves', item.loves], ['A little afraid of', item.fears], ['Secret', item.secret]].filter(([, text]) => text);
   return `${head({ root, title: `${item.name}${item.title ? ', ' + item.title : ''} · Animyth`, about: `${item.line} A ${rarity.toLowerCase()} legend of ${factions[realm].name} in Animyth: its story, read aloud, and how it fights.`, path: `legends/${item.id}/`, share: existsSync(join(here, 'assets', 'share', 'legends', `${item.id}.jpg`)) ? `legends/${item.id}` : 'legends', ld: crumbs(['Legends', 'legends/'], [item.name, `legends/${item.id}/`]) })}
 <body class="page-legend" data-id="${item.id}" data-realm="${realm}" data-big="${item.rarity === 'epic' || item.rarity === 'legendary'}" style="--hue:${hue};--rarity:${tone}">${bar(root, 'legends')}
@@ -594,10 +605,10 @@ ${item.story.length ? `<section class="lg-story" id="story">
   </div>
 </section>` : ''}
 
-${facts.length || item.ability ? `<section class="lg-facts">
+${facts.length || classic || bridge ? `<section class="lg-facts">
   <div class="wrap">
     <div class="facts">${facts.map(([label, text], index) => `<div class="fact rise" style="--i:${index}"><h3>${label}</h3><p>${esc(text)}</p></div>`).join('')}</div>
-    ${item.ability ? `<div class="power rise"><p class="eyebrow">In battle · ${esc(item.ability.timing)}</p><h3>${esc(item.ability.name)}</h3><p>${esc(item.ability.text)}</p></div>` : ''}
+    ${bridge ? `<div class="power rise"><p class="eyebrow">Solo &amp; Bridge trials · ${esc(bridge.timing)}</p><h3>${esc(bridge.name)}</h3><p>${item.id === 'pyrrit' ? 'Starts at 2 Power. ' : ''}${esc(bridge.text)}</p><p>Try this after the first solo lesson or in a <a href="../../arena/#how">private Bridge trial</a>.</p></div>` : ''}${classic ? `<div class="power rise"><p class="eyebrow">${bridge ? 'Classic' : 'In battle'} · ${esc(classic.timing)}</p><h3>${esc(classic.name)}</h3><p>${esc(classic.text)}</p></div>` : ''}
   </div>
 </section>` : ''}
 

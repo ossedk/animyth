@@ -856,6 +856,12 @@ db.exec('create table if not exists counts (day text not null, source text not n
 const acquisition = cohorts(db);
 const countSteps = new Set(['visit', 'returned', 'story_seen', 'companion_picked', 'awakener_made', 'first_pack', 'first_card', 'first_win', 'second_battle',
   'battle_loaded', 'battle_resume', 'first_commit', 'battle_draw', 'battle_start', 'battle_won', 'battle_lost', 'minute_1', 'minute_3', 'minute_5', 'minute_10', 'minute_20', 'minute_30']);
+// Aggregate playtest tallies only. No player-selected data or hand contents.
+for (const name of ['friend','solo','friend_end','solo_end','multi','extra','decided','shared','draw_available','draw_used',
+  'touch_visible','touch_clipped','pointer_visible','pointer_clipped','undo','friend_round','clock','first','second',
+  'spark','reflect','letter','peek','swap','heal','arc','chain','clear','unclear','reorder',
+  'play_swashle','play_harbrook','play_gatelin','play_pyrrit','play_mirrow','play_zipzap','play_gloamer','play_flarrow'])
+  countSteps.add('bridge_'+name);
 const countDay = (at = now()) => new Date(at).toISOString().slice(0, 10);
 export function count(body, request) {
   if (!allowed('count:' + (request?.headers?.['x-forwarded-for'] ?? request?.socket?.remoteAddress), 90, 60e3)) return [429, { error: 'slow' }];

@@ -61,5 +61,5 @@
     console.table?.(rows);
     return rows;
   }
-  Animyth.funnel = { mark, report, campaign, steps, reset: () => write({}) };
+  Animyth.funnel = { bridge:key => tell(`bridge_${key}`), mark, report, campaign, steps, reset: () => write({}) };
 })();

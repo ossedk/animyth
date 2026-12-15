@@ -1,4 +1,5 @@
 // Start a static server in koncept/prototype and run node tools/room-check.mjs http://127.0.0.1:8080/ [webkit]
+// Set ANIMYTH_TRIALS=1 to run the private overtime + service restart scenario.
 // Real game, real anonymous rival service. Every request is confined to the local machine.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -14,7 +15,8 @@ async function shot(page, name) {
   if (shots) await page.screenshot({path:shots+'/'+name+'.png',timeout:8000});
 }
 try {
-  const {origin} = await arena.start();
+  let endpoint = arena.start();
+  await endpoint;
   const launch = kit=>kit ? webkit.launch() : chromium.launch({executablePath:process.env.CHROMIUM_PATH, args:['--enable-unsafe-swiftshader','--mute-audio']});
   browser = await launch(desktopKit);
   phone = useWebKit===desktopKit ? browser : await launch(useWebKit);
@@ -89,7 +91,7 @@ try {
         const path=u.pathname.slice('/rival'.length);
         if (['/live/room','/live/enter','/live/room-ready','/live/replay'].includes(path) && req.postDataJSON()?.roomProtocol!==2) errors.push([path,'room protocol marker missing']);
         if (failNext && i===1 && path==='/live/poll') { failNext=false; return r.abort(); }
-        const response=await fetch(origin+path,{method:'POST',headers:{authorization:req.headers().authorization??'', 'content-type':'application/json','x-forwarded-for':'seat-'+i},body:req.postData()});
+        const response=await fetch((await endpoint).origin+path,{method:'POST',headers:{authorization:req.headers().authorization??'', 'content-type':'application/json','x-forwarded-for':'seat-'+i},body:req.postData()});
         const data=await response.json();
         if (response.status!==200) errors.push([path,response.status,data.error]);
         return r.fulfill({status:response.status,json:data});
@@ -102,7 +104,7 @@ try {
   });
   async function join(mode) {
     if(mode==='coop') await hit(host,'[data-room-realms]');
-    await hit(host,mode==='coop'?'[data-room-make=coop][data-realm=grove]':'[data-room-make=duel]');
+    await hit(host,mode==='coop'?'[data-room-make=coop][data-realm=grove]':`[data-room-make=${mode}]`);
     const code = (await host.locator('.room-code b').textContent()).trim();
     await guest.locator('[data-room-code]').fill(code);
     await hit(guest,'[data-room-join]');
@@ -156,6 +158,80 @@ try {
       }
     }
   }
+  async function trials() {
+    const snapshot = p=>p.evaluate(()=>{
+      const {view,match}=Animyth.live.session();
+      const [mine,enemy]=view.sides;
+      return {match,round:view.round,count:view.history.length,hand:mine.hand,energy:mine.energy,wakes:mine.wakes,
+        trial:view.bridges,ot:view.overtime,hidden:[...enemy.hand,...enemy.deck,...mine.deck].every(c=>c.hidden)};
+    });
+    const ready = (p,round)=>p.waitForFunction(n=>Animyth.live.session()?.view?.round===n &&
+      !Animyth.live.session().showing && !document.querySelector('#commit').disabled,round);
+    const commit = async p=>{
+      await hit(p,'#commit');
+      if (await p.locator('#passConfirm').isVisible()) await hit(p,'#passConfirm');
+    };
+    const phoneSize=guest.viewportSize();
+    await guest.setViewportSize({width:320,height:568});
+    const fits = p=>p.locator('[data-room-make=trials]').evaluate(async el=>{
+      await document.fonts.ready;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const {x,right,height}=el.getBoundingClientRect();
+      const fits = x>0 && right<innerWidth && height>=44 && el.scrollWidth<=el.clientWidth+1;
+      if (!fits) throw Error(JSON.stringify({x,right,height,innerWidth,scroll:el.scrollWidth,width:el.clientWidth}));
+      return fits;
+    });
+    assert(await fits(guest));
+    await shot(guest,'trials-narrow');
+    await guest.setViewportSize(phoneSize);
+    await both(async (p,i)=>{assert(await fits(p));await shot(p,'trials-hub-'+i);});
+    await join('trials');
+    await both(async (p,i)=>{
+      assert.match(await p.locator('.room-pair').innerText(),/Bridge trials/i);
+      assert(await p.locator('.room-trial-rules').isVisible());
+      await shot(p,'trials-consent-'+i);
+    });
+    await start();
+    for (let round=1;round<=6;round++) {
+      await both(commit);
+      await both(p=>ready(p,round+1));
+      console.log('PASS both seats completed trial round',round);
+    }
+    const before = await both(snapshot);
+    for (const seat of before) {
+      assert(seat.trial && seat.ot && seat.hidden);
+      assert.deepEqual([seat.round,seat.count,seat.hand.length,seat.energy,seat.wakes],[7,6,4,6,1]);
+    }
+    await both(async (p,i)=>{
+      await p.locator('.live-status').filter({hasText:'Win more bridges'}).waitFor();
+      await shot(p,'trials-overtime-'+i);
+    });
+    endpoint = arena.start();
+    await endpoint;
+    await guest.reload({waitUntil:'domcontentloaded'});
+    await hit(guest,'[data-live-return]');
+    await ready(guest,7);
+    assert.deepEqual(await both(snapshot),before);
+    console.log('PASS server restart and phone reconnect preserved overtime');
+    await both(commit);
+    await both(p=>ready(p,8));
+    for (const seat of await both(snapshot)) assert.deepEqual([seat.count,seat.hand.length,seat.energy],[7,5,7]);
+    await hit(guest,'#hand button:not(.insufficient):not([aria-disabled=true])');
+    await hit(guest,'.placement-target[data-lane="1"]');
+    await guest.waitForSelector('.is-planned');
+    await both(commit);
+    await both(p=>p.waitForSelector('#resultDialog[open]'));
+    await both((p,i)=>shot(p,'trials-result-'+i));
+    const result = arena.inspect(db=>db.prepare('select data,done from live').all());
+    assert.equal(result.length,1);
+    assert.equal(result[0].done,1);
+    const {state,results}=JSON.parse(result[0].data);
+    assert.deepEqual([state.round,state.outcome,state.history.length],[8,-1,8]);
+    assert(results.every(r=>r.friendly && r.change===0));
+    console.log('PASS winning overtime play ends both clients and awards no ranked points');
+  }
+  if (process.env.ANIMYTH_TRIALS==='1') await trials();
+  else {
   // The same switch is forced off when the portal disables chat.
   await guest.evaluate(()=>localStorage.setItem('animyth.live.v1',JSON.stringify({emotes:false})));
   await join('duel');
@@ -279,6 +355,7 @@ try {
     assert.equal(await p.evaluate(()=>window.fault.plans),1);
   });
   console.log('PASS idle and HTTP '+(desktopKit?401:404)+' wake both waiting players');
+  }
   assert.deepEqual(errors,[]);
   console.log('PASS '+(desktopKit?'WebKit':'Chromium')+' desktop + '+(useWebKit?'WebKit':'Chromium')+' phone emulation, audio muted');
 } catch(error) {

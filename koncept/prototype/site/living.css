@@ -2,7 +2,11 @@
 @font-face { font-family: 'Cinzel'; src: url("../assets/fonts/cinzel.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
 @font-face { font-family: 'Alegreya'; src: url("../assets/fonts/alegreya.woff2") format("woff2"); font-weight: 400 800; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Alegreya'; src: url("../assets/fonts/alegreya-italic.woff2") format("woff2"); font-weight: 400 800; font-style: italic; font-display: swap; }
-@view-transition { navigation: auto; }
+/* Keep cross-page portrait fades for roomy viewports. On compact phones the
+   viewport can change during navigation, cancelling the snapshot. */
+@media (min-width: 361px) and (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
 
 :root {
   color-scheme: dark;

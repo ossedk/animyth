@@ -16,7 +16,7 @@
   }));
   function unit(u) {
     check(known(cards, u.id) && number(u.life, 1, 500) && u.life <= u.maxLife);
-    return { id: u.id, ...compact(u, ['base','buff','slow','rod','life','maxLife','awake','boss','bold','grown','shade']) };
+    return { id: u.id, ...compact(u, ['base','buff','slow','rod','life','maxLife','awake','boss','bold','grown','shade','posted']) };
   }
   function board(rows) {
     check(rows.length === 3);
@@ -37,21 +37,33 @@
       publicDraws: remaining,
     };
   }
-  function position(s) {
+  function position(s, plans) {
     check(s.rounds === s.round && number(s.round, 1, 6) && s.sides.length === 2);
     check(s.place == null || known(factions, s.place));
     check(s.rule == null || ['ember','gate','regrow','noon','tide','shadow'].includes(s.rule));
     check(s.boss == null || known(cards, s.boss));
     check(!s.openLanes || s.openLanes.every(lane => lanes.includes(lane)));
     return {
-      ...compact(s, ['round','rounds','firstPriority','washed','lesson','relay']),
+      ...compact(s, ['round','rounds','firstPriority','washed','lesson','relay','bridges']),
       boss: s.boss ?? null, rule: s.rule ?? null, place: s.place ?? null,
       openLanes: s.openLanes ? [...s.openLanes] : null,
       traits: s.traits.map(({id,round}) => {
         check(known(traits, id) && number(round, 1, s.round));
         return {id,round};
       }),
-      sides: s.sides.map(side),
+      sides: s.sides.map((player, i) => {
+        const view = side(player);
+        // Only a revealed play's price matters. Never record the ID of an
+        // unplayed discount, a glimpse or any other information about a hand.
+        if (s.bridges) {
+          const index = player.discountIndex ?? plans[i].plays.findIndex(p => p.id === player.discount);
+          if (index !== -1) {
+            check(number(index, 0, plans[i].plays.length - 1));
+            view.discountIndex = index;
+          }
+        }
+        return view;
+      }),
     };
   }
   function plansOf(plans) {
@@ -61,10 +73,11 @@
       check(plays.length <= 6 && (plan.wake == null || known(cards, plan.wake)));
       check(plan.call == null || lanes.includes(plan.call));
       return {
-        plays: plays.map(({id,lane,cover}) => {
+        plays: plays.map(({id,lane,cover,destination}) => {
           check(known(cards, id) && lanes.includes(lane));
           check(cover === undefined || cover === true);
-          return {id,lane,...(cover && {cover})};
+          check(destination === undefined || (id === 'swashle' && lanes.includes(destination)));
+          return {id,lane,...(cover && {cover}),...(destination !== undefined && {destination})};
         }),
         wake: plan.wake ?? null, call: plan.call ?? null,
       };
@@ -78,11 +91,12 @@
   }
   function restore(tape) {
     check(tape.version === VERSION);
-    const start = position(tape.start), plans = plansOf(tape.plans);
+    const plans = plansOf(tape.plans), start = position(tape.start, plans);
     check(equal(start, tape.start) && equal(plans, tape.plans) && start.round === tape.round);
     return battle.refresh({
       ...start, outcome: null, history: [],
-      sides: start.sides.map((s, i) => ({
+      sides: start.sides.map(({discountIndex,...s}, i) => ({
+        ...(discountIndex !== undefined && {discount:plans[i].plays[discountIndex].id}),
         ...s, deck: [], hand: plans[i].plays.map(p => p.id), deckName: i ? 'Keeper' : 'yourDeck', bonusEnergy: 0,
       })),
     });
@@ -105,7 +119,8 @@
   function capture(s, plans, end, {solo = false} = {}) {
     if (!solo || A.rivalRun || s?.outcome !== null || end?.outcome == null || s?.round !== s?.rounds) return null;
     try {
-      const tape = {version:VERSION, round:s.round, start:position(s), plans:plansOf(plans)};
+      const publicPlans = plansOf(plans);
+      const tape = {version:VERSION, round:s.round, start:position(s, publicPlans), plans:publicPlans};
       const base = restore(tape);
       const actual = battle.resolveRound(base, tape.plans, false).state;
       tape.result = result(actual);

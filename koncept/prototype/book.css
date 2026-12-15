@@ -299,3 +299,27 @@ button.term:focus-visible { outline: 2px solid #fff3bb; outline-offset: 2px; }
   .deck-tile { -webkit-user-drag: none; }
 }
 .deck-ability.touch { pointer-events: auto; }
+.deck-ability small:not(:first-child) { margin-top: 10px; padding-top: 9px; border-top: 1px solid #ffda8c42; }
+.deck-ability { max-height: calc(100dvh - 26px); overflow-y: auto; overscroll-behavior: contain; }
+.bridge-note, .bridge-practice {
+  display: grid; gap: 5px; padding: 12px 14px; border-radius: 10px;
+  background: linear-gradient(110deg,#133532,#111b24); border: 1px solid #85bbb450;
+  color: #ffefd5; font: 500 clamp(15px,1.05vw,17px)/1.35 var(--reading);
+}
+.bridge-note small { color: #9fdecd; font: 700 12px/1.2 var(--title,var(--display)); letter-spacing: .06em; text-transform: uppercase; }
+.bridge-note strong { display: flex; align-items: center; gap: .45em; font: 700 clamp(18px,1.3vw,21px)/1.15 var(--display); color: #ffdf9a; }
+.bridge-note .icon { width: 1em; height: 1em; }
+.bridge-note p, .bridge-practice p { margin: 0; }
+.bridge-practice { border: 0; background: none; padding: 0; gap: 9px; }
+.bridge-practice b { color: var(--gold); }
+#archiveDialog .bridge-practice button, #rulesDialog [data-bridge-guide] {
+  display: inline-flex; gap: .55em; align-items: center; justify-content: center;
+  min-height: 46px; padding: 8px; border-radius: 10px; color: #ffdf9a;
+  background: linear-gradient(165deg,#213b3d,#12202e); border: 1px solid #b68b49;
+  font: 700 clamp(14px,1.05vw,17px)/1.2 var(--title,var(--display)); letter-spacing: .04em;
+}
+.bridge-practice button .icon, #rulesDialog [data-bridge-guide] .icon { width: 1.15em; height: 1.15em; }
+@media(max-width:760px) {
+  .bridge-note, .bridge-practice { text-align:center; }
+  .bridge-note strong { justify-content:center; }
+}

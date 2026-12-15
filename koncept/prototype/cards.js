@@ -335,5 +335,22 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     { id: 'crystal', name: 'Crystal League', wins: 24 }, { id: 'legend', name: 'Legend League', wins: 40 }];
   const giftSlots = [['dawn', 0, 'Dawn gift', 'At the start of a match'], ['heart', 3, 'Heart gift', 'All match long'], ['dusk', 8, 'Dusk gift', 'In the last round']];
 
-  globalThis.Animyth = { ...globalThis.Animyth, cardBudget: budgetOf, gifts, giftSlots, calls, forge, outfits, leagues, placeRules, cards, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
+  // Keep the original deck budgets and saved matches stable. The match selects
+  // these faces explicitly, including during a replay or a server resume.
+  const bridgeAbilities = {
+    swashle: { id: 'exchange', name: 'Crosscurrent' },
+    harbrook: { id: 'haven', name: 'Harbour Light', n: 2 },
+    gatelin: { id: 'gateblock', name: 'Hold Fast', n: 2 },
+    pyrrit: { id: 'spark', name: 'Spark Trail', n: 2 },
+    mirrow: { id: 'reflect', name: 'Afterglow', n: 2 },
+    zipzap: { id: 'arc', name: 'Arc', n: 1 },
+    gloamer: { id: 'glimpse', name: 'Eavesdrop' },
+    flarrow: { id: 'letter', name: 'Special Delivery' },
+  };
+  function bridgeCard(id, bridges = false) {
+    const card = cards[id];
+    if (!bridges || !Object.hasOwn(bridgeAbilities, id)) return card;
+    return { ...card, ability: bridgeAbilities[id], power: id === 'pyrrit' ? 2 : card.power };
+  }
+  globalThis.Animyth = { ...globalThis.Animyth, cardBudget: budgetOf, gifts, giftSlots, calls, forge, outfits, leagues, placeRules, cards, bridgeCard, bridgeAbilities, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
 })();

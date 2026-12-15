@@ -117,7 +117,7 @@ const signaturePair = hit => hit && signaturePairs.find(pair => pair.every(id =>
 const abilityLength = { crash:3.2, storm:1.8, hush:1.7, fortify:1.6, bloom:1.6, emberdust:1.7, drain:1.5 };
 function abilitySchedule(phase) {
   const shows = [
-    ...phase.events.filter(event => event.type === 'play' && stanceAbilities.has(cards[event.id].ability?.id)).map(play => ({ kind:cards[play.id].ability.id, side:play.side, id:play.id, lane:play.lane })),
+    ...phase.events.filter(event => event.type === 'play' && stanceAbilities.has(window.Animyth.bridgeCard(event.id,phase.state?.bridges).ability?.id)).map(play => ({ kind:window.Animyth.bridgeCard(play.id,phase.state?.bridges).ability.id, side:play.side, id:play.id, lane:play.lane })),
     ...phase.events.filter(event => event.type === 'ability'),
   ];
   let end = 0;
@@ -320,8 +320,10 @@ function loadImage(filename) {
 }
 
 function cardTexture(id) {
-  if (portraits.has(id)) return portraits.get(id);
-  const card = cards[id];
+  const bridges = latest?.view?.bridges === true;
+  const key = bridges && (window.Animyth.bridgeAbilities[id] || cards[id].ability?.id === 'drain') ? 'bridge:'+id : id;
+  if (portraits.has(key)) return portraits.get(key);
+  const card = window.Animyth.bridgeCard(id,bridges);
   const canvas = document.createElement('canvas');
   canvas.width = 528;
   canvas.height = 792;
@@ -332,7 +334,7 @@ function cardTexture(id) {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
-  portraits.set(id, map);
+  portraits.set(key, map);
   const hue = factions[card.faction].color;
   const frame = loadImage(card.faction === 'ember' ? 'duel-frame-ombi.webp' : 'duel-frame-tuffel.webp');
   Promise.all([frame,loadImage(card.art)]).then(([edge, art]) => {
@@ -394,7 +396,7 @@ function cardTexture(id) {
     ctx.fillText(factions[card.faction].name.toUpperCase(),41,410);
     ctx.fillStyle = '#f3e5d0';
     ctx.font = 'bold 24px Georgia';
-    const ability = cardText(id).ability;
+    const ability = cardText(id,bridges).ability;
     ctx.fillText((ability?.name ?? t('baseCard')).toLocaleUpperCase(document.documentElement.lang),40,441,221);
     if (ability) {
       ctx.font = '14px Georgia';
@@ -2817,7 +2819,7 @@ function wound(piece, hue, size, faction, fallen = false, dealt = 0) {
 // An ability that strikes as a card is played can fell its target before the round's fight. The battle has already
 // taken that legend off the board by the time the reveal is shown, so the arena keeps it standing until the blow that
 // felled it has landed: a strike must be seen to hit someone.
-const harmful = new Set(['strike','drain','crash','storm']);
+const harmful = new Set(['strike','drain','crash','storm','arc']);
 function depart(key, piece) {
   // Night Court: her first fall leaves a moon on the stone, so it is plain that something is not over.
   if (cards[piece.id]?.ability?.id === 'moonshade' && piece.unit && !piece.unit.shade && !piece.unit.boss && latest?.view.outcome === null) leaveMoonMark(key,piece.home,latest.view.round);
@@ -3003,6 +3005,48 @@ function abilityShow(event, wait = 0) {
     ripple(ground,hue,.95*size,.55);
     if (grand) { sigil('rune',ground,hue,3.3,1.9,{ spin:.9 }); pillar(ground,hue,1); jolt(.28,.3); }
     switch (event.kind) {
+      case 'exchange': {
+        const [a,b] = (event.targets ?? []).map(id=>pieces.get(event.side+'-'+id));
+        if (!a || !b) break;
+        energyRibbon(worldPoint(a),worldPoint(b),hue,.64,.12,.8);
+        energyRibbon(worldPoint(b),worldPoint(a),GOLD,.64,.09,.55);
+        for (const piece of [a,b]) ripple(piece.home,hue,1.35,.76);
+        noise('guard',me.id);
+        break;
+      }
+      case 'drainHeal':
+        blessing(me,hue,'cross',.8*size,MEND);
+        break;
+      case 'haven':
+        if (ally && event.amount) {
+          if (ally!==me) energyRibbon(at,worldPoint(ally),MEND,.45,.11,.7);
+          after(.3,()=>blessing(ally,hue,'cross',size,MEND));
+        }
+        break;
+      case 'gateblock':
+        dome(ground,hue,size,1.1);
+        if (foe) energyRibbon(at,worldPoint(foe),hue,.42,.09,.55);
+        noise('guard',me.id);
+        break;
+      case 'spark':
+      case 'reflect':
+        if (ally) energyRibbon(worldPoint(ally),at,hue,.45,.11,.65);
+        gather(at,hue,.34,.8);
+        after(.3,()=>blessing(me,hue,'up',size,GOLD));
+        break;
+      case 'arc':
+        if (!foe) break;
+        bolt(at,worldPoint(foe),hue,.38,2);
+        after(.21,()=>wound(foe,hue,size,faction,false,event.amount));
+        break;
+      case 'glimpse':
+        sigil('stars',lift(at,1),hue,1.7*size,1.15,{flat:false,spin:-.26,grow:.3});
+        gather(at,hue,.42,.9);
+        break;
+      case 'letter':
+        if (ally) energyRibbon(at,worldPoint(ally),GOLD,.45,.09,.6);
+        sigil('stars',lift(at,.7),GOLD,1.2*size,.84,{flat:false,spin:.2});
+        break;
       // ── Guarding ──
       case 'mur': {
         // Wall: a slab of stone and a shield of light stand up in front of it.
@@ -3183,6 +3227,7 @@ function abilityShow(event, wait = 0) {
       case 'boelge':
         // Wave: a wall of water lifts the enemy in front and carries it to another bridge.
         if (!foe) break;
+        if (event.destination == null) { dome(foe.home,GOLD,size,1); break; }
         sigil('wave',lift(worldPoint(foe),.1),hue,2.6*size,1.25,{ flat:false, spin:0, grow:.18, on:foe });
         energyRibbon(at,worldPoint(foe),hue,.4,.16,.6);
         motes(worldPoint(foe),0xbfefff,18,1.1,{ spread:.9, rise:1.7, gravity:3.2, size:.09 });
@@ -3202,7 +3247,7 @@ function abilityShow(event, wait = 0) {
         wisps(at,0x3a1020,6,.8,.6);
         projectile(at,worldPoint(foe),HURT,.32,{ arc:.25, size:.5*size, wobble:.12 });
         after(.32,() => { wound(foe,HURT,.9*size,faction,false,event.amount); energyRibbon(worldPoint(foe),at,0xff6a8a,.6,.1,.8); });
-        after(.85,() => blessing(me,hue,'cross',.8*size,MEND));
+        if (!latest?.view?.bridges) after(.85,() => blessing(me,hue,'cross',.8*size,MEND));
         break;
       case 'storm':
         // Storm: the sky opens over the far side and every enemy in front is struck, one after another.
@@ -4555,7 +4600,9 @@ function roundCall({ round = 1, rounds = 6, worth = 1, ceiling = 0, lead = 0 } =
   call.className = 'round-call';
   call.setAttribute('role','status');
   if (final) call.dataset.final = '';
-  call.innerHTML = final
+  call.innerHTML = round>6
+    ? `<small>Overtime ${round-6} / 3</small><strong>First lead wins</strong><em>${final?'Tied bridges? Total Power decides.':round===7?'Fresh hand · One Wake':'One point per bridge'}</em>`
+    : final
     ? `<small>${t('finalRoundKicker')}</small><strong>${t('finalRoundWorth',{ value: worth })}</strong><em>${lead < 0 ? (-lead+1 > ceiling ? t('finalBrave') : t(-lead+1 === 1 ? 'finalNeedOne' : 'finalNeed',{ points: -lead+1 })) : lead > 0 ? t('finalHold') : t('finalEven')}</em>`
     : `<small>${t('roundCallKicker',{ round, count: rounds })}</small><strong>${t('roundCallWorth',{ value: worth })}</strong>`
       // Round five deals two cards to each side (never in a lesson: lessons do not call this before the last round).
@@ -4867,7 +4914,7 @@ window.Animyth.arena = {
     }
     // Their painted cards too: one picture for each card that ever stood on the board, and one for each ever sealed.
     for (const faces of [portraits,sealedCards]) for (const [id,face] of faces) {
-      if (staying.has(id)) continue;
+      if (staying.has(id.replace(/^bridge:/,''))) continue;
       face.dispose();
       if (face.image?.getContext) face.image.width = face.image.height = 0;
       faces.delete(id);

@@ -11,6 +11,46 @@
   const pal = () => Animyth.intro?.companion?.() ?? 'ombi';
   const points = { common: 1, rare: 2, epic: 3, legendary: 4 };
 
+  // The atlas shows the classic face. Pair it with an explicit second reading
+  // when a legend changes in solo play and the optional private ruleset.
+  const bridgePartners = {
+    swashle: ['harbrook', 'Bring a wounded friend to the harbour. If either front falls before the swap, both stay put.'],
+    harbrook: ['swashle', 'Put Harbrook behind a healthy front. Swap in a wounded friend first to use the light.'],
+    gatelin: ['bulo', 'Hold the bridge against Bulo. If Gatelin falls before the wave, the push can still land.'],
+    gloamer: ['leviarch', 'Spot Leviarch? Keep a second lane open. Your rival might keep the whale in hand.'],
+    mirrow: ['pyrrit', 'Go after Spark Trail or a nearby Rally, Charge or Ambush. Two mirrors cannot copy each other.'],
+    pyrrit: ['cindrel', 'Let Cindrel hit a neighbour first. A sleeping enemy leaves no spark.'],
+    zipzap: ['pipple', 'Let Pipple weaken a neighbouring front first. An empty bridge breaks the chain.'],
+    flarrow: ['halowl', 'Play Flarrow first. An empty deck gives Halowl nothing to deliver.'],
+  };
+  const bridgeVariant = id => Object.hasOwn(Animyth.bridgeAbilities, id) || cards[id].ability?.id === 'drain';
+  const trialLabel = id => 'Solo & Bridge trials' + (id === 'pyrrit' ? ' · 2 Power' : '');
+  function bridgeNote(id) {
+    if (!bridgeVariant(id)) return '';
+    const ability = cardText(id, true).ability;
+    return `<div class="bridge-note">
+      <small>${trialLabel(id)}</small>
+      <strong>${icon('spark')}${ability.name}</strong>
+      <p>${gloss(ability.timing)} · ${ability.text}</p>
+    </div>`;
+  }
+  const practiceTopics = {
+    swashle:'rescue', harbrook:'rescue', pebblo:'rescue', aegisaur:'rescue',
+    gloamer:'read', leviarch:'read', cindervale:'read', skifer:'read',
+    bulo:'trap', emberhorn:'trap', slagmaw:'trap', gatelin:'trap',
+    flarrow:'draw', pyrrit:'spark', cindrel:'spark', mirrow:'spark', zipzap:'spark', pipple:'spark',
+  };
+  function practiceLink(id) {
+    const draw = ['tempo','stjernekort'].includes(cards[id].ability?.id);
+    const topic = draw ? 'draw' : practiceTopics[id];
+    if (!topic) return '';
+    const tip = bridgePartners[id];
+    return `<div class="bridge-practice">
+      ${tip ? `<p><b>${cards[tip[0]].name}</b> · ${tip[1]}</p>` : ''}
+      <button type="button" class="quiet" data-practice="${topic}" data-from-legend="${id}">${icon('book')}${drills[topic].action} ${icon('arrow')}</button>
+    </div>`;
+  }
+
   // Rarity reads by shape as well as colour: one, two, three or four points.
   function gem(rarity) {
     const n = points[rarity], color = rarities[rarity].color;
@@ -139,7 +179,7 @@
     const memory = lines.slice(0,level+1).map((line, index) => index < level
       ? `<li class="open">${line}</li>` : `<li class="shut">${icon('heart')} Fight ${collection.bondSteps[index] - have} more ${collection.bondSteps[index] - have === 1 ? 'battle' : 'battles'} together</li>`).join('');
     const story=Animyth.chronicle.lifeLink(id,progress);
-    return `${story||`<p class="life-invite">${AnimythLocale.t('lifeInvite',{name:cards[id].name})}</p>`}
+    return `${practiceLink(id)}${story||`<p class="life-invite">${AnimythLocale.t('lifeInvite',{name:cards[id].name})}</p>`}
       <div class="atlas-bond"><button type="button" class="term" data-term="bond">Bond</button>
         <span class="bond-pips">${collection.bondSteps.map((_, index) => `<i class="${index < level ? 'on' : ''}"></i>`).join('')}</span>
         <small>${next ? `${next.have}/${next.next} battles` : 'Deepest bond'}</small></div>
@@ -228,7 +268,12 @@
   };
   function abilityDescription(id) {
     const ability = cardText(id).ability;
-    return ability ? ` aria-description="${ability.name} · ${ability.timing}. ${ability.text}"` : '';
+    const variant = bridgeVariant(id) && cardText(id, true).ability;
+    const lines = [
+      ability && `${variant ? 'Classic · ' : ''}${ability.name} · ${ability.timing}. ${ability.text}`,
+      variant && `${trialLabel(id)} · ${variant.name} · ${variant.timing}. ${variant.text}`,
+    ].filter(Boolean);
+    return lines.length ? ` aria-description="${lines.join(' ')}"` : '';
   }
 
   // One preview outside the scrolling grid, shared by the pool and the twelve deck slots.
@@ -245,13 +290,15 @@
     hideAbility();
     const id = tile.dataset.drag ?? tile.dataset.deckCard;
     const ability = cardText(id).ability;
-    if (!ability) return;
+    const variant = bridgeVariant(id) && cardText(id, true).ability;
+    if (!ability && !variant) return;
     const card = cards[id], faction = factions[card.faction];
     previewTile = tile;
     preview.classList.toggle('touch', tile === heldCard);
     preview.style.setProperty('--faction', faction.color);
-    preview.innerHTML = `<small>${icon(faction.mark)}${card.name} · ${ability.timing}</small>
-      <strong>${ability.name}</strong><p>${ability.text}</p>`;
+    preview.innerHTML = `<small>${icon(faction.mark)}${card.name}${variant ? ' · Classic' : ''}${ability ? ' · '+ability.timing : ''}</small>
+      ${ability ? `<strong>${ability.name}</strong><p>${ability.text}</p>` : '<p>No ability</p>'}
+      ${variant ? `<small>${trialLabel(id)} · ${variant.timing}</small><strong>${variant.name}</strong><p>${variant.text}</p>` : ''}`;
     dialog.append(preview);
     positionAbility(tile);
   }
@@ -565,7 +612,139 @@
   }
 
   // ---------- Card guide ----------
-  // Seven chapters, one on screen at a time, chosen from a rail of medallions. The first is a display case:
+  // Resolve the board puzzles with the same reveal, movement, clash and
+  // scoring rules as a real turn. Nothing is read from or saved to the match.
+  function practiceRound(topic, choice) {
+    const battle = Animyth.battle, state = battle.createMatch(0,{ bridges:true, traits:[], random:()=>0.5 });
+    const at = (id,lane) => ({id,lane});
+    state.round = drills[topic].round;
+    let mine, theirs = [at('slagmaw',1)];
+    if (topic === 'trap') {
+      mine = [at('emberhorn',0),at('bulo',1)];
+      if (choice === 'bulo') mine.reverse();
+    } else if (topic === 'spark') {
+      mine = [at('cindrel',0),at('pyrrit',1),at('mirrow',2)];
+      if (choice === 'pyrrit') mine.unshift(mine.splice(1,1)[0]);
+      if (choice === 'mirrow') mine.unshift(mine.pop());
+      theirs = [at('revling',0),at('skifer',1),at('mossum',2)];
+    } else if (topic === 'draw') {
+      mine = [at('flarrow',0),at('halowl',1)];
+      if (choice === 'halowl') mine.reverse();
+      theirs = [];
+    } else {
+      const previous = [at('aegisaur',0),at('harbrook',0),at('pebblo',1)];
+      Object.assign(state.sides[0],{energy:20,hand:previous.map(p=>p.id)});
+      const board = battle.preview(state,0,previous).sides[0].board;
+      board.flat().forEach(unit => { delete unit.planned; });
+      board[1][0].life=1;
+      state.sides[0].board = board;
+      mine = [choice === 'swashle' ? {...at('swashle',1),destination:0} : at('swashle',1)];
+    }
+    [mine,theirs].forEach((plays,i)=>Object.assign(state.sides[i],{energy:battle.energyByRound[state.round-1],hand:plays.map(p=>p.id),deck:[]}));
+    if (topic === 'draw') {
+      state.sides[0].deck = ['leviarch','cindrel'];
+      const next = battle.resolveRound(state,[{plays:mine},{}],false).state;
+      return `Round ${next.round} · Leviarch costs ${battle.cost(next,0,'leviarch')}`;
+    }
+    const [us,them] = battle.resolveRound(state,[{plays:mine},{plays:theirs}],false,false).state.history.at(-1).scored;
+    return `You ${us} – ${them} Rival`;
+  }
+
+  const drills = {
+    trap: {
+      label:'Order', action:'Try a push', title:'Set a trap', round:4,
+      scene:'Slagmaw is in the middle. Emberhorn gets +2 Power if no one faces it on the left. Bulo pushes Slagmaw left.',
+      ask:'Which card should you play first?',
+      choices:[
+        ['emberhorn','Left','Emberhorn gets +2 before the push. Both fall on the left. Bulo wins the middle alone.',true],
+        ['bulo','Middle','Slagmaw arrives too soon. Emberhorn loses its bonus and Slagmaw survives. Try the other order.'],
+      ],
+    },
+    spark: {
+      label:'Chain', action:'Try a chain', title:'Light three bridges', round:6,
+      scene:'You face Reefling, Shaleback and Mossum. Cindrel deals 1. Pyrrit needs a hit next door. Mirrow copies a nearby gain.',
+      ask:'Who goes first? The others follow from left to right.',
+      choices:[
+        ['cindrel','Left','Reefling survives the hit. Pyrrit gains +2, Mirrow copies it and you take two bridges.',true],
+        ['pyrrit','Middle','No one has taken damage yet. Pyrrit gets no bonus and Mirrow has nothing to copy.'],
+        ['mirrow','Right','Too early to copy. Pyrrit takes the middle, but the right ends in a tie.'],
+      ],
+    },
+    rescue: {
+      label:'Swap', action:'Try a rescue', title:'Save Pebblo', round:6,
+      scene:'Pebblo has 1 Health and faces Slagmaw in the middle. On the left, Aegisaur guards Harbrook.',
+      ask:'Play Swashle behind Pebblo. Swap the fronts?',
+      choices:[
+        ['pebblo','Stay','Pebblo falls. Swashle survives, but cannot take the middle alone.'],
+        ['swashle','Swap left','Harbrook heals Pebblo for 2. Aegisaur stands firm in the middle. You win both bridges.',true],
+      ],
+    },
+    draw: {
+      label:'Draw', action:'Try a draw', title:'A letter for Halowl', round:3,
+      scene:'Play Flarrow and Halowl on neighbouring bridges. Halowl draws Leviarch, which usually costs 6. You’ll have 5 energy next round.',
+      ask:'Who goes first to make Leviarch affordable?',
+      choices:[
+        ['flarrow','Left','Special Delivery is ready before the draw. Spend your 5 energy on Leviarch now. The discount lasts one round.',true],
+        ['halowl','Middle','The card is yours. Flarrow arrived too late for the discount, so Leviarch must wait.'],
+      ],
+    },
+    read: {
+      label:'Peek', action:'Try a peek', title:'A glimpse in the mist',
+      scene:'Last round, you played Gloamer. Now you can see Leviarch in your rival’s hand.',
+      ask:'What do you know for sure?',
+      choices:[
+        ['gloamer','They have it','You saw one random card for this turn. Your rival knows you looked. Keep another bridge open.',true],
+        ['leviarch','They’ll play it','A peek reveals a card, never a plan. Your rival can still hold Leviarch back.'],
+      ],
+    },
+  };
+  let drillKey = 'trap';
+  const miniature = id => `<img src="assets/thumbs/${id}.webp" width="56" height="56" loading="lazy" decoding="async" alt="">`;
+  function drillBody() {
+    const drill = drills[drillKey];
+    return `<strong>${drill.title}${drill.round ? ` · Round ${drill.round}` : ''}</strong>
+      <p>${drill.scene}</p>
+      <b>${drill.ask}</b>
+      <div class="bridge-choices">${drill.choices.map(([id,label]) => `<button type="button" data-answer="${id}" aria-pressed="false">
+        ${miniature(id)}${drill.round && drillKey !== 'rescue' ? `<small>${label}</small>${cards[id].name}` : label}
+      </button>`).join('')}</div>
+      <p class="bridge-feedback" role="status">${drill.round ? 'Try each choice and compare the results.' : 'Make a choice to see what happens.'}</p>`;
+  }
+  function bridgeChapter(fromLegend) {
+    return `<div class="bridge-workshop">
+      <div class="bridge-topics" role="group" aria-label="Choose a puzzle">${Object.entries(drills).map(([key,{label}]) =>
+        `<button type="button" data-drill="${key}" aria-pressed="${key===drillKey}">${label}</button>`).join('')}</div>
+      <div class="bridge-puzzle">${drillBody()}</div>
+      ${fromLegend ? `<button type="button" data-return-legend="${fromLegend}">← Back to ${cards[fromLegend].name}</button>` : ''}
+    </div>
+    <h4 class="guide-sub"><span>Bridge abilities</span></h4>
+    <p>Try these in solo battles after your first lesson, or host a private <b>Bridge trial</b> under Play a friend. Live matches, ordinary friend games and co-op use the classic cards.</p>
+    <p>All cards land first. The side with initiative resolves its abilities in play order, then the other side does the same. Initiative changes sides each round. Awakening and Calls come before the clash.</p>
+    <div class="bridge-pairs">${Object.entries(bridgePartners).map(([id,[partner,tip]])=>{
+      const ability = cardText(id,true).ability;
+      return `<details><summary>${miniature(id)}<span>${cards[id].name} <small>${ability.name}</small></span></summary>
+        <p>${id==='pyrrit' ? 'Starts at 2 Power. ' : ''}${ability.timing} · ${ability.text}</p>
+        <p><b>${cards[partner].name}</b> · ${tip}</p></details>`;
+    }).join('')}</div>
+    <p><b>Drain</b> heals after the clash in these battles. Your legend must survive to get the Health back.</p>
+    <h4 class="guide-sub"><span>Bonus draws</span></h4>
+    <p>Read the timing. Halowl draws on play. A draw marked <b>On Awakening</b> needs a star. Extra cards come from your deck, on top of the usual draw. Use them from next round. An empty deck or a final turn leaves no extra play.</p>
+    <h4 class="guide-sub" id="bridgeOvertime" tabindex="-1"><span>Overtime</span></h4>
+    <p><b>Private Bridge trials only.</b> Tied after six rounds? Keep your points and clear the board. Each player gets four random cards from their original deck and one Awakening. No Calls, Gifts or lane traits.</p>
+    <p>Play up to three more rounds with 6, 7 and 7 energy. Draw one more card at the start of rounds eight and nine. Each bridge is worth one point. The first lead at round end wins. Still tied after nine? Higher total Power wins. Equal Power means a draw.</p>`;
+  }
+  function answerPuzzle(button) {
+    const drill = drills[drillKey], choice = button.dataset.answer;
+    const [, , feedback, solved] = drill.choices.find(([id]) => id === choice);
+    const host = button.closest('.bridge-puzzle'), status = host.querySelector('.bridge-feedback');
+    const heading = drill.round ? practiceRound(drillKey,choice) : solved ? 'Exactly' : 'Try again';
+    host.querySelectorAll('[data-answer]').forEach(other => other.setAttribute('aria-pressed',String(other===button)));
+    status.toggleAttribute('data-solved', Boolean(solved));
+    status.innerHTML = `<b>${heading}</b> ${feedback}`;
+    status.scrollIntoView({block:'nearest'});
+  }
+
+  // Chapters shown one at a time, chosen from a rail of medallions. The first is a display case:
   // the child's own companion card in the middle, six tiles around it, a gold thread from each tile to its place on the card.
   const guide = { step: 0, timer: 0, chapter: 'read' };
   const callouts = [
@@ -574,6 +753,7 @@
   ];
   const chapters = [
     ['read', 'Read a card', 'stack', 'How to read a card', 'Tap a tile and that part of the card lights up.'],
+    ['bridges', 'Bridges', 'sword', 'Bridge tactics', 'Five puzzles. Try any move without changing your battle or deck.'],
     ['elements', 'Elements', 'flame', 'The six elements', 'Each element beats the next one round the ring.'],
     ['rarity', 'Rarity', 'gem', 'Rarity', 'Rarer is not stronger. Rarer does more unusual things.'],
     ['finish', 'Finishes', 'spark', 'Finishes and stamps', 'Same card, different look. A finish never changes Power or Health.'],
@@ -583,7 +763,7 @@
     ['parents', 'Parents', 'shield', 'For parents', 'What the game does, and what it never does.'],
   ];
   const lessons = [['play', 'card', 'The card lesson'], ['packs', 'shine', 'Rarity and foil'], ['elements', 'ring', 'The element ring'], ['awakening', 'awakening', 'Awakening']];
-  function renderGuide() {
+  function renderGuide(fromLegend) {
     const progress = collection.read(), id = progress.cards[pal()] ? pal() : Object.keys(progress.cards)[0] ?? 'ombi', owned = progress.cards[id] ?? {};
     const card = cards[id], about = cardText(id), odds = collection.odds, percent = share => `${Math.round(share * 1000) / 10}%`;
     const show = Object.keys(progress.cards).find(other => cards[other].rarity === 'epic') ?? id;
@@ -605,6 +785,7 @@
     const partner=progress.pair ?? Object.keys(progress.books).find(key=>progress.books[key]?.first) ?? id;
     const buddy=cards[partner];
     const body = {
+      bridges: bridgeChapter(fromLegend),
       bond: `
         <div class="guide-pair">
           <div class="guide-pair-art" aria-label="Sample pair">
@@ -750,7 +931,8 @@
     view.querySelectorAll('.guide-chapter').forEach(section => { section.hidden = section.id !== `guide-${key}`; });
     view.querySelectorAll('.guide-medal').forEach(medal => { const on = medal.dataset.guideJump === key; medal.setAttribute('aria-selected', String(on)); if (on) medal.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); });
     $('guideScroll').scrollTop = 0;
-    if (matchMedia('(max-width: 760px)').matches) view.scrollIntoView({ block: 'start' });
+    if (key === 'bridges') dialog.scrollTop = 0;
+    else if (matchMedia('(max-width: 760px)').matches) view.scrollIntoView({ block: 'start' });
     requestAnimationFrame(threads);
   }
 
@@ -781,7 +963,7 @@
       }
       renderDeck();
     }
-    if (tab === 'guide') renderGuide();
+    if (tab === 'guide') renderGuide(options.fromLegend);
     if (!dialog.open) dialog.showModal();
     if (tab === 'guide') chapter(options.section??guide.chapter);
     if (options.detail) openDetail();
@@ -846,6 +1028,25 @@
     if (realm) { album.filters=false; album.realm = realm.dataset.album; if(album.realm==='all'){album.rarity='';album.owned=false;} albumBar(); Animyth.ui.renderArchive(); return; }
     if (event.target.closest('[data-album-owned]')) { album.owned = !album.owned; albumBar(); Animyth.ui.renderArchive(); return; }
     if (event.target.closest('[data-guide-skip]')) { swapGuide = false; guideSwap(); return; }
+    const practice = event.target.closest('[data-practice]');
+    if (practice) {
+      drillKey = practice.dataset.practice;
+      show('guide',{section:'bridges',fromLegend:practice.dataset.fromLegend});
+      $('guideView').querySelector('[data-drill][aria-pressed=true]').focus({preventScroll:true});
+      return;
+    }
+    const back = event.target.closest('[data-return-legend]');
+    if (back) { Animyth.ui.inspectLegend(back.dataset.returnLegend); return; }
+    const drill = event.target.closest('[data-drill]');
+    if (drill) {
+      drillKey = drill.dataset.drill;
+      const host = drill.closest('.bridge-workshop');
+      host.querySelectorAll('[data-drill]').forEach(other => other.setAttribute('aria-pressed',String(other===drill)));
+      host.querySelector('.bridge-puzzle').innerHTML = drillBody();
+      return;
+    }
+    const answer = event.target.closest('[data-answer]');
+    if (answer) { answerPuzzle(answer); return; }
     const trial=event.target.closest('[data-try-mark],[data-pair-test]');
     if(trial){
       const host=trial.closest('.guide-pair'),key=trial.dataset.tryMark;
@@ -888,7 +1089,7 @@
   const shared = (deck => deck?.includes('.') ? null : deck)(new URLSearchParams(location.search).get('deck'));
 
   Animyth.book = { openDetail,
-    show, gem, wheel, gloss, numberOf, picture, savePicture, albumIds, detail, lockedDetail, importCode,
+    show, gem, wheel, gloss, numberOf, picture, savePicture, albumIds, detail, lockedDetail, importCode, bridgeNote,
     shared: () => shared,
     openShared() { show('deck'); extra('<p class="extra-title">A friend shared a deck with you.</p><div class="deck-actions"><button type="button" class="primary kalyra-primary" data-deck="import-shared">Use this deck</button></div>'); $('deckExtra').querySelector('button').addEventListener('click', () => importCode(shared)); },
     get tab() { return tab; },

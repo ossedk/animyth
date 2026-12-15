@@ -437,3 +437,70 @@ body.battle-live .scoreboard .team strong { flex: none; }
  .rules-tabs button{font-size:clamp(9px,2.9vw,11px);white-space:normal;letter-spacing:0}
  .rules-copy h3{font-size:clamp(17px,5vw,22px)}
 }
+
+/* Bridge tactics. The five questions share a single stage, with real portraits
+   and native buttons so the player can compare turns with touch or keys. */
+.guide-chapter.chapter-bridges { max-width: 860px; }
+.bridge-workshop [data-return-legend] { padding-inline: 1em; border-top: 1px solid #ecbf7250; }
+.bridge-puzzle, .bridge-pairs details { scroll-margin-block: 62px 12px; }
+#bridgeOvertime { scroll-margin-block: 62px 12px; }
+@media(max-width:900px) {
+  #archiveDialog[data-view=guide] .atlas-nav { position: sticky; top: 0; background: linear-gradient(180deg,#121b25,#0e1219f7); }
+  #archiveDialog[data-view=guide] { scroll-padding-top: 56px; }
+}
+.chapter-bridges > p { max-width: 74ch; margin: .7em auto; text-wrap: pretty; }
+.chapter-bridges b { color: #ffe3a7; }
+.bridge-workshop {
+  position: relative; border: 1px solid #bb9457; border-radius: 17px;
+  background: radial-gradient(ellipse at 50% 40%,#113836 0%,#101e27 62%,#09131b 100%);
+  box-shadow: inset 0 0 0 4px #07141b,inset 0 0 0 5px #f6d08a36,0 8px 18px #0005;
+  text-align: center; padding: 8px;
+}
+.bridge-topics { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); border-bottom: 1px solid #ecbf7250; }
+.bridge-workshop button {
+  all: unset; box-sizing: border-box; cursor: pointer; min-height: 46px; color: #ffe9be;
+  font: 700 clamp(14px,1.3vw,19px)/1.12 var(--display); text-align: center;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.bridge-workshop button:hover { color: #fff; background-color: #ffe2970d; }
+.bridge-workshop button:focus-visible, .bridge-pairs summary:focus-visible { outline: 2px solid #fff3a7; outline-offset: -2px; }
+.bridge-topics button[aria-pressed=true] {
+  background: linear-gradient(0deg,#fbd28133,transparent 90%); color: #fff7cf;
+  box-shadow: inset 0 -2px #ffd176; text-shadow: 0 0 14px #f3b65c99;
+}
+.bridge-puzzle { display: grid; gap: .55em; max-width: 640px; margin: 0 auto; padding: clamp(14px,2vw,24px) 6px 6px; }
+.bridge-puzzle strong { color: #ffda8c; font: 700 clamp(19px,1.7vw,25px)/1.14 var(--title,var(--display)); text-wrap: balance; }
+.bridge-puzzle p { margin: 0 auto; text-wrap: pretty; max-width: 55ch; }
+.bridge-choices { display: flex; justify-content: center; gap: clamp(6px,1vw,14px); margin-block: 4px; }
+.bridge-choices button {
+  flex: 1; display: grid; align-content: center; justify-items: center; gap: 4px; max-width: 200px; min-width: 0;
+  padding: 11px 1px; border-radius: 12px; border: 1px solid #bb965f99;
+  background: linear-gradient(180deg,#324151,#14222c); box-shadow: 0 4px 8px #0006;
+}
+.bridge-choices button[aria-pressed=true] {
+  border-color: #ffd176; box-shadow: inset 0 0 12px #f9c77850,0 0 12px #ffd17644;
+}
+.bridge-choices small { font: 600 .88em/1.1 var(--reading); color: #e6cca2; }
+.bridge-puzzle img, .bridge-pairs img {
+  border-radius: 50%; object-fit: cover; object-position: center 26%; border: 2px solid #dcb876;
+  box-shadow: 0 0 0 2px #050907,0 3px 8px #0008;
+}
+.bridge-puzzle img { width: clamp(50px,7vw,78px); height: auto; aspect-ratio: 1; margin-bottom: 4px; }
+.bridge-puzzle .bridge-feedback { min-height: 3em; display: block; color: #e8dcc5; }
+.bridge-feedback b { display: block; }
+.bridge-feedback[data-solved] b { color: #a0f4ca; }
+.bridge-pairs { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,285px),1fr)); gap: 10px; align-items: start; margin: 1em auto; }
+.bridge-pairs details { border: 1px solid #ad8b565e; border-radius: 12px; background: #0a111c; }
+.bridge-pairs summary { display: flex; align-items: center; gap: 13px; padding: 10px 14px; cursor: pointer; color: #ffe0a2; font-weight: 700; }
+.bridge-pairs summary::-webkit-details-marker { display: none; }
+.bridge-pairs summary::after { content: '+'; margin-left: auto; color: #f8d49c; font-size: 1.4em; }
+.bridge-pairs details[open] summary::after { content: '−'; }
+.bridge-pairs img { width: 43px; height: 43px; }
+.bridge-pairs small { display: block; color: #b7dacf; font-weight: 500; }
+.bridge-pairs p { margin: 0; padding: 0 14px 12px; }
+@media(max-width:400px) {
+  .bridge-workshop { padding: 5px; }
+  .bridge-workshop button { font-size: 13px; }
+  .bridge-choices button { font-size: 14px; }
+  .bridge-puzzle { line-height: 1.32; }
+}

@@ -144,6 +144,11 @@
         <div class="panel"><table id="challenges"></table></div>
       </section>
       <section>
+        <h2>Broer og kombinationer <small>Animyth · antal handlinger, ikke unikke spillere</small></h2>
+        <p>En privat kamp kan give to svar. Ved genindlæsning kan nogle handlinger mangle. Korttræk tælles ved spillerens næste afsluttede tur.</p>
+        <div class="panel"><table id="bridges"></table></div>
+      </section>
+      <section>
         <h2>Historiske hændelser <small>besøgsdage og gentagne handlinger</small></h2>
         <div class="panel"><table id="funnel"></table></div>
       </section>
@@ -241,6 +246,32 @@
         return `<td><span class="bar ${source}" style="width:${Math.round(n / most * 160)}px"></span>${number(n)}</td>`; };
       $('funnel').innerHTML = `<tr><th>Trin</th><th>Animyth</th></tr>` + steps.map(([step, label]) => `<tr><td>${label}</td>${cell('site', step)}</tr>`).join('');
 
+      const bridge = key => sum.site['bridge_'+key] ?? 0;
+      const ratio = (used,total) => total ? Math.round(100*used/total)+' %' : '–';
+      const n = key => number(bridge(key));
+      const bridgeRows = [
+        ['Solo · startet / afsluttet',n('solo')+' / '+n('solo_end')],
+        ['Private forsøg · startet / afsluttet',n('friend')+' / '+n('friend_end')],
+        ['Ture med flere kort / tryk på ny rækkefølge',n('multi')+' / '+n('reorder')],
+        ['Hele bonuskortet synligt · touch',ratio(bridge('touch_visible'),bridge('touch_visible')+bridge('touch_clipped'))+' ('+n('touch_clipped')+' beskåret)'],
+        ['Hele bonuskortet synligt · mus',ratio(bridge('pointer_visible'),bridge('pointer_visible')+bridge('pointer_clipped'))+' ('+n('pointer_clipped')+' beskåret)'],
+        ['Træk fortrudt',n('undo')],
+        ['Private runder · automatisk låst af uret / spillet',n('clock')+' / '+n('friend_round')],
+        ['Vinderen havde initiativ i runde 1 · ja / nej',n('first')+' / '+n('second')],
+        ['Ekstra kort brugt med det samme',n('draw_used')+' / '+n('draw_available')+' · '+ratio(bridge('draw_used'),bridge('draw_available'))],
+        ['Swashle · byttet / spillet',n('swap')+' / '+n('play_swashle')],
+        ['Harbrook · helinger / spillet',n('heal')+' / '+n('play_harbrook')],
+        ['Gatelin · spillet',n('play_gatelin')],
+        ['Pyrrit · udløst / spillet',n('spark')+' / '+n('play_pyrrit')],
+        ['Mirrow · kopieret / spillet',n('reflect')+' / '+n('play_mirrow')],
+        ['Mirrow kopierede Pyrrit',n('chain')],
+        ['Zipzap · dobbelt skade / spillet',n('arc')+' / '+n('play_zipzap')],
+        ['Gloamer · kort set / spillet',n('peek')+' / '+n('play_gloamer')],
+        ['Flarrow · rabatter / spillet',n('letter')+' / '+n('play_flarrow')],
+        ['Overtid · startet / afgjort / delt',n('extra')+' / '+n('decided')+' / '+n('shared')],
+        ['Var evnerne lette at følge? Ja / ikke endnu',n('clear')+' / '+n('unclear')+' · '+ratio(bridge('clear'),bridge('clear')+bridge('unclear'))+' ja']
+      ];
+      $('bridges').innerHTML = bridgeRows.map(([label,value])=>`<tr><td>${label}</td><td>${value}</td></tr>`).join('');
       const byDay = {};
       for (const row of data.counts) ((byDay[row.day] ??= { site: {}, portal: {} })[row.source])[row.step] = row.n;
       const dayCols = [['visit', 'Besøg'], ['battle_start', 'Kampe'], ['minute_1', '1 min'], ['minute_10', '10 min'], ['returned', 'Igen']];

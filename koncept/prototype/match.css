@@ -1189,6 +1189,14 @@ body[data-dragging-card] .placement-target:not([data-over]) .placement-label { o
 #hand .mini-card[aria-disabled=true] { opacity: 1; cursor: help; }
 #hand .mini-card[aria-disabled=true] .artwork { filter: saturate(.52) brightness(.71); }
 #hand .mini-card.insufficient .mini-cost { color: #ffad86; }
+#hand .draw-bonus {
+  position: absolute; z-index: 6; left: 7%; top: 21%; pointer-events: none;
+  display: inline-flex; gap: .15em; align-items: center; padding: .12em .3em;
+  color: #fff0c1; border: 1px solid #ffd586; border-radius: .4em;
+  background: linear-gradient(#194541,#08181c); box-shadow: 0 1px 4px #000b;
+  font: 800 clamp(10px, 12cqw, 14px)/1 var(--title);
+}
+#hand .draw-bonus .icon { width: .9em; height: .9em; color: #94f5da; }
 .battle-live .hand .mini-card:is([aria-pressed="true"],:focus-visible) {
   filter: drop-shadow(0 0 1px #fff3ae) drop-shadow(0 0 6px #ffa526) drop-shadow(0 5px 5px #0a0503);
 }
@@ -1562,4 +1570,76 @@ body:has(.turn-honour) :is(.round-call,.ch-witness,#bark) {visibility:hidden}
   from {opacity:0;scale:.78}
   18%,70% {opacity:1;scale:1}
   to {opacity:0;translate:-50% -85%}
+}
+
+/* The reveal queue stays below the clock and outside the drop targets. */
+#bridgeTools {
+  position:fixed; z-index:21; inset-inline:0; margin:auto; width:max-content;
+  max-width:calc(100vw - 22px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  display:flex; flex-wrap:wrap; justify-content:center; gap:4px;
+  pointer-events:none; font:700 14px/1.12 var(--display); text-align:center;
+}
+#bridgeTools[hidden], body:is(.opening,.world-open) #bridgeTools { display:none; }
+#bridgeTools > div {
+  display:flex; align-items:center; gap:3px; padding:0 6px; min-width:0; max-width:100%;
+  color:#ffe4a8; background:radial-gradient(ellipse at 50% 0%,#26323b,#0d1016 80%);
+  border:1px solid #c1995d; box-shadow:inset 0 0 0 3px #0e1014,inset 0 0 0 4px #d4ae6540,0 4px 14px #0009;
+  border-radius:13px; pointer-events:auto;
+}
+#bridgeTools .chain { overflow-x:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+#bridgeTools :is(.chain,.crossing,.glimpse) > span, #bridgeTools summary span { padding:0 5px; flex:none; }
+#bridgeTools :is(.chain,summary) small { display:block; font-size:12px; color:#f0ede1; line-height:1.35; }
+#bridgeTools :is(button,summary) {
+  position:relative;display:flex; align-items:center; justify-content:center;
+  gap:4px; background:none; color:inherit; border:0; box-shadow:none; padding:3px;
+  width:auto; min-width:44px; min-height:44px; font:inherit; text-transform:none;
+  letter-spacing:normal; opacity:1; cursor:pointer; touch-action:manipulation; flex:none;
+}
+#bridgeTools summary::-webkit-details-marker { display:none; }
+#bridgeTools :is(button,summary):focus-visible { outline:2px solid #fff3bd; outline-offset:-3px; }
+#bridgeTools button:disabled { cursor:default; }
+#bridgeTools :is(button,summary) > img {
+  width:33px; height:33px; object-fit:cover; object-position:50% 30%;
+  border:1px solid #cfaa69; border-radius:50%;
+}
+#bridgeTools button:is(:disabled,[aria-pressed=true],:focus-visible) > img { border-color:#fff1b1; box-shadow:0 0 8px #f7bc4ecc; }
+#bridgeTools button[aria-pressed=true] { color:#b4ffed; }
+#bridgeTools button b { position:absolute; bottom:1px; left:0; border-radius:50%; font-size:13px; padding:1px; width:19px; line-height:16px; background:#14141e; border:1px solid #d6aa59; }
+#bridgeTools button:disabled b { background:#ffdf91; color:#21170c; }
+#bridgeTools .glimpse { background:linear-gradient(#252038,#101219); border-color:#c4abd9; color:#f2dfff; }
+#bridgeTools details > div {
+  position:absolute; left:50%; top:100%; transform:translateX(-50%); z-index:2;
+  width:min(216px,60vw); border-radius:12px; padding:10px; background:#111322;
+  box-shadow:0 7px 30px #000c; border:1px solid #ad8ec8;
+}
+#bridgeTools .grand-card :is(.mini-bottom,.stat-piece,.mini-gem) { transform:none; }
+#bridgeTools details > div > :first-child { display:block; width:min(155px,26dvh); margin:auto; }
+#bridgeTools p { margin:6px 0 0; font:600 14px/1.3 var(--display); }
+#arenaStage .board-unit .planned-tag[data-order]:after { content:attr(data-order) " ↶"; }
+#hand .mini-cost.is-discount { color:#88ffe3; text-shadow:0 0 6px #16ad88,0 1px 3px black; }
+@media (max-width:480px), (max-height:520px) {
+  #bridgeTools { font-size:12px; gap:2px; }
+  #bridgeTools > div { gap:0; padding:0 3px; }
+  #bridgeTools :is(.chain,.crossing,.glimpse) > span, #bridgeTools summary span { padding:0 3px; }
+  #bridgeTools .crossing button { font-size:11px; }
+  #bridgeTools .crossing img { width:24px; height:24px; }
+}
+
+
+#tacticsQuestion:not([hidden]) {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+  gap:6px; padding:6px 12px; color:var(--paper); font-size:15px;
+}
+#tacticsQuestion button { padding:6px 14px; min-height:44px; font-size:14px; }
+
+#bridgeTools details > div { max-height:55dvh; overflow-y:auto; overscroll-behavior:contain; }
+@media (max-height:520px) {
+  #bridgeTools details > div { max-height:48dvh; width:min(340px,65vw); display:flex; align-items:center; gap:10px; }
+  #bridgeTools details > div > :first-child { flex:0 0 min(78px,21dvh); }
+}
+
+#arenaStage .wake-draw {
+  position:absolute; bottom:-8px; left:50%; transform:translateX(-50%); white-space:nowrap;
+  font:700 11px/1.2 var(--display); padding:1px 5px; background:#0b211f;
+  border:1px solid #89cdb3; border-radius:11px; color:#b6ffe6; pointer-events:none;
 }

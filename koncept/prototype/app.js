@@ -18,6 +18,7 @@
   const campaign = Animyth.campaign;
   // Helpers the Legends book shares with the match screen.
   Animyth.ui = {
+    usesBridges: () => state?.bridges === true,
     // The disabled Play button cannot dispatch a click while a card awaits a lane.
     // A server deadline still submits the moves that are already on the board.
     finishLiveRound(run) {
@@ -78,7 +79,7 @@
   const matchOptions = () => {
     const options = chooseMatch(), mine = Animyth.awakener?.get?.();
     const rival = step?.match ? Math.min(4, (step.chapter ?? 1) - 1) : options.keeper ?? 0;
-    return { ...options, place: askedPlace(), gifts: [Animyth.awakener?.build?.() ?? [], rivalBuilds[rival] ?? []], calls: [Animyth.awakener?.call?.() ?? null, rivalCalls[rival] ?? null], realms: [mine?.realm ?? null, step?.realm ?? null] };
+    return { ...options, bridges: !options.lesson, teachDraw: step?.realm === 'ember' && step.index === 1, place: askedPlace(), gifts: [Animyth.awakener?.build?.() ?? [], rivalBuilds[rival] ?? []], calls: [Animyth.awakener?.call?.() ?? null, rivalCalls[rival] ?? null], realms: [mine?.realm ?? null, step?.realm ?? null] };
   };
   const chooseMatch = () => {
     // ?warden=<id> puts that Warden on the tryout board, to look at it without playing a chapter up to it.
@@ -183,7 +184,10 @@
   function previousAction() {
     if (resolving || state.outcome !== null) return;
     if (selected || callPick) { selected = null; callPick = false; }
-    else if (undo.length) ({ plays:plans, wake, call } = undo.pop());
+    else if (undo.length) {
+      if (state.bridges && !tryout.length) Animyth.funnel?.bridge?.('undo');
+      ({ plays:plans, wake, call } = undo.pop());
+    }
     else if (call !== null) call = null;
     else if (wake) wake = null;
     else plans.pop();
@@ -287,15 +291,16 @@
   }
 
   function miniCard(id, options, collectionView) {
-    const card = cards[id];
+    const card = Animyth.bridgeCard(id, state.bridges);
+    const cost = options.action === 'hand' ? battle.cost(state, 0, id) : card.cost;
     const { strength = card.power, life = card.life, shownLife = life, selected: picked, action, side, row, active, insufficient, hit, flag, arrived, lazy, slot, outlook, edge } = options;
     const style = factionStyle(card);
     const pressed = picked === undefined ? '' : ` aria-pressed="${picked}"`;
     const attributes = ` type="button" data-action="${action}" data-card="${id}" data-focus="${action}-${side ?? ''}-${id}"${side === undefined ? '' : ` data-side="${side}"`}${slot ? ` data-slot="${slot}"` : ''}${pressed}`;
     const hint = insufficient ? ` · ${t('insufficient')}` : options.noSlot ? ` · ${t('lanesFull')}` : '';
-    const told = action === 'hand' ? AnimythLocale.short?.(id) : null;
+    const told = action === 'hand' ? AnimythLocale.short?.(id, state.bridges) : null;
     const foretold = outlook ? ` · ${outlook.fallen ? t('forecastFalls') : t('forecastHurt', { damage: outlook.damage })}` : '';
-    const description = `${card.name}${row === undefined ? '' : row === 0 ? `, ${t('front')}` : `, ${t('rear')}`} · ${t('cost')} ${card.cost} · ${t('power')} ${strength} · ${t('health')} ${life}${active ? ` · ${t('awakened')}` : ''}${edge ? ` · ${t('edgeUp')}` : ''}${told ? ` · ${told.name}: ${told.text}` : ''}${foretold}${hint}`;
+    const description = `${card.name}${row === undefined ? '' : row === 0 ? `, ${t('front')}` : `, ${t('rear')}`} · ${t('cost')} ${cost} · ${t('power')} ${strength} · ${t('health')} ${life}${active ? ` · ${t('awakened')}` : ''}${edge ? ` · ${t('edgeUp')}` : ''}${told ? ` · ${told.name}: ${told.text}` : ''}${foretold}${hint}`;
     const classes = ['mini-card', 'framed', action === 'hand' && 'kc', card.signature && 'signature', active && 'awoken', insufficient && 'insufficient',
       arrived && 'arrive', hit?.fallen && 'fallen'].filter(Boolean).join(' ');
     const owner = side===1?null:collectionView;
@@ -307,10 +312,10 @@
       ${artwork(id, lazy, false, action === 'hand' && Animyth.depthCard?.alive(id, finish))}
       ${action === 'hand' ? `<span class="card-finish" aria-hidden="true"></span>${seal}${Animyth.studio.symbol(owner?.books[id]?.motif)}` : ''}
       <span class="mini-gem" aria-hidden="true"></span>
-      <span class="mini-top" aria-hidden="true"><span class="mini-cost">${card.cost}</span><span class="mini-top-name" style="--len:${card.name.length}">${card.name}</span>${icon(factions[card.faction].mark)}</span>
+      <span class="mini-top" aria-hidden="true"><span class="mini-cost${cost < card.cost ? ' is-discount' : ''}">${cost}</span><span class="mini-top-name" style="--len:${card.name.length}">${card.name}</span>${icon(factions[card.faction].mark)}</span>
       <span class="unit-crest" aria-hidden="true">${icon(factions[card.faction].mark)}</span>
       ${active ? `<span class="unit-mark" aria-hidden="true">${icon('spark')}</span>` : ''}
-      ${action === 'hand' ? Animyth.abilityBand?.(id) ?? '' : ''}
+      ${action === 'hand' ? Animyth.abilityBand?.(id, state.bridges) ?? '' : ''}
       <span class="mini-bottom" aria-hidden="true"><span class="mini-name">${card.name}</span>
         <span class="mini-stats"><span class="stat-piece${statsValue(strength, card)}">${icon('sword')}${strength}</span><span class="stat-piece health">${icon('heart')}<span data-hp="${life}">${shownLife}</span></span></span></span>
       ${hit?.damage > 0 ? `<span class="damage-flag" aria-hidden="true"${isLiveBoard() ? ' hidden' : ''}>−${hit.damage}</span>` : ''}
@@ -325,7 +330,8 @@
   Animyth.gameCard = gameCard;
 
   function heroCard(id, context, status = {}) {
-    const card = cards[id];
+    const bridges = context === 'main' && state.bridges;
+    const card = Animyth.bridgeCard(id, bridges);
     const faction = factions[card.faction];
     const { unit, positionText = faction.name, strength = card.power, health = card.life, animation = false, pickedWake = false, readyToWake = false } = status;
     const isPreview = !unit && preview[context] && card.signature;
@@ -333,19 +339,20 @@
     const opponentCard = inspection?.side === 1 && context === 'main';
     const copy = opponentCard ? foeCopy(id) : collection.read().cards[id];
     const playButton = !unit && card.signature && context !== 'reward';
-    const { ability, lore } = cardText(id);
+    const { ability, lore } = cardText(id, bridges);
+    const cost = !unit && !opponentCard && context === 'main' ? battle.cost(state, 0, id) : card.cost;
     return `<div class="inspect-body">
       <div class="inspect-meta"><span>${icon(faction.mark)} ${faction.name}</span><span>${positionText}</span></div>
       <div class="card-stage">
         <div class="hero-face${glowing ? ' is-awake' : ''}${animation ? ' wake-animation' : ''}" style="${factionStyle(card)}">
-          ${Animyth.cardFace(id, { ...copy, labels: true, tilt: true, power: strength + (isPreview ? battle.awakenBonus : 0), life: health + (isPreview ? battle.awakenBonus : 0) })}
+          ${Animyth.cardFace(id, { ...copy, bridges, cost, labels: true, tilt: true, power: strength + (isPreview ? battle.awakenBonus : 0), life: health + (isPreview ? battle.awakenBonus : 0) })}
         </div>
       </div>
       <div class="sheet-ability hero-rule" style="${factionStyle(card)}"><small>${ability?.timing ?? t('baseCard')}</small>${ability ? `<strong>${icon(faction.mark)}${ability.name}</strong>` : ''}<p>${ability?.text ?? t('noAbility')}</p></div>
       <p class="sheet-tags hero-tags">${[rarities[card.rarity].name, copy?.finish && copy.finish !== 'standard' && finishes[copy.finish].name, copy?.edition && editions[copy.edition].name].filter(Boolean).map((word, index) => `<span class="sheet-tag${index ? '' : ' sheet-rarity'}" style="--rarity:${rarities[card.rarity].color}">${word}</span>`).join('')}</p>
       ${context === 'main' && unit && !unit.planned && !unit.mate && !resolving ? `<button class="quiet inspect-bond" type="button" data-profile-card="${id}" data-owner="${inspection.side}">${icon('spark')} ${opponentCard ? 'View opponent' : 'View bond'}</button>` : ''}
       <div class="hero-stats">
-        <div>${icon('bolt')} ${t('cost')} <strong>${card.cost}</strong></div>
+        <div>${icon('bolt')} ${t('cost')} <strong>${cost}</strong></div>
         <div>${icon('sword')} ${t('power')} <strong${isPreview ? ' class="preview-stat"' : ''}>${strength + (isPreview ? battle.awakenBonus : 0)}</strong></div>
         <div>${icon('heart')} ${t('health')} <strong${isPreview ? ' class="preview-stat"' : ''}>${health + (isPreview ? battle.awakenBonus : 0)}</strong></div>
       </div>
@@ -414,7 +421,7 @@
       const id = unit.id;
       const strength = battle.power(unit, view.sides[1 - side].board[lane]);
       if (unit.planned) {
-        return `<div class="slot board-unit is-planned" data-planned="${lane}" data-anchor="seat-${side}-${lane}-${row}">${miniCard(id, { action: 'unplan', side, row, strength, life: unit.life, outlook: omen(id), edge: unit.edge > 0 }, collectionView)}<span class="planned-tag">${t('planned')}</span></div>`;
+        return `<div class="slot board-unit is-planned" data-planned="${lane}" data-anchor="seat-${side}-${lane}-${row}">${miniCard(id, { action: 'unplan', side, row, strength, life: unit.life, outlook: omen(id), edge: unit.edge > 0 }, collectionView)}<span class="planned-tag"${plans.length > 1 ? ` data-order="${plans.findIndex(p => p.id === id) + 1}"` : ''}>${t('planned')}</span></div>`;
       }
       const arrived = visualEvents.some(event => event.side === side && event.id === id && event.type === 'wake');
       const hit = row === 0 && conflict ? { damage: conflict.damage[side], fallen: conflict.fallen[side] } : null;
@@ -423,8 +430,9 @@
       const boosted = visualEvents.find(event => event.type === 'ability' && side === event.side && id === event.target
         && ['gnist', 'slipstream', 'rally', 'bolster', 'lastlight', 'heling', 'emberdust'].includes(event.kind));
       const flag = woke ? '+2 / +2' : boosted ? '+' + boosted.amount : '';
+      const drawOnWake = view.round < view.rounds && view.sides[0].deck.length && battle.ability(view,id)?.id==='tempo';
       const wakeButton = side === 0 && !selected && !callPick && !resolving && battle.canWake(state, 0, id)
-        ? `<button type="button" class="wake-control" data-action="wake" data-card="${id}" data-focus="wake-${id}" aria-label="${t('awakeLabel', { card: nameOf(id) })}" aria-pressed="${wake === id}">${icon(wake === id ? 'check' : 'wake-sigil')}<span>${wake === id ? t('removeAwake') : t('awake', { card: nameOf(id) })}</span></button>`
+        ? `<button type="button" class="wake-control" data-action="wake" data-card="${id}" data-focus="wake-${id}" aria-label="${t('awakeLabel', { card: nameOf(id) })}${drawOnWake ? ' · Draw one next round if it survives reveal' : ''}" aria-pressed="${wake === id}">${icon(wake === id ? 'check' : 'wake-sigil')}${drawOnWake ? '<b class="wake-draw" aria-hidden="true">+1 card</b>' : ''}<span>${wake === id ? t('removeAwake') : t('awake', { card: nameOf(id) })}</span></button>`
         : '';
       return `<div class="slot board-unit" data-pawn="${side}-${id}" data-anchor="seat-${side}-${lane}-${row}">${miniCard(id, { action: 'inspect', side, row, strength, life: unit.life, shownLife, active: unit.awake, hit, flag, arrived, outlook: omen(id), edge: !phase && unit.edge > 0 }, collectionView)}${wakeButton}</div>`;
     }).join('')}</div>`;
@@ -444,7 +452,7 @@
 
   function volunteer(lane) {
     if (!state.relay || resolving || state.outcome !== null || selected || callPick || state.sides[0].board[lane]?.length !== 1) return;
-    return plans.find(p => p.lane === lane && (p.cover || !plans.some(other => other.cover)));
+    return plans.find(p => p.lane === lane && !plans.some(q => q.destination === lane || (q.destination != null && q.lane === lane)) && (p.cover || !plans.some(other => other.cover)));
   }
   function relayText(play) {
     return t(play.cover ? 'takeFrontDone' : 'takeFrontAction', {
@@ -486,28 +494,178 @@
     }).join('');
   }
 
+  // Private feedback for one planning turn. The server may have corrected a plan,
+  // so use only successful events and the owner's actual hand after adoption.
+  // Cards are unique. Bonus draws precede all regular deals, even on round 5.
+  const handDraws = new WeakMap();
+  function noteDraws(next, before) {
+    if (next.outcome !== null || (next.overtime && next.round === 7)) return;
+    const mine = next.sides[0];
+    const events = next.history.at(-1)?.events.filter(e => e.side === 0) ?? [];
+    const sources = events.filter(e => e.type === 'ability' && (e.kind === 'stjernekort' || e.kind === 'tempo'));
+    const missed = !mine.deck.length && events.find(e =>
+      ((e.type === 'play' && cards[e.id]?.ability?.id === 'stjernekort') ||
+       (e.type === 'wake' && cards[e.id]?.ability?.id === 'tempo')) && !sources.some(s => s.id === e.id));
+    if (!sources.length && !missed) return;
+    const gained = mine.hand.filter(id => !before.has(id)).slice(0, sources.length);
+    const notes = new Map(gained.map((id, i) => [id, t('bonusCard', { card: nameOf(sources[i].id), target: nameOf(id) })]));
+    const lines = [...notes.values()];
+    if (missed) lines.push(t('missedDraw', { card: nameOf(missed.id) }));
+    if (!lines.length) return;
+    const summary = notes.size > 1 ? t('bonusCount', { count: notes.size }) : lines[0];
+    const feedback = { notes, summary, announcement: lines.join(' ') };
+    handDraws.set(next, feedback);
+    return feedback;
+  }
+
+  // Scroll only the hand and only once, after the new planning layout is in place.
+  function showBonusCards() {
+    const hand = $('hand');
+    const cards = [...hand.querySelectorAll('.draw-bonus')].map(mark => mark.parentElement.getBoundingClientRect());
+    if (!cards.length) return;
+    const box = hand.getBoundingClientRect();
+    // The phone hand snaps to card centres, so edge alignment can snap back.
+    const centreIfClipped = (from, to) => {
+      const start = Math.min(...cards.map(r => r[from])) - box[from];
+      const end = Math.max(...cards.map(r => r[to])) - box[to];
+      return start < 0 || end > 0 ? (start + end) / 2 : 0;
+    };
+    hand.scrollLeft += centreIfClipped('left', 'right');
+    hand.scrollTop += centreIfClipped('top', 'bottom');
+    if (!state.bridges || tryout.length) return;
+    const turn = state;
+    // Allow native scroll snapping to settle. Count only the visible planning
+    // screen before selection. No card IDs or screen dimensions leave the page.
+    setTimeout(()=>{
+      if (state!==turn || document.hidden || selected || resolving || plans.length || document.querySelector('dialog[open]')) return;
+      const area = hand.getBoundingClientRect();
+      if (!area.width || !area.height) return;
+      const display = matchMedia('(pointer:coarse)').matches ? 'touch' : 'pointer';
+      for (const badge of hand.querySelectorAll('.draw-bonus')) {
+        const rect = badge.parentElement.getBoundingClientRect();
+        const fits = rect.left>=Math.max(area.left,0)-2 && rect.right<=Math.min(area.right,innerWidth)+2 &&
+                     rect.top>=Math.max(area.top,0)-2 && rect.bottom<=Math.min(area.bottom,innerHeight)+2;
+        Animyth.funnel?.bridge?.(display+(fits?'_visible':'_clipped'));
+      }
+    },350);
+  }
+
   function renderHand(view, collectionView) {
     const { hand, energy, deck } = view.sides[0];
     $('playerStackCount').textContent = deck.length;
     $('playerStack').toggleAttribute('data-empty', !deck.length);
     $('playerStack').setAttribute('aria-label', t('cardsLeft', { count: deck.length }));
     const handEl = $('hand');
-    const scrollPosition = handEl.scrollLeft;
+    const scrollPosition = handEl.scrollLeft, scrollTop = handEl.scrollTop;
+    const notes = !resolving && handDraws.get(state)?.notes;
     $('handCount').textContent = t(hand.length === 1 ? 'cardCountOne' : 'cardCount', { count: hand.length });
     handEl.classList.toggle('is-full-hand',hand.length > 4);
     handEl.innerHTML = hand.map(id => miniCard(id, {
-      action: 'hand', selected: id === selected && !resolving, insufficient: cards[id].cost > energy,
-      noSlot: !resolving && view.outcome === null && cards[id].cost <= energy &&
+      action: 'hand', selected: id === selected && !resolving, insufficient: battle.cost(view, 0, id) > energy,
+      noSlot: !resolving && view.outcome === null && battle.cost(view, 0, id) <= energy &&
         !lanes.some((_, lane) => battle.canPlay(view, 0, id, lane)),
     }, collectionView)).join('')
       || `<p class="hand-empty">${t('handEmpty')}</p>`;
+    if (notes?.size) for (const button of handEl.querySelectorAll('button[data-card]')) {
+      const note = notes.get(button.dataset.card);
+      if (!note) continue;
+      button.setAttribute('aria-label', note + ' ' + button.getAttribute('aria-label'));
+      button.insertAdjacentHTML('beforeend', `<span class="draw-bonus" aria-hidden="true">${icon('stack')}+1</span>`);
+    }
     handEl.scrollLeft = scrollPosition;
+    handEl.scrollTop = scrollTop;
     handEl.parentElement.dataset.count = hand.length;
   }
 
+  // Keep the planner outside the arena's gesture layer. Only the local seat
+  // knows which card it saw. Destroy that face as soon as planning ends.
+  const tools = document.createElement('aside');
+  tools.id = 'bridgeTools';
+  tools.hidden = true;
+  tools.setAttribute('aria-label','Bridge tactics');
+  document.body.append(tools);
+  function settleTools() {
+    if (tools.hidden) return;
+    const anchors = ['.scoreboard','#rounds','#liveHud','#placeRule','#roundCoach'].map(selector=>document.querySelector(selector))
+      .filter(el=>el && !el.hidden).map(el=>el.getBoundingClientRect()).filter(r=>r.height && r.bottom<innerHeight*.44);
+    const top = Math.ceil(Math.max(8,...anchors.map(r=>r.bottom)))+6;
+    const board = document.querySelector('.scoreboard')?.getBoundingClientRect();
+    const cx = board?.width ? board.left+board.width/2 : innerWidth/2;
+    const room = (innerWidth-tools.offsetWidth)/2-8;
+    tools.style.left = Math.round(2*Math.max(-room,Math.min(room,cx-innerWidth/2)))+'px';
+    tools.style.top = top+'px';
+  }
+  window.addEventListener('resize',settleTools);
+  const toolObserver = new ResizeObserver(settleTools);
+  toolObserver.observe(tools);
+  function renderTools(view, phase) {
+    tools.hidden = true;
+    tools.replaceChildren();
+    if (!view.bridges || phase || resolving || selected || callPick || view.outcome !== null) return;
+    const {peek,seen} = state.sides[0];
+    const row = [];
+    const thumb = id => `<img src="assets/${cards[id].art}" alt="">`;
+    if (plans.length>1) {
+      const order = plans.map(({id},index)=>{
+        const title = index===0?nameOf(id)+' goes first':'Move '+nameOf(id)+' to the front of the reveal order';
+        return `<button type="button" data-first="${index}" ${index===0?'disabled':''} title="${title}" aria-label="${title}">${thumb(id)}<b>${index+1}</b></button>`;
+      }).join('');
+      row.push(`<div class="chain"><span>Reveal order<small>Tap to go first</small></span>${order}</div>`);
+    }
+    const play = plans.find(p=>p.id==='swashle');
+    const choices = play ? battle.destinations(state,0,play).filter(i=>!plans.some(p=>p.lane===i && p.cover)) : [];
+    if (choices.length) {
+      const swap = choices.map(i=>{
+        const target = state.sides[0].board[i][0].id;
+        return `<button type="button" data-swap="${i}" aria-pressed="${play.destination===i}" aria-label="Swap fronts with ${nameOf(target)} in ${lanes[i]}">${thumb(target)}${i<play.lane?'←':'→'} ${nameOf(target)}${play.destination===i?' ✓':''}</button>`;
+      }).join('');
+      row.push(`<div class="crossing"><span>Swap fronts</span>${swap}</div>`);
+    }
+    if (peek || seen) {
+      const shown = peek && cards[peek];
+      row.push(`<div class="glimpse">${shown?`<details><summary>${thumb(peek)}<span>In their hand<small>${nameOf(peek)} ▾</small></span></summary><div>${Animyth.cardFace(peek,{bridges:true,alive:false,ability:false})}<p>${cardText(peek,true).ability?.text ?? 'No special ability'}</p></div></details>`:''}${seen?'<span>They saw one<br>of your cards</span>':''}</div>`);
+    }
+    if (!row.length) return;
+    tools.innerHTML = row.join('');
+    tools.hidden = false;
+    const hud = $('liveHud');
+    if (hud) toolObserver.observe(hud);
+    settleTools();
+  }
+  tools.addEventListener('click', event=>{
+    document.querySelector('.round-call')?.remove();
+    const button = event.target.closest('button');
+    if (!button || resolving || selected || callPick || state.outcome!==null || !state.bridges) return;
+    const first = Number(button.dataset.first), destination = Number(button.dataset.swap);
+    const proposed = [...plans];
+    let message, focus;
+    if (first>0 && proposed[first]) {
+      const [play] = proposed.splice(first,1);
+      proposed.unshift(play);
+      message = proposed.map((p,i)=>`${i+1}. ${nameOf(p.id)}`).join(', ');
+      focus = `[data-first="${first}"]`;
+    } else if (Number.isInteger(destination)) {
+      const i = proposed.findIndex(p=>p.id==='swashle');
+      if (i===-1) return;
+      const {id,lane} = proposed[i], cancel = proposed[i].destination===destination;
+      proposed[i] = cancel ? {id,lane} : {id,lane,destination};
+      message = cancel ? 'Fronts will stay in place.' : `Swap fronts on ${lanes[lane]} and ${lanes[destination]} at reveal.`;
+      focus = `[data-swap="${destination}"]`;
+    } else return;
+    try { battle.preview(state,0,proposed); } catch { announce('That order is no longer available.'); return; }
+    remember();
+    plans = proposed;
+    if (first>0 && !tryout.length) Animyth.funnel?.bridge?.('reorder');
+    render();
+    announce(message);
+    if (!event.detail) tools.querySelector(focus)?.focus({preventScroll:true});
+  });
+  const roundTitle = (round,count) => round>6 ? `Overtime ${round-6}/3` : t('round',{round,count:Math.min(count,6)});
+
+
   function renderTurn(view, phase) {
     const ended = state.outcome !== null;
-    const selectedCard = cards[selected];
+    const selectedCard = Animyth.bridgeCard(selected, state.bridges);
     // In co-op the round is played out with the team's energy and Awakenings; the counters keep showing my own.
     const own = view.sides[0].own, energy = own?.energy ?? view.sides[0].energy;
     $('energy').textContent = `${energy}/${resolving || ended ? energy : state.sides[0].energy}`;
@@ -542,7 +700,7 @@
     queue.innerHTML = queue.hidden ? '' : plans.map(({ id, lane }) => `<li><button type="button" data-action="unplan" data-card="${id}" data-focus="queue-${id}" aria-label="${t('removePlan', { card:nameOf(id), lane:lanes[lane] })}">${icon(factions[cards[id].faction].mark)}<span><b>${nameOf(id)}</b><small>${lanes[lane]}</small></span>${icon('close')}</button></li>`).join('')
       + (wake ? `<li><button type="button" data-action="wake" data-card="${wake}" data-focus="queue-wake" aria-label="${t('removeAwake')}">${icon('awaken')}<span><b>${nameOf(wake)}</b><small>${t('awakening')}</small></span>${icon('close')}</button></li>` : '')
       + (call !== null ? `<li><button type="button" data-action="uncall" data-focus="queue-call" aria-label="${t('removeCall')}"><img class="queue-call" alt="" src="assets/awakener/calls/${mine.call}.webp"><span><b>${myCall.name}</b><small>${lanes[call]}</small></span>${icon('close')}</button></li>` : '');
-    let prompt = t('chooseCard');
+    let prompt = handDraws.get(state)?.summary ?? t('chooseCard');
     let title = '';
     let crest = '';
     if (ended) prompt = t('seeLog');
@@ -551,7 +709,7 @@
       crest = 'spark'; title = myCall.name; prompt = myCall.text + ' ' + t('chooseBridge');
     } else if (selectedCard) {
       crest = factions[selectedCard.faction].mark;
-      const ability = cardText(selected).ability;
+      const ability = cardText(selected, state.bridges).ability;
       title = selectedCard.name + (ability ? ' · ' + ability.name : '');
       prompt = ability ? ability.timing + ': ' + ability.text : t('chooseLane');
     } else if (hasPlanned) {
@@ -595,11 +753,26 @@
       delete stage.dataset.callLane;
       delete stage.dataset.callKind;
     }
+    if (!phase && !resolving && !ended && !callPick && !guiding && view.bridges) {
+      const kind = selected && battle.ability(view, selected)?.id;
+      if (kind==='stjernekort' || kind==='tempo' || kind==='glimpse') {
+        if (state.round===state.rounds) prompt = kind==='glimpse' ? 'Last round · Gain +1 Power instead.' : 'Last round · No next hand this battle.';
+        else if (kind!=='glimpse' && !mine.deck.length) prompt = 'Your deck is empty. No extra card.';
+      }
+      if (!selected && !hasPlanned && !handDraws.has(state) && step?.realm==='ember' && step.index===1 && view.round===1 && mine.hand.includes('halowl'))
+        prompt = 'Play Halowl to draw 1 for next round.';
+      if (!selected && !hasPlanned && mine.discount && mine.hand.includes(mine.discount))
+        prompt = `Flarrow · ${nameOf(mine.discount)} costs ${battle.cost(state,0,mine.discount)} this round.`;
+      if (!selected && plans.some(p=>p.destination!=null)) prompt = 'Fronts will swap when cards reveal.';
+    }
     const swap = !guiding && plans.find(p=>volunteer(p.lane));
     if (swap) {
       title = swap.cover ? lanes[swap.lane] : t('takeFrontOnce');
       crest = 'shield';
       prompt = relayText(swap);
+    }
+    if (!selected && !resolving && !ended && !guiding && !callPick && wake && battle.ability(view,wake)?.id==='tempo') {
+      prompt = state.round===state.rounds ? 'Last round · No next hand.' : !mine.deck.length ? 'Deck empty · No extra card.' : 'Survive the reveal to draw 1 for next round.';
     }
     $('turnSummary').toggleAttribute('data-guiding',Boolean(guiding && !needsLane));
     $('actionTitle').textContent = title;
@@ -707,12 +880,23 @@
     if (event.type === 'play' && event.protectedId) return t('takeFrontLog', { lane:lanes[event.lane],card,friend:nameOf(event.protectedId) });
     if (event.type === 'play') return t('sidePlayed', { side, card, lane: lanes[event.lane] });
     if (event.type === 'wake') return t('sideAwake', { side, card });
-    switch (cards[event.id].ability?.id) {
+    switch (event.kind ?? cards[event.id].ability?.id) {
+      case 'charge': return `${card} · +${event.amount} Power.`;
+      case 'exchange': return event.targets ? `${card} · ${event.targets.map(nameOf).join(' ↔ ')} swapped fronts.` : `${card} · A front changed. No swap.`;
+      case 'haven': return event.amount ? `${card} welcomed ${target} · +${event.amount} Health.` : `${target} arrived at full Health.`;
+      case 'gateblock': return `${card} · ${target} loses ${event.amount} Power this round.`;
+      case 'spark': return `${card} · A nearby hit gave +${event.amount} Power.`;
+      case 'reflect': return `${card} copied +${event.amount} Power from ${target}.`;
+      case 'arc': return `${card} · ${target} took ${event.amount} damage.`;
+      case 'glimpse': return `${card} · ${side} can see one opposing card next round.`;
+      case 'letter': return `${card} · ${target} drew a card with a discount for next round.`;
+      case 'drainHeal': return `${card} recovered ${event.amount} Health after the clash.`;
       case 'mur': return t('wallLog', { lane: lanes[event.lane] });
       case 'maske': return t('maskLog', { target, amount: event.amount });
       case 'gnist': return t('sparkLog', { target });
-      case 'boelge': return t('waveLog', { target, lane: lanes[event.destination] });
-      case 'stjernekort': return t('drawLog', { side });
+      case 'boelge': return event.destination == null ? `Gatelin held ${target} in place.` : t('waveLog', { target, lane: lanes[event.destination] });
+      case 'stjernekort':
+      case 'tempo': return t('drawLog', { side, card });
       case 'heling': return t('healLog', { target, amount: event.amount });
       case 'slipstream': return t('slipstreamLog', { target });
       case 'sloer': return t('veilLog', { target });
@@ -765,7 +949,7 @@
         const mark = locked ? '×' : lane.winner === 1 ? '▲' : lane.winner === -1 ? '▼' : '–';
         return `<span data-winner="${lane.winner}">${mark} ${locked ? 'Closed' : lane.totals.join(' / ')}</span>`;
       }).join('');
-      return `<section class="log-round"><h3><span>${t('round', { round: record.round, count: state.rounds ?? battle.energyByRound.length })}</span><b>+${record.scored[0]} / +${record.scored[1]}</b></h3>
+      return `<section class="log-round"><h3><span>${roundTitle(record.round, state.rounds ?? battle.energyByRound.length)}</span><b>+${record.scored[0]} / +${record.scored[1]}</b></h3>
         <div class="log-bridges" aria-hidden="true">${bridges}</div>
         ${group(t('logPlays'), 'stack', of('play')) || `<p class="log-none">${t('logNone')}</p>`}${group(t('logWakes'), 'awaken', of('wake'))}${group(t('logCalls'), 'spark', of('call'))}${group(t('logAbilities'), 'spark', of('ability'))}${group(t('logFights'), 'sword', of('hit'))}
         <h4>${icon('crown')}${t('logLanes')}</h4><ul>${counted}</ul><p class="log-total">${t('logTotal', { you: total[0], bot: total[1] })}</p></section>`;
@@ -791,7 +975,7 @@
     const player = view.sides[0];
     const bot = view.sides[1];
     const count = view.rounds ?? battle.energyByRound.length;
-    $rounds.innerHTML = `<strong>${t('round', { round: view.round, count })}</strong><span class="round-worth">${t('laneWorth', { value: battle.roundStakes(view).worth })}</span><div class="round-marks" aria-hidden="true">${battle.energyByRound.slice(0, count).map((_, index) =>
+    $rounds.innerHTML = `<strong>${roundTitle(view.round,count)}</strong><span class="round-worth">${t('laneWorth', { value: battle.roundStakes(view).worth })}</span><div class="round-marks" aria-hidden="true">${Array.from({ length:view.overtime ? 3 : count }, (_, i) => i+(view.overtime ? 6 : 0)).map(index =>
       `<i class="${index + 1 < view.round ? 'past' : index + 1 === view.round ? 'current' : ''}"></i>`).join('')}</div>`;
     $('playerScore').textContent = player.points;
     $('botScore').textContent = bot.points;
@@ -815,6 +999,7 @@
     renderHand(view,collectionView);
     renderTurn(view, phase);
     renderCoach(view);
+    renderTools(view, phase);
     if (!document.body.classList.contains('opening')) renderInspector(view, phase);
     Animyth.arena?.sync(live, phase, score, resolving ? [] : plans);
     if (phase?.name === 'reveal') showcase.reveal(phase, opponent(), rivalRun);
@@ -932,7 +1117,8 @@
             <div><dt>${t('power')}</dt><dd>${icon('sword')}${card.power}</dd></div>
             <div class="sheet-life"><dt>${t('health')}</dt><dd>${icon('heart')}${card.life}</dd></div>
           </dl>
-          ${about.ability ? `<div class="sheet-ability"><strong>${icon(factions[card.faction].mark)}${about.ability.name}</strong><p>${Animyth.book.gloss(`${about.ability.timing}\u2060: ${about.ability.text}`)}</p></div>` : ''}
+          ${about.ability ? `<div class="sheet-ability"><strong>${icon(factions[card.faction].mark)}${about.ability.name}${Animyth.bridgeAbilities[archiveId] || card.ability?.id === 'drain' ? ' · Classic' : ''}</strong><p>${Animyth.book.gloss(`${about.ability.timing}\u2060: ${about.ability.text}`)}</p></div>` : ''}
+          ${Animyth.book.bridgeNote(archiveId)}
           <div class="sheet-action">
             <small>Deck ${progress.slot+1} · ${progress.deck.length}/12</small>
             ${full && !inDeck ? `<button type="button" class="quiet deck-edit" data-edit-deck>${icon('pack')} Edit deck</button>`
@@ -1050,10 +1236,11 @@
     inspection = { id, side: 0 };
     preview.main = false;
     const board = draft();
-    if (cards[id].cost > board.sides[0].energy || !lanes.some((_, index) => battle.canPlay(board, 0, id, index))) {
+    const cost = battle.cost(board, 0, id);
+    if (cost > board.sides[0].energy || !lanes.some((_, index) => battle.canPlay(board, 0, id, index))) {
       render();
-      const noEnergy = cards[id].cost > board.sides[0].energy;
-      const message = noEnergy ? t('needsEnergy', { card: nameOf(id), cost: cards[id].cost }) : t('lanesFull');
+      const noEnergy = cost > board.sides[0].energy;
+      const message = noEnergy ? t('needsEnergy', { card: nameOf(id), cost }) : t('lanesFull');
       $('prompt').textContent = message;
       announce(message);
       return false;
@@ -1064,6 +1251,7 @@
     if (selected) void Animyth.arena?.prepare([selected]);
     render();
     if (selected) {
+      document.querySelector('.round-call')?.remove();
       announce(t('selectedAnnounce', { card: nameOf(id) }));
       soundscape.placement('lift');
       if (keyboard) $('lanes').querySelector('button[data-action="lane"]')?.focus();
@@ -1219,7 +1407,7 @@
       return {lead,round:lead>0 && acc.lead<0 ? r.round : acc.round};
     },{lead:0});
     if (state.outcome===1 && turn.round) {
-      parts.push(`<p class="spark-memory">${t('leadTurn')} · ${t('round',{round:turn.round,count:state.rounds})}</p>`);
+      parts.push(`<p class="spark-memory">${t('leadTurn')} · ${roundTitle(turn.round,state.rounds)}</p>`);
     } else if (step?.realm==='tide' && step.index===4) {
       const wonBack = state.history.find((r,i,h)=>r.lanes.some((l,j)=>l.winner===1 && h.slice(0,i).some(old=>old.lanes[j].winner===-1)));
       if(wonBack) parts.push('<p class="spark-memory">Bridge reclaimed in round '+wonBack.round+'!</p>');
@@ -1277,6 +1465,57 @@
       onRevealed: ()=> Animyth.experiments?.mark('pack'), onDone:createHero});
   };
   let presentingResult = false;
+  // Count choices, never hands, names or account identifiers. The server
+  // accepts only these fixed counters. Two friends contribute two seats.
+  function bridgeRound(plan, next) {
+    if (!state.bridges || tryout.length) return;
+    const tally = Animyth.funnel?.bridge;
+    if (!tally) return;
+    const events = next.history.at(-1).events.filter(e=>e.side===0);
+    if (state.round===1) tally(rivalRun?.live ? 'friend' : 'solo');
+    if (plan.plays.length>1) tally('multi');
+    if (rivalRun?.live) tally('friend_round');
+    if (state.overtime && state.round===7) tally('extra');
+    if (rivalRun?.live && next.outcome!==null && next.outcome!==0)
+      tally((state.firstPriority===0)===(next.outcome===1) ? 'first':'second');
+    if (next.outcome!==null) {
+      tally(rivalRun?.live ? 'friend_end':'solo_end');
+      if (state.overtime) tally(next.outcome===0 ? 'shared':'decided');
+    }
+    const bonus = handDraws.get(state)?.notes;
+    if (bonus?.size) for (const id of bonus.keys()) {
+      tally('draw_available');
+      if (plan.plays.some(p=>p.id===id)) tally('draw_used');
+    }
+    for (const e of events) {
+      if (e.type==='play' && Object.hasOwn(Animyth.bridgeAbilities,e.id)) tally('play_'+e.id);
+      if (e.type!=='ability') continue;
+      if (['spark','reflect','letter'].includes(e.kind)) tally(e.kind);
+      if (e.kind==='glimpse' && next.sides[0].peek) tally('peek');
+      if (e.kind==='exchange' && e.targets) tally('swap');
+      if (e.kind==='haven' && e.amount) tally('heal');
+      if (e.kind==='arc' && e.amount>1) tally('arc');
+    }
+    if (events.some(e=>e.kind==='spark') && events.some(e=>e.kind==='reflect' && e.target==='pyrrit')) tally('chain');
+  }
+  let askedTactics = false;
+  function showTacticsQuestion() {
+    const node = $('tacticsQuestion');
+    node.hidden = true;
+    if (askedTactics || !state.bridges || tryout.length || Animyth.portal?.active || !Animyth.funnel?.bridge) return;
+    const relevant = state.history.some(r=>r.events.some(e=>e.type==='ability' &&
+      (Object.hasOwn(Animyth.bridgeAbilities,e.id) || ['tempo','stjernekort'].includes(e.kind))));
+    if (!relevant && !state.overtime) return;
+    askedTactics = true;
+    node.hidden = false;
+    node.innerHTML = '<span>Were the card effects easy to follow?</span><button type="button" class="quiet" value="clear">Yes</button><button type="button" class="quiet" value="unclear">Not yet</button>';
+    node.onclick = event=>{
+      if (!event.target.matches('button')) return;
+      Animyth.funnel.bridge(event.target.value);
+      node.textContent = 'Thanks for helping us improve the game!';
+    };
+  }
+
   function showResult() {
     presentingResult = true;
     $('resultDialog').querySelector('.first-tip')?.remove();
@@ -1293,10 +1532,16 @@
     $('resultDialog').style.setProperty('--realm-light', factions[state.place]?.color ?? '#e9c27c');
     $('resultHeading').textContent = result;
     $('resultDialog').dataset.outcome = state.outcome === 1 ? 'win' : state.outcome === 0 ? 'draw' : 'loss';
-    $('resultScore').textContent = t('finalScore', { you: you.points, bot: opponent.points, keeper: step ? $('botName').textContent : opponent.deckName });
+    $('resultScore').textContent = rivalRun ? `You ${you.points} · ${rivalRun.rival.title} ${opponent.points}` : t('finalScore', { you: you.points, bot: opponent.points, keeper: step ? $('botName').textContent : opponent.deckName });
+    if (state.powerTiebreak) {
+      const last = state.history.at(-1);
+      const power = [0,1].map(side=>last.lanes.reduce((sum,lane)=>sum+lane.totals[side],0));
+      $('resultScore').textContent += ` · Final Power ${power.join(' – ')}`;
+    }
     renderCollectionBadge();
     renderResultReward();
     renderRecap();
+    showTacticsQuestion();
     hush();
     const memory = Animyth.chronicle.result(step,state.outcome);
     const ahead = campaign.node(), healed = campaign.fresh();
@@ -1408,7 +1653,6 @@
       banner.remove();
       presentingResult = false;
       if (!document.getElementById("world").hidden || state.outcome === null || $('resultDialog').open) return;
-      $('resultScore').textContent = rivalRun ? `You ${you.points} · ${rivalRun.rival.title} ${opponent.points}` : $('resultScore').textContent;
       const dialog = $('resultDialog'), reward = dialog.querySelector('.result-reward');
       if (rivalRun?.loan) {
         reward.hidden = true;
@@ -1628,12 +1872,13 @@
     let bot;
     if (rivalRun) {
       // The server decides: it gets the plan, plays the rival's deck, and sends the rival's plan back.
-      resolving = true; $('commit').disabled = true;
+      resolving = true; $('commit').disabled = true; tools.hidden = true; tools.replaceChildren();
       const active = rivalRun;
       const answer = await active.round(plan).catch(() => null);
       if (active !== rivalRun) return;
       resolving = false; $('commit').disabled = false;
       if (!answer?.bot) {
+        renderTools(state);
         announce(answer?.gone ? 'This rival match has ended.' : 'No answer from the rival server. Try again in a moment.');
         if (answer?.gone && Animyth.portal?.party) { Animyth.portal.exitParty(); return; }
         if (answer?.gone) { Animyth.rivalRun = rivalRun = null; reset(true); Animyth.world?.open?.(); }
@@ -1654,6 +1899,8 @@
       Animyth.experiments?.action(step, Boolean(plan.plays.length || plan.wake || plan.call != null));
     }
     rivalRun?.adopt?.(next.state);
+    bridgeRound(plan,next.state);
+    if (state.bridges && rivalRun?.live && fromClock===true) Animyth.funnel?.bridge?.('clock');
     if (next.state.outcome !== null) {
       lastTape = null;
       if (rivalRun?.loan) {
@@ -1691,7 +1938,8 @@
       today = Animyth.daily?.afterMatch({
         outcome: next.state.outcome, played: fielded,
         lanes: next.state.history.reduce((sum, round) => sum + round.lanes.filter(lane => lane.winner === 1).length, 0),
-        wakes: Math.max(0, wakesAtStart - next.state.sides[0].wakes),
+        wakes: next.state.overtime ? next.state.history.reduce((total, turn) =>
+          total + turn.events.filter(e => e.side === 0 && e.type === 'wake').length, 0) : Math.max(0, wakesAtStart - next.state.sides[0].wakes),
       }) ?? null;
       track('battle_end', { outcome: next.state.outcome, step: step ? `${step.realm}-${step.index + 1}` : 'free' });
       }
@@ -1778,6 +2026,7 @@
     }
     document.removeEventListener('keydown', enterSkips);
     state = next.state;
+    const feedback = noteDraws(state, myHand);
     const reactionLine = Animyth.chronicle.react(step,state,round);
     resolving = false;
     clearPlan();
@@ -1786,7 +2035,9 @@
       showResult();
     } else {
       const rounds = state.rounds ?? battle.energyByRound.length;
-      announce(t('roundComplete', { round: round.round, score: roundSummary(round), next: state.round, count: rounds }));
+      if (feedback?.notes.size) showBonusCards();
+      const completed = state.overtime ? roundTitle(state.round,rounds)+' · First lead wins.' : t('roundComplete', { round: round.round, score: roundSummary(round), next: state.round, count: rounds });
+      announce(feedback ? completed + ' ' + feedback.announcement : completed);
       // The next round is called: what a lane is worth now, and in the last round what it will take.
       // Round two's guide doubles as a persistent round call. Players who skipped it still get the usual call.
       if ($('roundCoach').hidden || state.round >= rounds) Animyth.arena?.roundCall?.({ round: state.round, rounds, ...battle.roundStakes(state), lead: state.sides[0].points - state.sides[1].points });

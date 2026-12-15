@@ -28,10 +28,10 @@
     inspire: ['Passive', 'The other ally here has +{n} Power.'],
     lastlight: ['When defeated', 'The other ally here gains +{n} Power this match.'],
     echo: ['On Awakening', 'Gain an extra +{n} Power.'],
-    tempo: ['On Awakening', 'Draw a card.'],
+    tempo: ['On Awakening', 'Draw 1 card if available. Use it from next round.'],
     bloom: ['On Awakening', 'Your other units each heal up to {n} Health.'],
     fortify: ['On Awakening', 'All your units gain +{n} Health.'],
-    stjernekort: ['On Play', 'Draw one extra card.'],
+    stjernekort: ['On Play', 'Draw 1 extra card if available. Use it from next round.'],
     heling: ['On Play', 'The other ally in this lane regains up to 2 Health.'],
     rod: ['Round Start', 'Gains +1 Power at round start, up to +2 total.'],
     maske: ['On Play', 'Copies the current Power of the enemy in the opposite slot as its new base Power.'],
@@ -53,7 +53,28 @@
     slipstream: 'Ally here +1 Power', thunderhead: '+1 Power if an enemy is here', sloer: 'Enemy in front −2 Power',
   };
   const timingIcons = { 'On Play': 'bolt', 'On Awakening': 'awaken', Passive: 'shield', 'When defeated': 'moon', 'Round Start': 'replay' };
-  function short(id) {
+  const bridgeCopy = {
+    exchange: ['On Play', 'Play behind a friend to swap two neighbouring fronts. Both must have started on the board. Choose no swap to gain +1 Power against an enemy here.', 'Swap fronts or gain +1 facing a foe'],
+    haven: ['Passive', 'Each round, heal the first friend arriving here from another bridge by up to 2 Health.', 'First arrival heals 2'],
+    gateblock: ['Passive', 'Friends here cannot be pushed. On play, the front enemy here loses {n} Power this round.', 'Stops pushes · −{n} on play'],
+    spark: ['On Play', 'Gain +2 Power this round if a front enemy on a neighbouring bridge was hurt during this reveal and is still alive.', '+2 if a nearby hit landed'],
+    reflect: ['On Play', 'Copy up to 2 Power from the latest bonus a friend gained on a neighbouring bridge during this reveal. Lasts one round.', 'Copy a nearby gain, up to 2'],
+    arc: ['On Play', 'Hit the front enemy for 1 damage. Deal 2 instead if a neighbouring enemy front has been weakened this reveal.', 'Hit 1 · 2 beside a slow'],
+    glimpse: ['On Play', 'At the start of next round, see one random card in your rival’s hand for that round. In the last round, gain +1 Power instead.', 'See 1 card next round · +1 in final'],
+    letter: ['Passive', 'The first extra card a nearby friend draws costs 1 less next round, down to 1. Once while in play.', 'Nearby bonus draw costs −1'],
+    drain: ['On Play', 'Deal {n} damage to the front enemy here. If you survive the clash, heal by the damage dealt.', 'Hit {n} · heal after clash'],
+  };
+  function variant(id, bridges) {
+    if (bridges !== true) return null;
+    const ability = globalThis.Animyth?.bridgeCard?.(id, true)?.ability;
+    const copy = bridgeCopy[ability?.id];
+    if (!copy) return null;
+    const [timing, text, brief] = copy;
+    return { name: ability.name, timing, icon: timingIcons[timing], text: text.replace('{n}', ability.n), brief: brief.replace('{n}', ability.n) };
+  }
+  function short(id, bridges = false) {
+    const replacement = variant(id, bridges);
+    if (replacement) return { ...replacement, text: replacement.brief };
     const card = globalThis.Animyth?.cards[id], ability = card?.ability;
     if (!ability) return null;
     const own = packs[active]?.cards[id]?.ability ?? packs[fallback]?.cards[id]?.ability;
@@ -89,10 +110,11 @@
     },
     get lanes() { return packs[active].lanes; },
     short,
-    card(id) {
+    card(id, bridges = false) {
       const entry = packs[active].cards[id] ?? packs[fallback].cards[id] ?? generated(id);
       const line = active === 'en' && globalThis.Animyth?.legendLines?.[id];
-      return line ? { ...entry, lore:line } : entry;
+      const ability = variant(id, bridges);
+      return { ...entry, ...(line && { lore:line }), ...(ability && { ability }) };
     },
     move(id, move) {
       return packs[active].moves[id]?.[move] ?? packs[fallback].moves[id]?.[move];

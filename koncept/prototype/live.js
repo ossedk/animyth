@@ -5,7 +5,9 @@
 (() => {
   const A = window.Animyth, SET = 'animyth.live.v1', WAIT_OPEN = 30, WAIT_FRIEND = 120;
   if (!A?.rival?.ui) return;
-  const { ask } = A.rival.api, ui = A.rival.ui;
+  const { ask: send } = A.rival.api, ui = A.rival.ui;
+  const supportsTrials = () => Boolean(A.battle?.openOvertime && A.bridgeAbilities);
+  const ask = (path, body = {}) => send(path, supportsTrials() ? { ...body, bridgeVersion: 1 } : body);
   const $ = id => document.getElementById(id);
   const t = (key, args) => window.AnimythLocale?.t(key, args) ?? key;
   const portal = A.portal?.storage ? A.portal : null;
@@ -113,6 +115,7 @@
       <div class="room-cards">
         <section class="room-card" aria-labelledby="roomMakeHead"><h3 id="roomMakeHead">${t('roomMake')}</h3><p>${t('roomMakeHow')}</p>
           <button type="button" class="primary room-choice" data-room-make="duel"><svg class="icon" aria-hidden="true"><use href="#i-sword"/></svg> ${t('roomDuel')}<small>${t('roomDuelSmall')}</small></button>
+          ${supportsTrials() ? `<button type="button" class="primary room-choice room-trial" data-room-make="trials"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg> Bridge trials<small>New abilities · Overtime on a tie</small></button>` : ''}
           <button type="button" class="primary room-choice room-coop" data-room-realms><svg class="icon" aria-hidden="true"><use href="#i-stack"/></svg> ${t('roomCoop')}<small>${t('roomCoopSmall')}</small></button></section>
         <section class="room-card" aria-labelledby="roomJoinHead"><h3 id="roomJoinHead">${t('roomJoin')}</h3><p>${t('roomJoinHow')}</p>
           <div class="room-entry"><input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="${ROOM_LENGTH + 2}" placeholder="${t('roomCodeHint')}" aria-label="${t('roomCodeLabel')}" data-room-code value="${roomTidy(typed)}">
@@ -145,7 +148,7 @@
     const code = note.room, coop = note.mode === 'coop', warden = coop ? A.cards[WARDENS[note.realm]].name : '';
     portal?.reportRoom(code, true);
     return `<div class="live-wait room-wait">
-      <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>${t(coop ? 'coopKicker' : 'roomKicker')}</p>
+      <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>${note.mode === 'trials' ? 'Bridge trials' : t(coop ? 'coopKicker' : 'roomKicker')}</p>
       <h2 id="rivalTitle" class="live-title">${portal ? 'Invite a friend' : t('roomWaitTitle')}</h2>
       <div class="room-code"><span>${t('roomYourCode')}</span><b aria-label="${code.split('').join(' ')}">${code.split('').map(letter => `<i>${letter}</i>`).join('')}</b></div>
       <button type="button" class="quiet" data-room-copy>${portal ? 'Copy invite link' : 'Copy room code'}</button>
@@ -191,10 +194,12 @@
     if (portal) portal.reportRoom(note.room, false);
     return `<div class="live-wait room-pair" data-team="${Boolean(note.role)}">
       <div class="room-heading">
-        <h2 id="rivalTitle" class="live-title" tabindex="-1">${note.role ? t('roomBoss', {warden:A.cards[WARDENS[note.realm]].name}) : t('roomDuelTitle')}</h2>
+        <h2 id="rivalTitle" class="live-title" tabindex="-1">${note.mode === 'trials' ? 'Bridge trials' : note.role ? t('roomBoss', {warden:A.cards[WARDENS[note.realm]].name}) : t('roomDuelTitle')}</h2>
         <span class="rival-small" data-room-time></span>
       </div>
       ${note.role ? loanGallery(note) : `<p class="rival-how">${t('roomDuelHow')}</p>`}
+      ${note.mode === 'trials' ? `<p class="room-trial-rules"><strong>New abilities · Overtime</strong>
+        Tied after round 6? Start with clear bridges and four fresh cards. First lead wins. After three more ties, total Power decides.</p>` : ''}
       ${mascotPicker(note)}
       <footer><p role="status" data-room-status></p>
         <div class="rival-actions"><button type="button" class="quiet" data-live-cancel>${t('roomDecline')}</button>
@@ -314,6 +319,12 @@
       const answer = pending.room && pending.roomProtocol === ROOM_PROTOCOL ? pending :
         await ask('/live/room', { mode, realm, roomProtocol:ROOM_PROTOCOL });
       if (mine !== search) { if (answer.room) ask('/live/leave', {room:answer.room}).catch(() => {}); return; }
+      // An older server may interpret an unknown mode as an ordinary duel.
+      if (answer !== pending && mode === 'trials' && answer.room && answer.mode !== 'trials') {
+        ask('/live/leave', {room:answer.room}).catch(() => {});
+        roomHub(t('roomVersion'));
+        return;
+      }
       if (answer.match) versus(answer, true); else watchRoom(answer, mine);
     } catch (error) { if (mine === search) roomHub(roomError(error)); }
   }
@@ -385,7 +396,7 @@
     if (answer.coop) return versusWarden(answer, back);
     const mine = ++search, rival = answer.rival;
     dialog.innerHTML = ui.shell(`
-      <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>Live${answer.friendly ? ' · friendly' : ''}</p>
+      <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>Live${answer.state.bridges ? ' · Bridge trials' : answer.friendly ? ' · friendly' : ''}</p>
       <div class="rival-versus live-versus"><figure><img alt="" src="${A.farArt(A.awakener.get().portrait)}"><figcaption><strong>${myName()}</strong><span>You</span></figcaption></figure>
         <b aria-hidden="true"><i></i>VS</b>
         <figure><img alt="" src="${ui.face(rival)}"><figcaption><strong>${ui.title(rival)}</strong><span>${ui.place(rival)}</span>${ui.element?.(rival) ?? ''}</figcaption></figure></div>
@@ -410,7 +421,7 @@
     const run = {
       live: true, loan: Boolean(team?.role || rival.loan), state: answer.state, ownedPlays:answer.ownedPlays ?? [], copies: answer.copies, result: null, ...(team ? { place: rival.realm } : {}),
       rival: team ? { ...rival, title: A.cards[rival.warden].name, line: t('coopLine', { title: `${myName()} & ${nameOf(team.mate)}` }) }
-        : { ...rival, title: ui.title(rival), line: answer.friendly ? 'Live · friendly' : `Live · ${ui.place(rival)}` },
+        : { ...rival, title: ui.title(rival), line: answer.state.bridges ? 'Live · Bridge trials' : answer.friendly ? 'Live · friendly' : `Live · ${ui.place(rival)}` },
       // My plan goes up, and the answer comes when both have chosen or the time is up.
       async round(plan) {
         const mine = session, number = mine.have;
@@ -429,6 +440,8 @@
         if (session !== mine || mine.gone) return { gone: true };
         const decided = mine.decided;
         mine.decided = null; mine.next = decided.next; mine.sent = false; mine.showing = true; mine.restore = false;
+        mine.draws = decided.draws;
+        mine.discount = decided.discount;
         // Co-op: what my friend played, and the team's energy, are known only now.
         mine.team = decided.team ?? null;
         mine.note = decided.team?.kept ? t('coopWakeKept') : decided.team?.woke === 'mate' ? t('coopWakeFriend', { friend: nameOf(mine.coop?.mate) }) : '';
@@ -439,6 +452,13 @@
       // The rival's cards are put in their hand only now, so the round can be played out here.
       reveal(state, bot) {
         const hand = state.sides[1].hand, shared = session?.team;
+        if (state.bridges) {
+          // Only earned draws replace hidden slots. An enemy discount becomes public
+          // when its card is actually played, so the reveal validates on both clients.
+          const draws = session?.draws ?? [];
+          state.sides[0].deck.splice(0, draws.length, ...draws);
+          if (session?.discount) state.sides[1].discount = session.discount;
+        }
         const star = session?.celebration?.mascot;
         if (star?.played?.round===state.round && canCelebrate()) {
           strip?.querySelector('.live-emote-open')?.classList.add('friend-arrives');
@@ -749,8 +769,9 @@
     } else if (changed || button.hasAttribute('data-live-time')) clearClock();
     const team = mine.coop, friend = team ? nameOf(team.mate) : '';
     const who = mine.rival.name ? ui.title(mine.rival) : 'Your rival';
+    const goal = mine.view?.overtime ? (mine.view.round === mine.view.rounds ? 'Power breaks a tie' : 'Win more bridges') : 'Choose your round';
     setText(head, mine.showing ? 'The round plays out' : locked ? 'Your round is locked' : left === null ? 'Getting ready…'
-      : !ending ? 'Choose your round' : button.disabled ? t('liveChooseLane')
+      : !ending ? goal : button.disabled ? t('liveChooseLane')
       : button.classList.contains('pass') ? t('livePlayOrPass') : t('livePlayNow'));
     strip.toggleAttribute('data-offline', Boolean(mine.offline));
     setText(line, mine.offline ? 'Finding the arena again…'

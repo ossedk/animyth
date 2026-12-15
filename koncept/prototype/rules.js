@@ -11,7 +11,7 @@
 
   const steps = [
     { key: 'play', icon: 'stack', tab: 'Play cards', title: 'Play cards into lanes',
-      text: 'Pick a card from your hand, then tap a glowing space on a bridge. You can also drag it there.',
+      text: 'Pick a card and tap a glowing space, or drag the card there. Draw an extra card? You can play it from next round.',
       chips: [['bolt', 'Every card costs energy'], ['shield', 'The first card stands in front'], ['replay', 'Tap a planned card to take it back']],
       ribbon: () => `<strong>Energy grows each round</strong><div class="rules-row">${[2, 3, 4, 5, 6, 7].map((energy, round) =>
         `<span class="rules-coin"><b>${energy}</b><small>Round ${round + 1}</small></span>`).join('')}</div>`,
@@ -19,18 +19,20 @@
     { key: 'awaken', icon: 'awaken', tab: 'Awaken', title: 'Awaken a legend',
       text: 'A card holds a memory. Tap Awaken on the board to make it stronger for this battle. Win the Warden battle to heal its realm.',
       chips: [['sword', '+2 Power'], ['heart', '+2 Health'], ['check', 'Once each round']],
-      ribbon: () => `<strong>Awakenings in a battle</strong><div class="rules-row"><span class="rules-coin wake">${icon('awaken')}</span><span class="rules-coin wake">${icon('awaken')}</span>
+      ribbon: () => `<strong>Awakenings in a full battle</strong><div class="rules-row"><span class="rules-coin wake">${icon('awaken')}</span><span class="rules-coin wake">${icon('awaken')}</span>
         <small class="rules-same">The same for both sides</small></div>`,
       fine: 'rule2' },
     { key: 'fight', icon: 'sword', tab: 'Fight', title: 'Play the round',
-      text: 'Both sides show their cards. Watch the two front legends strike. Both hits count, even if one legend falls first.',
+      text: 'Both sides reveal. Your abilities happen in the order you played the cards. Then the fronts strike together. Both hits count.',
+      practice: 'Try a combo',
       chips: [['spark', 'An element that beats another hits +1 harder'], ['moon', 'At 0 Health a legend goes back to sleep']],
       ribbon: () => `<strong>Each element beats the next</strong><div class="rules-row ring">${ring.map(id =>
         `<span class="rules-element" style="--faction:${factions[id].color}">${icon(factions[id].mark)}<small>${factions[id].name}</small></span>`).join(icon('arrow'))}${icon('arrow')}<span class="rules-element again" style="--faction:${factions.ember.color}">${icon(factions.ember.mark)}<small>${factions.ember.name}</small></span></div>`,
       fine: 'rule3' },
     { key: 'score', icon: 'crown', tab: 'Score', title: 'Win the lanes',
-      text: 'Points are given at the end of every round, after the fight. Each lane is counted on its own: the side with more Power still standing there takes that lane’s points. Most points after the last round wins.',
-      chips: [['sword', 'First the fight, then the count'], ['crown', 'More Power left in a lane takes its points'], ['check', 'Points you score are kept'], ['close', 'A tied lane gives nothing'], ['globe', 'Every lane has its own trait']],
+      text: 'After each fight, add up the Power still standing on each bridge. The higher side takes its points. Most points at the end wins.',
+      chips: [['check', 'Keep the points you score'], ['close', 'A tied lane gives nothing'], ['crown', 'Private Bridge trials only · a tied battle goes to overtime']],
+      practice: 'How overtime works',
       ribbon: () => `<strong>A lane is worth more later</strong><div class="rules-row">${[['1–2', 1], ['3–4', 2], ['5–6', 3]].map(([rounds, worth]) =>
         `<span class="rules-worth"><b>${worth}</b><small>${worth === 1 ? 'point' : 'points'} · rounds ${rounds}</small></span>`).join('')}</div>`,
       fine: 'rule4' },
@@ -70,6 +72,7 @@
         <h3>${step.title}</h3>
         <p class="rules-text">${step.text}</p>
         <ul class="rules-chips">${step.chips.map(([mark, label]) => `<li>${icon(mark)}<span>${label}</span></li>`).join('')}</ul>
+        ${step.practice ? `<button type="button" class="quiet" data-bridge-guide>${icon('book')} ${step.practice} ${icon('arrow')}</button>` : ''}
       </div>
       <div class="rules-ribbon">${step.ribbon()}</div>
       <details class="rules-fine"><summary>Every detail of this rule</summary><p>${step.detail??t(step.fine)}</p></details>`;
@@ -79,6 +82,12 @@
     if (focus) tabs.children[at].focus({ preventScroll: true });
   }
 
+  body.addEventListener('click', event => {
+    if (!event.target.closest('[data-bridge-guide]')) return;
+    dialog.close();
+    Animyth.book.show('guide',{section:'bridges'});
+    if (steps[at].key === 'score') $('bridgeOvertime').focus();
+  });
   tabs.addEventListener('click', event => { const tab = event.target.closest('[data-step]'); if (tab) show(Number(tab.dataset.step)); });
   tabs.addEventListener('keydown', event => {
     const move = { ArrowRight: 1, ArrowLeft: -1 }[event.key];

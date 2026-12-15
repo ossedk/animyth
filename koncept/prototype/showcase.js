@@ -1,7 +1,8 @@
 // The match presentation only consumes revealed plays. The hand and deck never enter the profile.
 (() => {
   const A = Animyth, { cards, factions, collection } = A;
-  const { lanes, short } = AnimythLocale;
+  const { lanes } = AnimythLocale;
+  const short = id => AnimythLocale.short(id, A.ui?.usesBridges?.());
   const icon = key => A.ui.icon(key);
   const art = id => 'assets/' + cards[id].art;
   const crest = id => icon(factions[cards[id].faction].mark);
@@ -9,7 +10,7 @@
   const level = count => collection.bondSteps.filter(step => count >= step).length;
   const rank = count => ['0','I','II','III','IV'][level(count)];
   const together = n => n === 1 ? '1 battle together' : n + ' battles together';
-  const face = (id, copy) => A.cardFace(id, { ...copy, alive:false, ability:false });
+  const face = (id, copy) => A.cardFace(id, { ...copy, bridges:A.ui?.usesBridges?.(), alive:false, ability:false });
   const rivals = {
     ember: 'tan-braids-brown-ember-rillik', tide: 'olive-long-blue-tide-rillik',
     veil: 'beige-long-silver-veil-rillik', lumen: 'brown-scarf-black-lumen-rillik',
@@ -182,7 +183,7 @@
     function paint() {
       const count = (local ? local.bond[id] : copies[id]?.bond) ?? 0;
       const tier = level(count), copy = copies[id] ?? {};
-      const info = id && AnimythLocale.card(id).ability;
+      const info = id && AnimythLocale.card(id, state?.bridges).ability;
       const lane = lanes[played.get(id)];
       const mark=side?copy.keepsake:local.books[id], origin=side?mark?.realm:mark?.pinned?.realm;
       const detail = [lane, origin && factions[origin].name+' keepsake', copy.finish && copy.finish !== 'standard' && A.finishes[copy.finish].name,
