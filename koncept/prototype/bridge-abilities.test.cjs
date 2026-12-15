@@ -121,6 +121,18 @@ test('Crosscurrent swaps only veteran fronts; the rescue takes the wounded unit 
   assert(!effect(r,'charge'));
 });
 
+test('Save Pebblo lesson: staying ties the middle at five, swapping wins both bridges', () => {
+  const s = rescue();
+  s.sides[1].hand = ['prismane'];
+  const rival = [play('prismane',1)];
+  const stay = reveal(s,[play('swashle',1)],rival);
+  const rescuePlay = reveal(s,[play('swashle',1,0)],rival);
+  assert.deepEqual(stay.state.history.at(-1).lanes[1].totals,[5,5]);
+  assert.deepEqual(scored(stay),[3,0]);
+  assert.deepEqual(scored(rescuePlay),[6,0]);
+  assert.equal(effect(rescuePlay,'haven').amount,2);
+});
+
 test('Crosscurrent rejects bogus orders and cannot move bosses, new fronts, locked lanes or co-op partners', () => {
   const s = rescue();
   for (const v of ['0',false,null,1,2,1.5,-1,3]) assert.throws(()=>B.preview(s,0,[play('swashle',1,v)]));

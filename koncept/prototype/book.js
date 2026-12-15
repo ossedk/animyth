@@ -632,6 +632,9 @@
       if (choice === 'halowl') mine.reverse();
       theirs = [];
     } else {
+      // The unexchanged Swashle gains one Power. A five-Power opponent
+      // makes staying a tie on this bridge and rescuing Pebblo a win.
+      theirs = [at('prismane',1)];
       const previous = [at('aegisaur',0),at('harbrook',0),at('pebblo',1)];
       Object.assign(state.sides[0],{energy:20,hand:previous.map(p=>p.id)});
       const board = battle.preview(state,0,previous).sides[0].board;
@@ -672,10 +675,10 @@
     },
     rescue: {
       label:'Swap', action:'Try a rescue', title:'Save Pebblo', round:6,
-      scene:'Pebblo has 1 Health and faces Slagmaw in the middle. On the left, Aegisaur guards Harbrook.',
+      scene:'Pebblo has 1 Health and faces Prismane in the middle. On the left, Aegisaur guards Harbrook.',
       ask:'Play Swashle behind Pebblo. Swap the fronts?',
       choices:[
-        ['pebblo','Stay','Pebblo falls. Swashle survives, but cannot take the middle alone.'],
+        ['pebblo','Stay','Pebblo falls. Swashle gets +1 Power, tying Prismane at 5. Only the left bridge scores.'],
         ['swashle','Swap left','Harbrook heals Pebblo for 2. Aegisaur stands firm in the middle. You win both bridges.',true],
       ],
     },
