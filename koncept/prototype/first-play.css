@@ -77,3 +77,75 @@ html body.first-battle #arenaStage #lanes {display:none!important}
 html body.arena-offline #arenaStage #lanes .lane-hud {width:100%;min-width:0;max-width:100%;justify-self:stretch}
 html body.arena-offline #arenaStage #lanes .lane-divider {display:flex;align-items:center;justify-content:center;min-width:0;max-width:100%;padding-inline:3px;gap:3px}
 html body.arena-offline #arenaStage #lanes .lane-divider h3 {white-space:normal;overflow:visible}
+
+/* First Spark · a real, reversible view of the middle bridge. Keep the centre
+   of the camera clear for the companion, even after the player changes pick. */
+.first-bridge {
+  --card:min(26vw,17dvh,156px);justify-content:flex-start;
+  background:linear-gradient(#030911f5 0%,#030d17ab 20%,#040c1726 40%,#03081144 57%,#050b14eb 78%,#030911 100%);
+}
+.first-bridge header {margin:0 auto}
+.first-bridge h1 {font-size:clamp(23px,min(6vw,5dvh),50px);max-width:100%;margin:.22em 0}
+.first-bridge header div {max-width:none;font:500 clamp(13px,1.9dvh,18px)/1.25 var(--reading)}
+.first-bridge .first-options {display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.3vw,16px);margin-top:clamp(6px,1.45dvh,16px)}
+.first-bridge .first-options button,.first-creator {
+  display:inline-flex;align-items:center;justify-content:center;gap:.32em;min-height:44px;
+  color:#ffeabe;font-size:clamp(12px,min(3.2vw,2dvh),16px);padding:4px clamp(7px,2vw,18px);
+  border:1px solid #bd975d;background:linear-gradient(#19212bf5,#0b0e14f5);text-wrap:balance;
+}
+.first-bridge .first-options button:hover,.first-creator:hover {border-color:#ffdf91;color:#fff4d3}
+/* The positioned label otherwise takes taps intended for the close button. */
+.save-panel .rival-close {z-index:1}
+.first-preview {flex:1;min-height:60px;display:grid;align-content:end;justify-items:center;gap:5px;margin-bottom:clamp(8px,2dvh,22px)}
+.first-preview strong {padding:5px 16px;color:#ffe7b0;font:700 clamp(14px,2dvh,19px)/1.2 var(--title);
+  background:linear-gradient(180deg,#271e14f5,#0d0e13f5);border:1px solid #e6b15d;box-shadow:0 2px 6px #000b;border-radius:4px}
+.first-preview img {display:none}
+.arena-offline .first-preview img {display:block;width:clamp(44px,13dvh,120px);aspect-ratio:1;object-fit:cover;object-position:50% 30%;border:2px solid #edc780;border-radius:50%}
+.first-bridge .first-hand strong {margin:.3em 0 .1em;font-size:clamp(15px,2.2dvh,21px);color:#fff1cf}
+.first-bridge .first-hand small {font-size:clamp(12px,1.65dvh,16px)}
+.first-bridge [aria-pressed=true] .first-face {
+  outline:2px solid #ffe4a3;outline-offset:2px;border-radius:6%;box-shadow:0 0 17px #e6a544;
+}
+.first-bridge [aria-pressed=true] strong::before {content:'✓ ';color:#ffe7b1}
+.first-bridge .first-confirm {margin-top:clamp(8px,1.6dvh,16px);width:min(90%,320px);min-height:clamp(46px,6.6dvh,64px);font-size:clamp(16px,2.4dvh,22px);padding-inline:14px}
+.first-bridge .first-confirm:disabled {background:linear-gradient(#2c2922,#100e0d);border:1px solid #ba925c;color:#f1ddba;opacity:1;cursor:default}
+.first-bridge footer {border:none;margin-top:8px;padding:0;max-width:none;font-size:clamp(12px,1.7dvh,16px)}
+#world .first-creator {width:100%;margin-top:8px;font-size:14px}
+#resultDialog[data-first-choice] .first-later {display:block;font:500 14px/1.35 var(--reading);margin:.65em auto 0;color:#edd6ac}
+#resultDialog[data-first-choice] .first-tip {font:500 15px/1.35 var(--reading)}
+#resultDialog[data-first-choice] .first-tip summary {cursor:pointer;min-height:44px;padding:12px;color:#ffdb8d}
+#resultDialog[data-first-choice] .result-actions #rematch {flex:2 1 auto;min-width:min(230px,100%);line-height:1.15;white-space:normal;padding-inline:22px;font-size:clamp(15px,2.15dvh,21px)}
+#resultDialog[data-first-choice] .result-reward {margin-block:8px}
+#resultDialog[data-first-choice] #resultPack {white-space:normal;line-height:1.15;min-width:110px}
+@media(max-width:500px){
+  #resultDialog[data-first-choice] .result-actions {flex-direction:column-reverse;align-items:stretch}
+  #resultDialog[data-first-choice] .result-actions button {min-height:44px}
+  .first-bridge .first-hand small {display:none}
+}
+@media(max-height:510px) and (orientation:landscape){
+  .first-bridge {--card:min(15vw,24dvh);display:grid;grid-template-columns:37% 1fr 37%;grid-template-rows:1fr auto auto;align-content:center;justify-items:center;padding:8px 12px}
+  .first-bridge header {grid-area:1/1;align-self:end}
+  .first-bridge .first-options {grid-area:2/1;flex-wrap:wrap}
+  .first-bridge .first-preview {grid-area:1/2/4/3;align-self:end}
+  .first-bridge .first-hand {grid-area:1/3;gap:7px;align-self:end}
+  .first-bridge .first-confirm {grid-area:2/3;width:100%;font-size:14px}
+  .first-bridge footer {grid-area:3/3;margin-bottom:5dvh}
+  .first-bridge h1 {font-size:clamp(19px,4.7vw,28px)}
+  .first-bridge .first-hand small {display:none}
+  .first-bridge .first-hand strong {font-size:12px}
+  .first-bridge [aria-pressed=true] strong::before {content:''}
+  .first-bridge .first-options button {font-size:12px;padding-inline:8px}
+}
+
+/* Still frames of this same arena cover a cold start or a lost context. */
+body.first-battle.arena-offline .first-play {
+  background:linear-gradient(180deg,#040b15f0,#07111e9c 34%,#060e1a77 52%,#030811f7),
+    #111d26 url("assets/arena/ashbridge-wide.jpg") center / cover no-repeat;
+}
+
+@media (orientation:portrait){
+  body.first-battle.arena-offline .first-play {
+    background-image:linear-gradient(180deg,#040b15f0,#07111e9c 34%,#060e1a77 52%,#030811f7),
+       url("assets/arena/ashbridge-portrait.jpg");
+  }
+}

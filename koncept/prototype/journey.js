@@ -18,9 +18,11 @@
   }
   function start(index, options, node) {
     const [seed,nonce] = crypto.getRandomValues(new Uint32Array(2));
+    const tactics = !options.lesson && Animyth.experiments?.enabled('tactics') === true;
     run = {seed,id: Date.now()+'-'+nonce, index, path:path(node), deck:options.deck,
+      version:1, tactics, place: options.place ?? null, route:options.tide?.route ?? null,
       gifts:options.gifts[0], call:options.calls[0], realm:options.realms[0], rounds:[], plan:null};
-    return battle.createMatch(index,{...options,random:random(seed)});
+    return battle.createMatch(index,{...options,tactics,random:random(seed)});
   }
   function restore(options,node) {
     try {
@@ -32,7 +34,17 @@
         || r.rounds.length>5 || !r.gifts.every(id=>Object.values(Animyth.gifts).some(slot=>Object.hasOwn(slot,id)))
         || (r.call && !Object.hasOwn(Animyth.calls,r.call)) || (r.realm && !Object.hasOwn(Animyth.factions,r.realm))) throw Error();
       const config={...options,deck:r.deck,random:random(r.seed),gifts:[r.gifts,options.gifts[1]],
-        calls:[r.call,options.calls[1]],realms:[r.realm,options.realms[1]]};
+        calls:[r.call,options.calls[1]],realms:[r.realm,options.realms[1]],tactics:r.version===1 && r.tactics===true};
+      if (r.version===1 && (r.place==null || Object.hasOwn(Animyth.factions,r.place))) config.place=r.place;
+      // Reconstruct from the approved rules, never from a saved deck or scripted enemy plan.
+      // Saves made before this experiment must still use the original opponents.
+      if (node?.realm==='tide' && node.match) {
+        const base=Animyth.campaign.paths.tide[node.index];
+        const trial=r.version===1 && ['reef','channel'].includes(r.route);
+        const rules=trial ? Animyth.tide.rules(node.index,r.route) : base.match();
+        delete config.tide;
+        Object.assign(config,rules);
+      }
       let state = battle.createMatch(r.index,config);
       const wakes = state.sides[0].wakes;
       for (const plan of r.rounds) {

@@ -121,7 +121,7 @@ const head = ({ root, title, about, path, share, ld, extra = '' }) => {
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(about)}"><meta name="twitter:image" content="${picture}">
 <link rel="icon" href="${root}assets/brand/icon-128.png"><link rel="apple-touch-icon" href="${root}assets/brand/icon-192.png">
 ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>\n` : ''}<link rel="preload" href="${root}assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${at(root)}living.css?v=${V}${path === '' ? '-ash4' : ''}">${extra}
+<link rel="stylesheet" href="${at(root)}living.css?v=${V}${path === '' ? '-crossing1' : ''}">${extra}
 </head>`;
 };
 // Structured data: who makes the game, and where a page sits.
@@ -267,6 +267,12 @@ function home() {
         </div>
       </figcaption>
     </figure>
+    <aside class="wave-call rise" aria-labelledby="wave-title">
+      <img src="${root}assets/thumbs/bulo.webp" width="420" height="525" alt="Bulo, Warden of Tide" loading="lazy" decoding="async">
+      <div><p class="eyebrow">One turn left · No sign-up</p><h3 id="wave-title">Where would you play Bulo?</h3>
+        <p>It’s tied at 2–2. One wave could clear the middle, but where will the other legend land?</p></div>
+      <div class="wave-links"><a class="play needs-play" href="${PLAY}?challenge=wave-1">Try the wave</a><a class="ghost needs-play" href="${PLAY}?challenge=wave-2">Try a new rival</a></div>
+    </aside>
     <div class="steps">
       <div class="step rise" style="--i:0"><b>1</b><h3>Play a card</h3><p>Each round brings a little more Energy. Spend it to send a legend to one of the three bridges.</p></div>
       <div class="step rise" style="--i:1"><b>2</b><h3>Watch it step out</h3><p>Your legend leaves its card, in full 3D, and meets whoever stands across from it.</p></div>
@@ -432,36 +438,37 @@ ${foot(root)}`;
 
 // ---- The Arena: the season, the top of each league, this week's top decks, and friends by code ----------------------
 const arenaLeagues = ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'];
-// The chapter names the game's arena shows (rival.js), and the real prizes of chapter I, the same five as in the game.
+// Static rewards work offline. The live season response selects optional outfit and Call templates.
 const arenaChapters = { 1: 'The Wavecrest Tide', 2: 'The Stormfeather Sky' };
 function arenaPrizes(root) {
   const hero = id => `${root}assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-${id}.webp`;
-  const chapterOutfit = Object.keys(outfits).find(id => outfits[id].chapter === 1), call = Object.keys(calls).find(id => calls[id].chapter === 1);
-  const legends = order.flatMap(ofRealm).filter(item => item.rarity === 'legendary').slice(0, 3);
+  const legends = ['rare','epic','legendary'].map(rarity => order.flatMap(ofRealm).find(item => item.rarity === rarity));
   const prize = (art, name, how, extra = '') => `<li class="win-prize rise"${extra}><span class="win-art">${art}</span><b>${name}</b><small>${how}</small></li>`;
   return [
-    chapterOutfit && prize(`<img alt="" loading="lazy" src="${hero(chapterOutfit)}">`, `${outfits[chapterOutfit].name} outfit`, 'Chapter I · three matches in a week win a piece, three pieces make it yours'),
-    call && prize(`<img class="is-round" alt="" loading="lazy" src="${root}assets/awakener/calls/${call}.webp">`, `The ${calls[call].name} Call`, 'Play ten matches in the chapter, win or lose'),
+    ...Object.entries(outfits).filter(([,item]) => item.chapter).map(([id,item]) =>
+      `<template data-season-outfit="${id}">${prize(`<img alt="" loading="lazy" src="${hero(id)}">`, `${item.name} outfit`, 'Play three ranked matches in a week for a piece. Collect three pieces.')}</template>`),
+    ...Object.entries(calls).filter(([,item]) => item.chapter).map(([id,item]) =>
+      `<template data-season-call="${item.chapter}">${prize(`<img class="is-round" alt="" loading="lazy" src="${root}assets/awakener/calls/${id}.webp">`, `The ${item.name} Call`, 'Play ten ranked matches this chapter, win or lose.')}</template>`),
     ...Object.keys(outfits).filter(id => outfits[id].rival != null).sort((a, b) => outfits[a].rival - outfits[b].rival).map(id => prize(
       `<img alt="" loading="lazy" src="${hero(id)}"><img class="win-crest" alt="" loading="lazy" src="${root}assets/arena/crest-${arenaLeagues[outfits[id].rival].toLowerCase()}.webp">${outfits[id].rarity === 'legendary' ? '<em>Legendary</em>' : ''}`,
       `${outfits[id].name} outfit`, `Reach ${arenaLeagues[outfits[id].rival]}`)),
-    legends.length && prize(`<span class="win-fan">${legends.map(item => `<img alt="" loading="lazy" src="${root}assets/${thumb(item.id)}">`).join('')}</span><em>Legendary</em>`, 'A legend to keep', 'When the chapter ends, everyone who won a piece chooses one of three', ' data-big'),
+    legends.length && prize(`<span class="win-fan">${legends.map(item => `<img alt="" loading="lazy" src="${root}assets/${thumb(item.id)}">`).join('')}</span><em>Foil</em>`, 'A legend to keep', 'Play three ranked matches in a week. At chapter end, choose one of three foils.', ' data-big'),
   ].filter(Boolean).join('');
 }
 function arenaPage() {
   const root = '../../';
   const callNames = Object.fromEntries(Object.entries(calls).map(([id, item]) => [id, item.name]));
-  return `${head({ root, title: 'The Arena · Animyth', about: 'Battle live across five leagues in Animyth. Invite a friend to a private duel or join forces against a Warden. Players can use eight fixed emotes.', path: 'arena/', share: 'arena', ld: crumbs(['Arena', 'arena/']) })}
+  return `${head({ root, title: 'The Arena · Animyth', about: 'Battle live across five leagues in Animyth. Invite a friend to a private duel or join forces against a Warden. Players can use eight fixed emotes.', path: 'arena/', share: 'arena', ld: crumbs(['Arena', 'arena/']), extra: '<style>@media(min-width:901px){.win-list{grid-template-columns:repeat(auto-fit,minmax(16%,1fr))}}</style>' })}
 <body class="page-arena">${bar(root, 'arena')}
 <main id="main" class="arena" data-api="/painter/rival" data-calls='${JSON.stringify(callNames)}'>
 <section class="page-head arena-hero"><picture class="arena-hero-art" aria-hidden="true"><source media="(max-width: 900px)" srcset="${root}assets/arena/site-hero-1200.webp"><img alt="" src="${root}assets/arena/site-hero.webp" fetchpriority="high"></picture><div class="wrap">
-  <p class="eyebrow">Rival matches</p><h1>The Arena</h1><p class="lede">Meet decks other players built, climb from Spark to Legend, and win your Awakener's outfit, a piece every week.</p>
+  <p class="eyebrow">Rival matches</p><h1>The Arena</h1><p class="lede">Climb from Spark to Legend, try another player’s deck or face a Warden with a friend.</p>
   <div class="arena-hero-go"><a class="play big needs-play" href="${PLAY}">Play free</a><a class="ghost" href="#win">What you can win</a></div>
-  <div class="season rise" aria-live="polite"><div><span>This week ends in</span><b class="season-left">–</b></div><div><span>Chapter</span><b class="season-chapter" data-titles='${JSON.stringify(arenaChapters)}'>I · ${arenaChapters[1]}</b></div><div><span>Players this week</span><b class="season-players">–</b></div></div>
+  <div class="season rise" aria-live="polite"><div><span>This week ends in</span><b class="season-left">–</b></div><div><span>Chapter</span><b class="season-chapter" data-titles='${JSON.stringify(arenaChapters)}'>–</b></div><div><span>Players in the last 14 days</span><b class="season-players">–</b></div></div>
 </div></section>
 
 <section class="arena-win" id="win"><div class="wrap">
-  <div class="head rise"><p class="eyebrow">Chapter I · ${arenaChapters[1]}</p><h2>What you can win</h2><p>Every prize is for your Awakener and is only won by playing. Nothing here is ever for sale.</p></div>
+  <div class="head rise"><p class="eyebrow" data-season-title>Rival matches</p><h2>What you can win</h2><p>Your best league when you finish a weekly goal sets your foil’s rarity. Spark and Kindle earn Rare, Blaze and Radiant earn Epic, and Legend earns Legendary.</p></div>
   <ol class="win-ladder rise" aria-label="The five leagues">${arenaLeagues.map((name, index) => `<li data-league="${index}"><img alt="" loading="lazy" src="${root}assets/arena/crest-${name.toLowerCase()}.webp"><b>${name}</b></li>`).join('')}</ol>
   <ul class="win-list">${arenaPrizes(root)}</ul>
 </div></section>
@@ -473,8 +480,8 @@ function arenaPage() {
 </div></section>
 
 <section class="arena-decks" id="decks"><div class="wrap">
-  <div class="head rise"><p class="eyebrow">This week</p><h2>Top decks to try</h2><p>Decks the strongest players are using right now. Tap one to play it, with the legends you own.</p></div>
-  <div class="deck-list"><p class="board-wait">Looking for this week's best decks…</p></div>
+  <div class="head rise"><p class="eyebrow">In the Arena</p><h2>Top decks to try</h2><p>Each record counts games played with those twelve legends. Pick a deck to try with the cards you own.</p></div>
+  <div class="deck-list"><p class="board-wait">Looking for active decks…</p></div>
 </div></section>
 
 <section class="arena-friend" id="friends"><div class="wrap">
@@ -491,11 +498,11 @@ function arenaPage() {
         <p>When the cards turn, look for a matching mark on a legend and its Awakener. At ten battles with that legend, you can choose to share your mark, greeting, link and realm in live play. Your memory stays private. <a href="../awakener/?legend=forgepup#studio">Try a pair with Forgepup</a></p>
         <p class="eyebrow">Rival matches</p><h3>Choose your opponent</h3>
         <p>After three battles and creating your Awakener, open Rivals to face a live opponent or let the computer play another player's deck. Your cards are safe either way.</p>
-        <p>For a private duel or a Warden battle together, choose <b>Play a friend</b>. Share the five-character room code with your friend. On CrazyGames, an invitation can take you straight into the room with a starter deck. Private games leave your league unchanged.</p>
+        <p>Choose <b>Play a friend</b> for a private duel or a Warden battle. Share the five-character room code within ten minutes. On CrazyGames you can use the invite link. Both of you choose when you’re ready. Private matches leave your league unchanged.</p>
         <ul>
-          <li><span class="grow-pieces" aria-hidden="true"><i></i><i></i><i></i></span><b>A piece a week.</b> Three matches in a week win one piece of the chapter's outfit. Three pieces make it yours: this chapter, the Wavecrest.</li>
+          <li><b>Face a Warden together.</b> Shield defends and Spark attacks. Review your first four cards and energy costs, or swap roles before you start. Loan cards stay in the room.</li>
           <li><b>Friends and a league board.</b> Swap six-letter friend codes to play a friendly match against a friend's deck, and see a small group from your own league. No chat, no searching for strangers.</li>
-          <li><b>One legend to keep.</b> When a chapter ends after eight weeks, everyone who won a piece chooses one legend of three.</li>
+          <li><b>One legend to keep.</b> Finish three ranked matches in a week to choose a foil when the eight-week chapter ends.</li>
           <li><b>Fair packs.</b> Every pack follows the same published odds for everyone, and once you play rival matches our server decides what is in it before it is opened. Packs are only ever earned by playing.</li>
         </ul>
       </div>
@@ -503,7 +510,7 @@ function arenaPage() {
   <div class="closing rise"><a class="play big needs-play" href="${PLAY}">Play free</a><a href="../parents/">How we keep it safe, for parents</a></div>
 </div></section>
 </main>
-${foot(root)}`;
+${foot(root, V + '-arena2')}`;
 }
 
 // ---- The codex ----------------------------------------------------------------------------------------------------

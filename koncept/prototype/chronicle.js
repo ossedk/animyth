@@ -16,7 +16,7 @@
   const remembered = () => C.order.slice(0, 5).find(id => id === C.progress().place);
   const sign = place => places[place]?.[0] ?? 'The harbour';
   function landmark(id) {
-    if (id === 'tide') return 'Bulo’s sign reads “' + sign(remembered()) + '”. ' + (C.ended() ? 'Seven boats shine.' : 'One boat is dark.');
+    if (id === 'tide') return 'Bulo’s sign reads “' + sign(remembered()) + '”. ' + (C.ended() ? 'Seven boats shine.' : 'The seventh boat is still dark.');
     if (id === 'veil' && C.ended()) return 'In the last ring Mirrow shows a hand giving something back.';
     if (id === 'grove') return 'A little door marked with ' + cards[hero()].name + '’s print. Just for you.';
     return places[id][1];
@@ -452,6 +452,8 @@
       <div class="ch-companion"><img alt="" src="assets/thumbs/${hero()}.webp">
         <p><strong>${cards[hero()].name}’s journey</strong>${sections.some(id=>C.healed(id)) ? 'Watch a film or revisit a scene.' : 'Finish a realm to unlock its film.'}</p>
       </div>
+      ${Animyth.tide?.haven?.() ?? ''}
+      ${Animyth.echo?.shelf?.() ?? ''}
       ${!sections.length ? '<p>Your first chapter will appear here after your first win.</p>' : ''}
       ${saved.ended ? filmButton('haven') : ''}
       ${saved.ended ? '<button type="button" class="ch-ending" data-scene="ending"><span><small>Replay scenes · Haven</small>The Seventh Realm</span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 7L25 16L11 25Z" fill="currentColor"/></svg></button>' : ''}

@@ -6,7 +6,8 @@ const { handle, clock } = await import('./tools/rival-server.mjs');
 const { ROUND_MS, GRACE_MS, GONE_MS, AWAY_MS } = await import('./tools/rival-live.mjs');
 const { battle, starterDeck, playable, cards } = globalThis.Animyth;
 
-const ask = (path, body = {}, auth = null) => handle('POST', path, body, { headers: { authorization: auth ? `Bearer ${auth.id}.${auth.secret}` : '', 'x-forwarded-for': String(Math.random()) }, socket: {} });
+const raw = (path, body = {}, auth = null) => handle('POST', path, body, { headers: { authorization: auth ? `Bearer ${auth.id}.${auth.secret}` : '', 'x-forwarded-for': String(Math.random()) }, socket: {} });
+const ask = (path, body, auth) => raw(path, ['/live/room','/live/enter','/live/room-ready','/live/replay'].includes(path) ? {roomProtocol:2,...body} : body, auth);
 const ok = (path, body, auth) => { const [status, answer] = ask(path, body, auth); assert.equal(status, 200, `${path} ${JSON.stringify(answer)}`); return answer; };
 const otherDeck = playable.filter(id => !starterDeck.includes(id)).slice(0, 12);
 function account(deck = starterDeck, extra = {}) {
@@ -241,7 +242,66 @@ test('a whole open live match: both seats agree with the server every round, and
 
 // ---- Rooms: two friends meet by a short code, with no friend list ----
 const { ROOM_MS, ROOM_LETTERS, ROOM_LENGTH, EMOTES } = await import('./tools/rival-live.mjs');
-const { HOME, WARDENS } = await import('./tools/rival-coop.mjs');
+const { HOME, WARDENS, LOANS } = await import('./tools/rival-coop.mjs');
+test('two unmarked clients can still duel and face a Warden with their own decks, including replay', () => {
+  for(const mode of ['duel','coop']) {
+    const a=account(), b=account();
+    const old=(path,body,user)=>{
+      const [status,data]=raw('/live/'+path,body,user);
+      assert.equal(status,200);
+      return data;
+    };
+    const host=old('room',{mode,realm:'ember'},a);
+    assert.equal(host.roomProtocol,1);
+    const joined=old('enter',{code:host.room},b), match=joined.match;
+    assert(match && joined.state);
+    assert.equal(old('poll',{view:true},a).match,match);
+    if(mode==='coop'){
+      assert(!joined.coop.role && !joined.rival.loan);
+      assert.equal(joined.coop.lent.length,12);
+    }
+    for(let n=1;n<=6;n++){
+      const move={match,round:n,plan:{plays:[],wake:null}};
+      old('plan',move,a);
+      if(old('plan',move,b).over)break;
+    }
+    assert(old('replay',{match},a).waiting);
+    assert.equal(ask('/live/replay',{match},b)[1].error,'room-version');
+    const again=old('replay',{match},b);
+    assert(again.match && again.match!==match && !again.rival.loan);
+  }
+});
+test('mixed room clients cannot consume a seat, downgrade a reviewed deal or auto-start while a legacy host is gone', () => {
+  const a=account(), b=account();
+  const host=ok('/live/room',{mode:'coop',realm:'grove'},a);
+  const code=host.room;
+  assert.equal(host.roomProtocol,2);
+  assert.deepEqual(raw('/live/enter',{code},b),[409,{error:'room-version'}]);
+  assert.equal(raw('/live/enter',{code,roomProtocol:3},b)[0],409);
+  const still=ok('/live/poll',{room:code},a);
+  assert(still.versionMismatch && !still.paired && !still.match);
+  const guest=ok('/live/enter',{code},b);
+  assert(guest.paired && !guest.accepted && !guest.match);
+  assert.equal(raw('/live/room-ready',{code,revision:guest.revision,role:guest.role,accept:true},b)[0],409);
+  ok('/live/leave',{room:code},b);
+  const legacy=raw('/live/room',{mode:'duel'},a)[1];
+  assert.equal(ask('/live/enter',{code:legacy.room},b)[1].error,'room-version');
+  wait(7000);
+  assert.equal(raw('/live/enter',{code:legacy.room},b)[0],404);
+  assert.equal(raw('/live/poll',{view:true},a)[1].room,legacy.room);
+  assert(raw('/live/enter',{code:legacy.room},b)[1].match);
+});
+
+function agree(note, player, update = {accept:true}) {
+  return ok('/live/room-ready', { code:note.room, role:note.role, revision:note.revision, ...update }, player);
+}
+function review(code, host, guest) {
+  const theirs = ok('/live/enter', {code}, guest);
+  const mine = ok('/live/poll', {}, host);
+  assert(theirs.paired && mine.paired && !theirs.match && !mine.match);
+  assert(agree(mine, host).waiting);
+  return agree(theirs, guest);
+}
 
 test('a room code is short, has no look-alike characters, and seats two friends who are not on each other\'s list', () => {
   const a = account(), b = account(otherDeck);
@@ -253,7 +313,7 @@ test('a room code is short, has no look-alike characters, and seats two friends 
   assert.equal(ok('/live/poll', { view: true }, a).room, room.room, 'the host keeps the code while waiting');
   // Typed in small letters, with a space and a dash: it is the same code.
   const typed = `${room.room.slice(0, 2).toLowerCase()} -${room.room.slice(2).toLowerCase()}`;
-  const joined = ok('/live/enter', { code: typed }, b), mine = ok('/live/poll', { view: true }, a);
+  const joined = review(typed, a, b), mine = ok('/live/poll', { view: true }, a);
   assert.ok(joined.match); assert.equal(mine.match, joined.match);
   assert.equal(joined.friendly, true, 'a room match is friendly'); assert.equal(joined.coop, undefined);
   assert.deepEqual(joined.rival.name, [3, 7], 'only the two name words, as numbers');
@@ -289,9 +349,9 @@ test('a room closes by itself, cannot be entered by its host, and wrong codes ru
   const again = ok('/live/room', { mode: 'duel' }, a);
   assert.notEqual(again.room, undefined);
   if (again.room !== room.room) assert.equal(ask('/live/enter', { code: room.room }, b)[0], 404, 'the old code no longer works');
-  // The host stops asking: the room is gone with them.
+  // A trip to the share sheet outlasts the public heartbeat.
   wait(7000);
-  assert.equal(ask('/live/enter', { code: again.room }, b)[0], 404, 'nobody is waiting behind that code');
+  assert.equal(ok('/live/enter', {code:again.room}, b).waiting, true);
   // A room that is kept open still ends after ten minutes.
   const long = ok('/live/room', {}, a);
   for (let passed = 0; passed < ROOM_MS + 5000; passed += 4000) { wait(4000); ok('/live/poll', {}, a); if (passed > ROOM_MS) break; }
@@ -326,7 +386,7 @@ const field = state => JSON.stringify({ round: state.round, outcome: state.outco
 function coopSeat(a, b, realm = 'grove') {
   const room = ok('/live/room', { mode: 'coop', realm }, a);
   assert.equal(room.mode, 'coop'); assert.equal(room.realm, realm);
-  const joined = ok('/live/enter', { code: room.room }, b), mine = ok('/live/poll', { view: true }, a);
+  const joined = review(room.room, a, b), mine = ok('/live/poll', { view: true }, a);
   assert.equal(mine.match, joined.match);
   return { id: joined.match, answers: [mine, joined], views: [mine.state, joined.state] };
 }
@@ -344,7 +404,7 @@ test('co-op: each friend holds their own hand and bridge, and the Warden stands 
     assert.deepEqual(answer.coop.mate.name, [3, 7], 'my friend is two name words, as numbers');
     assert.equal(answer.coop.mate.hand, 4);
     assert.equal(team.hand.length, 4, 'my own four cards');
-    assert.ok(team.hand.every(id => [starterDeck, otherDeck][side].includes(id)), 'and only mine');
+    assert.ok(team.hand.every(id => LOANS[answer.coop.role].includes(id)), 'and only mine');
     assert.equal(team.energy, battle.energyByRound[0], 'the round\'s full energy for each');
     assert.equal(team.wakes, 1, 'one Awakening each');
     assert.deepEqual(team.lanes, [HOME[side], 1]);
@@ -389,7 +449,7 @@ test('a whole co-op match: both screens agree with the server every round, and n
       assert.equal(JSON.stringify(x.sides[0].board.flat().map(unit => unit.id)), JSON.stringify(y.sides[0].board.flat().map(unit => unit.id)), 'one board for both');
       for (const unit of x.sides[0].board.flat()) assert.equal(unit.mate, !y.sides[0].board.flat().find(other => other.id === unit.id).mate, 'each legend is mine or my friend\'s');
       for (const [side, view] of seat.views.entries()) {
-        assert.ok(view.sides[0].hand.every(id => (side === 0 ? starterDeck : otherDeck).includes(id) || !starterDeck.includes(id)), 'a hand holds only its owner\'s cards');
+        assert.ok(view.sides[0].hand.every(id => LOANS[seat.answers[side].coop.role].includes(id)), 'a hand holds only its owner\'s cards');
         assert.ok(view.sides[0].board[HOME[1 - side]].every(unit => unit.mate), 'my friend\'s bridge holds only their legends');
         assert.ok(view.sides[0].board[1].filter(unit => !unit.mate).length <= 1, 'one place each on the shared bridge');
       }
@@ -405,6 +465,30 @@ test('a whole co-op match: both screens agree with the server every round, and n
   }
 });
 
+test('Play again in co-op offers the next hands for review before either player accepts the deal', () => {
+  const a = account(), b = account(otherDeck), seat = coopSeat(a, b, 'grove');
+  const pass = { plays: [], wake: null };
+  for (let turn = 1; turn <= 6; turn++) {
+    ok('/live/plan', {match:seat.id, round:turn, plan:pass}, a);
+    if (ok('/live/plan', {match:seat.id, round:turn, plan:pass}, b).over) break;
+  }
+  assert.equal(ok('/live/replay', {match:seat.id}, b).waiting,true);
+  const mine = ok('/live/replay', {match:seat.id}, a);
+  const guest = ok('/live/poll', {view:true}, b);
+  assert(mine.paired && guest.paired && !mine.match && !guest.match);
+  assert.equal(mine.role,seat.answers[0].coop.role);
+  assert.equal(guest.role,seat.answers[1].coop.role);
+  assert.equal(guest.room,mine.room);
+  assert.equal(ask('/live/replay', {match:seat.id}, b)[0],404);
+  assert(agree(guest,b).waiting);
+  const next=agree(mine,a);
+  assert(next.match && next.match!==seat.id);
+  assert.deepEqual(next.state.sides[0].hand,mine.loans[mine.role].slice(0,4).map(c=>c.id));
+  const other = ok('/live/poll', {view:true}, b);
+  assert.equal(other.match,next.match);
+  assert.deepEqual(other.state.sides[0].hand,guest.loans[guest.role].slice(0,4).map(c=>c.id));
+});
+
 test('co-op: a friend who leaves is played by the computer, with their own cards, and emotes reach the friend', () => {
   const a = account(), b = account(otherDeck), seat = coopSeat(a, b, 'tide');
   ok('/live/emote', { match: seat.id, emote: EMOTES - 1 }, a);
@@ -415,9 +499,128 @@ test('co-op: a friend who leaves is played by the computer, with their own cards
     const plan = battle.choosePlan(view, 0); let shared = 0;
     const answer = ok('/live/plan', { match: seat.id, round: view.round, plan: { plays: (plan.plays ?? []).filter(play => play.lane !== 1 || (shared += 1) <= 1), wake: plan.wake ?? null } }, a);
     assert.ok(answer.decided, 'the round is decided at once: the computer chose for my friend');
-    assert.ok(answer.decided.team.cards.every(id => otherDeck.includes(id) || !starterDeck.includes(id)));
+    assert.ok(answer.decided.team.cards.every(id => LOANS[seat.answers[1].coop.role].includes(id)));
     assert.equal(field(localTeam(view, answer.decided)), field(answer.decided.next));
     view = answer.decided.next; rounds += 1;
   }
   assert.notEqual(view.outcome, null);
+});
+
+test('private invitations survive a share-sheet pause, with consent required after everyone returns', () => {
+  for (const delay of [5, 7, 60, 599]) {
+    const a=account(), b=account(), c=account();
+    const {room:code} = ok('/live/room', {mode:'coop',realm:'grove'}, a);
+    wait(delay * 1000);
+    const guest = ok('/live/enter', {code}, b);
+    assert(guest.paired && guest.waiting && !guest.match && !guest.accepted);
+    assert.equal(ask('/live/enter', {code}, c)[0],404, 'no third seat');
+    assert.equal(ask('/live/room-ready', {code, accept:true, revision:1, role:guest.role}, c)[0],404);
+    assert.equal(agree(guest,b).accepted,true);
+    wait(AWAY_MS + 100);
+    const host = ok('/live/poll',{},a);
+    assert(host.paired && !host.friendReady && !host.here, 'guest went away and consent expired');
+    assert.equal(agree(host,a).waiting,true);
+    const back = ok('/live/poll',{},b);
+    assert(back.friendReady && !back.accepted);
+    const game = agree(back,b);
+    assert.equal(ok('/live/poll',{view:true},a).match,game.match);
+    for (const user of [a,b]) ok('/live/leave',{match:game.match},user);
+  }
+  const a=account(), b=account();
+  const first = ok('/live/room',{},a);
+  wait(601000);
+  assert.deepEqual(ask('/live/enter',{code:first.room},b),[404,{error:'expired'}]);
+  assert.equal(ok('/live/poll',{room:first.room},a).reason,'expired');
+  const second=ok('/live/room',{},a);
+  ok('/live/leave',{room:second.room},a);
+  assert.deepEqual(ask('/live/enter',{code:second.room},b),[404,{error:'cancelled'}]);
+  ok('/live/join',{},a); wait(7000);
+  assert.equal(ok('/live/poll',{},a).idle,true, 'the public queue still drops a silent player');
+});
+
+test('a guest can decline, swap requests revoke earlier consent, and a hidden player cannot start a Warden battle', () => {
+  const a=account(), b=account();
+  const {room:code} = ok('/live/room',{mode:'coop', realm:'tide'},a);
+  const old = ok('/live/enter',{code},b);
+  assert.equal(agree(old,b).accepted,true);
+  const host = ok('/live/poll',{},a);
+  const swapped = agree(host,a,{swap:true});
+  assert.equal(swapped.role,old.role);
+  assert(!swapped.accepted && !swapped.friendReady);
+  const stale = agree(old,b);
+  assert(stale.changed && !stale.accepted);
+  assert(agree(swapped,a).accepted);
+  ok('/live/poll',{visible:false},a);
+  const guest = ok('/live/poll',{},b);
+  assert(!guest.here && !guest.friendReady);
+  assert(agree(guest,b).waiting);
+  ok('/live/leave',{room:code},b);
+  assert.equal(ok('/live/poll',{room:code},a).reason,'cancelled');
+  assert.equal(ask('/live/room-ready',{code,role:swapped.role,revision:swapped.revision,accept:true},a)[0],404);
+  assert.equal(ok('/me',{},a).me.matches,0);
+  const next=ok('/live/room',{},a);
+  assert.equal(ok('/live/leave',{room:code},a).left,false, 'late cancel cannot close the next room');
+  assert.equal(ok('/live/poll',{},a).room,next.room);
+  ok('/live/leave',{room:next.room},a);
+});
+
+test('the first hand, costs and every drawn card match the agreed loans across 100 games per seat and role', () => {
+  const realms=Object.keys(WARDENS);
+  assert.equal(new Set(Object.values(LOANS).flat()).size,24);
+  for(const deck of Object.values(LOANS)) assert.deepEqual(deck.map(id=>cards[id].cost), [1,1,1,2,2,2,3,3,3,4,4,5]);
+  let played=0, resolved=0;
+  for(let i=0;i<100;i++) for(const swap of [false,true]) {
+    const players=[account(),account()];
+    const {room:code}=ok('/live/room',{mode:'coop',realm:realms[i%realms.length]},players[0]);
+    const preview=ok('/live/enter',{code},players[1]);
+    if(swap) agree(preview,players[1],{swap:true});
+    const offers=players.map(p=>ok('/live/poll',{room:code},p));
+    assert.deepEqual(offers[0].loans,offers[1].loans);
+    assert.deepEqual(offers.map(x=>x.role),swap?['spark','shield']:['shield','spark']);
+    assert.equal(agree(offers[0],players[0]).waiting,true);
+    const joined=agree(offers[1],players[1]);
+    const views=players.map((user,side)=>{
+      const offer=offers[side], loan=offer.loans[offer.role];
+      const answer=ok('/live/poll',{view:true},user);
+      assert.equal(answer.match,joined.match);
+      assert.equal(answer.coop.role,offer.role);
+      assert.deepEqual(answer.coop.lent,[]);
+      assert.deepEqual(loan.map(x=>x.id).sort(),[...LOANS[offer.role]].sort());
+      assert(loan.every(({id,cost})=>cards[id].cost===cost));
+      const mine=answer.state.sides[0];
+      assert.deepEqual(mine.hand,loan.slice(0,4).map(x=>x.id));
+      assert.deepEqual(mine.deck,loan.slice(4).map(x=>x.id));
+      return answer.state;
+    });
+    for(let round=1;round<=6;round++) {
+      const plans=views.map((view,side)=>{
+        const mine=view.sides[0];
+        assert(mine.hand.every(id=>LOANS[offers[side].role].includes(id)));
+        const plan=battle.choosePlan(view,0);
+        let shared=mine.board[1].filter(u=>!u.mate).length;
+        return {plays:plan.plays.filter(p=>p.lane!==1||++shared<=1),wake:plan.wake??null};
+      });
+      const order=i%2?[1,0]:[0,1];
+      for(const side of order) ok('/live/plan',{match:joined.match,round,plan:plans[side]},players[side]);
+      for(const side of order) {
+        const {decided}=ok('/live/poll',{match:joined.match,have:round},players[side]);
+        assert.equal(decided.mine.plays.length,plans[0].plays.length+plans[1].plays.length);
+        assert.equal(field(localTeam(views[side],decided)),field(decided.next));
+        views[side]=decided.next;
+        if(decided.result) assert(decided.result.coop && decided.result.change===0);
+      }
+      resolved++;
+      assert.equal(views[0].outcome,views[1].outcome);
+      if(views[0].outcome!==null) break;
+    }
+    assert.notEqual(views[0].outcome,null);
+    for(const user of players) {
+      const {me}=ok('/me',{},user);
+      assert.equal(me.matches,0); assert.equal(me.week,0); assert.equal(me.deckRecord.matches,0);
+      assert.equal(me.points,0); assert.equal(me.pickRarity,null);
+    }
+    played++;
+  }
+  assert.equal(played,200);
+  assert(resolved>=800);
 });

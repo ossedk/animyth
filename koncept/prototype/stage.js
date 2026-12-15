@@ -24,15 +24,19 @@
   const loadGlobe = () => globe ??= load('globe.bundle.js').then(() => {
     if (!mobile) setTimeout(loadArena, 8000);
   }, () => { revealWorld(); return loadArena(); });
+  document.getElementById('openWorld')?.addEventListener('click', () => {
+    if (!window.Animyth.world) loadGlobe().then(() => window.Animyth.world?.open(true));
+  });
   window.Animyth.stage = { arena: loadArena, globe: loadGlobe, mobile, revealWorld };
   if (!mobile) window.addEventListener('animyth:world-ready', loadArena, { once: true });
   window.addEventListener('animyth:boot', () => {
+    if (window.Animyth.echo?.landing) { revealWorld(); return; }
     if (document.body.matches('.intro-open, :not(.opening)')) revealWorld();
     if (document.body.classList.contains('first-battle')) return;
     // A first-time visitor sees the story at once; the globe starts loading a beat later so it does not compete with the first picture.
     if (!window.Animyth.intro?.seen?.() && !window.Animyth.collection.read().starterOpened && !window.Animyth.collection.read().matches && !window.Animyth.awakener?.get() && !new URLSearchParams(location.search).has('fullIntro')) {
       // Load navigation code on demand. No hidden WebGL globe beneath the first arena.
-      window.addEventListener('animyth:arena',loadGlobe,{once:true});
+      // The first real commit or an explicit World action requests the globe.
       if (window.Animyth.collection.read().firstJourney) loadGlobe();
     } else if (window.Animyth.intro?.seen?.()) loadGlobe(); else setTimeout(loadGlobe, 400);
   });

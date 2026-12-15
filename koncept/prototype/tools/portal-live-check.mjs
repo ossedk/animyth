@@ -3,6 +3,7 @@
 // messages go only to this in-memory server, including on a failed assertion.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {mutePage} from './local-rival-test.mjs';
 process.env.RIVAL_DB = ':memory:';
 process.env.RIVAL_MAIL = 'off';
 const {handle} = await import('./rival-server.mjs');
@@ -10,7 +11,7 @@ const {chromium, webkit, devices} = createRequire(import.meta.url)('playwright')
 const url = new URL(process.argv[2]);
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
 url.searchParams.set('useLocalSdk','true');
-const desktop = await chromium.launch({executablePath:process.env.CHROMIUM_PATH, args:['--enable-unsafe-swiftshader']});
+const desktop = await chromium.launch({executablePath:process.env.CHROMIUM_PATH, args:['--enable-unsafe-swiftshader','--mute-audio']});
 const errors = [];
 const lostReports = [[],[]];
 let mobile;
@@ -25,6 +26,7 @@ try {
   };
   await both(async (p,i) => {
     p.on('pageerror',err => errors.push(err.message));
+    await mutePage(p);
     await p.route('**/painter/rival/**',async route => {
       const req = route.request(), path = new URL(req.url()).pathname.slice('/painter/rival'.length);
       const [status,data] = handle(req.method(),path,req.postDataJSON(),{
@@ -50,6 +52,7 @@ try {
   const invite = new URL(await host.evaluate(room => Animyth.portal.inviteLink(room),code));
   assert.equal(new URLSearchParams(invite.searchParams.get('czy_invite_params')).get('room'),code);
   await guest.goto(url.href+'&disableChat=true&'+invite.searchParams.toString());
+  await both(p => hit(p, '[data-room-ready]'));
   await both(ready);
   const [a,b] = await both(state);
   assert(a.match && a.match === b.match && a.friendly && b.friendly && a.untouched && b.untouched && !b.emotes);

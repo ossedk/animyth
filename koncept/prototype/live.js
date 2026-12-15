@@ -19,7 +19,7 @@
   // The eight emotes. A picture and a word or two each, the words from the locale file; there is no way to send anything else.
   const EMOTES = ['👋', '👍', '😮', '😄', '🤔', '🤝', '🙏', '💪'].map((icon, id) => [icon, t(`emote${id}`)]);
   // A room code is typed by a child: only these letters and digits exist in one, whatever the keyboard sends.
-  const ROOM_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ROOM_LENGTH = 5, ROOM_SECONDS = 600;
+  const ROOM_PROTOCOL = 2, ROOM_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ROOM_LENGTH = 5, ROOM_SECONDS = 600;
   const roomTidy = value => [...String(value ?? '').toUpperCase()].filter(letter => ROOM_LETTERS.includes(letter)).slice(0, ROOM_LENGTH).join('');
   // The six Wardens two friends can face, in the order of the realms.
   const WARDENS = { ember: 'kazrith', grove: 'cindervale', bastion: 'aegisaur', lumen: 'prismane', veil: 'lunessa', tide: 'bulo' };
@@ -73,18 +73,22 @@
         <div class="rival-actions"><button type="button" class="quiet" data-back>Back</button></div>`);
     }
   }
+  function leaveWaiting() {
+    const room = currentRoom;
+    currentRoom = null; portal?.reportRoom(null);
+    ask('/live/leave', room ? {room} : {}).catch(() => {});
+  }
   function cancel() {
     search += 1;
-    portal?.reportRoom(null);
-    ask('/live/leave').catch(() => {});
+    leaveWaiting();
     if (portal?.party) { dialog.close(); return; }
     A.rival.open();
   }
 
   // ---- A room: one friend makes it and reads the code aloud, the other types it. No friend list, no words ----
-  const roomError = error => t(error?.status === 404 ? 'roomNoSuch' : error?.status === 429 ? 'roomSlow' : error?.status === 400 || error?.status === 409 ? 'roomNoDeck' : 'roomResting');
+  const roomError = error => t(error?.answer?.error === 'room-version' ? 'roomVersion' : error?.answer?.error === 'expired' ? 'roomExpired' : error?.answer?.error === 'cancelled' ? 'roomInterrupted' : error?.status === 404 ? 'roomNoSuch' : error?.status === 429 ? 'roomSlow' : error?.status === 400 || error?.status === 409 ? 'roomNoDeck' : 'roomResting');
   function roomHub(note = '', typed = '') {
-    portal?.reportRoom(null);
+    currentRoom = null; portal?.reportRoom(null);
     search += 1;
     dialog.innerHTML = ui.shell(`<div class="room-hub">
       <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>${t('roomKicker')}</p>
@@ -113,39 +117,140 @@
         <img alt="" src="assets/${boss}.webp" loading="lazy"><span><strong>${A.cards[boss].name}</strong><em>${A.factions[realm]?.name ?? realm}</em><small>${t(`coopRule_${realm}`)}</small></span></button>`).join('')}</div>
       <div class="rival-actions"><button type="button" class="quiet" data-room>${t('roomBack')}</button></div></div>`);
   }
-  // The host waits with the code on the screen. The room closes by itself; a new one is one press away.
+  // A ten-minute invitation is independent of matchmaking. Show the exact team hands before either player accepts.
+  let currentRoom = null;
+  const roleName = role => t(role === 'shield' ? 'roomShield' : 'roomSpark');
+  const duration = ms => {
+    const seconds = Math.max(0, Math.ceil(ms / 1000));
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  };
+  function roomInvite(note) {
+    const code = note.room, coop = note.mode === 'coop', warden = coop ? A.cards[WARDENS[note.realm]].name : '';
+    portal?.reportRoom(code, true);
+    return `<div class="live-wait room-wait">
+      <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>${t(coop ? 'coopKicker' : 'roomKicker')}</p>
+      <h2 id="rivalTitle" class="live-title">${portal ? 'Invite a friend' : t('roomWaitTitle')}</h2>
+      <div class="room-code"><span>${t('roomYourCode')}</span><b aria-label="${code.split('').join(' ')}">${code.split('').map(letter => `<i>${letter}</i>`).join('')}</b></div>
+      <button type="button" class="quiet" data-room-copy>${portal ? 'Copy invite link' : 'Copy room code'}</button>
+      <p class="rival-how">${portal ? 'Send the invite link or share the code. You both choose when to start.' : coop ? t('roomWaitCoop', { warden }) : t('roomWaitDuel')}</p>
+      <p class="live-count">${ring(note.left / 1000, ROOM_SECONDS).replace(/<b>.*?<\/b>/, '<b></b>')}<span role="status" data-room-status></span></p>
+      <p class="rival-small room-closes" data-room-time></p>
+      <div class="rival-actions"><button type="button" class="quiet" data-live-cancel>${t('roomCancel')}</button></div></div>`;
+  }
+  function loanGallery(note) {
+    const role = note.role, home = t(note.home === 0 ? 'coopWest' : 'coopEast');
+    const cards = note.loans[role];
+    const list = (items, title) => `<section><h3>${title}</h3><ul>${items.map(({id, cost}) => {
+      const card = A.cards[id];
+      return `<li data-loan="${id}" aria-label="${t('roomEnergy', {card:card.name, cost})}"><img alt="" src="assets/thumbs/${id}.webp" decoding="async">
+        <b>${cost}</b><span>${card.name}</span></li>`;
+    }).join('')}</ul></section>`;
+    return `<div class="room-roles">${['shield','spark'].map(key => {
+      const selected = key === role;
+      return `<button type="button" class="quiet" data-room-role="${key}" aria-pressed="${selected}" ${selected ? 'disabled' : ''}>
+        <img alt="" src="assets/thumbs/${key === 'shield' ? 'oldbough' : 'embermane'}.webp">
+        <span><strong>${roleName(key)}</strong><small>${selected ? '✓ ' + t('roomRole') : t('roomSwap')}</small></span></button>`;
+    }).join('')}</div>
+    <p class="room-task">${t(role === 'shield' ? 'roomShieldHow' : 'roomSparkHow', {side:home})}</p>
+    <div class="room-loans">${list(cards.slice(0,4), t('roomHand'))}${list(cards.slice(4), t('roomDeck'))}</div>
+    <p class="rival-small">${t('roomLoan')}</p>`;
+  }
+  function roomPair(note) {
+    if (portal) portal.reportRoom(note.room, false);
+    return `<div class="live-wait room-pair" data-team="${Boolean(note.role)}">
+      <div class="room-heading">
+        <h2 id="rivalTitle" class="live-title" tabindex="-1">${note.role ? t('roomBoss', {warden:A.cards[WARDENS[note.realm]].name}) : t('roomDuelTitle')}</h2>
+        <span class="rival-small" data-room-time></span>
+      </div>
+      ${note.role ? loanGallery(note) : `<p class="rival-how">${t('roomDuelHow')}</p>`}
+      <footer><p role="status" data-room-status></p>
+        <div class="rival-actions"><button type="button" class="quiet" data-live-cancel>${t('roomDecline')}</button>
+          <button type="button" class="primary" data-room-ready></button></div>
+      </footer></div>`;
+  }
+  function roomClosed(reason) {
+    currentRoom = null; portal?.reportRoom(null);
+    const [title, how] = reason === 'expired' ? ['roomClosedTitle','roomClosedHow']
+      : reason === 'cancelled' ? ['roomDeclined','roomDeclinedHow'] : ['roomLost','roomLostHow'];
+    dialog.innerHTML = ui.shell(`<div class="live-wait"><p class="rival-kicker">${t('roomKicker')}</p>
+      <h2 id="rivalTitle" class="live-title">${t(title)}</h2>
+      <p class="rival-how">${t(how)}</p>
+      <div class="rival-actions"><button type="button" class="primary" data-room>${t('roomAgain')}</button>
+        <button type="button" class="quiet" data-back>${t('roomBack')}</button></div></div>`);
+  }
+  function watchRoom(initial, mine) {
+    if (!dialog.open) dialog.showModal();
+    let note, revision, request = 0, reviewUntil = 0;
+    currentRoom = initial.room;
+    function draw(next) {
+      if (mine !== search) return;
+      if (next.match) { currentRoom = null; versus(next); return; }
+      if (!next.room) { roomClosed(next.reason); return; }
+      const changed = next.changed || (note?.paired && note.revision !== next.revision);
+      note = next;
+      if (changed) reviewUntil = performance.now() + 4000;
+      const key = note.paired + '-' + note.revision;
+      if (key !== revision) {
+        revision = key;
+        dialog.innerHTML = ui.shell(note.paired ? roomPair(note) : roomInvite(note));
+        if (note.paired) dialog.querySelector('#rivalTitle').focus({preventScroll:true});
+      }
+      const clock = dialog.querySelector('[data-room-time]');
+      if (!clock) return;
+      clock.textContent = t('roomUntil', {time:duration(note.left)});
+      const count = dialog.querySelector('.live-count .live-ring');
+      if (count) count.style.setProperty('--left', Math.max(0, note.left / (ROOM_SECONDS * 1000)));
+      const status = dialog.querySelector('[data-room-status]');
+      const text = t(note.versionMismatch ? 'roomVersion' : !note.paired ? 'roomWaiting' : performance.now() < reviewUntil ? 'roomReview' :
+        !note.here ? 'roomAway' : note.accepted ? 'roomAwait' : note.friendReady ? 'roomOtherReady' : 'roomTogether');
+      if (status.textContent !== text) status.textContent = text;
+      const ready = dialog.querySelector('[data-room-ready]');
+      if (ready) {
+        ready.textContent = t(note.accepted ? 'roomUndo' : 'roomReady');
+        ready.className = note.accepted ? 'quiet' : 'primary'; ready.disabled = false;
+        ready.setAttribute('aria-pressed', String(note.accepted));
+        ready.onclick = () => update({accept:!note.accepted});
+        const swap = dialog.querySelector('[data-room-role][aria-pressed=false]');
+        if (swap) { swap.disabled = false; swap.onclick = () => update({swap:true}); }
+      }
+    }
+    let timer;
+    async function update(change) {
+      clearTimeout(timer);
+      if (mine !== search || currentRoom !== initial.room) return;
+      const token = ++request;
+      if (change) for (const button of dialog.querySelectorAll('[data-room-ready],[data-room-role]')) button.disabled = true;
+      try {
+        const response = change
+          ? await ask('/live/room-ready', { roomProtocol:ROOM_PROTOCOL, code:note.room, role:note.role, revision:note.revision, ...change })
+          : await ask('/live/poll', { room:note.room, view:true, visible:!document.hidden });
+        if (token !== request || mine !== search) return;
+        draw(response);
+      } catch (error) {
+        if (token !== request || mine !== search) return;
+        if (error.status === 401) { roomHub(roomError(error)); return; }
+        if (error.status === 404) { roomClosed(error.answer?.error); return; }
+        const status = dialog.querySelector('[data-room-status]');
+        if (status) status.textContent = t(error.status === 429 ? 'roomSlow' : 'roomReconnect');
+      }
+      if (mine === search && currentRoom) timer = setTimeout(update, 1000);
+    }
+    draw(initial);
+    timer = setTimeout(update, 1000);
+  }
   async function roomHost(mode, realm = null) {
     const mine = ++search;
     dialog.innerHTML = ui.shell(`<p class="rival-wait" role="status"><i class="arena-spin" aria-hidden="true"></i>${t('roomOpening')}</p>`);
     try {
       await ui.withAccount(ui.storeDeck);
-      let answer = await ask('/live/room', { mode, realm });
       if (mine !== search) return;
-      if (answer.match) { versus(answer, true); return; }
-      const code = answer.room, warden = realm ? A.cards[WARDENS[realm]].name : '';
-      portal?.reportRoom(code, true);
-      dialog.innerHTML = ui.shell(`<div class="live-wait room-wait">
-        <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>${t(mode === 'coop' ? 'coopKicker' : 'roomKicker')}</p>
-        <h2 id="rivalTitle" class="live-title">${portal ? 'Invite a friend' : t('roomWaitTitle')}</h2>
-        <div class="room-code"><span>${t('roomYourCode')}</span><b aria-label="${code.split('').join(' ')}">${code.split('').map(letter => `<i>${letter}</i>`).join('')}</b></div>
-        <button type="button" class="quiet" data-room-copy>${portal ? 'Copy invite link' : 'Copy room code'}</button>
-        <p class="rival-how">${portal ? 'Send the invite link or share the code. ' + (mode === 'coop' ? 'Face ' + warden + ' together.' : 'Your duel starts when your friend joins.') : mode === 'coop' ? t('roomWaitCoop', { warden }) : t('roomWaitDuel')}</p>
-        <p class="live-count" role="status">${ring(ROOM_SECONDS, ROOM_SECONDS).replace(/<b>.*?<\/b>/, '<b></b>')}<span>${t('roomWaiting')}</span></p>
-        <p class="rival-small room-closes">${t('roomCloses')}</p>
-        <div class="rival-actions"><button type="button" class="quiet" data-live-cancel>${t('roomCancel')}</button></div></div>`);
-      while (mine === search && !answer.match && !answer.idle) {
-        const count = dialog.querySelector('.live-count .live-ring');
-        if (count) count.style.setProperty('--left', Math.max(0, (answer.left ?? 0) / (ROOM_SECONDS * 1000)));
-        await wait(1000);
-        if (mine !== search) return;
-        try { answer = await ask('/live/poll', { view: true }); } catch (error) { if (error.status === 401) throw error; }
-      }
+      const pending = await ask('/live/poll', {view:true});
       if (mine !== search) return;
-      if (answer.match) { versus(answer); return; }
-      portal?.reportRoom(null);
-      dialog.innerHTML = ui.shell(`<div class="live-wait"><p class="rival-kicker">${t('roomKicker')}</p><h2 id="rivalTitle" class="live-title">${t('roomClosedTitle')}</h2>
-        <p class="rival-how">${t('roomClosedHow')}</p>
-        <div class="rival-actions"><button type="button" class="primary" data-room>${t('roomAgain')}</button><button type="button" class="quiet" data-back>${t('roomBack')}</button></div></div>`);
+      if (pending.match) { versus(pending, true); return; }
+      const answer = pending.room && pending.roomProtocol === ROOM_PROTOCOL ? pending :
+        await ask('/live/room', { mode, realm, roomProtocol:ROOM_PROTOCOL });
+      if (mine !== search) { if (answer.room) ask('/live/leave', {room:answer.room}).catch(() => {}); return; }
+      if (answer.match) versus(answer, true); else watchRoom(answer, mine);
     } catch (error) { if (mine === search) roomHub(roomError(error)); }
   }
   async function roomJoin(invite) {
@@ -155,9 +260,10 @@
     dialog.innerHTML = ui.shell(`<p class="rival-wait" role="status"><i class="arena-spin" aria-hidden="true"></i>${t('roomEntering')}</p>`);
     try {
       await ui.withAccount(ui.storeDeck);
-      const answer = await ask('/live/enter', { code: typed });
       if (mine !== search) return;
-      if (answer.match) versus(answer); else roomHub(t('roomNoSuch'), typed);
+      const answer = await ask('/live/enter', { code: typed, roomProtocol:ROOM_PROTOCOL });
+      if (mine !== search) { if (answer.room) ask('/live/leave', {room:answer.room}).catch(() => {}); return; }
+      if (answer.match) versus(answer, true); else if (answer.room) watchRoom(answer, mine); else roomHub(t('roomNoSuch'), typed);
     } catch (error) { if (mine === search) roomHub(roomError(error), typed); }
   }
   // Whatever is typed or pasted, only a room code's own letters stay in the box.
@@ -174,7 +280,7 @@
         <figure class="room-team"><div><img alt="" src="${A.farArt(A.awakener.get().portrait)}"><img alt="" src="${ui.face(team.mate)}"></div><figcaption><strong>${myName()} &amp; ${friend}</strong><span>${t('coopVersusYou')} · ${t('coopVersusFriend')}</span></figcaption></figure>
         <b aria-hidden="true"><i></i>VS</b>
         <figure class="room-boss"><img alt="" src="assets/${boss}.webp"><figcaption><strong>${A.cards[boss].name}</strong><span>${t('coopVersusWarden')}</span></figcaption></figure></div>
-      <p class="rival-how">${back ? `${t('coopStill')} ` : ''}${t('coopHow', { friend, home: side(team.home), other: side(2 - team.home) })}</p>
+      <p class="rival-how">${back ? `${t('coopStill')} ` : ''}${team.role ? t('roomBattlePlan', { role: roleName(team.role), side: side(team.home) }) : t('coopHow', { friend, home: side(team.home), other: side(2 - team.home) })}</p>
       <p class="rival-note room-rule">${t(`coopRule_${realm}`)}</p>
       ${lent ? `<p class="rival-small">${lent === 1 ? t('coopLentOne') : t('coopLent', { count: lent })}</p>` : ''}
       <p class="live-count" role="status">${ring(6, 6)}<span>${t('coopBegins')}</span></p>`);
@@ -223,7 +329,7 @@
   function enter(answer) {
     const rival = answer.rival, match = answer.match, team = answer.coop ?? null;
     const run = {
-      live: true, state: answer.state, copies: answer.copies, result: null, forced: false, ...(team ? { place: rival.realm } : {}),
+      live: true, loan: Boolean(team?.role || rival.loan), state: answer.state, copies: answer.copies, result: null, forced: false, ...(team ? { place: rival.realm } : {}),
       rival: team ? { ...rival, title: A.cards[rival.warden].name, line: t('coopLine', { title: `${myName()} & ${nameOf(team.mate)}` }) }
         : { ...rival, title: ui.title(rival), line: answer.friendly ? 'Live · friendly' : `Live · ${ui.place(rival)}` },
       // My plan goes up, and the answer comes when both have chosen or the time is up.
@@ -489,15 +595,15 @@
     else if (event.target.closest('[data-room-join]')) roomJoin();
     else if (event.target.closest('[data-room-realms]')) roomRealms();
     else if (event.target.closest('[data-room-make]')) { const make = event.target.closest('[data-room-make]'); roomHost(make.dataset.roomMake, make.dataset.realm ?? null); }
-    else if (event.target.closest('[data-room]')) { if (dialog.querySelector('.live-wait [data-live-cancel]')) ask('/live/leave').catch(() => {}); roomHub(); }
+    else if (event.target.closest('[data-room]')) { if (dialog.querySelector('.live-wait [data-live-cancel]')) leaveWaiting(); roomHub(); }
     // Leaving the waiting view by any other door ends the wait.
-    else if (event.target.closest('[data-close], [data-back], [data-friends], [data-board], [data-find]') && dialog.querySelector('.live-wait [data-live-cancel]')) { search += 1; ask('/live/leave').catch(() => {}); }
+    else if (event.target.closest('[data-close], [data-back], [data-friends], [data-board], [data-find]') && dialog.querySelector('.live-wait [data-live-cancel]')) { search += 1; leaveWaiting(); }
   }, true);
   dialog.addEventListener('close', () => {
     if (session || dialog.open) return;
     search += 1;
     portal?.reportRoom(null);
-    if (dialog.querySelector('.live-wait [data-live-cancel]')) ask('/live/leave').catch(() => {});
+    if (dialog.querySelector('.live-wait [data-live-cancel]')) leaveWaiting();
     if (portal?.party) portal.exitParty();
   });
   dialog.addEventListener('change', event => {
@@ -511,9 +617,16 @@
   let returning = null;
   const calm = () => document.body.classList.contains('world-open') && !['intro-open', 'lesson-open', 'awk-open'].some(name => document.body.classList.contains(name)) && !document.querySelector('dialog[open]');
   async function comeBack(tries = 40) {
-    if (!A.rival.api.hasAccount() || !A.rival.ready() || session || portal?.party) return;
+    if (!A.rival.api.hasAccount() || !A.rival.ready() || session || portal?.party || currentRoom) return;
+    const previous = search;
     try {
-      const answer = await ask('/live/poll', { view: true });
+      const answer = await ask('/live/poll', { view: true, visible:!document.hidden });
+      if (previous !== search) return;
+      if (answer.room && answer.roomProtocol === ROOM_PROTOCOL && settings().rooms) {
+        if (calm()) watchRoom(answer, ++search);
+        else if (tries > 0) setTimeout(() => { if (previous === search) comeBack(tries - 1); }, 1500);
+        return;
+      }
       if (!answer.match || answer.over || answer.taken || !answer.state) return;
       const offer = left => {
         if (session) return;
@@ -550,16 +663,20 @@
       <button type="button" class="quiet" data-live-cancel>Leave room</button></div>`);
     if (!dialog.open) dialog.showModal();
     try {
-      let next = await ask('/live/replay', { match });
-      for (let left = WAIT_FRIEND; mine === search && next.waiting && left; left--) {
+      let next = await ask('/live/replay', { match, roomProtocol:ROOM_PROTOCOL });
+      for (let left = WAIT_FRIEND; mine === search && next.waiting && !next.room && left; left--) {
         await wait(1000);
         if (mine !== search) return;
         next = await ask('/live/poll', { view: true });
       }
       if (mine !== search) return;
+      if (next.room) { watchRoom(next, mine); return; }
       if (next.match) { versus(next); return; }
-    } catch {}
-    if (mine === search) { ask('/live/leave').catch(() => {}); roomHub(t('roomNoSuch')); }
+    } catch (error) {
+      if (mine === search) { ask('/live/leave').catch(() => {}); roomHub(roomError(error)); }
+      return;
+    }
+    if (mine === search) { ask('/live/leave').catch(() => {}); roomHub(t('roomInterrupted')); }
   }
   A.live = { settings, look, room: roomHub, coopLine, emotes: EMOTES, session: () => session, instant, replay };
 })();

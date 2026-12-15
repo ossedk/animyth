@@ -23,7 +23,7 @@ const PORT = Number(process.env.PAINTER_PORT) || 8766, CACHE = 'assets/awakener/
 const art = { ombi: 'assets/duel-ombi-art.webp', mossum: 'assets/mossum.webp', rillik: 'assets/rillik.webp' };
 const allowed = origin => (HOSTED ? /^https:\/\/((play\.)?animyth\.gg|animyth\.wecode\.dev)$/ : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/).test(origin ?? '');
 // Only the anonymous game API. No mail, recovery, cross-device saves, admin or portrait generation.
-const portalRoute = /^\/rival\/(?:trail|account|collection|deck|me|packs\/(?:seal|open)|board|friends|friend\/(?:add|remove|match)|match|round|pick|hide|forget|live\/(?:room|join|enter|leave|poll|plan|invites|emote|replay))$/;
+const portalRoute = /^\/rival\/(?:trail|count|account|collection|deck|me|packs\/(?:seal|open)|board|friends|friend\/(?:add|remove|match)|match|round|pick|hide|forget|live\/(?:room|room-ready|join|enter|leave|poll|plan|invites|emote|replay))$/;
 const visits = new Map();
 mkdirSync(CACHE, { recursive: true });
 const running = new Map();

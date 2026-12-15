@@ -27,6 +27,11 @@
     .tile b { display: block; font: 600 28px/1.1 Georgia, serif; font-variant-numeric: tabular-nums; }
     .tile span { color: var(--dim); font-size: 13px; }
     .tile.warn b { color: var(--bad); }
+    #mature-cohorts small { display:block; line-height:1.55; color:var(--dim); }
+    #mature-cohorts td { vertical-align:top; }
+    #mature-cohorts td:first-child, #cohorts td:first-child, #challenges td:first-child {
+      position:sticky; left:0; background:var(--panel); box-shadow:1px 0 var(--line);
+    }
     .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: auto; }
     table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
     th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid #262117; white-space: nowrap; }
@@ -102,8 +107,8 @@
       <span class="grow"></span>
       <div class="tabs" role="group" aria-label="Periode">
         <button data-days="1" aria-pressed="false">I dag</button>
-        <button data-days="7" aria-pressed="true">7 dage</button>
-        <button data-days="30" aria-pressed="false">30 dage</button>
+        <button data-days="7" aria-pressed="false">7 dage</button>
+        <button data-days="30" aria-pressed="true">30 dage</button>
       </div>
       <button id="again">Opdater</button>
       <button id="out">Lås</button>
@@ -129,7 +134,17 @@
         <p class="dim">Besøg via linket i spilmenuen tælles én gang pr. browser pr. UTC-dag. En person kan tælle flere dage. Se spillertallet i CrazyGames Developer Portal.</p>
       </section>
       <section>
-        <h2>Spillet på play.animyth.gg <small>anonyme tællinger</small></h2>
+        <h2>Fra første valg til The Two Gates <small>nye spil</small></h2>
+        <div class="panel"><table id="mature-cohorts"></table></div>
+        <p class="dim">Andel af nye spil med et helt målevindue. Hver kolonne har sin egen nævner. Intervallerne er 95 % Wilson-intervaller for den enkelte andel. De afgør ikke alene, om en variant er bedre.</p>
+        <div class="panel"><table id="cohorts"></table></div>
+        <p class="dim" id="sample"></p>
+        <p class="dim">Hver række følger samme startdag i UTC. Kamp to kræver et bekræftet træk i The Two Gates inden 24 timer. D1 og D7 kræver et nyt træk efter 24-48 og 168-192 timer. A0 og B0 er samtidige kontroller. Fejl og gendannelse tælles højst én gang pr. forløb. En afbrudt browser kan mangle i tallene.</p>
+        <h2>Delte brovalg <small>uden for startforsøget</small></h2>
+        <div class="panel"><table id="challenges"></table></div>
+      </section>
+      <section>
+        <h2>Historiske hændelser <small>besøgsdage og gentagne handlinger</small></h2>
         <div class="panel"><table id="funnel"></table></div>
       </section>
       <section><h2>Dag for dag</h2><div class="panel" style="max-height:420px"><table id="days"></table></div></section>
@@ -150,7 +165,7 @@
     const $ = id => document.getElementById(id), safe = value => String(value ?? '').replace(/[&<>"]/g, mark => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[mark]));
     const number = value => Number(value ?? 0).toLocaleString('da-DK'), when = at => at ? new Date(at).toLocaleString('da-DK', { dateStyle: 'short', timeStyle: 'short' }) : '–';
     const ago = at => { const hours = (Date.now() - at) / 36e5; return hours < 1 ? 'nu' : hours < 24 ? `${Math.round(hours)} t` : `${Math.round(hours / 24)} d`; };
-    let data = null, days = 7, order = ['seen', -1];
+    let data = null, days = 30, order = ['seen', -1];
 
     let requestId = 0;
     async function load() {
@@ -173,6 +188,41 @@
     }
     function gate(message = '') { $('app').hidden = true; $('gate').hidden = false; $('wrong').textContent = message; $('key').value = ''; $('key').focus(); }
 
+    function trials(since) {
+      const feed = data.cohorts ?? {};
+      const label = {site:'Animyth',portal:'CrazyGames',unknown:'Ukendt',slowden:'SlowDen',playmint:'Playmint'};
+      const rate = cell => {
+        if(cell===undefined)return 'Afventer';
+        if(!cell || cell.n==null)return 'For få';
+        const {n,total}=cell, p=n/total, z=1.96, div=1+z*z/total;
+        const center=(p+z*z/(2*total))/div;
+        const half=z*Math.sqrt((p*(1-p)+z*z/(4*total))/total)/div;
+        const pct=x=>Math.round(x*100)+' %';
+        return number(n)+' / '+number(total)+' · '+pct(p)+' <small>'+pct(center-half)+' – '+pct(center+half)+'</small>';
+      };
+      const rollup=(feed.periods?.[days]??[]).map(r=>'<tr><td>'+safe(r.arm)+'</td><td>'+number(r.starts)+'</td>'+
+        ['second','d1','d7'].map(k=>'<td>'+rate(r[k])+'</td>').join('')+'</tr>').join('');
+      $('mature-cohorts').innerHTML='<tr><th>Variant</th><th>Alle nye</th><th>Kamp to</th><th>D1</th><th>D7</th></tr>'+
+        (rollup || '<tr><td colspan="5">For få nye spil til at sammenligne varianter.</td></tr>');
+      for(const challenge of [false,true]) {
+        const rows=(feed.rows??[]).filter(r=>r.start>=since && (r.arm==='challenge')===challenge);
+        const cols=challenge ? {challenge:'Åbnet',picked:'Valgt',continue:'Videre',played:'Spillet'} :
+          {start:'Nye',first:'Træk',result:'Resultat',lost:'Uden sejr',won:'Sejr',pack:'Pakke',second:'Kamp to',d1:'D1',d7:'D7',error:'Fejl',lostGl:'3D-tab',restored:'Gendannet'};
+        const title=['Start','Kilde','Enhed',...(challenge?[]:['Variant']),...Object.values(cols)];
+        $(challenge?'challenges':'cohorts').innerHTML = '<tr>'+title.map(t=>'<th>'+t+'</th>').join('')+'</tr>'+
+          (rows.map(r=>{
+            const cells=Object.keys(cols).map(k=>{
+              if(r.mature[k]===false)return 'Afventer';
+              const n=r.counts[k];
+              if(n===null)return '&lt;10';
+              if(!n)return '–';
+              return number(n)+(r.mature[k] && n<=r.counts.start ? ' ('+Math.round(100*n/r.counts.start)+'%)':'');
+            });
+            return '<tr>'+[safe(r.start),safe(label[r.source]),r.form==='mobile'?'Mobil':'Desktop',...(challenge?[]:[safe(r.arm)]),...cells].map(t=>'<td>'+t+'</td>').join('')+'</tr>';
+          }).join('')||'<tr><td colspan="'+title.length+'">Ingen grupper med mindst ti starter i perioden.</td></tr>');
+      }
+      $('sample').textContent=(feed.small?'Små grupper er skjult. ':'')+'Under ti observationer er for få til at vise antal. Afventer betyder, at tidsvinduet stadig er åbent. En enkelt dags tal afgør ikke et forsøg.';
+    }
     function draw() {
       const t = data.totals;
       $('stamp').textContent = `Hentet ${when(data.at)}`;
@@ -181,11 +231,12 @@
         .map(([value, label, warn]) => `<div class="tile${warn ? ' warn' : ''}"><b>${number(value)}</b><span>${label}</span></div>`).join('');
 
       const since = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
+      trials(since);
       const sum = { site: {}, portal: {} };
       for (const row of data.counts) if (row.day >= since) sum[row.source][row.step] = (sum[row.source][row.step] ?? 0) + row.n;
       const most = Math.max(1, ...steps.map(([step]) => sum.site[step] ?? 0));
-      const cell = (source, step) => { const n = sum[source][step] ?? 0, visits = sum[source].visit ?? 0, share = visits && !/^battle_(won|lost|start)$/.test(step) && step !== 'visit' ? ` <span class="dim">${Math.round(n / visits * 100)} %</span>` : '';
-        return `<td><span class="bar ${source}" style="width:${Math.round(n / most * 160)}px"></span>${number(n)}${share}</td>`; };
+      const cell = (source, step) => { const n = sum[source][step] ?? 0;
+        return `<td><span class="bar ${source}" style="width:${Math.round(n / most * 160)}px"></span>${number(n)}</td>`; };
       $('funnel').innerHTML = `<tr><th>Trin</th><th>Animyth</th></tr>` + steps.map(([step, label]) => `<tr><td>${label}</td>${cell('site', step)}</tr>`).join('');
 
       const byDay = {};

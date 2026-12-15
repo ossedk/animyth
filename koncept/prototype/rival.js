@@ -38,7 +38,9 @@
   let streakHere = 0;
 
   async function ask(path, body = {}, account = store.get(KEY)) {
-    const response = await fetch(BASE + path, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'content-type': 'application/json', ...(account ? { authorization: `Bearer ${account.id}.${account.secret}` } : {}) }, body: JSON.stringify(body) });
+    const roomRequest = path.startsWith('/live/room') || path === '/live/enter' || (path === '/live/poll' && body.room);
+    const signal = roomRequest ? globalThis.AbortSignal?.timeout?.(8000) : undefined;
+    const response = await fetch(BASE + path, { method: 'POST', signal, credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'content-type': 'application/json', ...(account ? { authorization: `Bearer ${account.id}.${account.secret}` } : {}) }, body: JSON.stringify(body) });
     const answer = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(answer.error ?? 'server'), { status: response.status, answer });
     return answer;
@@ -117,7 +119,7 @@
       if (result.prize.complete) { wonOutfit = result.prize.outfit; A.collection.addOutfit(wonOutfit); parts.push(`<strong>This week's prize completes the ${outfitName(result.prize.outfit)} outfit!</strong>`); }
       else if (result.prize.piece < result.prize.needed) parts.push(`<strong>This week's prize: piece ${result.prize.piece} of ${result.prize.needed} of the ${outfitName(result.prize.outfit)} outfit.</strong>`);
       else parts.push('<strong>This week\'s three matches are done.</strong>');
-    } else if (result.weekDone) parts.push('<strong>This week\'s three matches are done.</strong>');
+    } else if (result.weekDone) parts.push(me.pickRarity ? `<strong>You earned a choice of three ${me.pickRarity} foils at chapter end.</strong>` : '<strong>This week’s three matches are done.</strong>');
     if (result.call && A.calls?.[result.call]) parts.push(`<strong>You opened a new Call: ${A.calls[result.call].name}!</strong> Choose it from your Awakener.`);
     remember(me); packs();
     return parts.join(' · ');
@@ -180,9 +182,11 @@
     if (callId) list.push({ art: `assets/awakener/calls/${callId}.webp`, round: true, name: `${A.calls[callId].name} Call`, how: 'Play ten matches, win or lose', have: (me.calls ?? []).includes(callId) });
     for (const [id, item] of Object.entries(A.outfits ?? {}).filter(([, item]) => item.rival != null).sort((a, b) => a[1].rival - b[1].rival))
       list.push({ art: art(id), name: item.name, how: `Reach ${A.rival.leagues[item.rival]}`, league: item.rival, rarity: item.rarity, have: me.league >= item.rival || own.has(id) });
-    // At the chapter's end: one legend of three, shown as three legendary cards fanned out.
-    const fan = Object.keys(A.cards ?? {}).filter(id => A.cards[id].rarity === 'legendary' && A.cards[id].art).slice(0, 3).map(id => `assets/${A.cards[id].art}`);
-    list.push({ fan, name: 'A legend to keep', how: 'Chapter end · win a piece, then choose 1 of 3', rarity: 'legendary' });
+    // The highest league at a weekly qualification sets the final pick. Do not promise an unearned tier.
+    const rarity = me.pickRarity ?? me.projectedRarity;
+    const fan = A.playable.filter(id => A.cards[id].rarity === rarity && A.cards[id].art).slice(0, 3).map(id => `assets/thumbs/${id}.webp`);
+    const tier = { rare: 'Rare', epic: 'Epic', legendary: 'Legendary' }[rarity];
+    if (tier) list.push({ fan, name: `${tier} foil`, how: me.pickRarity ? 'Earned · choose 1 of 3 at chapter end' : 'At your league · play 3 this week to qualify', rarity });
     return `<section class="arena-prizes" aria-labelledby="arenaPrizes"><p class="arena-label" id="arenaPrizes">What you can win this chapter</p>
       <ul>${list.map(item => `<li class="arena-prize" data-rarity="${item.rarity ?? ''}"${item.have ? ' data-have' : ''}>
         <span class="arena-prize-art${item.round ? ' is-round' : ''}${item.fan ? ' is-fan' : ''}">${(item.fan ?? [item.art]).map(src => `<img alt="" src="${src}" loading="lazy">`).join('')}${item.rarity === 'legendary' ? '<em>Legendary</em>' : ''}<i aria-hidden="true">${item.have ? '✓' : ''}</i>${item.league != null ? crest(item.league, 0, true) : ''}</span>
@@ -219,6 +223,9 @@
         <div class="rival-actions"><button type="button" class="primary" data-find><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Rival deck<small>League · computer plays a rival’s deck</small></button></div>
         <p class="rival-how">You meet another Awakener's deck, played by the computer. You never talk to anyone, and you can never fall out of a league you reached${league < 2 ? '. In this league a loss costs nothing' : ''}.</p>
         <details class="arena-record"><summary>Privacy and my record</summary>
+          ${me.deckRecord ? `<p class="rival-small">This deck · ${me.deckRecord.wins} wins in ${me.deckRecord.matches} matches</p>` : ''}
+          <p class="rival-small">All decks · ${me.wins} wins in ${me.matches} matches</p>
+          ${me.earlierRecord?.matches ? `<p class="rival-small">Includes ${me.earlierRecord.wins} wins in ${me.earlierRecord.matches} earlier matches with unknown decks.</p>` : ''}
           <label class="rival-hide"><input type="checkbox" data-hide ${me.hidden ? 'checked' : ''}> Hide my name and look from other players</label>
           <p class="rival-small">The arena remembers this device's deck and league. ${portal ? 'Your campaign saves separately on CrazyGames.' : '<a href="site/privacy/" target="_blank" rel="noopener">What is stored</a>'} · <button type="button" class="rival-forget" data-forget>Delete my rival record</button></p></details>
       </footer>`, 'league');
@@ -234,7 +241,7 @@
   }
   // The chapter's Call: a new move for the Awakener, opened by playing ten matches in the chapter, whoever wins them.
   function ability(me) {
-    const open = (me.calls ?? []).filter(id => A.calls?.[id]), at = me.callProgress, id = at?.id ?? open.at(-1), item = A.calls?.[id];
+    const open = (me.calls ?? []).filter(id => A.calls?.[id]?.chapter === me.chapter), at = me.callProgress, id = at?.id ?? open.at(-1), item = A.calls?.[id];
     if (!item) return '';
     const played = at ? Math.min(at.played, at.needed) : 0;
     return `<div class="arena-tile arena-ability" data-done="${!at}"><img alt="" src="assets/awakener/calls/${id}.webp"><div><p class="arena-label">Chapter ${item.chapter} Call</p><p class="rival-chapter-name"><strong>${item.name}</strong></p>
@@ -423,10 +430,19 @@
     const answer = Object.keys(A.factions).find(id => A.factions[id].beats === rival.faction);
     return `<span class="rival-element" style="--faction:${lead.color}"><svg class="icon" aria-hidden="true"><use href="#i-${lead.mark}"/></svg>Mostly ${lead.name}${answer ? ` · <b style="color:${A.factions[answer].color}">${A.factions[answer].name} beats it</b>` : ''}</span>`;
   }
-  A.rival = { api: { ask, account, hasAccount: () => Boolean(store.get(KEY)), key: KEY, base: BASE }, ui: { shell, crest, panel, place, face, title, element, storeDeck, withAccount }, open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, calls: () => store.get(KEY) ? store.get(ME)?.calls ?? [] : [], callProgress: id => { const at = store.get(KEY) ? store.get(ME)?.callProgress : null; return at?.id === id ? at : null; }, chapter: () => store.get(ME)?.chapter ?? 1, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
+  A.rival = { api: { ask, account, hasAccount: () => Boolean(store.get(KEY)), key: KEY, base: BASE }, ui: { shell, crest, panel, place, face, title, element, storeDeck, withAccount }, open: show, ready, resultLine, sealed, packs, league: () => store.get(KEY) ? store.get(ME)?.league ?? -1 : -1, calls: () => store.get(KEY) ? store.get(ME)?.calls ?? [] : [], callProgress: id => { const at = store.get(KEY) ? store.get(ME)?.callProgress : null; return at?.id === id ? at : null; }, chapter: currentChapter, leagues: ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'] };
   document.addEventListener('click', event => { if (event.target.closest('[data-rival]')) show(); });
   // The world hub's arena card: this chapter, my league and the outfit pieces, one tap from the arena.
   const monday = time => { const day = new Date(time); day.setUTCHours(0, 0, 0, 0); day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7); return day.getTime(); };
+  function currentChapter() {
+    // Follow the last server response across whole chapter boundaries, even after months away.
+    const saved = store.get(KEY) ? store.get(ME) : null, was = saved?.now;
+    if (was?.weeksLeft != null && Number.isFinite(was.at)) {
+      const elapsed = Math.max(0, Math.round((monday(Date.now()) - monday(was.at)) / 6048e5));
+      return saved.chapter + Math.max(0, 1 + Math.floor((elapsed - was.weeksLeft) / WEEKS));
+    }
+    return Math.max(1, 1 + Math.floor((Date.now() - Date.UTC(2026, 11, 7)) / (WEEKS * 6048e5)));
+  }
   function hubCard() {
     const world = document.getElementById('world');
     if (!world) return;
@@ -436,11 +452,12 @@
     // A week or more since the arena last answered: the week's matches start again, and the chapter has moved on.
     const weeks = was ? Math.max(0, Math.round((monday(Date.now()) - monday(was.at)) / 6048e5)) : 0;
     const me = was ? { ...was, week: weeks ? 0 : was.week, weeksLeft: was.weeksLeft == null ? null : was.weeksLeft - weeks } : null;
-    const number = me && me.weeksLeft != null && me.weeksLeft <= 0 ? (saved.chapter ?? 1) + 1 : saved?.chapter ?? 1, item = chapters[number];
-    const outfit = A.outfits?.[me && me.weeksLeft > 0 ? me.chapterOutfit : Object.keys(A.outfits ?? {}).find(id => A.outfits[id].chapter === number)];
+    const number = currentChapter(), item = chapters[number];
+    // An unconfirmed chapter has no announced outfit until the server names it.
+    const outfit = me?.weeksLeft > 0 && number === saved.chapter ? A.outfits?.[me.chapterOutfit] : null;
     const fresh = !me || me.weeksLeft <= 0, pieces = fresh ? [] : me.pieces, needed = me?.piecesNeeded ?? 3, outfitId = outfit ? Object.keys(A.outfits).find(id => A.outfits[id] === outfit) : null, art = outfitId ? A.awakener.outfitArt?.(outfitId) ?? `assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-${outfitId}.webp` : null;
     const left = fresh ? null : Math.min(WEEKS, me.weeksLeft), week = left ? WEEKS - left + 1 : null, toGo = me ? Math.max(0, 3 - me.week) : 3;
-    const line = !outfit ? 'Meet decks other players built.' : pieces.length >= needed ? `The ${outfit.name} outfit is yours.` : fresh || !me ? `Three matches in a week win a piece of the ${outfit.name} outfit.` : toGo ? `${toGo} ${toGo === 1 ? 'match' : 'matches'} to the next ${outfit.name} piece.` : `This week's ${outfit.name} piece is won.`;
+    const line = !outfit ? 'Meet decks other players built.' : pieces.length >= needed ? `The ${outfit.name} outfit is yours.` : toGo ? `${toGo} ${toGo === 1 ? 'match' : 'matches'} to the next ${outfit.name} piece.` : `This week's ${outfit.name} piece is won.`;
     if (!card) { card = document.createElement('aside'); card.className = 'world-arena'; card.setAttribute('aria-label', 'The Rival Arena'); world.append(card); }
     card.innerHTML = `<div class="world-arena-head"${item ? ` style="--art:url('assets/arena/chapter-${number}.webp')"` : ''}><p class="arena-label">The Rival Arena</p><strong>Chapter ${numeral(number)}${item ? ` · ${item.title}` : ''}</strong>${week ? `<small>Week ${week} of ${WEEKS}</small>` : ''}</div>
       <div class="world-arena-rank">${crest(me?.league ?? 0, me ? me.tier : 1)}<div><strong>${me ? place(me) : 'Spark I'}</strong>${me?.tier ? `<span class="rival-bar" role="img" aria-label="${me.into} of 100 points"><i style="width:${me.into}%"></i></span>` : '<small>Every Awakener starts here</small>'}</div></div>

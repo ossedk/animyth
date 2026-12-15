@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="da">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animyth · Observation af første kamp</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e5e9e9;font:16px/1.48 system-ui;background:radial-gradient(ellipse at 75% 0,#17373d,transparent 58%),#0a1119}
+main{width:min(920px,92vw);margin:auto;padding:28px 0 90px}
+h1,h2,.gold{font-family:Georgia,serif;color:#ffdd9b;line-height:1.15}h1{font-size:clamp(34px,6vw,57px);max-width:16em;margin:10px 0 16px}
+h2{font-size:25px;margin:6px 0 12px}small,.hint{color:#abd7d3}header>small{font-weight:700;letter-spacing:.18em}
+section{margin:24px 0;padding:clamp(14px,3vw,26px);border:1px solid #816441;border-radius:16px;background:#0b141ddb}
+blockquote{border-left:3px solid #7ed6c7;padding:8px 14px;margin:10px 0;font:21px/1.4 Georgia,serif;color:#fff4d5}
+.row,.links{display:flex;flex-wrap:wrap;gap:14px;align-items:end}.row>label{flex:1 1 190px}
+label{display:block;color:#ffedc7}label+label{margin-top:8px}
+input{width:24px;height:24px;vertical-align:middle;accent-color:#58d4c3}
+button,a,select{cursor:pointer;min-height:44px;background:#10292e;color:#ffe1a6;border:1px solid #a87d45;border-radius:8px;padding:10px 14px;display:inline-flex;align-items:center;font:600 16px/1.3 system-ui;text-decoration:none}
+select{display:block;width:100%;margin-top:6px;font-size:15px}button:hover,a:hover{color:white;border-color:white}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #96ffeb;outline-offset:3px}
+a[aria-disabled=true],button:disabled{opacity:.5;pointer-events:none}
+#add{background:#ffcf80;color:#181105}.links{margin:12px 0}
+#totals{color:#b4ecdf}summary{cursor:pointer;color:#ffdc99}p{margin:10px 0 14px}code{overflow-wrap:anywhere}
+</style>
+<main><header><small>ANIMYTH　/　SPILTEST　·　KUN TIL OBSERVATØREN</small>
+<h1>Hvad vælger spilleren selv?</h1>
+<p>Brug en ren lokal spilprofil pr. deltager. Hold denne side på observatørens skærm. Ingen navne, optagelser, kontaktdata, fritekst eller identifikatorer. Deltageren kan altid stoppe. Gem kun anonyme kategorier, hvis familien ønsker det.</p></header>
+<p id="offline" class="hint">Åbn spillet via <code>node tools/field-trial.mjs</code> i mappen <code>koncept/prototype</code>. Brug adressen i terminalen. Denne formular kan også bruges helt offline.</p>
+<section><h2>Før I begynder</h2>
+<p>Brug to friske grupper på otte i første runde. Fordel fire telefoner og fire computere i hver. Skift mellem de to opgavers rækkefølge. Sammenlign kontrol og A. Først når starten er valgt, kan to nye grupper prøve B. Erfarne spillere vurderes særskilt.</p>
+<blockquote>“Du bestemmer selv, hvornår du er færdig. Vi prøver spillet af. Du må godt bede om hjælp.”</blockquote>
+<label><input type="checkbox" id="consent"> Værge har givet samtykke, og spilleren vil gerne prøve.</label>
+<label><input type="checkbox" id="clean"> Åbn på en ny lokal profil uden gemmekode og slå lyden fra.</label>
+<div id="setup" class="row"></div>
+</section>
+<section><h2>01　Første fem minutter</h2>
+<blockquote>“Prøv at vinde en kamp.”</blockquote>
+<p>Vent. Vis ingen knapper. Notér det første sted, spilleren går i stå. Ved resultatet spørger du kun “Hvad har du lyst til nu?” Tilbyd en ny kamp, et andet spil eller at stoppe. Først efter det frie valg kan du spørge, hvor pakken ligger.</p>
+<div class="links"><a id="open" target="_blank" rel="noopener">Åbn tildelt start</a></div>
+<div class="row" id="first"></div></section>
+<section><h2>02　Broerne</h2>
+<blockquote>“Find alle de broer, hvor Bulo kan vinde. Hvem bliver stående til højre, hvis du vælger midten? Hvorfor?”</blockquote>
+<p>Brug et nyt problem i hver opgave. Registrér de første låste valg og forklaringen før facit. Vis begge problemer, før I ser nogen løsning. En anden observatør bedømmer forklaringen uden at kende startversionen.</p>
+<div class="links"><a id="one" target="_blank" rel="noopener">Første opgave</a><a id="two" target="_blank" rel="noopener">Anden opgave</a></div>
+<div class="row" id="puzzles"></div>
+<details><summary>Kun til bedømmeren efter begge valg</summary>
+<p><strong>Musling</strong> med Pipple giver sejr til venstre og i midten. Ved skub overlever Mossum med to liv, og Pipple falder. <strong>Siv</strong> med Brontik giver kun sejr til venstre. Ved skub falder begge i øst. Midten giver uafgjort. En korrekt forklaring forbinder skub, overlevelse og antal førte broer. Et gæt på venstre alene er utilstrækkeligt.</p>
+<p>En tidlig godkendelse kræver mindst seks ud af otte uden hjælp med både alle korrekte broer og årsagen på et nyt problem. Gentag med en frisk gruppe. Vis Tide-kampe uden navne i en separat prøve før et nyt rige bygges.</p></details>
+</section>
+<section><h2>03　Efter spillet</h2><blockquote>“Hvad kan du huske fra kampen?”</blockquote>
+<p>Spørg igen dagen efter, hvis værge og spiller har aftalt det. Ingen genkontakt via spillet. Ingen præmie for at vende tilbage. Brug et separat anonymt ark til opfølgningen.</p>
+<div class="row" id="after"></div>
+<div class="links"><button id="add">Tilføj observation</button><button id="stop">Stop uden at gemme</button></div><p role="status" id="notice"></p>
+</section>
+<section><h2>Samlet i denne fane</h2><p id="totals">Ingen observationer endnu.</p><p>Observationerne findes kun i denne åbne fane. Hvis en CSV eksporteres, så opbevar den lokalt og slet den efter optælling. Del kun samlede vurderinger. Et lille antal svar afgør ingen udgivelse.</p>
+<button id="download" disabled>Hent anonym CSV</button></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const local=location.hostname==='127.0.0.1'&&location.protocol==='http:';
+$('offline').hidden=local;
+const records=[], keys=[];
+function question(section,key,text,choices) {
+ const label=document.createElement('label');label.textContent=text;
+ const s=document.createElement('select');s.id=key;s.add(new Option('Ikke observeret',''));
+ for(const item of choices.split('|'))s.add(new Option(item,item));
+ keys.push(key);label.append(s);$(section).append(label);
+}
+question('setup','gruppe','Gruppe','Kontrol|A|B med fast start A|Erfaren');
+question('setup','enhed','Enhed','Telefon|Computer');
+question('setup','sprog','Spilsprog','Engelsk|Med hjælp til engelsk');
+question('setup','orden','Rækkefølge','Musling først|Siv først');
+question('first','stopsted','Første stop','Ingen|Film|Ledsager|Placering|Runde to|Resultat|Pakke|Andet');
+question('first','hjaelp','Bad om hjælp','Ja|Nej');
+question('first','valg','Frivilligt valg','Ny kamp|Andet spil|Stop|Se pakke|Lav profil|Andet');
+question('first','pakke','Finder gemt pakke','Selv|Med hjælp|Nej');
+for(const [id,title] of [['musling','Musling'],['siv','Siv']]){
+ question('puzzles',id,title+' · første valg','Vest|Midt|Øst|Vest + midt|Midt + øst|Vest + øst|Alle|Ingen');
+ question('puzzles',id+'_grund',title+' · årsag','Skub og begge broer|Kun skub|Kun styrke|Gæt|Andet');
+ question('puzzles',id+'_hjaelp',title+' · egen løsning','Uden hjælp|Med hjælp');
+}
+question('after','husker','Første ting nævnt','Eget valg|Figur|Følelse|Film|Andet|Intet');
+question('after','frit','Vælger selv at prøve igen','Ja|Nej');
+question('after','dag','Tidspunkt','Med det samme|Næste dag med aftale');
+function draw(){
+ const ready=$('consent').checked&&$('clean').checked&&keys.slice(0,4).every(k=>$(k).value);
+ $('add').disabled=!ready;
+ const arm=({'Kontrol':'control','A':'A','B med fast start A':'AB','Erfaren':'AB'})[$('gruppe').value];
+ const order=$('orden').selectedIndex===1?['shell','reed']:['reed','shell'];
+ for(const [id,link] of [['open','?trial='+arm],['one','?study='+order[0]],['two','?study='+order[1]]]){
+   $(id).setAttribute('aria-disabled',String(!local||!ready));
+   if(local&&ready)$(id).href='/'+link;else $(id).removeAttribute('href');
+ }
+ $('download').disabled=!records.length;
+}
+function reset(){for(const k of keys)$(k).selectedIndex=0;$('consent').checked=$('clean').checked=false;draw()}
+$('stop').onclick=()=>{reset();$('notice').textContent='Dette forløb er kasseret.'};
+$('add').onclick=()=>{
+ if(!keys.slice(4).some(k=>$(k).value)){$('notice').textContent='Vælg en observation før optælling.';return}
+ records.push(keys.map(k=>$(k).value||'Ikke observeret'));
+ $('totals').textContent=records.length+' observationer i denne fane. Start et nyt privat vindue eller en ny lokal server for den næste spiller.';
+ reset();$('notice').textContent='Tilføjet uden navn eller kontaktoplysninger.';
+};
+$('download').onclick=()=>{
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob(['\ufeff'+[keys,...records].map(row=>row.join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+ link.download='Animyth-observationer.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+document.addEventListener('change',draw);draw();
+</script>
+</html>

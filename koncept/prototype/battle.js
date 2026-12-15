@@ -46,6 +46,9 @@
       firstPriority,
       // Fixed when the match is made, so the computer's coin tosses replay the same from the same seed.
       toss: Math.floor(random() * 2147483647),
+      // Only a new solo journey opts in. Existing saves and server games keep their old rules.
+      ...(options.tactics === true && { tactics: true }),
+      ...(options.tide && { tide: structuredClone(options.tide) }),
       outcome: null,
       gentle,
       lesson,
@@ -61,6 +64,13 @@
       traits: traitIds.map((id, lane) => ({ id, round: reveals[lane] })),
       sides: [deck, foe].map((list, side) => {
         const order = side === 0 && options.order ? [...options.order] : dealt(list, random);
+        // Guarantee the announced opening, leaving the rest of the shuffled pack intact.
+        if (side === 1 && options.tide) {
+          options.tide.opening.forEach(({ id }, slot) => {
+            const at = order.indexOf(id);
+            if (at >= 0) [order[slot], order[at]] = [order[at], order[slot]];
+          });
+        }
         // Lessons and gentle first matches are played without gifts.
         const own = lesson || gentle ? [] : options.gifts?.[side] ?? [], has = id => own.includes(id), opening = has('scout') ? 5 : 4;
         return {
@@ -274,6 +284,13 @@
   }
 
   function draw(side) {
+    // At the last reveal all choices are committed. A replay only needs to know
+    // whether a draw succeeded, never the identity of an unseen card.
+    if (side.publicDraws != null) {
+      if (side.publicDraws <= 0) return false;
+      side.publicDraws -= 1;
+      return true;
+    }
     const id = side.deck.shift();
     if (id) side.hand.push(id);
     return id;
@@ -695,8 +712,26 @@
       - (plan.call != null && !lastRound(state) ? ((state.rounds ?? energyByRound.length) - state.round) * callPatience : 0);
   }
 
+  // Separate deterministic draws for each side, round and decision, including repeated
+  // choices within a round. This does not consume any random numbers from the deal.
+  function drawEqual(state, side, decision, length) {
+    let value = state.toss ^ Math.imul(1 + side + 2 * state.round + 16 * decision, 0x9e3779b9);
+    value = Math.imul(value ^ (value >>> 16), 0x7feb352d);
+    value = Math.imul(value ^ (value >>> 15), 0x846ca68b);
+    return ((value ^ (value >>> 16)) >>> 0) % length;
+  }
+
   function choosePlan(state, sideIndex) {
     if (state.gentle && sideIndex === 1 && state.round === 1) return { plays: [], wake: null };
+    if (sideIndex === 1 && state.tide) {
+      const lead = state.tide.opening[state.round - 1];
+      if (lead && canPlay(state, 1, lead.id, lead.lane)) return { plays: [{ ...lead }], wake: null };
+    }
+    if (state.tactics) {
+      // Only our hand is known. Discard history too, so simulations don't copy whole matches.
+      state = { ...state, history: [], sides: state.sides.map((side, i) =>
+        i === sideIndex ? side : { ...side, hand: [], deck: [] }) };
+    }
     // First match: the Keeper plays one card a round and never awakens.
     const soft = state.gentle && sideIndex === 1;
     // The first Keeper never plays more than two cards a round.
@@ -705,36 +740,39 @@
     let best = evaluate(state, sideIndex, plan);
     for (;;) {
       const draft = preview(state, sideIndex, plan.plays);
-      let pick = null;
+      const picks = [];
       for (const id of draft.sides[sideIndex].hand) {
         for (let lane = 0; lane < maxLanes; lane += 1) {
           if (!canPlay(draft, sideIndex, id, lane)) continue;
           const score = evaluate(state, sideIndex, { plays: [...plan.plays, { id, lane }], wake: null });
-          if (score > best) {
-            best = score;
-            pick = { id, lane };
-          }
+          if (score > best) { best = score; picks.length = 0; }
+          else if (!state.tactics || score !== best || !picks.length) continue;
+          picks.push({ id, lane });
         }
       }
-      if (!pick) break;
-      plan.plays.push(pick);
+      if (!picks.length) break;
+      plan.plays.push(picks.length === 1 ? picks[0] : picks[drawEqual(state, sideIndex, plan.plays.length, picks.length)]);
       // A pace of 1.5 means one card in odd rounds and two in even rounds.
       const pace = sideIndex === 1 && state.pace ? Math.floor(state.pace) + Number(state.pace % 1 > 0 && state.round % 2 === 0) : novice ? 2 : Infinity;
       if (soft || plan.plays.length >= pace) break;
     }
+    const wakes = [];
     for (const unit of soft ? [] : state.sides[sideIndex].board.flat()) {
       if (!canWake(state, sideIndex, unit.id)) continue;
       const score = evaluate(state, sideIndex, { ...plan, wake: unit.id });
-      if (score > best) {
-        best = score;
-        plan.wake = unit.id;
-      }
+      if (score > best) { best = score; wakes.length = 0; }
+      else if (!state.tactics || score !== best || !wakes.length) continue;
+      wakes.push(unit.id);
     }
+    if (wakes.length) plan.wake = wakes.length === 1 ? wakes[0] : wakes[drawEqual(state, sideIndex, 6, wakes.length)];
     // The Call goes to the bridge where it changes most. Between two near-equal bridges the pick is a coin toss,
     // so a child cannot learn the computer's habit by heart.
     const bridges = lanes.map((_, lane) => lane).filter(lane => canCall(state, sideIndex, lane))
       .map(lane => ({ lane, score: evaluate(state, sideIndex, { ...plan, call: lane }) })).filter(option => option.score > best).sort((a, b) => b.score - a.score);
-    if (bridges.length) plan.call = (bridges[1] && bridges[0].score - bridges[1].score < 0.5 && state.callToss !== false && ((state.toss ?? 0) >>> (state.round % 31)) % 2 === 1 ? bridges[1] : bridges[0]).lane;
+    if (bridges.length && state.tactics) {
+      const tied = bridges.filter(option => option.score === bridges[0].score);
+      plan.call = tied[drawEqual(state, sideIndex, 7, tied.length)].lane;
+    } else if (bridges.length) plan.call = (bridges[1] && bridges[0].score - bridges[1].score < 0.5 && state.callToss !== false && ((state.toss ?? 0) >>> (state.round % 31)) % 2 === 1 ? bridges[1] : bridges[0]).lane;
     return plan;
   }
 

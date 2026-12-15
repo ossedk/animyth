@@ -44,12 +44,21 @@
   const values = new Map();
   const storage = {
     getItem: key => values.get(key) ?? null,
+    // Called inside the same-origin lock for the first choice, result and pack.
+    // A party's loaned deck and the website's localStorage must never mix in.
+    refresh() { if (mirror && !guestDeck) restore(); },
     setItem(key, value) {
       if (!progress(key) || values.get(key) === String(value)) return;
+      // Checkpoints are written repeatedly between moves. Preserve any
+      // completed gift already stored by another tab on this account.
+      if (key === 'animyth.solo.v1') storage.refresh();
       values.set(key, String(value));
       persist();
     },
-    removeItem(key) { if (values.delete(key)) persist(); },
+    removeItem(key) {
+      if (key === 'animyth.solo.v1') storage.refresh();
+      if (values.delete(key)) persist();
+    },
   };
   const safe = action => { try { return action(); } catch { return undefined; } };
 
@@ -179,6 +188,7 @@
       const raw = sdk.data.getItem(SAVE);
       const data = raw ? JSON.parse(raw) : {};
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('Invalid save');
+      values.clear();
       for (const [key,value] of Object.entries(data)) {
         if (progress(key) && typeof value === 'string') values.set(key,value);
       }

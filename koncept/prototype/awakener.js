@@ -399,7 +399,11 @@
       const goal = leagueAt(item.league), current = wins();
       return `Reach ${goal.name}<div class="san-progress"><progress value="${current}" max="${goal.wins}"></progress> ${current} / ${goal.wins} wins</div>`;
     }
-    if (item.chapter) return `Chapter ${item.chapter} · ${item.chapter > (A.rival?.chapter?.() ?? 1) ? 'Available in a future rival season' : 'Earn pieces in rival matches'}`;
+    if (item.chapter) {
+      const current = A.rival?.chapter?.();
+      const hint = current == null ? 'Check in Rivals' : item.chapter < current ? 'This chapter has ended' : item.chapter > current ? 'Available in a future rival season' : 'Earn pieces in rival matches';
+      return `Chapter ${item.chapter} · ${hint}`;
+    }
     return `Heal ${A.factions[id].name} or discover it in a pack.`;
   }
   // Two engraved faces and a bevel, using the existing item and Call art.

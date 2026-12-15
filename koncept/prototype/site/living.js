@@ -824,6 +824,16 @@ void main() {
       endsAt = season.weekEnds || endsAt; tick();
       const chapter = $('.season-chapter'), titles = JSON.parse(chapter.dataset.titles || '{}');
       chapter.textContent = season.chapter ? `${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][season.chapter - 1] ?? season.chapter}${titles[season.chapter] ? ` · ${titles[season.chapter]}` : ''}` : '–';
+      const seasonTitle = $('[data-season-title]');
+      if (seasonTitle && season.chapter) seasonTitle.textContent = 'Chapter ' + chapter.textContent;
+      for (const template of $$('.win-list template')) {
+        const {seasonOutfit, seasonCall} = template.dataset;
+        if ((seasonOutfit && seasonOutfit === season.chapterOutfit) || Number(seasonCall) === season.chapter) {
+          const content = template.content.cloneNode(true);
+          content.querySelector('.win-prize')?.classList.add('seen');
+          template.replaceWith(content);
+        }
+      }
       $('.season-players').textContent = (season.leagues ?? []).reduce((sum, row) => sum + (row.players || 0), 0).toLocaleString('en');
       // Start on the highest league that has anyone in it.
       const top = [...(season.leagues ?? [])].reverse().find(row => row.players > 0);
@@ -835,7 +845,7 @@ void main() {
       $$('.league-tabs button').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.league) === league)));
       quiet(list, 'Reading the board…');
       ask('/public/board', { league }).then(answer => {
-        if (!answer.rows?.length) return quiet(list, `Nobody has reached the ${esc(answer.leagueName ?? '')} league this week yet. Could it be you?`);
+        if (!answer.rows?.length) return quiet(list, `Nobody has reached the ${esc(answer.leagueName ?? '')} league recently. Could it be you?`);
         list.innerHTML = answer.rows.map(row => {
           const name = nameOf(row.name), shown = !!name;
           return `<li><span class="rank">${row.rank}</span><span class="face${row.look ? '' : ' hidden'}"><img src="${row.look ? face(row.look) : `${assets}brand/emblem.webp`}" alt="" loading="lazy" decoding="async"></span><span class="who${shown ? '' : ' hidden'}">${shown ? esc(name) : 'A hidden Awakener'}</span><span class="pts">${row.points}</span></li>`;
@@ -846,10 +856,10 @@ void main() {
     board(4);
 
     Promise.all([ask('/public/decks'), legends]).then(([answer, cards]) => {
-      if (!answer.decks?.length) return quiet(deckList, 'The first decks of the week are still being played. Look again soon.');
+      if (!answer.decks?.length) return quiet(deckList, 'No recent decks to show yet. Look again soon.');
       deckList.innerHTML = answer.decks.map(deck => {
         const link = `${play}?deck=${deck.cards.map(encodeURIComponent).join('.')}${deck.call ? `&call=${encodeURIComponent(deck.call)}` : ''}`;
-        return `<article class="deck rise seen"><div class="deck-top"><b>${esc(deck.leagueName ?? '')} league deck</b><span>${deck.wins ?? 0} wins${deck.call && calls[deck.call] ? ` · ${esc(calls[deck.call])}` : ''}</span></div>
+        return `<article class="deck rise seen"><div class="deck-top"><b>${esc(deck.leagueName ?? '')} league deck</b><span>${deck.wins ?? 0} wins in ${deck.matches ?? 0} matches${deck.call && calls[deck.call] ? ` · ${esc(calls[deck.call])}` : ''}</span></div>
           <div class="deck-cards">${deck.cards.map(id => `<a href="${top}legends/${encodeURIComponent(id)}/" title="${esc(cards[id]?.name ?? id)}" style="--rarity:${tones[cards[id]?.rarity] ?? '#fff3'}"><img src="${assets}thumbs/${encodeURIComponent(id)}.webp${cards[id]?.t ? `?v=${cards[id].t}` : ''}" alt="${esc(cards[id]?.name ?? id)}" loading="lazy" decoding="async"></a>`).join('')}</div>
           <a class="play needs-play" href="${link}">Play this deck</a></article>`;
       }).join('');

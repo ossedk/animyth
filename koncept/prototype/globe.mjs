@@ -575,6 +575,7 @@ function build(root) {
         <div><small>${hero ? window.Animyth.awakener.nameOf(hero) : pal ? `With ${cards[pal].name}` : 'Awakener'}</small><strong>${at[1]}</strong>
         ${next ? `${bar(wins - at[0], next[0] - at[0])}<span>${next[0] - wins} ${next[0] - wins === 1 ? 'win' : 'wins'} to ${next[1]}</span>` : '<span>Highest rank reached</span>'}</div>
       </div>
+      ${progress.firstGift && !hero ? `<button type="button" class="quiet first-creator">${icon('spark')} Create my Awakener</button>` : ''}
       <ul class="world-tiles" aria-label="Your journey">
         <li class="world-shortcut">
           <button type="button" class="world-tile" data-journey-tile="legends" data-book-open aria-haspopup="dialog" aria-label="Legends awake, ${found} of ${total}. Open Legends">
@@ -604,6 +605,7 @@ function build(root) {
     else if (activeTile) journey.querySelector(`[data-journey-tile="${activeTile}"]`)?.focus({ preventScroll: true });
   }
   journey.addEventListener('click', event => {
+    if (event.target.closest('.first-creator')) window.Animyth.awakener.show();
     const button = event.target.closest('.journey-toggle');
     if (button) {
       button.setAttribute('aria-expanded', String(root.toggleAttribute('data-profile')));

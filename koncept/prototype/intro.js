@@ -3,7 +3,10 @@
 (() => {
   const SEEN = 'animyth.intro.v1', PAL = 'animyth.companion.v1';
   const A = window.Animyth, { cards, factions } = A;
-  const duration = 201.208;
+  // The cut's packaged duration is available offline and before playback. Never
+  // download a movie just to display a duration in the first battle.
+  let duration = 201.208;
+  const clock = value => Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0');
   const shots = [
     [0, 'forge', 'Two taps from Furnax meant “Are you there?” One tap from Forgepup meant “I’m here.”'],
     [32, 'coal', 'The mountain went dark. Furnax crossed the bridge for a coal. “Stay. Keep my hammer warm.”'],
@@ -53,12 +56,26 @@
   A.holdRing = holdRing;
   const store = { get(key) { try { return (globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).getItem(key); } catch { return null; } }, set(key, value) { try { (globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).setItem(key, value); } catch {} } };
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-  const companion = () => (cards[store.get(PAL)] ? store.get(PAL) : null);
+  const companion = () => {
+    const saved = A.collection?.read();
+    return saved?.firstJourney || saved?.firstGift ? saved.starterPal : (cards[store.get(PAL)] ? store.get(PAL) : null);
+  };
+  // Never hold a lock across a cutscene, a network request or an animation.
+  function withStarterLock(change) {
+    const run = () => { A.portal?.storage?.refresh?.(); return change(); };
+    if (!navigator.locks?.request) return Promise.resolve(run());
+    return navigator.locks.request('animyth.first-spark',run).catch(error => {
+      if (error.name === 'SecurityError') return run();
+      throw error;
+    });
+  }
   const film = 'assets/film/third-tap/', sounds = 'assets/audio/film/';
 
   function play(done, replay = false, {fromResult=false} = {}) {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let reading = calm;
+    const newJourney = !replay && !store.get(SEEN) && !A.collection.read().starterOpened &&
+      !A.collection.read().matches && !A.awakener?.get() && !new URLSearchParams(location.search).has('fullIntro');
+    let reading = calm && !fromResult;
     const format = innerHeight > innerWidth * 1.05 ? 'tall' : 'wide';
     const root = document.createElement('section');
     root.className = 'intro'; root.dataset.stage = 'title'; root.dataset.format = format;
@@ -72,13 +89,13 @@
       ${replay ? '' : `<div class="intro-title">
         <img class="intro-emblem" alt="" src="assets/brand/emblem.webp">
         <img class="intro-word" alt="Animyth" src="assets/brand/wordmark.webp">
-        <p class="intro-tagline">The Third Tap · 3:21</p>
+        <p class="intro-tagline">The Third Tap · ${clock(duration)}</p>
         <button type="button" class="intro-begin">${calm ? 'Read story' : 'Watch film'}</button>
         <button type="button" class="intro-code" data-save="enter">I have a save code</button>
       </div>`}
       <p class="intro-line" aria-live="polite"></p>
       <div class="intro-progress">
-        <time class="intro-position">0:00 / 3:21</time>
+        <time class="intro-position">0:00 / ${clock(duration)}</time>
         <input type="range" class="intro-seek" aria-label="Film position" min="0" max="${duration}" step=".1" value="0">
         <button type="button" class="intro-cc" aria-pressed="true" aria-label="Subtitles">CC</button>
       </div>
@@ -141,7 +158,6 @@
     const source = file => A.portal?.movie?.(film + file) ?? film + file;
     const compact = navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType || '');
     const primary = compact ? 'kalyra-small.mp4' : format === 'tall' ? 'kalyra-portrait.mp4' : 'kalyra.mp4';
-    const clock = value => Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0');
     // Let the film fill the screen. A first tap on hidden controls only reveals them.
     let hideControls;
     function revealControls() {
@@ -260,6 +276,13 @@
       playMovie();
     }
     video.addEventListener('loadedmetadata', () => {
+      if (Number.isFinite(video.duration) && video.duration > 0) {
+        duration = video.duration;
+        seek.max = String(duration);
+        const title = root.querySelector('.intro-tagline');
+        if (title) title.textContent = 'The Third Tap · ' + clock(duration);
+        for (const label of document.querySelectorAll('[data-film-time]')) label.textContent = clock(duration);
+      }
       if (pendingSeek != null && stage === 'film' && !reading) {
         if (pendingSeek > 0) video.currentTime = pendingSeek;
         pendingSeek = null;
@@ -397,7 +420,9 @@
         if (stage !== 'wake') return;
         setStage('woken');
         const id = button.dataset.id;
-        store.set(PAL, id);
+        // Keep this choice local until commit, so another tab cannot change it.
+        chosenHere = id;
+        if (!newJourney) store.set(PAL, id);
         A.funnel?.mark?.('companion_picked');
         button.classList.remove('charging'); button.classList.add('awake');
         picker.classList.add('woken');
@@ -412,11 +437,20 @@
       }
     }
     // The creator, from its first step or (coming back from what follows it) from the finished card.
-    function creator(at) {
+    let chosenHere = null;
+    async function creator(at) {
       clearTimeout(timer);
-      if (!store.get(SEEN) && !A.collection.read().starterOpened && !A.collection.read().matches &&
-          !A.awakener?.get() && !new URLSearchParams(location.search).has('fullIntro')) {
-        A.collection.openStarter(Math.random,true);
+      if (newJourney) {
+        if (stage === 'reserving') return;
+        stage = 'reserving';
+        const reserved = await withStarterLock(() => {
+          if (store.get(SEEN) || A.collection.read().matches) return false;
+          if (!A.collection.openStarter(Math.random,true,chosenHere ?? companion())) return false;
+          store.set(PAL,A.collection.read().starterPal);
+          store.set(SEEN,'1');
+          return true;
+        });
+        if (!reserved) { location.reload(); return; }
         stage = 'done'; finish();
         A.world?.close?.();
         document.getElementById('skipOpening').click();
@@ -526,35 +560,55 @@
       A.soundscape?.hush?.(true, 'story');
       begin();
       root.focus({ preventScroll: true });
-    } else root.querySelector('.intro-begin').focus({ preventScroll: true });
+    } else {
+      A.stage.revealWorld();
+      root.querySelector('.intro-begin').focus({ preventScroll: true });
+      if (newJourney) A.experiments?.start();
+    }
   }
 
   // A starter is a real move. Use the same pack and checkpoint as the cinematic path.
-  async function firstPlay() {
+  async function firstPlay(preview) {
     const field = document.getElementById('match');
     const panel = document.createElement('section');
-    panel.className = 'first-play';
+    panel.className = preview ? 'first-play first-bridge' : 'first-play';
     panel.setAttribute('aria-labelledby','first-play-title');
     panel.innerHTML = `<header><p><span></span> First Spark <span></span></p>
       <h1 id="first-play-title">Who will cross Ashbridge?</h1>
-      <div>Play a card to wake your first companion.</div></header>
+      <div>${preview ? 'Pick a companion to see them on the bridge.' : 'Play a card to wake your first companion.'}</div></header>
+      ${preview ? `<div class="first-options">
+        <button type="button" class="quiet" data-first-film>${icon('play')} Watch the film · <span data-film-time>${clock(duration)}</span></button>
+        ${A.portal?.active ? '' : '<button type="button" class="quiet" data-save="enter">Load saved game</button>'}
+      </div>
+      <div class="first-preview" aria-live="polite"></div>` : ''}
       <div class="first-hand">${starters.map(([id,desc]) =>
-        `<button type="button" data-starter="${id}" aria-label="Play ${cards[id].name} on Ashbridge. ${desc}." style="--element:${factions[cards[id].faction].color}">
+        `<button type="button" data-starter="${id}" ${preview ? 'aria-pressed="false"' : ''} aria-label="${preview ? 'Preview' : 'Play'} ${cards[id].name} on Ashbridge. ${desc}." style="--element:${factions[cards[id].faction].color}">
           <span class="first-face">${A.cardFace(id,{alive:false})}</span>
           <strong>${cards[id].name}</strong><small>${desc}</small>
         </button>`).join('')}</div>
-      <footer>You keep all three. Your pick travels with you.</footer>`;
+      ${preview ? '<button type="button" class="primary kalyra-primary first-confirm" disabled>Choose a companion</button>' : ''}
+      <footer>Pick one friend. All three are in your starter packs.</footer>`;
     document.body.classList.add('first-battle');
     A.bodies = [];
     // Let the real arena paint behind the three choices. The illustrated board remains
     // playable on a slow connection or during WebGL recovery.
+    if (!A.arena) {
+      // The exact same camera and Tripo terrain as the live view below.
+      const poster=new Image();
+      poster.src='assets/arena/ashbridge-'+(matchMedia('(orientation:portrait)').matches?'portrait':'wide')+'.jpg';
+    }
     const board = A.stage.arena().then(() => A.arena?.prepare([]));
     const pictures = Array.from(panel.querySelectorAll('img'), img => {
       img.loading = 'eager';
+      img.fetchPriority = 'high';
       return img.decode().catch(() => {});
     });
-    let limit;
-    await Promise.race([Promise.all([board,...pictures]),new Promise(resolve => {limit=setTimeout(resolve,10000);})]);
+    // The cards are the controls. A cold GPU or a slow terrain request must
+    // not keep them behind the opening curtain. Keep warming the same renderer.
+    let grace, limit;
+    const painted = Promise.race([board.catch(()=>{}),new Promise(resolve=>{grace=setTimeout(resolve,420);})]);
+    await Promise.race([Promise.all([painted,...pictures]),new Promise(resolve=>{limit=setTimeout(resolve,4700);})]);
+    clearTimeout(grace);
     clearTimeout(limit);
     // A very slow or failed WebGL boot must use the responsive, playable board.
     // initializeArena removes arena-offline as soon as the 3D terrain arrives.
@@ -567,36 +621,78 @@
     field.inert = true;
     document.querySelector('.topbar').inert = true;
     A.stage.revealWorld();
-    panel.addEventListener('click',e => {
+    let choice, busy = false;
+    const filmButton = panel.querySelector('[data-first-film]');
+    filmButton?.addEventListener('click', () => {
+      panel.inert = true;
+      play(() => { panel.inert = false; filmButton.focus({preventScroll:true}); }, true, {fromResult:true});
+    });
+    const showPreview = () => { if (choice && panel.isConnected) A.ui.previewStarter(choice.dataset.starter); };
+    window.addEventListener('animyth:arena',showPreview);
+    panel.addEventListener('click',async e => {
+      if (busy || !panel.isConnected) return;
       const button = e.target.closest('[data-starter]');
-      if (!button || !panel.isConnected) return;
-      const id = button.dataset.starter;
-      const from = button.querySelector('.first-face').getBoundingClientRect();
-      store.set(PAL,id);
-      A.collection.openStarter(Math.random,true);
-      store.set(SEEN,'1');
+      if (preview && button) {
+        choice = button;
+        const id = choice.dataset.starter, name = cards[id].name;
+        for (const card of panel.querySelectorAll('[data-starter]')) card.setAttribute('aria-pressed',String(card===choice));
+        const confirm = panel.querySelector('.first-confirm');
+        confirm.disabled = false;
+        confirm.textContent = 'Play ' + name;
+        panel.querySelector('.first-preview').innerHTML = `<img alt="" src="assets/${cards[id].art}"><strong>${name} · Front</strong>`;
+        panel.querySelector('header div').textContent = 'Choose another card or play your pick.';
+        showPreview();
+        window.dispatchEvent(new CustomEvent('animyth:starter-preview',{detail:{id}}));
+        return;
+      }
+      if (preview ? !choice || !e.target.closest('.first-confirm') : !button) return;
+      const picked = choice ?? button;
+      const id = picked.dataset.starter;
+      const from = picked.querySelector('.first-face').getBoundingClientRect();
+      busy = true;
+      const reserved = await withStarterLock(() => {
+        if (!A.collection.openStarter(Math.random,true,id)) return false;
+        store.set(PAL,id);
+        store.set(SEEN,'1');
+        return true;
+      });
+      if (!reserved) { location.reload(); return; }
+      if (preview) window.dispatchEvent(new CustomEvent('animyth:starter-confirm',{detail:{id}}));
       A.funnel?.mark('companion_picked');
+      window.removeEventListener('animyth:arena',showPreview);
       document.body.classList.remove('first-battle');
       panel.remove();
       field.inert = false;
       document.querySelector('.topbar').inert = false;
       A.ui.firstPlay(id,from,e.detail===0);
     });
+    A.experiments?.start();
   }
 
-  A.intro = { replay: (done, options) => play(done, true, options), companion, seen: () => Boolean(store.get(SEEN)) };
-  window.addEventListener('animyth:boot', () => {
+  A.intro = { replay: (done, options) => play(done, true, options), companion, withStarterLock,
+    filmTime: () => clock(duration), seen: () => Boolean(store.get(SEEN)) };
+  window.addEventListener('animyth:boot', async () => {
+    if (A.echo?.landing) { A.echo.enter(); return; }
     if (!document.body.classList.contains('opening')) return;
     if (A.portal?.active && A.ui.pending()) { A.ui.resume(); return; }
     if (A.collection.read().firstJourney) {
+      store.set(PAL,A.collection.read().starterPal);
       store.set(SEEN,'1');
       if (A.collection.read().matches) setTimeout(()=>A.ui.firstPrize(),0);
       else if (!A.ui.pending()) document.getElementById('skipOpening').click();
       return;
     }
+    if (A.collection.read().firstGift) {
+      if (!store.get(SEEN)) store.set(SEEN,'1');
+      return;
+    }
     if (store.get(SEEN)) return;
-    if (A.portal?.active && !A.collection.read().matches && !A.collection.read().starterOpened && !A.awakener.get()) {
-      firstPlay();
+    await A.experiments?.ready;
+    if (!A.portal?.active && new URLSearchParams(location.search).get('fromCrossing')==='1' && !A.collection.read().matches &&
+        !A.collection.read().starterOpened && !A.awakener.get() && !A.ui.pending()) { firstPlay(true); return; }
+    const preview = A.experiments?.enabled('A') && !new URLSearchParams(location.search).has('fullIntro');
+    if ((preview || A.portal?.active) && !A.collection.read().matches && !A.collection.read().starterOpened && !A.awakener.get()) {
+      firstPlay(preview);
       return;
     }
     play(() => { A.world?.refresh?.(true); });

@@ -145,7 +145,10 @@
   const realm = () => order.find(id => progress()[id] < paths[id].length) ?? null;
   function node() {
     const id = realm(), saved = progress();
-    if (id) return { ...paths[id][saved[id]], realm: id, index: saved[id], total: paths[id].length, chapter: order.indexOf(id) + 1 };
+    if (id) {
+      const step = { ...paths[id][saved[id]], realm: id, index: saved[id], total: paths[id].length, chapter: order.indexOf(id) + 1 };
+      return id === 'tide' && Animyth.tide?.enabled() ? Animyth.tide.scene(step,saved.tideRoute) : step;
+    }
     return saved.ended ? null : { ...ending, realm: order.at(-1), index: 7, total: 7, chapter: order.length, ending: true };
   }
   // `step` is the step that was just played (from node()). Passing it keeps a first win from skipping a step.
@@ -161,6 +164,9 @@
       saved.ended = true; saved.fresh = 'kalyra'; delete saved.finalePage;
     } else {
       const id = current.realm;
+      if (id === 'tide' && finalState?.tide && finalState.outcome === 1) {
+        Animyth.tide?.remember(saved,current.index,finalState);
+      }
       saved[id] += 1;
       if (current.kind === 'warden') {
         saved.fresh = id;
@@ -182,6 +188,14 @@
     const saved = progress();
     if (order.slice(0,5).includes(place) && !saved.place && saved.tide >= 7) store.set({ ...saved, place });
   }
+  // The chosen beacon survives a loss or a page reload. Changing course is free
+  // until the second boat comes home. No extra step or condition for healing.
+  function chooseTide(route) {
+    const saved = progress();
+    if (!Animyth.tide?.enabled() || realm() !== 'tide' || saved.tide !== 1 || !['reef','channel'].includes(route)) return false;
+    store.set({ ...saved, tideRoute: route });
+    return progress().tideRoute === route;
+  }
   function bookmark(page) {
     const saved = progress();
     if (node()?.ending) store.set({ ...saved, finalePage: page });
@@ -189,7 +203,7 @@
 
   Animyth.campaign = {
     paths, order, wardens, rival, lines, pick, voice, node, clear, progress,
-    companion, rivalPal, begin, finishScene, choosePlace, bookmark,
+    companion, rivalPal, begin, finishScene, choosePlace, chooseTide, bookmark,
     healed: id => progress()[id] >= (paths[id]?.length ?? Infinity),
     healedCount: () => order.filter(id => progress()[id] >= paths[id].length).length,
     ended: () => Boolean(progress().ended),

@@ -1035,7 +1035,11 @@ const lift = (point,height) => point.clone().add(v(0,height,0));
 const ringPoint = (center,radius,turn) => center.clone().add(v(Math.cos(turn)*radius,0,Math.sin(turn)*radius));
 const pushed = (point,direction,far) => point.clone().addScaledVector(direction,far);
 // Something that happens a beat later, on the arena's own clock, so slow motion and freezes carry it along.
-function after(seconds, action) { progress({ duration: Math.max(.001,seconds), render() {}, clear: action }); }
+let sceneEpoch = 0, showingCrossing = false;
+function after(seconds, action) {
+  const started = sceneEpoch;
+  progress({duration:Math.max(.001,seconds),render(){},clear(){if(started===sceneEpoch)action();}});
+}
 
 // Drawn signs: each is painted once, the first time a legend needs it.
 const emblems = {};
@@ -1755,6 +1759,8 @@ function damageNumber(piece,dealt,heavy) {
   map.colorSpace = T.SRGBColorSpace;
   const sprite = new T.Sprite(new T.SpriteMaterial({ map, transparent:true, depthTest:false, depthWrite:false, toneMapped:false }));
   sprite.renderOrder = 41;
+  sprite.name = 'duel-damage';
+  const screen = new T.Vector3();
   const phone = width/height < .85;
   const from = piece.home.clone().add(v(0,phone ? .3+.2*(piece.rig?.bulk ?? 1) : .55+.3*(piece.rig?.bulk ?? 1),0));
   // Off to the side of the body, away from the camera's line to the hearts.
@@ -1771,6 +1777,17 @@ function damageNumber(piece,dealt,heavy) {
     sprite.position.copy(from).addScaledVector(aside,jump).add(v(0,(phone ? .22 : .5)*jump+.25*smooth((age-.75)/.25),0));
     const reach = camera.position.distanceTo(sprite.position), wide = reach*Math.tan(T.MathUtils.degToRad(camera.fov)/2)*(width < 700 ? .3 : .3)*(heavy ? 1.15 : 1);
     sprite.scale.set(wide*settle,wide*settle*.75,1);
+    // As the lens turns to the winner, keep the full number on the bridge.
+    // The projected half-width depends on depth and the changing camera lens.
+    const depth = -screen.copy(sprite.position).applyMatrix4(camera.matrixWorldInverse).z;
+    if (depth > 0) {
+      const limit = Math.max(0,.98-.5*sprite.scale.x*camera.projectionMatrix.elements[0]/depth);
+      screen.copy(sprite.position).project(camera);
+      if (Math.abs(screen.x)>limit) {
+        screen.x = Math.sign(screen.x)*limit;
+        sprite.position.copy(screen.unproject(camera));
+      }
+    }
     sprite.material.opacity = clamp(age/.05)*(1-smooth((age-.8)/.2));
     sprite.visible = age < 1;
   }, clear() { sprite.removeFromParent(); map.dispose(); sprite.material.dispose(); } });
@@ -3739,6 +3756,7 @@ function resize() {
 }
 
 function measureDock() {
+  if (showingCrossing) { hudBottom=42; dockTop=height-45; return; }
   const panel = handPanel.getBoundingClientRect();
   const top = document.getElementById('rounds')?.getBoundingClientRect().bottom || 65;
   hudBottom = Math.max(50,Math.min(top, height*.22));
@@ -3864,7 +3882,8 @@ function viewCamera() {
   // When one of them is left standing, the camera goes to it for its moment.
   const victor = null;
   const gladOne = duelists.find(piece => piece.cheer && !piece.hit?.fallen && !piece.doomed && time >= piece.cheer-.2) ?? null;
-  const gladness = gladOne ? smooth((time-gladOne.cheer+.2)/.5) : 0;
+  // Leave the falling legend and its last hit in the narrow portrait frame.
+  const gladness = gladOne ? smooth((time-gladOne.cheer+.2)/.5)*(aspect < .85 ? .4 : 1) : 0;
   // The duel is watched from one place: behind and beside your own legend, looking down the bridge at its opponent.
   const duelTarget = duelists.length === 2 && duel.middle ? duel.middle.clone() : null;
   // A single continuous camera move. Follow the midpoint of the fighters
@@ -3988,8 +4007,8 @@ function animate(timestamp) {
 }
 function draw(timestamp) {
   // The world globe covers the whole screen while it is open; drawing the arena under it would only cost frames.
-  if (!renderer || (document.hidden && !driven) || document.body.classList.contains('world-open')) return;
-  if (!driven && !latest?.phase && document.querySelector(handheld ? 'dialog[open]' : '.rival-portrait[open],.sanctuary[open]')) return;
+  if (!renderer || (document.hidden && !driven) || (!showingCrossing && document.body.classList.contains('world-open'))) return;
+  if (!showingCrossing && !driven && !latest?.phase && document.querySelector(handheld ? 'dialog[open]' : '.rival-portrait[open],.sanctuary[open]')) return;
   if (checkOnReturn) {
     checkOnReturn = false;
     if (renderer.getContext().isContextLost()) loseDisplay();
@@ -4470,8 +4489,72 @@ function finale(outcome) {
   return breath;
 }
 
+// The preview borrows this renderer only while the result or library is idle.
+// Clear pending choreography before restoring the original board, even on Escape.
+function clearCrossing() {
+  if (!showingCrossing) return;
+  sceneEpoch++;
+  cinematic = lastPhase = ending = activeCall = featuredSide = null;
+  frozenUntil = slowUntil = dimUntil = hurried = meetingRound = seenRound = 0;
+  delete stage.dataset.awakening;
+  for (const effect of visuals.splice(0)) effect.clear();
+  for (const key of [...moonMarks.keys()]) liftMoonMark(key);
+  clearGhosts();
+  for (const piece of pieces.values()) release(piece);
+  pieces.clear();
+  meetings.clear();
+  resetOrbit();
+  phaseLabel('');
+}
 window.Animyth.arena = {
-  sync, cast,
+  // A delayed resize or hand refresh under a modal cannot replace its board.
+  sync(...args) { if (!showingCrossing) sync(...args); },
+  crossingBoard(view,phase,score) { if(showingCrossing)sync(view,phase,score,[]); },
+  cast,
+  endCrossing:clearCrossing,
+  // In the bridge exercise the camera stays wide so the cause and the
+  // destination remain on screen together. All cues use the existing effects.
+  crossingCue(event) {
+    if (!renderer || recovery || !showingCrossing || reduce.matches) return;
+    if (event.kind === 'boelge') {
+      abilityShow(event);
+      const project = lane => {
+        const point = terrainSeat(1,lane,0).add(v(0,.35,0)).project(camera);
+        return [(1+point.x)*50,(1-point.y)*50];
+      };
+      return [project(event.lane),project(event.destination)];
+    }
+    if (event.type === 'hit') {
+      const me = pieces.get('0-'+event.ids[0]), foe = pieces.get('1-'+event.ids[1]);
+      if(me && foe) {
+        const hit = me.home.clone().lerp(foe.home,.5);
+        ripple(hit,0xf6c67b,.8,.28);
+        sparks(hit,0xffd791,8,.6,.22);
+      }
+    } else if (event.type === 'held') {
+      const point = terrainSeat(0,event.lane,0);
+      ripple(point,GOLD,1.3,.46);
+      sigil('rune',point,GOLD,1.65,.43,{spin:.18});
+    }
+  },
+  beginCrossing(place) {
+    const saved = {latest, wantedPlace, seenRound, meetingRound, meetings:new Map(meetings)};
+    showingCrossing = true;
+    clearCrossing();
+    this.setPlace(place);
+    resize();
+    return () => {
+      clearCrossing();
+      showingCrossing = false;
+      latest = saved.latest;
+      seenRound = saved.seenRound;
+      meetingRound = saved.meetingRound;
+      for (const [k,v] of saved.meetings) meetings.set(k,v);
+      this.setPlace(saved.wantedPlace ?? window.Animyth.place ?? 'ember');
+      resize();
+      if (latest) sync(latest.view,null,latest.score,latest.planned);
+    };
+  },
   // Tap to skip a showpiece: time jumps past it and the board lights up again.
   skip() {
     // In the clash a tap hurries the duels instead (see hurry), so no blow is jumped over half-drawn.

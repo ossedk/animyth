@@ -3,6 +3,7 @@
 // The server holds the match and decides it: the client sends only its plan for each round.
 // Nothing personal is stored: a random id, the two name words the Awakener already has (as numbers), a ready-made look,
 // the deck, and the league. No free text, no address, no pictures from the child. Idle accounts are deleted after a year.
+import { cohorts } from './cohorts.mjs';
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
@@ -11,7 +12,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { liveRoutes } from './rival-live.mjs';
+import { liveRoutes, deckVersion } from './rival-live.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -159,6 +160,23 @@ function deckDisplay(body, deck, owned) {
   return { artifact, copies, sigil };
 }
 
+// Additive changes only. A match from an older release has no reliable deck snapshot.
+if (!db.prepare('pragma table_info(matches)').all().some(column => column.name === 'deck_version')) db.exec('alter table matches add column deck_version text');
+db.exec(`create table if not exists deck_scores (
+  player text not null, version text not null, wins integer not null, matches integer not null,
+  primary key (player, version)
+)`);
+const versionRecord = db.prepare('select wins, matches from deck_scores where player = ? and version = ?');
+const recordOf = (id, version) => versionRecord.get(id, version) ?? { wins: 0, matches: 0 };
+function deckRecords(row) {
+  const active = db.prepare('select deck from decks where player = ?').get(row.id);
+  const known = db.prepare('select sum(wins) wins, sum(matches) matches from deck_scores where player = ?').get(row.id);
+  return { deckRecord: active ? recordOf(row.id, deckVersion(JSON.parse(active.deck))) : null,
+    earlierRecord: { wins: row.wins - (known.wins ?? 0), matches: row.matches - (known.matches ?? 0) } };
+}
+function expireDeckCache() {
+  for (const key of publicCache.keys()) if (key.startsWith('decks:')) publicCache.delete(key);
+}
 // Later additions to the first tables.
 for (const sql of ['alter table decks add column display text', 'alter table matches add column display text',
   'alter table owned add column packs integer not null default 0', 'alter table owned add column counted integer not null default 0', 'alter table owned add column claimed_at integer not null default 0',
@@ -179,7 +197,7 @@ db.exec(`
 `);
 export const clock = { shift: 0 };
 const now = () => Date.now() + clock.shift;
-// Chapters: eight weeks each, counted from Monday 7 December 2026. Each has one outfit, earned a piece a week.
+// Chapters run for eight weeks. Outfit rewards are optional, card qualification works in every chapter.
 const EPOCH = Date.UTC(2026, 11, 7), WEEK = 7 * 864e5;
 export const chapterOutfits = { 1: 'wavecrest', 2: 'stormfeather' };
 export const PIECES = 3;
@@ -192,10 +210,11 @@ const seeded = seed => { let value = seed >>> 0; return () => ((value = (value *
 // The pieces of the current chapter's outfit, each with the league it was won in, and a finished chapter's card waiting to be chosen.
 function prizesOf(id) {
   const chapter = chapterOf(), rows = db.prepare("select chapter, week, league from prizes where player = ? and kind = 'piece' order by week").all(id);
-  const pieces = rows.filter(row => row.chapter === chapter).map(row => row.league);
+  const qualifications = rows.filter(row => row.chapter === chapter).map(row => row.league);
+  const pieces = chapterOutfits[chapter] ? qualifications : [];
   // Every chapter whose outfit is complete stays owned.
   const earned = Object.entries(chapterOutfits).filter(([number]) => rows.filter(row => row.chapter === Number(number)).length >= PIECES).map(([, outfit]) => outfit);
-  return { chapter, chapterOutfit: chapterOutfits[chapter] ?? null, pieces, piecesNeeded: PIECES, weeksLeft: Math.max(0, Math.ceil((chapterEnds(chapter) - now()) / WEEK)), outfits: earned, pick: pickFor(id, rows) };
+  return { chapter, chapterOutfit: chapterOutfits[chapter] ?? null, pieces, pickRarity: qualifications.length ? pickTier(Math.max(...qualifications)) : null, piecesNeeded: PIECES, weeksLeft: Math.max(0, Math.ceil((chapterEnds(chapter) - now()) / WEEK)), outfits: earned, pick: pickFor(id, rows) };
 }
 // A chapter's Call: ten rival matches in the chapter open it for that player; when the chapter is over it is open to everyone.
 export const CALL_MATCHES = 10;
@@ -223,7 +242,7 @@ function pickFor(id, rows) {
   }
   return null;
 }
-const publicPlayer = row => ({ ...standing(row.points), week: row.week === weekOf() ? row.week_matches : 0, weekGoal: 3, wins: row.wins, matches: row.matches, defended: row.defended, hidden: Boolean(row.hidden), publicName: Boolean(row.public_name), ...prizesOf(row.id), ...callsOf(row) });
+const publicPlayer = row => ({ ...standing(row.points), ...deckRecords(row), projectedRarity: pickTier(leagueOf(row.points)), week: row.week === weekOf() ? row.week_matches : 0, weekGoal: 3, wins: row.wins, matches: row.matches, defended: row.defended, hidden: Boolean(row.hidden), publicName: Boolean(row.public_name), ...prizesOf(row.id), ...callsOf(row) });
 
 // ---- The collection on the server ----
 const finishRank = finish => finishes[finish]?.order ?? 0;
@@ -338,26 +357,31 @@ function start(player, mine, found, friendly) {
   const id = randomBytes(12).toString('base64url');
   // One open match at a time: an abandoned one is closed without a result.
   db.prepare('update matches set done = 1 where player = ? and done = 0').run(player.id);
-  db.prepare('insert into matches (id, player, rival, training, state, started, friendly, display) values (?, ?, ?, ?, ?, ?, ?, ?)').run(id, player.id, found?.player ?? null, found ? 0 : 1, JSON.stringify(state), now(), friendly ? 1 : 0, JSON.stringify(display.copies ?? {}));
+  db.prepare('insert into matches (id, player, rival, training, state, started, friendly, display, deck_version) values (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, player.id, found?.player ?? null, found ? 0 : 1, JSON.stringify(state), now(), friendly ? 1 : 0, JSON.stringify(display.copies ?? {}), deckVersion(JSON.parse(mine.deck)));
   db.prepare('update players set seen = ? where id = ?').run(now(), player.id);
   return [200, { match: id, state, rival }];
 }
 // A finished match that counts: points, the hidden strength number, the week's three matches, the chapter's outfit piece
 // and the chapter's Call. `outcome` is 1, 0 or -1 as this player saw it; `rivalId` is the other player, if there was one.
-export function settle(player, outcome, rivalId = null) {
+export function settle(player, outcome, rivalId = null, version = null) {
   const won = outcome === 1, before = standing(player.points), week = weekOf(), chapter = chapterOf(), result = outcome === 0 ? null : score(player, won);
   const foe = rivalId ? db.prepare('select rating, rd from players where id = ?').get(rivalId) : null;
   const rated = rate(player, foe ?? { rating: player.rating, rd: 200 }, outcome === 1 ? 1 : outcome === 0 ? 0.5 : 0);
   const weekMatches = (player.week === week ? player.week_matches : 0) + 1, chapterMatches = (player.chapter_no === chapter ? player.chapter_matches : 0) + 1;
   db.prepare('update players set points = ?, streak = ?, shield = ?, rating = ?, rd = ?, vol = ?, week = ?, week_matches = ?, chapter_no = ?, chapter_matches = ?, wins = wins + ?, matches = matches + 1, seen = ? where id = ?')
     .run(result?.points ?? player.points, result?.streak ?? player.streak, result?.shield ?? player.shield, rated.rating, rated.rd, rated.vol, week, weekMatches, chapter, chapterMatches, won ? 1 : 0, now(), player.id);
-  // Three matches in a week earn one piece of the chapter's outfit, marked with the league it was won in.
+  if (version) {
+    db.prepare(`insert into deck_scores (player, version, wins, matches) values (?, ?, ?, 1)
+      on conflict (player, version) do update set wins = wins + excluded.wins, matches = matches + 1`).run(player.id, version, won ? 1 : 0);
+    expireDeckCache();
+  }
+  // The weekly row qualifies the player for a chapter pick even if there is no outfit.
   let prize = null, call = null;
   if (weekMatches === 3) {
     const league = leagueOf(result?.points ?? player.points);
     db.prepare("insert or ignore into prizes (player, kind, chapter, week, league, made) values (?, 'piece', ?, ?, ?, ?)").run(player.id, chapter, week, league, now());
     const have = db.prepare("select count(*) as n from prizes where player = ? and kind = 'piece' and chapter = ?").get(player.id, chapter).n;
-    prize = { chapter, outfit: chapterOutfits[chapter] ?? null, piece: have, needed: PIECES, league, complete: have === PIECES };
+    if (chapterOutfits[chapter]) prize = { chapter, outfit: chapterOutfits[chapter], piece: have, needed: PIECES, league, complete: have === PIECES };
   }
   // Ten matches in a chapter open its Call, whatever the league and whoever won.
   if (chapterMatches === CALL_MATCHES && chapterCall(chapter)) {
@@ -456,6 +480,7 @@ const routes = {
     db.prepare('update players set name0 = ?, name1 = ?, look = ?, realm = ?, hidden = ?, seen = ? where id = ?').run(look.name[0], look.name[1], look.look, look.realm, body.hidden ? 1 : 0, now(), player.id);
     db.prepare('insert into decks (player, deck, build, call, strength, updated, display) values (?, ?, ?, ?, ?, ?, ?) on conflict(player) do update set deck = excluded.deck, build = excluded.build, call = excluded.call, strength = excluded.strength, updated = excluded.updated, display = excluded.display')
       .run(player.id, JSON.stringify(deck.deck), JSON.stringify(deck.build), deck.call, strength(deck.deck), now(), JSON.stringify(deckDisplay(body, deck.deck, mine.cards)));
+    expireDeckCache();
     return [200, { me: publicPlayer(db.prepare('select * from players where id = ?').get(player.id)) }];
   },
   'POST /me': (body, request, player) => routes['GET /me'](body, request, player),
@@ -500,7 +525,7 @@ const routes = {
     if (row.friendly) return [200, { bot, copies, outcome, result: { friendly: true, change: 0, me: publicPlayer(player) } }];
     // The rival is told their deck defended itself; it never costs them anything.
     if (row.rival && outcome === -1) db.prepare('update players set defended = defended + 1 where id = ?').run(row.rival);
-    return [200, { bot, copies, outcome, result: settle(player, outcome, row.rival) }];
+    return [200, { bot, copies, outcome, result: settle(player, outcome, row.rival, row.deck_version) }];
   },
   // What the game on this device owns, sent the first time whole, and later only as a small top-up for packs opened offline.
   'POST /collection': (body, request, player) => {
@@ -667,7 +692,7 @@ const routes = {
   // Show my name and hero on the public Arena page. Off until the player turns it on.
   'POST /public-name': (body, request, player) => { db.prepare('update players set public_name = ? where id = ?').run(body?.on === true ? 1 : 0, player.id); publicCache.clear(); return [200, { publicName: body?.on === true }]; },
   // ---- The public Arena page. Open to anyone: no ids, codes, strength numbers or times, and names only for those who asked. ----
-  'POST /public/season': () => [200, cached('season', () => {
+  'POST /public/season': () => [200, cached('season:' + weekOf(), () => {
     const week = weekOf(), chapter = chapterOf(), counts = [0, 0, 0, 0, 0];
     for (const row of db.prepare('select points from players where matches > 0 and seen > ?').all(now() - ACTIVE)) counts[leagueOf(row.points)] += 1;
     return { week, weekEnds: Date.parse(week) + WEEK, chapter, chapterOutfit: chapterOutfits[chapter] ?? null, weeksLeft: Math.max(0, Math.ceil((chapterEnds(chapter) - now()) / WEEK)),
@@ -692,23 +717,25 @@ const routes = {
     if (league === undefined) return [400, { error: 'league' }];
     return [200, cached('decks:' + league, () => {
       const [low, high] = league === null ? [0, 1e9] : pointsIn(league);
-      const rows = db.prepare('select d.deck, d.call, p.points, p.wins, p.matches from decks d join players p on p.id = d.player where p.matches > 0 and p.seen > ? and p.points between ? and ? order by p.points desc, p.wins desc limit 300').all(now() - ACTIVE, low, high);
+      const rows = db.prepare('select d.deck, d.call, p.points, p.id from decks d join players p on p.id = d.player where p.matches > 0 and p.seen > ? and p.points between ? and ? order by p.points desc, p.wins desc limit 300').all(now() - ACTIVE, low, high);
       // The same twelve legends are one deck, whoever plays them; its wins and matches are those of everyone who does.
       const decks = new Map();
       for (const row of rows) {
-        const cardsOf = JSON.parse(row.deck), key = [...cardsOf].sort().join('.'), have = decks.get(key);
-        if (have) { have.wins += row.wins; have.matches += row.matches; continue; }
+        const cardsOf = JSON.parse(row.deck), key = deckVersion(cardsOf), have = decks.get(key);
+        const { wins, matches } = recordOf(row.id, key);
+        if (have) { have.wins += wins; have.matches += matches; continue; }
         if (decks.size >= 12) continue;
         const { league: at, leagueName } = standing(row.points);
-        decks.set(key, { cards: cardsOf, call: row.call ?? null, league: at, leagueName, wins: row.wins, matches: row.matches });
+        decks.set(key, { cards: cardsOf, call: row.call ?? null, league: at, leagueName, wins, matches });
       }
       return { week: weekOf(), decks: [...decks.values()] };
     })];
   },
   // Delete everything about this account, at once.
   'POST /forget': (body, request, player) => {
-    for (const sql of ['delete from matches where player = ?', 'delete from decks where player = ?', 'delete from owned where player = ?', 'delete from sealed where player = ?', 'delete from prizes where player = ?', 'delete from saves where player = ?', 'delete from devices where player = ?', 'delete from parents where player = ?', 'delete from friends where player = ? or friend = ?', 'delete from live where a = ? or b = ?', 'delete from players where id = ?']) db.prepare(sql).run(...Array(sql.split('?').length - 1).fill(player.id));
+    for (const sql of ['delete from deck_scores where player = ?', 'delete from matches where player = ?', 'delete from decks where player = ?', 'delete from owned where player = ?', 'delete from sealed where player = ?', 'delete from prizes where player = ?', 'delete from saves where player = ?', 'delete from devices where player = ?', 'delete from parents where player = ?', 'delete from friends where player = ? or friend = ?', 'delete from live where a = ? or b = ?', 'delete from players where id = ?']) db.prepare(sql).run(...Array(sql.split('?').length - 1).fill(player.id));
     db.prepare('update matches set rival = null where rival = ?').run(player.id);
+    publicCache.clear();
     return [200, { forgotten: true }];
   },
 };
@@ -761,11 +788,13 @@ export function trail(body, request) {
 // Anonymous counts: how many reached each step, per day and per place the game was played (our own site or a
 // portal). No account, no device id and no address is stored: one row per day, place and step, and a number.
 db.exec('create table if not exists counts (day text not null, source text not null, step text not null, n integer not null default 0, primary key (day, source, step))');
+const acquisition = cohorts(db);
 const countSteps = new Set(['visit', 'returned', 'story_seen', 'companion_picked', 'awakener_made', 'first_pack', 'first_card', 'first_win', 'second_battle',
   'battle_loaded', 'battle_resume', 'first_commit', 'battle_draw', 'battle_start', 'battle_won', 'battle_lost', 'minute_1', 'minute_3', 'minute_5', 'minute_10', 'minute_20', 'minute_30']);
 const countDay = (at = now()) => new Date(at).toISOString().slice(0, 10);
 export function count(body, request) {
   if (!allowed('count:' + (request?.headers?.['x-forwarded-for'] ?? request?.socket?.remoteAddress), 90, 60e3)) return [429, { error: 'slow' }];
+  if (body?.cohort) return acquisition.record(body.cohort,now(),request?.headers?.['x-animyth-source']);
   const source = body?.source === 'portal' ? 'portal' : 'site';
   const steps = Array.isArray(body?.steps) ? body.steps.slice(0, 12).filter(step => countSteps.has(step)) : [];
   if (!steps.length) return [400, { error: 'steps' }];
@@ -824,6 +853,7 @@ export function adminStats(body, request) {
       saves: one('select count(*) from saves'), crashesWeek: one("select count(*) from trails where kind = 'crash' and at > ?", at - 7 * day), errorsWeek: one("select count(*) from trails where kind != 'crash' and at > ?", at - 7 * day),
     },
     players,
+    cohorts: acquisition.report(at),
     counts: db.prepare('select day, source, step, n from counts where day >= ? order by day desc').all(countDay(at - 60 * day)),
     ...reports(body?.reports, at),
   }];
@@ -834,10 +864,11 @@ function sweep() {
   const old = now() - 365 * 864e5;
   db.prepare('delete from friends where friend in (select id from players where seen < ?)').run(old);
   db.prepare('delete from parents where confirmed = 0 and made < ?').run(now() - 864e5);
-  for (const table of ['decks', 'owned', 'sealed', 'prizes', 'saves', 'devices', 'parents', 'friends']) db.prepare(`delete from ${table} where player in (select id from players where seen < ?)`).run(old);
+  for (const table of ['decks', 'deck_scores', 'owned', 'sealed', 'prizes', 'saves', 'devices', 'parents', 'friends']) db.prepare(`delete from ${table} where player in (select id from players where seen < ?)`).run(old);
   db.prepare('delete from sealed where opened = 1 and made < ?').run(now() - 30 * 864e5);
   db.prepare('delete from matches where player in (select id from players where seen < ?) or started < ?').run(old, now() - 30 * 864e5);
   db.prepare('delete from players where seen < ?').run(old);
+  acquisition.prune(now());
   db.prepare('delete from counts where day < ?').run(countDay(now() - 400 * 864e5));
   db.prepare('delete from trails where at < ? or id <= (select max(id) from trails) - 5000').run(now() - 60 * 864e5);
 }

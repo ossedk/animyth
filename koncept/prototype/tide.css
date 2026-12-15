@@ -1,0 +1,69 @@
+/* The same cut-brass lantern marks the boat, harbour and replay. */
+.tide-panel {
+  width:min(520px,calc(100vw - 22px)); max-width:none;
+  max-height:calc(100dvh - 26px); padding:0;
+  background:linear-gradient(160deg,#142c34,#0c131d 72%); color:var(--paper,#fff1cd);
+  border:1px solid #bd955d; box-shadow:0 12px 68px #000b,inset 0 0 0 4px #081017;
+  font:500 15px/1.4 var(--reading,system-ui); text-align:center;
+  overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
+}
+.tide-panel::backdrop { background:#040b15cf; }
+.tide-panel[open] { display:block; }
+.tide-panel .tide-paint {
+  display:flex; align-items:flex-end; justify-content:center;
+  height:clamp(120px,24dvh,186px);
+  background:linear-gradient(0deg,#11242d 0%,transparent 55%),url(assets/story/lantern-boats.webp) center 48% / cover;
+}
+.tide-panel section { padding:18px clamp(14px,4vw,36px) 25px; }
+.tide-panel small { font:700 11px/1.3 var(--reading,system-ui); text-transform:uppercase; letter-spacing:.14em; color:#f5c984; }
+.tide-panel h2 { font:normal clamp(23px,6.6vw,35px)/1.1 Georgia,serif; color:#fff1cd; margin:6px 0 12px; }
+.tide-panel p { margin:6px auto 16px; max-width:42ch; color:#eedfbe; font:500 15px/1.42 var(--reading,system-ui); }
+.tide-choices { display:grid; gap:10px; align-items:center; justify-items:center; }
+.tide-choices button,button.tide-sign { min-height:44px; cursor:pointer; font:600 14px/1.27 var(--reading,system-ui); }
+.tide-choices button:disabled { cursor:default; opacity:.65; }
+.tide-choices button:focus-visible,button.tide-sign:focus-visible { outline:2px solid #fff1bd; outline-offset:2px; }
+.tide-choices > .primary { min-width:min(100%,200px); padding:12px 22px; }
+.tide-beacon { display:inline-block; flex:none; width:24px; height:24px; vertical-align:middle; }
+.tide-lamps { display:flex; justify-content:center; gap:clamp(4px,2vw,12px); padding:6px 15px; background:#0b141ee6; border-block:1px solid #c29153aa; }
+.tide-lamps > span { display:grid; place-items:center; color:#baaea0; font-size:11px; }
+.tide-lamps .home { color:#ffdd86; filter:drop-shadow(0 0 5px #f8a24399); }
+.tide-routes { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.tide-panel .tide-routes button {
+  display:flex; flex-direction:column; align-items:center; justify-content:start; white-space:normal;
+  padding:0 0 12px; gap:5px; background:linear-gradient(#1a3740,#121b25); color:#f8eaca;
+  border:1px solid #b48956; text-shadow:0 1px 3px #000;
+}
+.tide-routes button:hover { border-color:#ffe29b; box-shadow:0 0 12px #f7c4724d; }
+.tide-routes img { width:100%; height:clamp(64px,12dvh,112px); object-fit:cover; object-position:50% 34%; margin-bottom:5px; }
+.tide-routes [data-tide-route=reef] img { object-position:50% 15%; }
+.tide-routes strong { color:#ffdf91; font:normal clamp(15px,3vw,19px)/1.2 Georgia,serif; }
+.tide-routes span { padding:0 3px; font-size:13px; font-weight:500; }
+.tide-routes em { margin-top:auto; padding-top:5px; font-style:normal; color:#ffd18b; }
+.tide-tell { display:flex; align-items:center; gap:10px; border-block:1px solid #d6a46755; padding:8px; width:100%; text-align:left; }
+.tide-tell img { flex:none; width:48px; height:48px; object-fit:cover; border:1px solid #b48f58; border-radius:50%; }
+.tide-try,.tide-practice { display:grid; width:100%; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.tide-hand { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; }
+.tide-panel :is(.tide-try,.tide-practice,.tide-hand) button:not(.primary), button.tide-sign {
+  padding:7px; color:#f5e3bc; border:1px solid #ac8857; background:#111c26; white-space:normal;
+}
+.tide-panel .tide-hand button[aria-pressed=true] { box-shadow:inset 0 0 0 2px #ffd783; color:#ffed9d; }
+.tide-practice button { display:grid; gap:6px; font-size:13px; overflow-wrap:anywhere; }
+.tide-practice button span { border-top:1px solid #c9925155; padding-top:6px; }
+.tide-practice button:disabled { opacity:1; border-color:#586873!important; }
+.tide-result { display:flex; align-items:center; gap:8px; text-align:left; padding:6px 0; }
+button.tide-sign { display:inline-flex; align-items:center; justify-content:center; gap:6px; color:#ffda8c; font-size:13px; }
+.tide-result .tide-sign { flex:0 0 110px; }
+@media (max-width:380px) {
+  .tide-panel section { padding:12px 10px 18px; }
+  .tide-routes .tide-beacon { width:17px; }
+  .tide-panel p { font-size:14px; }
+}
+@media (max-height:600px) {
+  .tide-panel .tide-paint { height:60px; }
+  .tide-panel section { padding:8px 12px 14px; }
+  .tide-panel h2 { font-size:22px; margin:4px 0; }
+  .tide-panel p { margin:4px auto 8px; font-size:14px; }
+  .tide-routes img { display:none; }
+  .tide-panel .tide-routes button { padding:5px 0; }
+  .tide-choices { gap:6px; }
+}

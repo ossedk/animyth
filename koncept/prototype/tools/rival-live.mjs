@@ -5,10 +5,14 @@
 // Two friends can also meet by a room code one of them reads to the other: to play each other, or to stand together
 // against a Warden (see rival-coop.mjs). A room lives in memory only, for a few minutes, and is never written down.
 import { randomBytes } from 'node:crypto';
-import { coopRules, WARDENS, HOME } from './rival-coop.mjs';
+import { coopRules, WARDENS, HOME, LOANS } from './rival-coop.mjs';
 
 export const ROUND_MS = 40e3, GRACE_MS = 2500, READY_MS = 45e3, AWAY_MS = 8e3, GONE_MS = 45e3, QUEUE_MS = 6e3, EMOTES = 8, EMOTE_GAP_MS = 2500, ROOM_MS = 10 * 60e3, ROOM_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ROOM_LENGTH = 5;
+export const deckVersion = ids => [...ids].sort().join('.');
 const pass = () => ({ plays: [], wake: null });
+// Only the old embedded build has no protocol marker. Unknown versions never fall back to instant start.
+const protocolOf = body => body?.roomProtocol === undefined ? 1 : body.roomProtocol === 2 ? 2 : 0;
+const updateRoomClient = () => [409, {error:'room-version'}];
 
 export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatch, publicPlayer, battle, seeded, evenBuilds = (a, b) => [a, b], leadFaction = () => null,
   cards = globalThis.Animyth.cards, playable = globalThis.Animyth.playable, factions = globalThis.Animyth.factions }) {
@@ -20,7 +24,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   // so a restart of the server does not end it.
   const queue = new Map(), matches = new Map(), seat = new Map();
   // Open rooms, by their code: who made it, when, and what it is for. Kept in memory only.
-  const rooms = new Map();
+  const rooms = new Map(), membership = new Map(), closed = new Map();
   const keep = match => db.prepare('insert into live (id, a, b, data, done, started) values (?, ?, ?, ?, ?, ?) on conflict(id) do update set data = excluded.data, done = excluded.done')
     .run(match.id, match.players[0], match.players[1], JSON.stringify(match), match.done ? 1 : 0, match.created);
   for (const row of db.prepare('select data from live where done = 0').all()) {
@@ -68,7 +72,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       if (!player) return null;
       const mine = side === 0 ? outcome : 0 - outcome;
       // A friendly match changes nothing. An open one is scored by the same function as every other rival match.
-      return match.friendly ? { friendly: true, change: 0, me: publicPlayer(player), ...(match.coop ? { coop: true, outcome } : {}) } : scoreMatch(player, mine, match.players[1 - side]);
+      return match.friendly ? { friendly: true, change: 0, me: publicPlayer(player), ...(match.coop ? { coop: true, outcome } : {}) } : scoreMatch(player, mine, match.players[1 - side], match.versions?.[side]);
     });
     match.done = true; match.ended = now();
     keep(match);
@@ -118,7 +122,8 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   }
   function sweep() {
     for (const [id, entry] of queue) if (now() - entry.polled > QUEUE_MS) queue.delete(id);
-    for (const [key, room] of rooms) if (now() - room.at > ROOM_MS || !queue.has(room.host)) rooms.delete(key);
+    for (const room of rooms.values()) if (now() >= room.until) endRoom(room, 'expired');
+    for (const [key, note] of closed) if (now() >= note.until) closed.delete(key);
     for (const match of matches.values()) {
       if (!match.done) advance(match);
       // A finished match is kept a short while, so both players can read the result.
@@ -135,7 +140,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       deck: JSON.parse(decks[0].deck), foe: JSON.parse(decks[1].deck), random: seeded(randomBytes(4).readUInt32LE(0)), keeper: 1,
       gifts: evenBuilds(JSON.parse(decks[0].build), JSON.parse(decks[1].build)), calls: [decks[0].call, decks[1].call], realms: [rows[0].realm, rows[1].realm], foeName: 'Rival',
     });
-    const match = { id, players: [a, b], friendly, state, created: now(), last: [now(), now()], ready: [0, 0], bot: [false, false], plans: [null, null], startAt: null, readyBy: now() + READY_MS,
+    const match = { id, players: [a, b], friendly, versions: decks.map(d => deckVersion(JSON.parse(d.deck))), state, created: now(), last: [now(), now()], ready: [0, 0], bot: [false, false], plans: [null, null], startAt: null, readyBy: now() + READY_MS,
       shown: null, emotes: [null, null], displays, faces: [1, 0].map(side => ({
         ...face(rows[side], friendly, JSON.parse(decks[side].deck)), artifact: displays[side].artifact, sigil: displays[side].sigil,
       })), results: null, done: false };
@@ -143,13 +148,21 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     keep(match);
     return match;
   }
-  // Two friends against a Warden. The host's deck and the guest's make one team; nothing is scored.
-  function beginCoop(a, b, realm) {
-    const rows = [a, b].map(rowOf), decks = [a, b].map(id => JSON.parse(deckOf(id).deck)), id = randomBytes(12).toString('base64url');
-    let owned = [];
-    try { owned = Object.keys(JSON.parse(db.prepare('select cards from owned where player = ?').get(b)?.cards ?? '{}')); } catch {}
-    const made = coop.create({ decks, owned, realm, random: seeded(randomBytes(4).readUInt32LE(0)), index: randomBytes(1)[0] % 2 });
-    const warden = { live: true, training: false, friendly: true, coop: true, warden: WARDENS[realm].boss, realm, faction: realm, name: null, look: null };
+  // Deal before consent. Both previews and the actual match use the same orders, including after a role swap.
+  function loanOrders() {
+    return Object.fromEntries(Object.entries(LOANS).map(([role, deck]) => {
+      const dealt = battle.createMatch(0, { deck: [...deck], random: seeded(randomBytes(4).readUInt32LE(0)), gifts: [[], []] }).sides[0];
+      return [role, [...dealt.hand, ...dealt.deck]];
+    }));
+  }
+  function beginCoop(a, b, realm, roles, orders) {
+    const rows = [a, b].map(rowOf), id = randomBytes(12).toString('base64url');
+    const decks = roles ? roles.map(role => orders[role]) : [a,b].map(player=>JSON.parse(deckOf(player).deck));
+    const owned = roles ? [] : Object.keys(JSON.parse(db.prepare('select cards from owned where player = ?').get(b)?.cards ?? '{}'));
+    const made = coop.create({ decks, roles, owned, realm, random: seeded(randomBytes(4).readUInt32LE(0)), index: randomBytes(1)[0] % 2 });
+    // Older servers restore faces verbatim but do not know the new role field. Keep a loan marker
+    // on the Warden so a returning client still treats this battle as practice during rollback.
+    const warden = { live: true, training: false, friendly: true, coop: true, loan: Boolean(roles), warden: WARDENS[realm].boss, realm, faction: realm, name: null, look: null };
     const mate = side => ({ ...face(rows[side], true, decks[side]), home: HOME[side] });
     const match = { id, players: [a, b], friendly: true, coop: made.coop, state: made.state, created: now(), last: [now(), now()], ready: [0, 0], bot: [false, false], plans: [null, null], startAt: null, readyBy: now() + READY_MS,
       shown: null, emotes: [null, null], faces: [warden, warden], mates: [mate(1), mate(0)], results: null, done: false };
@@ -161,13 +174,57 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   function roomCode() {
     for (let tries = 0; tries < 20; tries += 1) {
       const code = Array.from(randomBytes(ROOM_LENGTH), byte => ROOM_LETTERS[byte % ROOM_LETTERS.length]).join('');
-      if (!rooms.has(code)) return code;
+      if (!rooms.has(code) && !closed.has(code)) return code;
     }
     return null;
   }
-  const roomOf = id => [...rooms.entries()].find(([, room]) => room.host === id) ?? null;
-  const closeRoom = id => { const mine = roomOf(id); if (mine) rooms.delete(mine[0]); };
-  const roomNote = (code, room) => ({ waiting: true, waited: now() - room.at, room: code, mode: room.mode, realm: room.realm, left: Math.max(0, ROOM_MS - (now() - room.at)) });
+  // The ten-minute invitation is independent of matchmaking heartbeats. Consent, unlike membership,
+  // lapses when a player leaves the screen. A late arrival still gets two minutes to review the deal.
+  function openRoom(host, mode, realm, roomProtocol) {
+    const code = roomCode();
+    if (!code) return null;
+    const time = now();
+    const room = { code, players: [host], at: time, until: time + ROOM_MS, mode, realm, roomProtocol,
+      ready: [false, false], last: [time, 0], revision: 1 };
+    queue.delete(host); seat.delete(host);
+    rooms.set(code, room); membership.set(host, code);
+    return room;
+  }
+  function admit(room, guest, roles = Object.keys(LOANS)) {
+    seat.delete(guest); queue.delete(guest);
+    room.players.push(guest); membership.set(guest, room.code);
+    room.until = Math.max(room.until, now() + 120e3);
+    if (room.mode === 'coop') { room.roles = [...roles]; room.orders = loanOrders(); }
+  }
+  function endRoom(room, reason) {
+    rooms.delete(room.code);
+    for (const id of room.players) membership.delete(id);
+    if (reason) closed.set(room.code, { reason, until: now() + ROOM_MS });
+  }
+  function closeRoom(id) {
+    const room = rooms.get(membership.get(id));
+    if (room) endRoom(room, 'cancelled');
+  }
+  function validRoom(code) {
+    const room = rooms.get(code);
+    if (room && now() >= room.until) { endRoom(room, 'expired'); return null; }
+    return room;
+  }
+  function roomNote(room, id, visible = true) {
+    const side = room.players.indexOf(id), other = 1 - side, time = now();
+    for (const i of [0, 1]) if (time - room.last[i] > AWAY_MS) room.ready[i] = false;
+    if (visible) room.last[side] = time;
+    else { room.ready[side] = false; room.last[side] = 0; }
+    const note = { waiting: true, waited: time - room.at, room: room.code, mode: room.mode, realm: room.realm,
+      roomProtocol: room.roomProtocol, versionMismatch: !room.players[1] && time < room.mismatchUntil,
+      left: Math.max(0, room.until - time), paired: room.players.length === 2, host: side === 0, revision: room.revision,
+      here: time - room.last[other] <= AWAY_MS, accepted: room.ready[side], friendReady: room.ready[other] };
+    if (note.paired && room.roles) {
+      note.role = room.roles[side]; note.home = HOME[side];
+      note.loans = Object.fromEntries(Object.entries(room.orders).map(([role, deck]) => [role, deck.map(id => ({ id, cost: cards[id].cost }))]));
+    }
+    return note;
+  }
   // Someone else who is waiting right now: my friend who waits for me, or a stranger of about my strength.
   function meet(player) {
     const mine = queue.get(player.id);
@@ -199,7 +256,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     const emote = match.emotes[other];
     if (emote && time - emote.at < 6000) answer.emote = { id: emote.id, n: emote.n };
     // Co-op: the other player is a friend on my side. What I hold alone, what we share, and who leads this round.
-    if (match.coop) answer.coop = { realm: match.coop.realm, home: HOME[side], shared: 1, lead: coop.lead(match.state, match.coop) === side, wakes: match.coop.wakes[side],
+    if (match.coop) answer.coop = { role: match.coop.roles?.[side], realm: match.coop.realm, home: HOME[side], shared: 1, lead: coop.lead(match.state, match.coop) === side, wakes: match.coop.wakes[side],
       mate: { ...match.mates[side], hand: match.coop.hands[other].length, wakes: match.coop.wakes[other] }, lent: side === 1 ? match.coop.lent : [] };
     // The round this player is still showing has been decided: here is what the rival played, and the match after it.
     if (match.shown && body?.have === match.shown.round && match.coop) {
@@ -232,12 +289,23 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       const [a, b] = last.players, other = a === player.id ? b : a;
       if (seat.get(other) !== last.id || !deckOf(a) || !deckOf(b)) return [404, { error: 'closed' }];
       if (!allowed('replay:' + player.id, 12, 600e3)) return [429, { error: 'slow' }];
+      if (membership.has(other) || membership.has(player.id)) return [404, { error: 'closed' }];
+      const proto = protocolOf(body);
+      if (!proto || (last.coop?.roles && proto !== 2)) return updateRoomClient();
       const waiting = queue.get(other);
       if (waiting?.replay === last.id && now() - waiting.polled <= QUEUE_MS) {
-        const next = last.coop ? beginCoop(a, b, last.faces[0].realm) : begin(a, b, true);
-        return tell(next, player, { view: true });
+        if (waiting.proto !== proto) return updateRoomClient();
+        // A fresh deal needs fresh consent even when both friends chose Play again.
+        if (last.coop) {
+          if (proto === 1) return tell(beginCoop(a, b, last.faces[0].realm, null), player, { view: true });
+          const room = openRoom(a, 'coop', last.faces[0].realm, proto);
+          if (!room) return [503, { error: 'full' }];
+          admit(room, b, last.coop.roles ?? Object.keys(LOANS));
+          return [200, roomNote(room, player.id)];
+        }
+        return tell(begin(a, b, true), player, { view: true });
       }
-      queue.set(player.id, { at: now(), polled: now(), replay: last.id });
+      queue.set(player.id, { at: now(), polled: now(), replay: last.id, proto });
       return [200, { waiting: true }];
     },
     // Wait for a live match: with a friend (their code), or with anyone near my strength.
@@ -267,26 +335,55 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       const mode = body?.mode === 'coop' ? 'coop' : 'duel', realm = mode === 'coop' ? String(body?.realm ?? '') : null;
       if (mode === 'coop' && !Object.hasOwn(WARDENS, realm)) return [400, { error: 'realm' }];
       if (!allowed('room:' + player.id, 12, 600e3)) return [429, { error: 'slow' }];
-      if (match) seat.delete(player.id);
+      const proto = protocolOf(body);
+      if (!proto) return updateRoomClient();
       closeRoom(player.id);
-      const code = roomCode();
-      if (!code) return [503, { error: 'full' }];
-      rooms.set(code, { host: player.id, at: now(), mode, realm });
-      queue.set(player.id, { at: now(), polled: now(), friend: null, room: code, strength: 0, rating: player.rating });
-      return [200, roomNote(code, rooms.get(code))];
+      const room = openRoom(player.id, mode, realm, proto);
+      if (!room) return [503, { error: 'full' }];
+      return [200, roomNote(room, player.id)];
     },
-    // Enter a friend's room by its code. A wrong code is not told apart from a closed room, and there are few tries.
+    // Protocol 2 reserves a seat. Only a pair of existing unmarked clients can start on entry.
     'POST /live/enter': (body, request, player) => {
       const match = current(player);
       if (match && !match.done) return tell(match, player, { view: true });
       if (!deckOf(player.id)) return [400, { error: 'deck' }];
       if (!allowed('enter:' + player.id, 10, 600e3)) return [429, { error: 'slow' }];
-      const code = tidy(body?.code), room = rooms.get(code);
-      if (!room || room.host === player.id || now() - room.at > ROOM_MS || seat.has(room.host) || now() - (queue.get(room.host)?.polled ?? 0) > QUEUE_MS) return [404, { error: 'room' }];
-      rooms.delete(code);
-      if (match) seat.delete(player.id);
-      closeRoom(player.id); queue.delete(player.id);
-      const made = room.mode === 'coop' ? beginCoop(room.host, player.id, room.realm) : begin(room.host, player.id, true);
+      const code = tidy(body?.code), room = validRoom(code);
+      if (!room || room.players[0] === player.id || room.players[1] && room.players[1] !== player.id) return [404, { error: closed.get(code)?.reason ?? 'room' }];
+      if (protocolOf(body) !== room.roomProtocol) {
+        room.mismatchUntil = now() + 15000;
+        return updateRoomClient();
+      }
+      if (room.roomProtocol === 1) {
+        const host = room.players[0];
+        // Old clients cannot signal readiness. Require their original active host heartbeat.
+        if (now() - room.last[0] > QUEUE_MS || !deckOf(host)) return [404, { error:'room' }];
+        closeRoom(player.id);
+        const made = room.mode === 'coop' ? beginCoop(host, player.id, room.realm, null) : begin(host, player.id, true);
+        endRoom(room);
+        return tell(made, player, { view:true });
+      }
+      if (!room.players[1]) {
+        closeRoom(player.id);
+        admit(room, player.id);
+      }
+      return [200, roomNote(room, player.id)];
+    },
+    'POST /live/room-ready': (body, request, player) => {
+      if (!allowed('room-ready:' + player.id, 30, 60e3)) return [429, { error: 'slow' }];
+      const code = tidy(body?.code), room = validRoom(code);
+      if (!room || membership.get(player.id) !== code || room.players.length !== 2) return [404, { error: closed.get(code)?.reason ?? 'room' }];
+      if (room.roomProtocol !== 2 || protocolOf(body) !== 2) return updateRoomClient();
+      const side = room.players.indexOf(player.id), note = roomNote(room, player.id);
+      if (body.revision !== room.revision || body.role !== note.role) return [200, { ...note, changed: true }];
+      if (body.swap === true && room.roles) {
+        room.roles.reverse(); room.revision += 1; room.ready.fill(false);
+      } else room.ready[side] = body.accept === true;
+      if (!room.ready.every(Boolean)) return [200, roomNote(room, player.id)];
+      const [a, b] = room.players;
+      if (!deckOf(a) || !deckOf(b)) { endRoom(room, 'cancelled'); return [404, { error: 'cancelled' }]; }
+      const made = room.roles ? beginCoop(a, b, room.realm, room.roles, room.orders) : begin(a, b, true);
+      endRoom(room);
       return tell(made, player, { view: true });
     },
     // The one call a waiting or playing game makes, about once a second.
@@ -294,16 +391,13 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       if (!allowed('poll:' + player.id, 150, 60e3)) return [429, { error: 'slow' }];
       const match = current(player);
       if (match && (!match.done || body?.match === match.id)) return tell(match, player, body);
+      const code = membership.get(player.id) ?? tidy(body?.room), room = validRoom(code);
+      if (room?.players.includes(player.id)) return [200, roomNote(room, player.id, body?.visible !== false)];
+      if (code && closed.has(code)) return [200, { idle: true, closed: true, reason: closed.get(code).reason }];
       const mine = queue.get(player.id);
       // Whoever stopped asking for a while is no longer waiting.
       if (!mine || now() - mine.polled > QUEUE_MS) { queue.delete(player.id); return [200, { idle: true }]; }
       mine.polled = now();
-      if (mine.room) {
-        const room = rooms.get(mine.room);
-        // A room closes by itself after a while: the code would otherwise be guessable for ever.
-        if (!room || now() - room.at > ROOM_MS) { rooms.delete(mine.room); queue.delete(player.id); return [200, { idle: true, closed: true }]; }
-        return [200, roomNote(mine.room, room)];
-      }
       const made = meet(player);
       return made ? tell(made, player, { view: true }) : [200, { waiting: true, waited: now() - mine.at, friend: Boolean(mine.friend) }];
     },
@@ -335,6 +429,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     },
     // Stop waiting, or leave a match: the computer plays the rest of it for me.
     'POST /live/leave': (body, request, player) => {
+      if (body?.room && membership.get(player.id) !== tidy(body.room)) return [200, { left: false }];
       queue.delete(player.id); closeRoom(player.id);
       const match = current(player);
       if (match && !match.done && body?.match === match.id) { match.bot[match.players.indexOf(player.id)] = true; match.changed = true; advance(match); }

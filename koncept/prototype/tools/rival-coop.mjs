@@ -6,7 +6,11 @@
 //     bridge, one place each, so two plans made at the same time can never want the same place;
 //   - a draw is shared: when the engine draws for the team, both players draw that many from their own cards;
 //   - the Warden's side gets half as much energy again and one more card a round, because it faces two.
-// No legend stands in both decks: where both bring the same one, the guest is lent another of the same cost.
+// New rooms offer two complete, complementary loan decks. Neither changes either collection.
+export const LOANS = {
+  shield: ['pebblo', 'spriggle', 'cobbit', 'mossum', 'skifer', 'bulwink', 'tuffel', 'briarback', 'ironhide', 'agerly', 'wardstone', 'oldbough'],
+  spark: ['ombi', 'cindrel', 'pipple', 'rillik', 'flarrow', 'revling', 'ashwing', 'tindertusk', 'swashle', 'pyrelisk', 'surgefin', 'embermane'],
+};
 // Nothing here is random on its own: the same decks, realm and seed always make the same match.
 
 // The six Wardens, as the campaign fights them: the legend, the rule it bends, and the traits of its bridges.
@@ -38,8 +42,7 @@ export function coopRules({ battle, cards, playable, factions, tune = {} }) {
     const rest = playable.filter(id => !own.includes(id) && !next.includes(id) && !bosses.includes(id)).sort(cheapFirst);
     return [...own, ...next, ...rest].slice(0, 16);
   }
-  // The guest's copy of a legend the host also brings is swapped for another of the same cost: one the guest owns
-  // if there is one, otherwise one lent for the match. Never a Warden, never rarer than the legend it stands in for.
+  // Only for the old unmarked client pair and the original simulator. Reviewed loan decks bypass this.
   const rank = { common: 0, rare: 1, epic: 2, legendary: 3 };
   function withoutTwins(host, guest, owned = []) {
     const taken = new Set([...host, ...guest]), lent = [];
@@ -56,12 +59,15 @@ export function coopRules({ battle, cards, playable, factions, tune = {} }) {
   }
 
   // A new co-op match. `decks` are the host's and the guest's, `random` a seeded generator.
-  function create({ decks, owned = [], realm, random, index = 0 }) {
+  function create({ decks, owned = [], realm, random, index = 0, roles = null }) {
     const warden = WARDENS[realm];
     if (!warden) throw new Error('No such Warden.');
-    const { deck: guest, lent } = withoutTwins(decks[0], decks[1], owned);
+    if (roles && (roles.length !== 2 || roles[0] === roles[1] ||
+      roles.some((key, side) => !Object.hasOwn(LOANS, key) || [...decks[side]].sort().join() !== [...LOANS[key]].sort().join()) ||
+      new Set(decks.flat()).size !== 24)) throw new Error('Unconfirmed team decks');
+    const { deck: guest, lent } = roles ? { deck: decks[1], lent: [] } : withoutTwins(decks[0], decks[1], owned);
     // Each player's cards are shuffled and dealt by the engine's own rule (two playable cards in the first four).
-    const orders = [decks[0], guest].map(deck => { const dealt = battle.createMatch(0, { deck, random, gifts: [[], []] }).sides[0]; return [...dealt.hand, ...dealt.deck]; });
+    const orders = roles ? decks : [decks[0], guest].map(deck => { const dealt = battle.createMatch(0, { deck, random, gifts: [[], []] }).sides[0]; return [...dealt.hand, ...dealt.deck]; });
     const state = battle.createMatch(index, {
       deck: [...decks[0], ...guest], order: [...orders[0]], foe: wardenDeck(realm), random, keeper: 1, place: realm,
       boss: warden.rule ? { id: warden.boss, rule: warden.rule } : warden.boss, traits: warden.traits,
@@ -73,7 +79,7 @@ export function coopRules({ battle, cards, playable, factions, tune = {} }) {
     const [team, foe] = state.sides;
     team.deck = deck; team.hand = [...hands[0], ...hands[1]];
     for (let more = 0; more < OPENING; more += 1) { const id = foe.deck.shift(); if (id) foe.hand.push(id); }
-    const coop = { realm, hands, tags, wakes: [1, 1], energy: team.energy, lent, first: index % 2 };
+    const coop = { realm, hands, tags, wakes: [1, 1], energy: team.energy, lent, roles, first: index % 2 };
     team.energy = coop.energy * 2; foe.energy = Math.round(foe.energy * ENERGY);
     return { state, coop };
   }

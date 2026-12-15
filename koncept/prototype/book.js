@@ -143,6 +143,7 @@
       <button type="button" data-keepsake="${id}">${icon('heart')} Memories</button>
       ${have ? `<button type="button" class="quiet" data-bond-album="${id}">${icon('spark')} View bond</button>` : ''}
       </div>
+      ${Animyth.echo?.shelf?.(id) ?? ''}
       ${warden ? `<p class="saved-moment">${restored ? Animyth.chronicle.landmark(cards[id].faction) : 'A playable memory. Awaken it for strength here. Win its Warden battle to heal ' + factions[cards[id].faction].name + '.'}</p>` : ''}
       ${moment ? `<p class="saved-moment">Our battle · ${Animyth.studio.describe(moment)}</p>` : ''}
       ${crossing ? `<details class="ch-road"><summary>Across the bridge · ${cards[crossing.friend].name}</summary>

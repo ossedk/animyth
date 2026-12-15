@@ -105,6 +105,7 @@
   async function tear() {
     const element = dialog();
     if (element.dataset.phase !== 'sealed') return;
+    const opening = session;
     const pulls = session.next();
     if (!pulls) return;
     session.pulls = pulls;
@@ -116,9 +117,11 @@
     sound()?.scene('menu');
     sound()?.packCue('charge');
     await wait(900);
+    if (!element.open || session !== opening) return;
     element.dataset.phase = 'tear';
     sound()?.packCue('tear');
     await wait(620);
+    if (!element.open || session !== opening) return;
     element.dataset.phase = 'cards';
     stage().innerHTML = `<div class="unbox-fan">${pulls.map((pull, index) => `
       <button type="button" class="unbox-card" data-unbox="flip" data-index="${index}" style="--index:${index};--offset:${index - (pulls.length - 1) / 2}" aria-label="${text('flipCard', { index: index + 1 })}">
@@ -176,8 +179,9 @@
   }
 
   async function flipAll() {
+    const opening = session;
     actions().innerHTML = '';
-    for (let index = 0; index < session.pulls.length; index += 1) {
+    for (let index = 0; session === opening && index < session.pulls.length; index += 1) {
       if (session.flipped.has(index)) continue;
       const last = index === session.pulls.length - 1;
       void flip(index, !last);
@@ -207,6 +211,7 @@
     const element = dialog();
     if (element.dataset.phase !== 'cards') return;
     element.dataset.phase = 'revealed';
+    session.onRevealed?.();
     for (const button of stage().querySelectorAll('.unbox-card')) {
       const {id} = session.pulls[Number(button.dataset.index)];
       button.disabled = false;
@@ -224,7 +229,7 @@
     actions().querySelector('button').focus({ preventScroll: true });
     // The first prize pack a trainer opens pauses once to show what rarity, the edition stamp and foil mean.
     const lesson = Animyth.cardLesson;
-    if (lesson && !session.locked && !lesson.packsSeen()) {
+    if (lesson && !session.locked && !session.onRevealed && !lesson.packsSeen()) {
       setTimeout(() => { if (session && element.open && element.dataset.phase === 'revealed' && !document.querySelector('.pull-detail[open]')) lesson.packs(Animyth.campaign?.companion?.() ?? 'ombi', () => actions().querySelector('button')?.focus({ preventScroll: true }), { host: element }); }, 900);
     }
   }
@@ -245,9 +250,9 @@
   }
 
   // next() hands over one pack's pulls and remaining() reports how many sealed packs are left.
-  function open({ title, total, next, remaining, onDone, locked = false, summary: withSummary = false, doneLabel = text('done') }) {
+  function open({ title, total, next, remaining, onDone, onRevealed, locked = false, summary: withSummary = false, doneLabel = text('done') }) {
     if (session || !remaining()) return false;
-    session = { title, total, next, remaining, onDone, locked, summary: withSummary, doneLabel, all: [], pulls: [], flipped: new Set() };
+    session = { title, total, next, remaining, onDone, onRevealed, locked, summary: withSummary, doneLabel, all: [], pulls: [], flipped: new Set() };
     Animyth.funnel?.mark('first_pack');
     const element = dialog();
     sealed();

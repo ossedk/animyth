@@ -13,9 +13,15 @@
   const mark = value => setItem.call(localStorage, FLAG, JSON.stringify(value));
   const api = () => A.rival.api;
 
-  function snapshot() {
+  const solo = 'animyth.solo.v1';
+  const owner = () => read(api().key)?.id;
+  function localGame() {
     const all = {};
     for (let index = 0; index < localStorage.length; index += 1) { const key = localStorage.key(index); if (ours(key)) all[key] = localStorage.getItem(key); }
+    return all;
+  }
+  function snapshot() {
+    const all = localGame();
     // A painted Awakener carries large pictures. If the save is too big, the outfit and the awakened picture are left out; they can be made again.
     for (const drop of [['worn'], ['awake', 'awakeDepth', 'awakeBlink']]) {
       if (JSON.stringify(all).length <= LIMIT) break;
@@ -25,53 +31,197 @@
     }
     return JSON.stringify(all).length <= LIMIT ? all : null;
   }
-  function adopt(data, version) {
-    const keep = Object.keys(data).filter(ours);
-    for (let index = localStorage.length - 1; index >= 0; index -= 1) { const key = localStorage.key(index); if (ours(key)) removeItem.call(localStorage, key); }
-    removeItem.call(localStorage, 'animyth.solo.v1');
-    for (const key of keep) if (typeof data[key] === 'string') setItem.call(localStorage, key, data[key]);
-    mark({ on: true, version, dirty: false });
+  function adopt(data, version, changedProfile=false) {
+    const before = localGame(), checkpoint = localStorage.getItem(solo);
+    const replace = values => {
+      for (const key of Object.keys(localGame())) removeItem.call(localStorage,key);
+      for (const [key,value] of Object.entries(values)) if (ours(key) && typeof value === 'string') setItem.call(localStorage,key,value);
+    };
+    try {
+      replace(data);
+      removeItem.call(localStorage,solo);
+      mark({ on:true, version, dirty:false });
+    } catch (error) {
+      // Quota errors must leave the local game and its checkpoint playable.
+      replace(before);
+      if (checkpoint !== null) setItem.call(localStorage,solo,checkpoint);
+      throw error;
+    }
+    if (changedProfile) A.keepsakes?.clear();
     location.reload();
   }
-  let timer = 0, sending = false, sent = '';
-  async function push() {
-    const state = flag();
-    if (!state?.on || sending) return;
+  let timer = 0, sending = false, sent = null;
+  function push() { return serial(writeSave); }
+  function serial(task) {
+    // Both tabs may hide at the same time. Serialize their snapshots so a
+    // delayed reply cannot replace the other tab's newly secured first pack.
+    if (!navigator.locks?.request) return task();
+    return navigator.locks.request('animyth.cloud-save',task).catch(error => {
+      if (error.name === 'SecurityError') return task();
+      throw error;
+    });
+  }
+  async function writeSave() {
+    const state = flag(), account=owner();
+    if (!state?.on || state.conflict || sending) return;
     const data = snapshot(); if (!data) return;
     // Nothing new since the last save: nothing to send.
     const text = JSON.stringify(data);
-    if (text === sent) { mark({ ...state, dirty: false }); return; }
+    if (sent?.text===text && sent.version===state.version && sent.account===account) { mark({ ...state, dirty: false }); return; }
     sending = true;
-    try { const answer = await api().ask('/save/put', { data, base: state.version }); mark({ on: true, version: answer.version, dirty: false }); sent = text; }
+    try {
+      const answer = await api().ask('/save/put', { data, base: state.version });
+      if (owner()!==account || !flag()?.on || flag().conflict || flag().version !== state.version) return;
+      const dirty = JSON.stringify(snapshot()) !== text;
+      mark({ on: true, version: answer.version, dirty });
+      sent = {text,version:answer.version,account};
+      if (dirty) later();
+    }
     catch (error) {
-      // Another device saved in between: take that game. The server stopped saving: stop here too.
-      if (error.status === 409) { try { const latest = await api().ask('/save/get'); if (latest.data) adopt(latest.data, latest.version); } catch {} }
+      if (owner()!==account || !flag()?.on || flag().version !== state.version) return;
+      // A stale upload never authorizes replacing either copy.
+      if (error.status === 409) pauseSync();
       else if (error.status === 403 || error.status === 401) removeItem.call(localStorage, FLAG);
     } finally { sending = false; }
   }
-  const later = () => { const state = flag(); if (!state?.on) return; if (!state.dirty) mark({ ...state, dirty: true }); clearTimeout(timer); timer = setTimeout(push, 4000); };
+  const later = () => {
+    const state = flag();
+    if (!state?.on || state.conflict) return;
+    if (!state.dirty) mark({ ...state, dirty: true });
+    clearTimeout(timer);
+    timer = setTimeout(push,4000);
+  };
   Storage.prototype.setItem = function (key) { const result = setItem.apply(this, arguments); if (this === localStorage && ours(key)) later(); return result; };
   Storage.prototype.removeItem = function (key) { const result = removeItem.apply(this, arguments); if (this === localStorage && ours(key)) later(); return result; };
   addEventListener('pagehide', () => { if (flag()?.dirty) push(); });
+  addEventListener('online', () => { if (flag()?.dirty) push(); });
   // Coming back to the game after it was put aside: another device may have played on. Take its game before playing here.
   let checked = Date.now();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { if (flag()?.dirty) push(); return; }
+    if (flag()?.conflict && !dialog?.open && !A.rivalRun) { compare(); return; }
     if (Date.now() - checked > 20000 && !A.rivalRun) { checked = Date.now(); start(); }
   });
-  // On opening the game: if another device saved a newer game, take it; if this one has unsaved steps, send them.
+  // Adopt a newer cloud save only when there are no unsent changes and
+  // no local battle. Check again after BOTH requests, not only on boot.
   async function start() {
-    const state = flag();
-    if (!state?.on || !read(api().key)) return;
+    const state = flag(), account = owner();
+    if (!state?.on || !account) return;
+    if (state.conflict) { compare(); return; }
+    const current = () => owner()===account && flag()?.on && !flag().conflict && flag().version===state.version;
     try {
-      const latest = await api().ask('/save/get', { only: 'version' });
+      const latest = await api().ask('/save/get', { only:'version' });
+      if (!current()) return;
       if (!latest.saving) { removeItem.call(localStorage, FLAG); return; }
-      if (latest.version > state.version) { const full = await api().ask('/save/get'); if (full.data) adopt(full.data, full.version); }
-      else if (state.dirty || latest.version === 0) push();
+      if (latest.version > state.version) {
+        const full = await api().ask('/save/get');
+        if (!current() || !full.data || full.version<=state.version) return;
+        if (flag().dirty || localStorage.getItem(solo) || firstRewardAtRisk(full.data)) pauseSync(full);
+        else adopt(full.data,full.version);
+      } else if (flag().dirty || latest.version===0) push();
     } catch {}
   }
 
-  let dialog = null;
+  let dialog = null, choice = null;
+  function pauseSync(remote) {
+    clearTimeout(timer);
+    mark({...flag(),dirty:true,conflict:true});
+    A.world?.refresh?.();
+    if (!document.hidden && !A.rivalRun) compare(remote);
+  }
+  function collectionOf(data) {
+    try { return JSON.parse(data['animyth.collection.v3']); } catch { return null; }
+  }
+  function firstRewardAtRisk(data) {
+    // A newer save from an old game build may not know about the sealed gift.
+    const here=read('animyth.collection.v3'), there=collectionOf(data);
+    return here?.starterOpened > (there?.starterOpened??0) ||
+      (here?.firstGift && (!there?.firstGift || (here.firstGift.shown && !there.firstGift.shown) ||
+        (here.firstGift.won && !there.firstGift.won) || here.starterPal!==there.starterPal));
+  }
+  function summary(data) {
+    const c=collectionOf(data);
+    const legends=Object.keys(c?.cards??{}).length;
+    const matches=Number.isSafeInteger(c?.matches) ? c.matches : 0;
+    const pack=c?.firstGift?.shown===false ? ' · First pack waiting'
+      : c?.firstJourney==='reserved' ? ' · First pack reserved' : c?.starterOpened ? ' · First pack opened' : '';
+    return matches + (matches===1?' battle':' battles') + ' · ' + legends + (legends===1?' legend':' legends') + pack;
+  }
+  const localStamp = () => JSON.stringify([localGame(),localStorage.getItem(solo)]);
+  const sameConflict = item => item && choice===item && dialog.open && flag()?.on &&
+    flag().conflict && flag().version===item.base && owner()===item.account;
+  async function compare(remote, note='') {
+    if (!flag()?.conflict || document.hidden || A.rivalRun) return;
+    const item=choice={account:owner(),base:flag().version};
+    const view=panel();
+    view.innerHTML=shell('<h2 id="saveTitle" class="save-title">Two saves</h2><p class="rival-how" role="status">Checking both games…</p>');
+    if (!view.open) view.showModal();
+    try {
+      const cloud=remote ?? await api().ask('/save/get');
+      if (!sameConflict(item)) return;
+      if (!cloud?.data || !Number.isSafeInteger(cloud.version) || cloud.version<=item.base) throw Error();
+      item.version=cloud.version;
+      item.stamp=localStamp();
+      view.innerHTML=shell(`<h2 id="saveTitle" class="save-title">Two saves</h2>
+        <p class="rival-how">Both games changed. Saving is paused. Choose one to keep or decide later in Save.</p>
+        ${note?`<p class="rival-note" role="status">${note}</p>`:''}
+        <p class="rival-note"><strong>This device</strong><br>${summary(localGame())}${localStorage.getItem(solo)?' · Battle in progress':''}</p>
+        <div class="rival-more"><button type="button" class="quiet" data-choose="device">Keep device game</button></div>
+        <p class="rival-note"><strong>Cloud</strong><br>${summary(cloud.data)}</p>
+        <div class="rival-more"><button type="button" class="quiet" data-choose="cloud">Keep cloud game</button></div>
+        <div class="rival-more"><button type="button" class="quiet" data-close>Decide later</button></div>`);
+      view.scrollTop=0;
+    } catch { if(sameConflict(item)) retryConflict(); }
+  }
+  function retryConflict() {
+    dialog.innerHTML=shell(`<h2 id="saveTitle" class="save-title">Saving paused</h2>
+      <p class="rival-how" role="status">Your game is still on this device. Check both games again before choosing.</p>
+      <div class="rival-more"><button type="button" class="quiet" data-compare>Check again</button>
+      <button type="button" class="quiet" data-close>Decide later</button></div>`);
+  }
+  const changed='One game changed. Check both again before choosing.';
+  function choose(side) {
+    if (!sameConflict(choice)) { dialog.close(); return; }
+    if (choice.stamp!==localStamp()) return compare(null,changed);
+    choice.side=side;
+    const local=side==='device';
+    dialog.innerHTML=shell(`<h2 id="saveTitle" class="save-title">Are you sure?</h2>
+      <p class="rival-note">${local?'This device’s game will replace your cloud game on all devices.'
+        :'The cloud game will replace the game on this device, including any unfinished battle.'} This cannot be undone.</p>
+      <div class="rival-more"><button type="button" class="quiet" data-compare>Go back</button></div>
+      <div class="rival-more"><button type="button" class="quiet" data-replace>Replace ${local?'cloud':'device'} game</button></div>`);
+    dialog.scrollTop=0;
+    dialog.querySelector('[data-compare]').focus({preventScroll:true});
+  }
+  async function confirmChoice(item) {
+    if (!sameConflict(item) || !item.side) return;
+    if (item.stamp!==localStamp()) return compare(null,changed);
+    try {
+      if (item.side==='cloud') {
+        const cloud=await api().ask('/save/get');
+        if (!sameConflict(item)) return;
+        if (!cloud?.data || cloud.version!==item.version || item.stamp!==localStamp()) return compare(cloud,changed);
+        adopt(cloud.data,cloud.version);
+      } else {
+        const data=snapshot();
+        if (!data) return retryConflict();
+        // Compare-and-swap. Another cloud change requires a new choice.
+        const answer=await api().ask('/save/put',{data,base:item.version});
+        if (!sameConflict(item)) return;
+        const dirty=item.stamp!==localStamp();
+        mark({on:true,version:answer.version,dirty});
+        sent={text:JSON.stringify(data),version:answer.version,account:item.account};
+        if(dirty) later();
+        choice=null;
+        draw('The game from this device is now your cloud save.');
+        A.world?.refresh?.();
+      }
+    } catch (error) {
+      if (!sameConflict(item)) return;
+      if (error.status===409) return compare(null,changed);
+      retryConflict();
+    }
+  }
   function panel() {
     if (dialog) return dialog;
     dialog = document.createElement('dialog'); dialog.className = 'rival-panel save-panel'; dialog.setAttribute('aria-labelledby', 'saveTitle');
@@ -79,12 +229,20 @@
     dialog.addEventListener('click', event => {
       const hit = name => event.target.closest(`[data-${name}]`);
       if (event.target === dialog || hit('close')) dialog.close();
+      else if (hit('compare')) compare();
+      else if (hit('choose')) choose(hit('choose').dataset.choose);
+      else if (hit('replace')) {
+        hit('replace').disabled=true;
+        const current=choice;
+        serial(()=>confirmChoice(current));
+      }
       else if (hit('make')) make();
       else if (hit('have')) enter();
       else if (hit('signin')) signin(hit('signin'));
       else if (hit('stop')) stop(hit('stop'));
       else if (hit("save-home")) draw();
     });
+    dialog.addEventListener('close',()=>{ if(!dialog.open) choice=null; });
     dialog.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.matches('[data-typed]')) signin(dialog.querySelector('[data-signin]')); });
     return dialog;
   }
@@ -118,7 +276,7 @@
     } catch (error) { draw(error.status === 429 ? 'That was many codes in a short while. Try again later.' : resting); }
   }
   function enter(note = '') {
-    const has = Boolean(read('animyth.awakener.v1'));
+    const has = Boolean(read('animyth.awakener.v1') || read('animyth.collection.v3') || read('animyth.solo.v1'));
     panel().innerHTML = shell(`<h2 id="saveTitle" class="save-title">Type your save code</h2>
       <div class="rival-add"><input type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="14" placeholder="XXXX-XXXX-XXXX" aria-label="Save code" data-typed><button type="button" class="primary" data-signin>Open</button></div>
       ${note ? `<p class="rival-note" role="status">${note}</p>` : ''}
@@ -135,8 +293,14 @@
       const response = await fetch(api().base + '/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: typed }) });
       if (!response.ok) { enter(response.status === 404 ? 'That code does not open a saved game. Check the letters and try again.' : response.status === 429 ? 'That was many tries. Wait a while before the next one.' : resting); dialog.querySelector('[data-typed]').value = typed; return; }
       const answer = await response.json();
+      const changedProfile=answer.id!==owner();
       setItem.call(localStorage, api().key, JSON.stringify({ id: answer.id, secret: answer.secret }));
-      if (answer.data) adopt(answer.data, answer.version);
+      if (answer.data) {
+        // Only a deliberate change of profile retires a first impression.
+        // Automatic syncs of this same save must not cancel the cohort.
+        if (changedProfile) await A.experiments?.exclude();
+        adopt(answer.data, answer.version, changedProfile);
+      }
       else { mark({ on: true, version: 0, dirty: true }); push(); draw('You are signed in. This device\'s game is now the saved one.'); }
     } catch { enter(resting); }
   }
@@ -145,9 +309,9 @@
     try { await api().ask('/save/stop'); removeItem.call(localStorage, FLAG); draw('Saving is stopped and the saved game is deleted. Other devices are signed out.'); }
     catch { draw(resting); }
   }
-  function open(entering = false) { if (entering === true) enter(); else draw(); if (!dialog.open) dialog.showModal(); }
+  function open(entering = false) { if (flag()?.conflict) return compare(); if (entering === true) enter(); else draw(); if (!dialog.open) dialog.showModal(); }
 
-  A.save = { open, on: () => Boolean(flag()?.on) };
+  A.save = { open, on: () => Boolean(flag()?.on && !flag().conflict) };
   document.addEventListener('click', event => { const hit = event.target.closest('[data-save]'); if (hit) { document.querySelector('dialog.rival-panel[open]:not(.save-panel)')?.close(); open(hit.dataset.save === 'enter'); } });
   start();
 })();
