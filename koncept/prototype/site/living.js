@@ -11,30 +11,6 @@
   const store = { get(key) { try { return sessionStorage.getItem(key); } catch { return null; } }, set(key, value) { try { sessionStorage.setItem(key, value); } catch {} } };
   const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 
-  // Measure only arrivals at our site. The portal game itself never calls
-  // this endpoint. Keep a day stamp here, never a player or browser ID.
-  const source = new URLSearchParams(location.search);
-  if (body.classList.contains('portal') && source.get('utm_source') === 'crazygames' &&
-      source.get('utm_medium') === 'game_menu' && location.hostname === 'animyth.gg') {
-    const arrival = () => {
-      if (document.hidden) return;
-      document.removeEventListener('visibilitychange', arrival);
-      const key = 'animyth.site.cg.day', day = new Date().toISOString().slice(0, 10);
-      let previous;
-      try { previous = localStorage.getItem(key); } catch { previous = store.get(key); }
-      if (previous === day) return;
-      const remember = value => {
-        try { localStorage.setItem(key, value); } catch { store.set(key, value); }
-      };
-      remember(day);
-      fetch('https://play.animyth.gg/painter/rival/count', {
-        method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
-        body: JSON.stringify({source:'portal', steps:previous ? ['visit','returned'] : ['visit']}),
-      }).then(response => { if (!response.ok) remember(previous || ''); }).catch(() => remember(previous || ''));
-    };
-    if (document.hidden) document.addEventListener('visibilitychange', arrival); else arrival();
-  }
-
   // ---- The bar, and things that rise into view ----
   const bar = $('.bar');
   const shade = () => bar?.classList.toggle('solid', scrollY > 40);

@@ -5,13 +5,11 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
 import { isolatedArena, mutePage } from './local-rival-test.mjs';
 import '../cards.js';
 
 const { chromium, webkit } = createRequire(import.meta.url)('playwright');
 const root = realpathSync(resolve(import.meta.dirname, '..'));
-const counter = 'http://127.0.0.1:8766/rival/count';
 const { starterDeck, bridgeAbilities, cards } = globalThis.Animyth;
 // At least one of the five cards in round eight has a new ability, for every shuffle.
 const deck = [...Object.keys(bridgeAbilities), ...starterDeck.slice(0, 4)];
@@ -66,9 +64,7 @@ async function open(p) {
   await p.route('**/*',async r=>{
     const req=r.request(), u=new URL(req.url());
     if (u.protocol==='blob:') return r.continue();
-    // Send the native beacon to the disposable service. Browser Blob payloads
-    // are not available through Playwright's postData() in every engine.
-    if (u.href===counter && req.method()==='POST') return r.continue({url:origin+'/count'});
+    if (u.pathname.endsWith('/rival/count')) { errors.push('Unexpected browser counter'); return r.abort(); }
     if (u.origin!==origin) return r.abort();
     if (req.method()==='POST' && u.pathname.startsWith('/rival/')) {
       const path=u.pathname.slice('/rival'.length);
@@ -145,17 +141,12 @@ async function humans() {
   await both(async (p,i)=>{
     assert.match(await p.locator('#resultDialog').innerText(),/Overtime 2\/3/i);
     await shot(p,'ranked-result-'+i);
-    const vote=i?'clear':'unclear';
-    await hit(p,'#tacticsQuestion button[value="'+vote+'"]');
-    assert.match(await p.locator('#tacticsQuestion').innerText(),/Thanks/);
+    assert.equal(await p.locator('#tacticsQuestion').isVisible(),false);
+    assert.deepEqual(await p.evaluate(() => Object.keys(localStorage).filter(key =>
+      /^animyth(?:-local\.start|-trail:|\.trail\.|\.funnel\.)/.test(key))), []);
   });
-  const keys=['bridge_clear','bridge_unclear','bridge_reorder'];
-  const counted=()=>arena.inspect(db=>Object.fromEntries(db.prepare("select step,sum(n) as n from counts where source='site' group by step").all().map(row=>[row.step,row.n])));
-  const deadline=Date.now()+12000;
-  while (Date.now()<deadline && !keys.every(key=>counted()[key])) await wait(250);
-  const votes=counted();
-  for (const step of keys) assert.equal(votes[step],1,step);
-  console.log('PASS mobile + desktop feedback and reorder telemetry reached the local service');
+  assert.deepEqual(errors,[]);
+  console.log('PASS no client analytics posts or device tracking keys during ranked play');
   const end=record(a.match);
   assert(end.done && end.state.overtime && end.state.bridges);
   assert.equal(end.state.history.length,8);

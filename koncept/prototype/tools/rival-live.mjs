@@ -43,7 +43,7 @@ export const cleanPlan = (plan, bridges) => {
   return mine;
 };
 
-export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatch, publicPlayer, battle, seeded, pool, refreshBoards, evenBuilds = (a, b) => [a, b], leadFaction = () => null,
+export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatch, publicPlayer, battle, seeded, pool, refreshBoards, metric = () => {}, evenBuilds = (a, b) => [a, b], leadFaction = () => null,
   cards = globalThis.Animyth.cards, playable = globalThis.Animyth.playable, factions = globalThis.Animyth.factions }) {
   const coop = coopRules({ battle, cards, playable, factions });
 
@@ -52,17 +52,130 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   const queue = new Map(), matches = new Map(), seat = new Map();
   // Only authenticated clients can refresh presence. Never infer it from seats,
   // saved games or standings, which can include AI and disconnected players.
-  const online = new Map(), presenceMs = 20_000;
+  const online = new Map(), privateOnline = new Map(), presenceMs = 20_000;
   function prunePresence(time) {
     // Refreshing moves an account to the end, so only expired entries are scanned.
-    for (const [id, at] of online) {
-      if (time - at < presenceMs) break;
-      online.delete(id);
+    for (const group of [online, privateOnline]) {
+      for (const [id, at] of group) {
+        if (time - at < presenceMs) break;
+        group.delete(id);
+      }
     }
   }
-  function seen(id, time) {
-    online.delete(id);
-    online.set(id, time);
+  function seen(id, time, group = online) {
+    group.delete(id);
+    group.set(id, time);
+  }
+  // These gauges are calculated on the server at read time. Private polls must
+  // never contribute to the public matchmaking presence shown to players.
+  function liveSummary() {
+    const time = now();
+    prunePresence(time);
+    let queued = 0, running = 0;
+    for (const entry of queue.values()) {
+      if (!entry.friend && !entry.room && !entry.replay && !entry.paused && time - entry.polled <= QUEUE_MS) queued++;
+    }
+    for (const match of matches.values()) if (!match.done) running++;
+    return { online: new Set([...online.keys(), ...privateOnline.keys()]).size, queued, running };
+  }
+
+  // Aggregate at the transition, never on a client retry, replay or mirrored
+  // result. Only counters and fixed catalogue keys leave this module.
+  function count(key, amount = 1) {
+    try { metric('live_' + key, amount); } catch { /* Reporting cannot interrupt a match. */ }
+  }
+  function started(match) {
+    count(match.coop ? 'coop' : match.friendly ? 'friend' : match.ai ? 'ai' : 'human');
+    for (const [side, id] of match.players.entries()) {
+      if (id === match.ai) continue;
+      // The public opponent/teammate view already contains the deck's main
+      // element. We never need the deck signature or a custom deck name.
+      const element = (match.coop ? match.mates : match.faces)[1 - side].faction;
+      if (Object.hasOwn(factions,element)) count('deck_' + element);
+      if (match.friendly) continue;
+      const entry = queue.get(id);
+      if (!entry) continue;
+      const ms = Math.max(0, match.created - entry.at);
+      count('wait_n');
+      if (ms > 0) count('wait_ms', ms);
+      if (ms < WAIT_FOR_HUMAN) count('wait_fast');
+      if (ms >= 10_000) count('wait_slow');
+    }
+  }
+  function recordFinish(match, abandoned) {
+    if (abandoned) { count('abandoned'); return; }
+    count('complete');
+    const elapsed = match.ended - match.created;
+    if (elapsed > 0) count('duration_ms', elapsed);
+    const result = (kind, realm, outcome) => {
+      if (Object.hasOwn(WARDENS, realm))
+        count(kind + '_' + realm + '_' + (outcome === 1 ? 'win' : outcome === -1 ? 'loss' : 'draw'));
+    };
+    const { outcome, sides } = match.state;
+    if (match.coop) result('warden', match.coop.realm, outcome);
+    else {
+      // One perspective per human seat, classified by their opponent's realm.
+      result('vs', sides[1].realm, outcome);
+      if (!match.ai) result('vs', sides[0].realm, -outcome);
+    }
+  }
+  const activeMatches = new WeakSet();
+  function resolved(match, events, overtime) {
+    if (match.bot.every(Boolean)) return;
+    count('rounds');
+    if (overtime) count('overtime');
+    // A selected Wake may be lost before reveal. Count only effects that
+    // actually fired. After takeover a joint team effect has no certain owner.
+    for (const event of events) {
+      if (match.coop ? event.side !== 0 || match.bot.some(Boolean)
+        : match.bot[event.side] || (match.ai && event.side === 1)) continue;
+      if (event.type === 'wake' || event.type === 'call') count(event.type);
+      if (event.type === 'ability' && event.kind && event.kind !== 'drainHeal')
+        count('ability_' + event.kind.toLowerCase());
+    }
+    for (const side of [0, 1]) {
+      if (match.bot[side] || (match.ai && side === 1)) continue;
+      const plan = match.shown.plans[side];
+      // A client pass (including an empty plan) is not a missed server deadline.
+      if (!match.plans[side]) count('timeout');
+      if (plan.plays.length && !activeMatches.has(match)) {
+        activeMatches.add(match);
+        count('active');
+      }
+      if (plan.plays.length >= 2) count('multi');
+      const elements = [];
+      for (const {id} of plan.plays) {
+        if (!Object.hasOwn(cards, id)) continue;
+        count('card_' + id);
+        elements.push(cards[id].faction);
+      }
+      // A pair is a co-occurrence in one player's resolved turn. Count each
+      // combination once, even if a third card shares one of those elements.
+      elements.sort();
+      const pairs = new Set();
+      for (let i = 0; i < elements.length; i++) {
+        for (let j = i + 1; j < elements.length; j++) pairs.add(elements[i] + '_' + elements[j]);
+      }
+      for (const pair of pairs) count('pair_' + pair);
+    }
+  }
+  // Observe gaps only after the seat has actually contacted this process.
+  // A slow first load or a restart is not, on its own, a reconnection.
+  const gaps = new WeakMap();
+  function contact(match, side, time, active) {
+    if (!match.done && !match.bot[side] && !(match.ai && side === 1)) {
+      let state = gaps.get(match);
+      if (!state) gaps.set(match, state = []);
+      if (state[side] === 'here' && time - match.last[side] > AWAY_MS) {
+        state[side] = 'away';
+        count('away');
+      }
+      if (active) {
+        if (state[side] === 'away') count('reconnect');
+        state[side] = 'here';
+      }
+    }
+    if (active) match.last[side] = time;
   }
   // Open rooms, by their code: who made it, when, and what it is for. Kept in memory only.
   const rooms = new Map(), membership = new Map(), closed = new Map();
@@ -138,6 +251,10 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     match.created, match.friendly ? 'private' : match.ai ? 'ai' : 'public');
   for (const row of db.prepare('select data from live where done = 0').all()) {
     const match = JSON.parse(row.data);
+    // Reconstruct from public rounds rather than persisting a tracking flag.
+    // A previous takeover is ambiguous, so prefer missing a start to recounting it.
+    if (match.state.history?.some(r => r.events?.some(e => e.type === 'play'
+      && (e.side === 0 || (!match.coop && !match.ai))))) activeMatches.add(match);
     // After a restart everyone gets a fresh moment to come back.
     match.last = [now(), now()]; match.readyBy = now() + READY_MS; match.startAt = null;
     matches.set(match.id, match); for (const id of match.players) if (id !== match.ai) seat.set(id, match.id);
@@ -214,6 +331,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
         keep(finished);
         db.exec('commit');
         Object.assign(match,finished);
+        recordFinish(match, abandoned);
         refreshBoards();
       } catch (error) {
         db.exec('rollback');
@@ -235,6 +353,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       keep(finished);
       db.exec('commit');
       Object.assign(match, finished);
+      recordFinish(match, match.bot.some(Boolean));
     } catch (error) {
       db.exec('rollback');
       throw error;
@@ -247,7 +366,12 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     for (let turn = 0; turn < 12 && !match.done; turn += 1) {
       const time = now();
       // A player silent for a long while has left: the computer plays the rest for them.
-      for (const side of [0, 1]) if (!(match.ai && side===1) && !match.bot[side] && time - match.last[side] > GONE_MS) { match.bot[side] = true; match.changed = true; }
+      for (const side of [0, 1]) {
+        contact(match, side, time, false);
+        if (!(match.ai && side===1) && !match.bot[side] && time - match.last[side] > GONE_MS) {
+          match.bot[side] = true; match.changed = true; count('disconnect');
+        }
+      }
       if (match.ai && match.bot[0]) { settle(match); break; }
       const here = side => (match.ai && side===1) || match.bot[side] || match.ready[side] >= match.state.round;
       // The round's clock starts when both have seen the last round play out, or after a fair wait.
@@ -271,7 +395,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       if (!(match.plans[0] && match.plans[1]) && time < deadline + GRACE_MS) break;
       // Time is up: whoever has not chosen passes the round.
       const plans = match.plans.map(plan => plan ?? pass()), passed = match.plans.map(plan => !plan);
-      let next;
+      let next, overtime = false;
       if (match.coop) {
         // Co-op: the two plans become the team's one, and the Warden answers. What each player needs to play the
         // round out on their own screen is kept until both have seen it.
@@ -291,9 +415,11 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
           if (match.state.round === 6 && next.state.outcome === 0) {
             const decks = match.versions.map(version => version.split('.'));
             next.state = battle.openOvertime(next.state, decks, () => randomInt(2 ** 32) / 2 ** 32);
+            overtime = true;
           }
         }
       }
+      resolved(match, next.state.history.at(-1).events, overtime);
       match.state = next.state; match.plans = [null, null]; match.startAt = null; match.readyBy = time + READY_MS; match.changed = true;
       rememberPlay(match);
       if (match.state.outcome !== null) { settle(match); break; }
@@ -335,6 +461,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       match.faces[0].ai = true;
     }
     keep(match);
+    started(match);
     if (!friendly && !ai) pool.paired();
     matches.set(id, match);
     for (const player of ai ? [a] : [a,b]) { seat.set(player, id); queue.delete(player); }
@@ -360,6 +487,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       shown: null, emotes: [null, null], faces: [warden, warden], mates: [mate(1), mate(0)], results: null, done: false };
     matches.set(id, match); for (const player of [a, b]) { seat.set(player, id); queue.delete(player); }
     keep(match);
+    started(match);
     return match;
   }
   // A room code: five letters and digits that cannot be mistaken for each other, not in use right now.
@@ -461,7 +589,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   // What a player is told on every call while in a match. `have` is the round their game is showing.
   function tell(match, player, body) {
     const side = match.players.indexOf(player.id), other = 1 - side, time = now();
-    match.last[side] = time;
+    contact(match, side, time, true);
     if (Number.isInteger(body?.ready) && body.ready > match.ready[side] && body.ready <= match.state.round) match.ready[side] = body.ready;
     advance(match);
     const answer = { match: match.id, round: match.state.round, over: match.done, friendly: match.friendly, rival: match.faces[side],
@@ -513,8 +641,10 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   }
 
   return {
+    liveSummary,
     forgetLive(id) {
       online.delete(id);
+      privateOnline.delete(id);
       queue.delete(id);
       closeRoom(id);
       const match = current({id});
@@ -544,14 +674,21 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
         if (waiting.proto !== proto) return updateRoomClient();
         // A fresh deal needs fresh consent even when both friends chose Play again.
         if (last.coop) {
-          if (proto === 1) return tell(beginCoop(a, b, last.faces[0].realm, null), player, { view: true });
+          if (proto === 1) {
+            const made = beginCoop(a, b, last.faces[0].realm, null);
+            count('rematch');
+            return tell(made, player, { view: true });
+          }
           const room = openRoom(a, 'coop', last.faces[0].realm, proto);
           if (!room) return [503, { error: 'full' }];
+          room.replay = true;
           admit(room, b, last.coop.roles ?? Object.keys(LOANS));
           return [200, roomNote(room, player.id)];
         }
         // A duel rematch never reuses a previous choice.
-        return tell(gather(begin(a,b,true,null,last.state.bridges),waiting.invite,invitation(player,body)),player,{view:true});
+        const made = gather(begin(a,b,true,null,last.state.bridges),waiting.invite,invitation(player,body));
+        count('rematch');
+        return tell(made,player,{view:true});
       }
       queue.set(player.id, { at: now(), polled: now(), replay: last.id, proto, invite: invitation(player,body) });
       return [200, { waiting: true }];
@@ -641,6 +778,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       const [a, b] = room.players;
       if (!deckOf(a) || !deckOf(b)) { endRoom(room, 'cancelled'); return [404, { error: 'cancelled' }]; }
       const made = room.roles ? beginCoop(a, b, room.realm, room.roles, room.orders) : begin(a, b, true, null, room.mode === 'trials');
+      if (room.replay) count('rematch');
       gather(made, ...room.invites);
       endRoom(room);
       return tell(made, player, { view: true });
@@ -660,12 +798,15 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       }
       if (match && (!match.done || body?.match === match.id)) {
         if (match.state.bridges && !bridgeClient(body)) return updateRoomClient();
-        if (!match.done && !match.friendly && body?.visible === true) seen(player.id, now());
+        if (!match.done && body?.visible === true) seen(player.id, now(), match.friendly ? privateOnline : online);
         return tell(match, player, body);
       }
       const code = membership.get(player.id) ?? tidy(body?.room), room = validRoom(code);
       if (room?.mode === 'trials' && room.players.includes(player.id) && !bridgeClient(body)) return updateRoomClient();
-      if (room?.players.includes(player.id)) return [200, roomNote(room, player.id, body?.visible !== false)];
+      if (room?.players.includes(player.id)) {
+        if (body?.visible === true) seen(player.id, now(), privateOnline);
+        return [200, roomNote(room, player.id, body?.visible !== false)];
+      }
       if (code && closed.has(code)) return [200, { idle: true, closed: true, reason: closed.get(code).reason }];
       const mine = queue.get(player.id);
       // Whoever stopped asking for a while is no longer waiting.
@@ -684,7 +825,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       if (!match || match.id !== body?.match) return [404, { error: 'match' }];
       if (match.state.bridges && !bridgeClient(body)) return updateRoomClient();
       const side = match.players.indexOf(player.id);
-      match.last[side] = now(); advance(match);
+      contact(match, side, now(), true); advance(match);
       if (match.done || body.round !== match.state.round || match.plans[side] || match.bot[side]) return [409, { error: 'late' }];
       const plan = cleanPlan(body.plan, match.state.bridges);
       if (!plan) return [400, { error: 'plan' }];
@@ -724,7 +865,9 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       const pendingAI = match?.ai && !body?.match && !body?.room && !match.ready[0]
         && match.state.round===1 && match.startAt===null;
       if (match && !match.done && (body?.match === match.id || pendingAI)) {
-        match.bot[match.players.indexOf(player.id)] = true;
+        const side = match.players.indexOf(player.id);
+        if (!match.bot[side]) count('leave');
+        match.bot[side] = true;
         match.changed = true;
         advance(match);
       }

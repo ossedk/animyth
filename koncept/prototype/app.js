@@ -159,7 +159,6 @@
       else Animyth.tide.before(campaign.node(),then);
     };
     if (node?.kind !== 'story') { arrive(); return; }
-    track('story', { step: node.name });
     hush();
     Animyth.chronicle.show(node, () => {
       const completed = campaign.clear(node);
@@ -185,7 +184,6 @@
     if (resolving || state.outcome !== null) return;
     if (selected || callPick) { selected = null; callPick = false; }
     else if (undo.length) {
-      if (state.bridges && !tryout.length) Animyth.funnel?.bridge?.('undo');
       ({ plays:plans, wake, call } = undo.pop());
     }
     else if (call !== null) call = null;
@@ -193,7 +191,14 @@
     else plans.pop();
     render();
   }
-  const track = (name, data) => Animyth.funnel?.mark(name, data);
+  // Only for adults who explicitly enabled this tab's playtest in Rules.
+  // Never send a hand, deck, campaign save, person or opponent identifier.
+  function playtestSolo(kind) {
+    if (!activeSolo || !Animyth.funnel?.sharing) return;
+    Animyth.funnel.count('solo_'+kind);
+    if (step?.match && ['start','win','loss','draw'].includes(kind))
+      Animyth.funnel.count('campaign_'+step.realm+'_'+(step.index+1)+'_'+kind);
+  }
   // The battle is fought where the story stands: each realm has its own place. (?place=grove tries one.)
   const placeNames = { ember: 'The Ash Chamber', grove: 'The Rootway', bastion: 'The High Wall', lumen: 'The Sun Stair', veil: 'The Moon Court', tide: 'The Reef Gate' };
   // Fetches the bodies of the cards both sides hold right now, yours first. The rest of a deck is fetched as it is
@@ -519,7 +524,7 @@
   }
 
   // Scroll only the hand and only once, after the new planning layout is in place.
-  function showBonusCards(restored = false) {
+  function showBonusCards() {
     const hand = $('hand');
     const cards = [...hand.querySelectorAll('.draw-bonus')].map(mark => mark.parentElement.getBoundingClientRect());
     if (!cards.length) return;
@@ -532,22 +537,7 @@
     };
     hand.scrollLeft += centreIfClipped('left', 'right');
     hand.scrollTop += centreIfClipped('top', 'bottom');
-    if (restored || !state.bridges || tryout.length) return;
-    const turn = state;
-    // Allow native scroll snapping to settle. Count only the visible planning
-    // screen before selection. No card IDs or screen dimensions leave the page.
-    setTimeout(()=>{
-      if (state!==turn || document.hidden || selected || resolving || plans.length || document.querySelector('dialog[open]')) return;
-      const area = hand.getBoundingClientRect();
-      if (!area.width || !area.height) return;
-      const display = matchMedia('(pointer:coarse)').matches ? 'touch' : 'pointer';
-      for (const badge of hand.querySelectorAll('.draw-bonus')) {
-        const rect = badge.parentElement.getBoundingClientRect();
-        const fits = rect.left>=Math.max(area.left,0)-2 && rect.right<=Math.min(area.right,innerWidth)+2 &&
-                     rect.top>=Math.max(area.top,0)-2 && rect.bottom<=Math.min(area.bottom,innerHeight)+2;
-        Animyth.funnel?.bridge?.(display+(fits?'_visible':'_clipped'));
-      }
-    },350);
+
   }
 
   function renderHand(view, collectionView) {
@@ -655,7 +645,6 @@
     try { battle.preview(state,0,proposed); } catch { announce('That order is no longer available.'); return; }
     remember();
     plans = proposed;
-    if (first>0 && !tryout.length) Animyth.funnel?.bridge?.('reorder');
     render();
     announce(message);
     if (!event.detail) tools.querySelector(focus)?.focus({preventScroll:true});
@@ -1269,7 +1258,6 @@
     const flight = Animyth.placement?.takeCard(id, lane, from);
     Animyth.arena?.preferLane(lane);
     remember(); plans.push({ id, lane });
-    track('first_card');
     selected = null;
     render();
     Animyth.placement?.land(flight, { id, lane, row });
@@ -1330,7 +1318,7 @@
     lesson[which](campaign.companion(), () => $('hand').querySelector('button')?.focus({ preventScroll: true }), { label: t('enterChamber'), wakes: state.sides[0].wakes });
   }
 
-  function reset(newMatch = false) {
+  function reset(newMatch = false, {countStart = true} = {}) {
     if (resolving) return;
     coachEnabled = false;
     if (newMatch) matchIndex += 1;
@@ -1338,7 +1326,7 @@
     state = freshMatch();
     standInPlace();
     wakesAtStart = state.sides[0].wakes; today = null; bonded = []; wardenHinted = false;
-    track('battle_loaded');
+    if (countStart) playtestSolo('start');
     showEntry();
     openingLines();
     teachBeforeBattle();
@@ -1469,58 +1457,6 @@
       onRevealed: ()=> Animyth.experiments?.mark('pack'), onDone:createHero});
   };
   let presentingResult = false;
-  // Count choices, never hands, names or account identifiers. The server
-  // accepts only these fixed counters. Two friends contribute two seats.
-  function bridgeRound(plan, next) {
-    if (!state.bridges || tryout.length) return;
-    const tally = Animyth.funnel?.bridge;
-    if (!tally) return;
-    const events = next.history.at(-1).events.filter(e=>e.side===0);
-    const mode = rivalRun?.live ? (rivalRun.rival.friendly ? 'friend' : 'ranked') : rivalRun ? 'deck' : 'solo';
-    if (state.round===1) tally(mode);
-    if (plan.plays.length>1) tally('multi');
-    if (rivalRun?.live) tally(mode+'_round');
-    if (state.overtime && state.round===7) tally('extra');
-    if (rivalRun?.live && next.outcome!==null && next.outcome!==0)
-      tally((state.firstPriority===0)===(next.outcome===1) ? 'first':'second');
-    if (next.outcome!==null) {
-      tally(mode+'_end');
-      if (state.overtime) tally(next.outcome===0 ? 'shared':'decided');
-    }
-    const bonus = handDraws.get(state)?.notes;
-    if (bonus?.size) for (const id of bonus.keys()) {
-      tally('draw_available');
-      if (plan.plays.some(p=>p.id===id)) tally('draw_used');
-    }
-    for (const e of events) {
-      if (e.type==='play' && Object.hasOwn(Animyth.bridgeAbilities,e.id)) tally('play_'+e.id);
-      if (e.type!=='ability') continue;
-      if (['spark','reflect','letter'].includes(e.kind)) tally(e.kind);
-      if (e.kind==='glimpse' && next.sides[0].peek) tally('peek');
-      if (e.kind==='exchange' && e.targets) tally('swap');
-      if (e.kind==='haven' && e.amount) tally('heal');
-      if (e.kind==='arc' && e.amount>1) tally('arc');
-    }
-    if (events.some(e=>e.kind==='spark') && events.some(e=>e.kind==='reflect' && e.target==='pyrrit')) tally('chain');
-  }
-  let askedTactics = false;
-  function showTacticsQuestion() {
-    const node = $('tacticsQuestion');
-    node.hidden = true;
-    if (askedTactics || !state.bridges || tryout.length || Animyth.portal?.active || !Animyth.funnel?.bridge) return;
-    const relevant = state.history.some(r=>r.events.some(e=>e.type==='ability' &&
-      (Object.hasOwn(Animyth.bridgeAbilities,e.id) || ['tempo','stjernekort'].includes(e.kind))));
-    if (!relevant && !state.overtime) return;
-    askedTactics = true;
-    node.hidden = false;
-    node.innerHTML = '<span>Were the card effects easy to follow?</span><button type="button" class="quiet" value="clear">Yes</button><button type="button" class="quiet" value="unclear">Not yet</button>';
-    node.onclick = event=>{
-      if (!event.target.matches('button')) return;
-      Animyth.funnel.bridge(event.target.value);
-      node.textContent = 'Thanks for helping us improve the game!';
-    };
-  }
-
   function showResult() {
     presentingResult = true;
     $('resultDialog').querySelector('.first-tip')?.remove();
@@ -1546,7 +1482,6 @@
     renderCollectionBadge();
     renderResultReward();
     renderRecap();
-    showTacticsQuestion();
     hush();
     const memory = Animyth.chronicle.result(step,state.outcome);
     const ahead = campaign.node(), healed = campaign.fresh();
@@ -1724,7 +1659,7 @@
     state = freshMatch();
     standInPlace();
     wakesAtStart = state.sides[0].wakes; today = null; bonded = []; wardenHinted = false;
-    track('battle_loaded');
+    playtestSolo('start');
     showEntry();
     coachEnabled = Boolean(state.lesson);
     selected = null; plans = []; wake = null; call = null; callPick = false;
@@ -1892,7 +1827,7 @@
         renderTools(state);
         announce(answer?.gone ? 'This rival match has ended.' : 'No answer from the rival server. Try again in a moment.');
         if (answer?.gone && Animyth.portal?.party) { Animyth.portal.exitParty(); return; }
-        if (answer?.gone) { Animyth.rivalRun = rivalRun = null; reset(true); Animyth.world?.open?.(); }
+        if (answer?.gone) { Animyth.rivalRun = rivalRun = null; reset(true, {countStart:false}); Animyth.world?.open?.(); }
         return;
       }
       rivalRun.copies = { ...rivalRun.copies, ...answer.copies };
@@ -1903,20 +1838,20 @@
     } else bot = battle.chooseBot(state, plan);
     soundscape.intensity(state.round, Math.abs(state.sides[0].points-state.sides[1].points), Boolean(plan.call != null || plan.wake));
     const next = battle.resolveRound(state, [plan, bot]);
-    if (state.round === 1) { track('battle_start'); track('first_commit'); }
+    if (activeSolo && Animyth.funnel?.sharing) {
+      playtestSolo('round');
+      if (plan.plays.length && !state.history.some(r=>r.events.some(e=>e.type==='play' && e.side===0))) playtestSolo('active');
+    }
     for (const play of plan.plays) if (myHand.has(play.id)) ownedPlays.add(play.id);
     if (activeSolo) {
       journey.advance(plan,next.state);
       Animyth.experiments?.action(step, Boolean(plan.plays.length || plan.wake || plan.call != null));
     }
     rivalRun?.adopt?.(next.state);
-    bridgeRound(plan,next.state);
-    if (state.bridges && rivalRun?.live && fromClock===true) Animyth.funnel?.bridge?.(rivalRun.rival.friendly ? 'clock' : 'ranked_clock');
     if (next.state.outcome !== null) {
       lastTape = null;
       if (rivalRun?.loan) {
         cleared = null; bonded = []; today = null;
-        track('battle_end', {outcome:next.state.outcome,step:'loan'});
       } else {
       const id = activeSolo ? journey.id : '';
       const firstSpark = Boolean(activeSolo && state.lesson && step?.realm === 'ember' && step.index === 0);
@@ -1945,14 +1880,16 @@
       const fielded = journey.participants(next.state.history,ownedPlays);
       bonded = collection.addBond(fielded,next.state.history,next.state.place ?? step?.realm,id);
       collection.captureMoment(next.state.history,fielded);
-      if (activeSolo) { journey.finish(); activeSolo = false; }
+      if (activeSolo) {
+        playtestSolo(next.state.outcome===1?'win':next.state.outcome===0?'draw':'loss');
+        journey.finish(); activeSolo = false;
+      }
       today = Animyth.daily?.afterMatch({
         outcome: next.state.outcome, played: fielded,
         lanes: next.state.history.reduce((sum, round) => sum + round.lanes.filter(lane => lane.winner === 1).length, 0),
         wakes: next.state.overtime ? next.state.history.reduce((total, turn) =>
           total + turn.events.filter(e => e.side === 0 && e.type === 'wake').length, 0) : Math.max(0, wakesAtStart - next.state.sides[0].wakes),
       }) ?? null;
-      track('battle_end', { outcome: next.state.outcome, step: step ? `${step.realm}-${step.index + 1}` : 'free' });
       }
     }
     const round = next.state.history.at(-1);
@@ -2135,11 +2072,10 @@
       activeSolo = true; pending = null; coachEnabled = state.lesson && state.round <= 2;
       dismissOpening();
     }
-    track('battle_resume');
     soundscape.scene('battle');
     if (!resolving) {
       render();
-      if (restoredDraw?.notes.size) showBonusCards(true);
+      if (restoredDraw?.notes.size) showBonusCards();
       if (Animyth.stage?.mobile && Animyth.bodies) void Animyth.arena?.warm?.(Animyth.bodies);
     }
     $('hand').querySelector('[aria-pressed=true], button')?.focus({ preventScroll: true });
@@ -2209,7 +2145,7 @@
     $('giveUpText').textContent = t('giveUpText', { you: state.sides[0].points, bot: state.sides[1].points });
     $('giveUpDialog').showModal();
   });
-  $('giveUpConfirm').addEventListener('click', () => { $('giveUpDialog').close(); track('battle_give_up'); reset(); });
+  $('giveUpConfirm').addEventListener('click', () => { $('giveUpDialog').close(); playtestSolo('leave'); reset(); });
   // After a result: any story step first, then the next battle, or the globe when a realm has just healed.
   function onward() {
     if ($('resultDialog').hasAttribute('data-first-choice')) {
@@ -2223,7 +2159,7 @@
     $('rematch').dataset.unlock = '';
     if ($('resultDialog').open) $('resultDialog').close();
     if (rivalRun?.live && Animyth.live?.session()?.friendly) { Animyth.live.replay(); return; }
-    if (rivalRun) { Animyth.rivalRun = null; reset(true); Animyth.world?.open?.(); Animyth.rival?.open?.(); return; }
+    if (rivalRun) { Animyth.rivalRun = null; reset(true, {countStart:false}); Animyth.world?.open?.(); Animyth.rival?.open?.(); return; }
     if (healed) { Animyth.world?.open?.(); return; }
     throughStory(() => {
       reset(true);

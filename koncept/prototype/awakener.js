@@ -486,6 +486,7 @@
       <div class="san-body"></div></div>`;
     document.body.append(dialog);
     dialog.showModal();
+    A.funnel?.count?.('awakening');
     q('.san-close').focus({preventScroll:true});
     const body = q('.san-body');
     const sound = cue => A.soundscape?.cue?.(cue);

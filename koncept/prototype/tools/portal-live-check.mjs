@@ -56,6 +56,7 @@ try {
     });
     await p.route('**/painter/rival/**',async route => {
       const req = route.request(), path = new URL(req.url()).pathname.slice('/painter/rival'.length);
+      if (path === '/count') { errors.push('Unexpected browser counter'); return route.abort(); }
       const drop = lostReady && path === '/live/room-ready' && ++attempts[i] === 1;
       if (drop && i === 1) return route.abort();
       const [status,data] = handle(req.method(),path,req.postDataJSON(),{
@@ -170,16 +171,20 @@ try {
   await both(p => hit(p,'#resultDialog[open] #rematch'));
   await both(ready);
   const [next,other] = await both(state);
+  await both(async p => assert.equal(await p.locator('#rulesDialog .playtest').count(),0));
   assert(next.bridges && other.bridges);
   assert(next.match && next.match !== a.match && next.match === other.match && next.untouched && other.untouched);
   assert.deepEqual(errors,[]);
   for (const reports of lostReports) {
     assert(reports.length, 'both players report their lost WebGL context');
-    assert.deepEqual(Object.keys(reports[0].device),['form']);
-    assert.equal(reports[0].trail.at(-1)[1],'gl-lost');
+    for (const report of reports) {
+      assert.deepEqual(Object.keys(report).sort(), ['kind','trail','version']);
+      assert.equal(report.trail.length, 1);
+      assert.equal(report.trail[0][0], 0);
+      assert.equal(report.trail[0][1], 'gl-lost');
+    }
   }
-  assert.deepEqual(lostReports.map(rows=>rows[0].device.form),['desktop','mobile']);
-  console.log('PASS portal WebGL reports for desktop and mobile');
+  console.log('PASS WebGL reports from desktop and phone omit device information and player activity');
   console.log('PASS instant lobby, SDK invite, cards, WebGL recovery, reload, match result, rematch, chat setting and save isolation');
 } finally {
   clearInterval(watchdog);

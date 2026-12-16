@@ -19,7 +19,7 @@ export function isolatedArena(rollback = false) {
   const digest = createHash('sha256');
   for (const edition of rollback ? ['candidate', 'previous'] : ['candidate']) {
     mkdirSync(join(dir, edition, 'tools'), { recursive: true });
-    for (const file of edition === 'candidate' ? files.concat('tools/cohorts.mjs','tools/live-pool.mjs','tools/live-opponents.mjs') : files) {
+    for (const file of edition === 'candidate' ? files.concat('tools/activity.mjs','tools/cohorts.mjs','tools/live-pool.mjs','tools/live-opponents.mjs') : files) {
       const buffer = edition === 'candidate' ? readFileSync(join(project, file)) : git(['show', rollbackCommit + ':koncept/prototype/' + file]);
       if (edition === 'candidate') digest.update(buffer);
       writeFileSync(join(dir, edition, file), buffer);

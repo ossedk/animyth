@@ -1,0 +1,29 @@
+# Animyth totals: static content stays local even if the counter is down.
+location ~ ^/(?:index\.html|arena\.bundle\.js|assets/askebroen-tripo\.glb)$ {
+    set $count_path $uri;
+    set $count_from "";
+    if ($http_referer ~* "^https://(?:www\.)?(?:x\.com|twitter\.com|t\.co)/") { set $count_from x; }
+    if ($http_referer ~* "^https://(?:[a-z0-9-]+\.)*crazygames\.com/") { set $count_from crazygames; }
+    if ($http_referer ~* "^https://(?:www\.)?slowden\.com/") { set $count_from slowden; }
+    if ($http_referer ~* "^https://(?:www\.)?playmint\.io/") { set $count_from playmint; }
+    if ($http_referer ~* "^https://(?:www\.)?animyth\.gg/") { set $count_from site; }
+    mirror /__animyth_totals;
+    mirror_request_body off;
+}
+location = /__animyth_totals {
+    internal;
+    if ($request_method != GET) { return 204; }
+    if ($http_sec_purpose ~* prefetch) { return 204; }
+    if ($http_purpose ~* prefetch) { return 204; }
+    set $count_target http://127.0.0.1:8767/_activity;
+    proxy_pass $count_target;
+    proxy_pass_request_headers off;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header X-Count-Site game;
+    proxy_set_header X-Count-Path $count_path;
+    proxy_set_header X-Count-From $count_from;
+    proxy_connect_timeout 200ms;
+    proxy_read_timeout 500ms;
+}
+# End Animyth totals

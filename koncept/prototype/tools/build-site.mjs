@@ -150,7 +150,7 @@ const foot = (root, version = V, { showTerms = false } = {}) => `<footer>
   <p>Animyth · Every legend wakes.</p>
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
-<script src="${at(root)}living.js?v=${version}" data-root="${root}"></script>
+<script src="${at(root)}living.js?v=${version}-privacy1" data-root="${root}"></script>
 </body>
 </html>`;
 const gem = item => `<i class="gem" style="--rarity:${rarities[item.rarity][1]}" aria-hidden="true"></i>`;

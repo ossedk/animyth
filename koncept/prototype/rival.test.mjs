@@ -450,20 +450,23 @@ test('a rival is shown with the element its deck plays most', () => {
   void a;
 });
 
-test('anonymous counts add up per day and place, and only known steps are kept', () => {
-  const sent = (body, address) => handle('POST', '/count', body, { headers: { 'x-forwarded-for': address }, socket: {} });
-  assert.equal(sent({ source: 'portal', steps: ['visit', 'battle_start', 'not-a-step', '<script>'] }, '9.9.9.1')[1].counted, 2);
-  assert.equal(sent({ source: 'anything else', steps: ['visit'] }, '9.9.9.2')[1].counted, 1);
-  assert.equal(sent({ steps: [] }, '9.9.9.3')[0], 400);
-  assert.equal(sent({ source: 'portal', steps: ['visit'] }, '9.9.9.4')[0], 200);
+test('playtest counters are separate from legacy stats and accept only named events', () => {
+  const sent = body => handle('POST','/count',body,{headers:{'x-forwarded-for':'9.9.9.1'},socket:{}});
+  assert.equal(sent({source:'portal',steps:['visit']})[0],400);
+  assert.equal(sent({cohort:{events:[]}})[0],400);
+  assert.equal(sent({events:['legends','<script>']})[0],400);
+  assert.equal(sent({events:['story'],id:'x'})[0],400);
+  assert.equal(sent({events:Array(13).fill('pack')})[0],400);
+  assert.equal(sent({events:['legends','campaign_tide_7_win','legends']})[1].counted,3);
   // The panel: closed without the key, and with it the figures carry no secret, id or address.
   const panel = key => handle('POST', '/admin/stats', {}, { headers: { authorization: `Admin ${key}`, 'x-forwarded-for': '9.9.9.5' }, socket: {} });
   assert.equal(panel('wrong')[0], 401);
   assert.equal(panel('')[0], 401);
   const [status, stats] = panel('test-key-for-the-panel');
   assert.equal(status, 200);
-  const counted = Object.fromEntries(stats.counts.map(row => [`${row.source}:${row.step}`, row.n]));
-  assert.equal(counted['portal:visit'], 2); assert.equal(counted['portal:battle_start'], 1); assert.equal(counted['site:visit'], 1);
+  assert.deepEqual(stats.counts,[]);
+  const counted=Object.fromEntries(stats.activity.hourly.filter(r=>r.source==='game').map(r=>[r.key,r.n]));
+  assert.deepEqual(counted,{legends:2,campaign_tide_7_win:1});
   assert.ok(stats.totals.players >= 1 && stats.players.length >= 1);
   assert.ok(!/secret|"id"|9\.9\.9|1\.1\.1/.test(JSON.stringify(stats)), 'no secret, id or address in the panel');
 });
@@ -485,14 +488,26 @@ test('diagnostics use the gateway source, filter before limiting, and minimise p
   assert.equal(all.trails.length,60);
   assert.equal(all.reportCounts.site,62);
   assert.equal(all.reportCounts.portal,2);
-  assert.equal(all.trails[0].form,'desktop');
-  const filtered=stats({source:'portal',form:'mobile',kind:'crash'});
+  assert.equal(all.trails[0].form,'unknown');
+  const filtered=stats({source:'portal',form:'unknown',kind:'crash'});
   assert.equal(filtered.trails.length,1);
   assert.equal(filtered.trails[0].source,'portal');
-  assert.equal(filtered.trails[0].form,'mobile');
+  assert.equal(filtered.trails[0].form,'unknown');
   assert.equal(filtered.trails[0].screen,'');
-  assert.deepEqual(filtered.trails[0].last,['boot','error TypeError @ app.js:81']);
+  assert.deepEqual(filtered.trails[0].last,['crash']);
   assert.equal(filtered.trails[0].browser,'');
-  assert.equal(stats({form:'tablet'}).reportCounts.lost,1);
+  assert.equal(stats({form:'tablet'}).reportCounts.lost,0);
+  assert.equal(stats({form:'unknown'}).reportCounts.lost,1);
+  assert.equal(all.trails[0].browser,'');
+  assert.equal(all.trails[0].lasted,0);
+  assert.deepEqual(all.trails[0].last,['error TypeError @ app.js:81']);
+  assert.ok(!JSON.stringify(all.trails).includes('private'));
   assert.equal(stats({since:all.at+60000}).trails.length,0);
+  for (const [platform, expected] of [['mobile','mobile'],['browser-name','unknown']]) {
+    const headers={'x-fault-platform':platform, 'x-forwarded-for':'gate-'+platform};
+    assert.equal(handle('POST','/trail',{...sample,kind:'error'}, {headers})[0],200);
+    const latest=stats({}).trails[0];
+    assert.equal(latest.form,expected);
+    assert.equal(latest.browser,'');
+  }
 });

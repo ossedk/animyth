@@ -974,7 +974,10 @@
       renderDeck();
     }
     if (tab === 'guide') renderGuide(options.fromLegend);
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      dialog.showModal();
+      Animyth.funnel?.count?.('legends');
+    }
     if (tab === 'guide') chapter(options.section??guide.chapter);
     if (options.detail) openDetail();
   }

@@ -3,6 +3,7 @@
 // The server holds the match and decides it: the client sends only its plan for each round.
 // Nothing personal is stored: a random id, the two name words the Awakener already has (as numbers), a ready-made look,
 // the deck, and the league. No free text, no address, no pictures from the child. Idle accounts are deleted after a year.
+import { activity } from './activity.mjs';
 import { cohorts } from './cohorts.mjs';
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
@@ -199,6 +200,8 @@ db.exec(`
 `);
 export const clock = { shift: 0 };
 const now = () => Date.now() + clock.shift;
+const totals = activity(db, now, cards);
+const { metric } = totals;
 // Chapters run for eight weeks. Outfit rewards are optional, card qualification works in every chapter.
 const EPOCH = Date.UTC(2026, 11, 7), WEEK = 7 * 864e5;
 export const chapterOutfits = { 1: 'wavecrest', 2: 'stormfeather' };
@@ -364,6 +367,7 @@ function start(player, mine, found, friendly, bridges) {
   const bridge = bridges ? JSON.stringify({ rivalVersion: deckVersion(foe) }) : null;
   db.prepare('insert into matches (id, player, rival, training, state, started, friendly, display, deck_version, bridge) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, player.id, found?.player ?? null, found ? 0 : 1, JSON.stringify(state), now(), friendly ? 1 : 0, JSON.stringify(display.copies ?? {}), deckVersion(JSON.parse(mine.deck)), bridge);
   db.prepare('update players set seen = ? where id = ?').run(now(), player.id);
+  metric('deck_start');
   return [200, { match: id, state: bridges ? duelView(state, 0) : state, rival }];
 }
 // A finished match that counts: points, the hidden strength number, the week's three matches, the chapter's outfit piece
@@ -608,6 +612,16 @@ const routes = {
         .run(JSON.stringify(next.state), Number(outcome !== null), bridge ? JSON.stringify(bridge) : null, row.id);
       db.exec('commit');
     } catch (error) { db.exec('rollback'); throw error; }
+    // Count only accepted, committed rounds. Retried requests returned above.
+    metric('deck_round');
+    const plays = next.state.history.at(-1)?.events?.filter(e=>e.type==='play' && e.side===0 && Object.hasOwn(cards,e.id)) ?? [];
+    if (plays.length && !state.history.some(r=>r.events.some(e=>e.type==='play' && e.side===0))) metric('deck_active');
+    for (const e of plays) metric('deck_card_'+e.id);
+    const pairs=new Set();
+    for(let i=0;i<plays.length;i++) for(let j=i+1;j<plays.length;j++)
+      pairs.add([cards[plays[i].id].faction,cards[plays[j].id].faction].sort().join('_'));
+    for (const pair of pairs) metric('deck_pair_'+pair);
+    if(outcome!==null)metric(outcome===1?'deck_win':outcome===-1?'deck_loss':'deck_draw');
     if (bridge) answer.next = duelView(next.state, 0);
     return [200, answer];
   },
@@ -656,6 +670,7 @@ const routes = {
     if (!row) return [404, { error: 'pack' }];
     const mine = ownedOf(player.id); give(mine, JSON.parse(row.pulls)); saveOwned(mine);
     db.prepare('update sealed set opened = 1 where id = ?').run(row.id);
+    metric('pack_open');
     return [200, { opened: true }];
   },
   // The card chosen when a chapter ends: one of the three that were drawn for this player.
@@ -834,15 +849,14 @@ const routes = {
 };
 
 // Live matches (two players at the same time) have their own file.
-const { forgetLive, ...liveHandlers } = liveRoutes({ db, now, allowed, tidy, standing, settle, publicPlayer, battle, seeded, evenBuilds, leadFaction, pool,
+const { forgetLive, liveSummary, ...liveHandlers } = liveRoutes({ db, now, metric, allowed, tidy, standing, settle, publicPlayer, battle, seeded, evenBuilds, leadFaction, pool,
   refreshBoards,
 });
 Object.assign(routes, liveHandlers);
 
-// Crash trails: what a game was doing when its page died. No account, no key, nothing that names a player:
-// the last steps of the session, the screen and the browser family. Kept 60 days, at most 5000.
+// Keep the legacy report schema for the archive. New diagnostics keep only
+// the last technical fault, without hardware, UA, play history or account.
 db.exec('create table if not exists trails (id integer primary key, at integer, kind text, version text, device text, lasted integer, trail text)');
-const trailHits = new Map();
 const short = (value, most) => String(value ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, most);
 function formOf(device) {
   if (['mobile','desktop','tablet','unknown'].includes(device.form)) return device.form;
@@ -851,58 +865,53 @@ function formOf(device) {
   if (/Mobile|iPhone|iPod|Android/i.test(ua)) return 'mobile';
   return /Windows|Macintosh|Linux|CrOS|X11/i.test(ua) ? 'desktop' : 'unknown';
 }
-const portalNotes = {
-  'gl-lost': /^(?:arenaCanvas|world-canvas|canvas)$/,
-  'gl-back': /^(?:arenaCanvas|world-canvas|canvas)$/,
-  'load-failed': /^[a-z0-9.-]+\.js$/i,
-  error: /^(?:Type|Syntax|Range|Reference|URI|Eval)?Error @ (?:page|[a-z0-9.-]+\.js):\d+$/,
-  rejected: /^(?:Type|Syntax|Range|Reference|URI|Eval)?Error$/,
-};
-function portalStep([elapsed,event,note]) {
-  const valid = Object.hasOwn(portalNotes,event) && portalNotes[event].test(note);
-  return [elapsed, /^[a-z][a-z0-9_-]*$/.test(event) ? event : 'step', valid ? note : ''];
+// Keep only known release files, including when a legacy tab sends a free-form message.
+const diagnosticScripts = new Set([
+  'app.js','arena.bundle.js','art-ready.js','art-stamps.js','awakener.js','battle.js',
+  'book.js','campaign.js','card-face.js','card-lesson.js','cards.js','chapter-cinema.js',
+  'chapter-score.js','chronicle.js','collection.js','crossings.js','daily.js','deck-tools.js',
+  'depth-card.js','echo.js','experiments.js','funnel.js','ghost.js','globe.bundle.js',
+  'intro.js','journey.js','legend-lines.js','live.js','living-portraits.js','locale-en.js',
+  'locale.js','lore.js','placement.js','portal.js','replay.js','rival.js',
+  'rules.js','save.js','showcase.js','sound.js','stage.js','studio.js',
+  'tide.js','trail.js','unbox.js',
+]);
+const errorClass = /^(?:Type|Syntax|Range|Reference|URI|Eval)?Error$/;
+function fault(kind, steps) {
+  if(kind==='crash')return [0,'crash',''];
+  if(kind==='lost') {
+    const canvas=steps.findLast(e=>e?.[1]==='gl-lost')?.[2];
+    return [0,'gl-lost',['world-canvas','arenaCanvas'].includes(canvas)?canvas:'canvas'];
+  }
+  const last=steps.findLast(e=>['load-failed','error','rejected','model-failed'].includes(e?.[1]));
+  const note=short(last?.[2],100);
+  if(last?.[1]==='model-failed')return [0,'model-failed',''];
+  if(last?.[1]==='load-failed')return [0,'load-failed',diagnosticScripts.has(note)?note:''];
+  if(last?.[1]==='rejected')return [0,'rejected',errorClass.test(note)?note:'Error'];
+  const hit=/^(\w+) @ ([a-z.-]+):(\d{1,6})$/.exec(note);
+  return [0,'error',hit && errorClass.test(hit[1]) && (hit[2]==='page' || diagnosticScripts.has(hit[2]))?note:'Error'];
 }
 export function trail(body, request) {
-  const from = String(request?.headers?.['x-forwarded-for'] ?? request?.socket?.remoteAddress ?? ''), day = Math.floor(now() / 864e5);
-  const key = `${day}:${from}`, count = (trailHits.get(key) ?? 0) + 1;
-  if (trailHits.size > 5000) trailHits.clear();
-  trailHits.set(key, count);
-  if (count > 20) return [429, { error: 'many' }];
-  const steps = Array.isArray(body?.trail) ? body.trail.slice(-40).map(step => [Math.round((Number(step?.[0]) || 0) * 10) / 10, short(step?.[1], 24), short(step?.[2], 140)]) : [];
-  if (!steps.length) return [400, { error: 'trail' }];
-  // The trusted gateway classifies the request origin. Never trust a source in the payload.
-  const portal = request?.headers?.['x-animyth-source'] === 'portal';
-  const ua = short(request?.headers?.['user-agent'],160);
-  const form = formOf({form:body?.device?.form,ua});
-  const device = portal ? {source:'portal',form} : { source:'site', form, ua, ...Object.fromEntries(['w', 'h', 'dpr', 'mem', 'cores', 'gpu', 'lite'].map(name => [name, short(body?.device?.[name], 60)])) };
-  if (!['crash','error','lost'].includes(body?.kind)) return [400,{error:'kind'}];
+  if (!['crash','error','lost'].includes(body?.kind) || !Array.isArray(body.trail) || !body.trail.length) return [400,{error:'trail'}];
+  // Short-lived abuse prevention only. No such key reaches either database table.
+  if (!allowed('diagnostic:'+(request?.headers?.['x-forwarded-for'] ?? request?.socket?.remoteAddress),20,60e3)) return [429,{error:'many'}];
+  const source = request?.headers?.['x-animyth-source']==='portal'?'portal':'site';
+  const version = /^[a-z][a-z-]{0,15}-\d{1,3}$/.test(body.version) ? body.version : '';
   db.prepare('insert into trails (at, kind, version, device, lasted, trail) values (?, ?, ?, ?, ?, ?)')
-    .run(now(), body.kind, short(body.version, 20), JSON.stringify(device), Math.round(Number(body.lasted) || 0), JSON.stringify(portal ? steps.map(portalStep) : steps));
-  return [200, { kept: true }];
+    .run(now(),body.kind,version,JSON.stringify({source,form:formOf({form:request?.headers?.['x-fault-platform']})}),0,JSON.stringify([fault(body.kind,body.trail.slice(-40))]));
+  return [200,{kept:true}];
 }
 
-// Anonymous counts: how many reached each step, per day and per place the game was played (our own site or a
-// portal). No account, no device id and no address is stored: one row per day, place and step, and a number.
+// The old counters and small-group suppression remain readable, but new
+// browsers never contribute to the old day/device or receipt-based cohorts.
 db.exec('create table if not exists counts (day text not null, source text not null, step text not null, n integer not null default 0, primary key (day, source, step))');
 const acquisition = cohorts(db);
-const countSteps = new Set(['visit', 'returned', 'story_seen', 'companion_picked', 'awakener_made', 'first_pack', 'first_card', 'first_win', 'second_battle',
-  'battle_loaded', 'battle_resume', 'first_commit', 'battle_draw', 'battle_start', 'battle_won', 'battle_lost', 'minute_1', 'minute_3', 'minute_5', 'minute_10', 'minute_20', 'minute_30']);
-// Aggregate playtest tallies only. No player-selected data or hand contents.
-for (const name of ['ranked','ranked_end','ranked_round','ranked_clock','deck','deck_end','friend','solo','friend_end','solo_end','multi','extra','decided','shared','draw_available','draw_used',
-  'touch_visible','touch_clipped','pointer_visible','pointer_clipped','undo','friend_round','clock','first','second',
-  'spark','reflect','letter','peek','swap','heal','arc','chain','clear','unclear','reorder',
-  'play_swashle','play_harbrook','play_gatelin','play_pyrrit','play_mirrow','play_zipzap','play_gloamer','play_flarrow'])
-  countSteps.add('bridge_'+name);
 const countDay = (at = now()) => new Date(at).toISOString().slice(0, 10);
 export function count(body, request) {
-  if (!allowed('count:' + (request?.headers?.['x-forwarded-for'] ?? request?.socket?.remoteAddress), 90, 60e3)) return [429, { error: 'slow' }];
-  if (body?.cohort) return acquisition.record(body.cohort,now(),request?.headers?.['x-animyth-source']);
-  const source = body?.source === 'portal' ? 'portal' : 'site';
-  const steps = Array.isArray(body?.steps) ? body.steps.slice(0, 12).filter(step => countSteps.has(step)) : [];
-  if (!steps.length) return [400, { error: 'steps' }];
-  const add = db.prepare('insert into counts (day, source, step, n) values (?, ?, ?, 1) on conflict (day, source, step) do update set n = n + 1');
-  for (const step of steps) add.run(countDay(), source, step);
-  return [200, { counted: steps.length }];
+  if(request?.headers?.['x-animyth-source']==='portal')return [403,{error:'source'}];
+  if (!allowed('count:' + (request?.headers?.['x-forwarded-for'] ?? request?.socket?.remoteAddress),90,60e3)) return [429, {error:'slow'}];
+  const counted=totals.playtest(body);
+  return counted ? [200,{counted}] : [400,{error:'events'}];
 }
 
 // The owner's panel. Its key lives beside the database (admin.key, made on first start) and never leaves the server
@@ -947,6 +956,7 @@ export function adminStats(body, request) {
     .map(({ cards, ...row }) => ({ ...row, rating: Math.round(row.rating), league: leagueNames[leagueOf(row.points)], cards: owns(cards) }));
   return [200, {
     at, version: process.env.RIVAL_VERSION ?? '', matchmaking: pool.stats(),
+    activity: totals.report(liveSummary()),
     totals: {
       players: one('select count(*) from players'), today: one('select count(*) from players where seen > ?', at - day), week: one('select count(*) from players where seen > ?', at - 7 * day),
       month: one('select count(*) from players where seen > ?', at - 30 * day), newWeek: one('select count(*) from players where created > ?', at - 7 * day),
@@ -971,6 +981,7 @@ function sweep() {
   db.prepare('delete from matches where player in (select id from players where seen < ?) or started < ?').run(old, now() - 30 * 864e5);
   if (db.prepare('delete from players where seen < ?').run(old).changes) publicCache.clear();
   acquisition.prune(now());
+  totals.prune();
   db.prepare('delete from counts where day < ?').run(countDay(now() - 400 * 864e5));
   db.prepare('delete from trails where at < ? or id <= (select max(id) from trails) - 5000').run(now() - 60 * 864e5);
 }
@@ -995,7 +1006,13 @@ export function handle(method, path, body, request) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   sweep(); setInterval(sweep, 6 * 3600e3).unref();
-  createServer((request, response) => {
+  const service=createServer((request, response) => {
+    // Loopback only. Public /painter/rival/ forwards POSTs, never this GET.
+    if(request.method==='GET' && request.url==='/_activity'){
+      totals.page(request.headers);
+      response.writeHead(204).end();
+      return;
+    }
     const chunks = []; let size = 0;
     request.on('data', chunk => { size += chunk.length; if (size > (request.url.startsWith('/save/put') ? SAVE_LIMIT + 2000 : 20000)) request.destroy(); else chunks.push(chunk); });
     request.on('end', () => {
@@ -1006,4 +1023,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       response.end(JSON.stringify(answer));
     });
   }).listen(PORT, '127.0.0.1', () => console.log(`Rival server ready on http://127.0.0.1:${PORT}`));
+  process.once('SIGTERM',()=>service.close(()=>{totals.flush();process.exit(0);}));
 }

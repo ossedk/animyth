@@ -523,6 +523,7 @@
       show(id === 'ending' ? {realm:'tide',ending:true} : chapter(id,Number(index)), () => library(key), {replay:true});
     });
     d.showModal();
+    if (!focus) A.funnel?.count?.('story');
     if (focus.endsWith('-watch')) d.querySelector(`[data-watch-realm="${focus.split('-')[0]}"]`)?.focus();
     else [...d.querySelectorAll('[data-scene]')].find(b => b.dataset.scene === focus)?.focus();
   }

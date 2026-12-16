@@ -1,31 +1,76 @@
-// Render the real admin document against an isolated service in memory.
+// Render the real, authenticated admin response and synthetic history. No network or player data.
+// Run with --webkit to check touch layouts on WebKit instead of Chromium.
 import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {DatabaseSync} from 'node:sqlite';
 import {fileURLToPath} from 'node:url';
 import {launch,origin} from './isolated-game.mjs';
+import {activity} from './activity.mjs';
 process.env.RIVAL_DB=':memory:';
 process.env.RIVAL_ADMIN_KEY='check-bridges';
 const {handle}=await import('./rival-server.mjs');
-const post=(path,body)=>handle('POST',path,body,{headers:{authorization:'Admin check-bridges'},socket:{}});
-assert.equal(post('/count',{source:'site',steps:['bridge_undo','bridge_clear','bridge_draw_available','bridge_draw_used']})[1].counted,4);
-assert.equal(post('/count',{source:'site',steps:['bridge_ranked','bridge_ranked_end','bridge_ranked_round','bridge_ranked_clock','bridge_deck']})[1].counted,5);
-const browser=await launch();
+const db=new DatabaseSync(':memory:');
+const at=Date.parse('2026-01-03T11:24:00Z');
+const measures=activity(db,()=>Date.parse('2025-11-30T13:00:00Z'),globalThis.Animyth.cards);
+db.exec('create table counts(day,source,step,n)');
+const archive=db.prepare('insert into counts values(?,?,?,?)');
+for(const step of ['undo','clear','draw_available','draw_used','ranked','ranked_end','ranked_round','ranked_clock','deck'])
+  archive.run('2026-01-02','site','bridge_'+step,1);
+const record=db.prepare('insert into activity_counts values(?,?,?,?)');
+for(const [hour,source,metrics] of [
+  ['2025-11-30T15','site',{page_home:500}], // older than the selected period
+  ['2025-12-20T08','site',{page_home:50}],
+  ['2026-01-02T08','site',{page_home:5}],
+  ['2026-01-03T01','site',{page_legend_askefroe:8,page_home:6,source_crazygames:3,play:4}],
+  ['2026-01-03T02','game',{open:17,ready:12,arena:9,solo_start:7,solo_active:6,solo_round:11,solo_win:2,campaign_ember_7_start:3,campaign_ember_7_win:2,legends:4}],
+  ['2026-01-03T03','server',{live_friend:1,live_human:3,live_ai:4,live_card_ombi:9,live_pair_ember_grove:1,
+    live_active:4,live_complete:5,live_duration_ms:625000,live_wait_n:4,live_wait_ms:14000,live_vs_ember_loss:1,live_warden_grove_win:1,live_deck_grove:7,live_ability_spark:4,deck_start:2,deck_active:1,deck_card_mossum:3}]
+]) for(const [key,n] of Object.entries(metrics))record.run(hour,source,key,n);
+const counts=db.prepare('select * from counts').all();
+const report=measures.report({online:13,queued:0,running:4});
+db.close();
+const webkit=process.argv.includes('--webkit');
+const browser=webkit?await createRequire(import.meta.url)('playwright').webkit.launch():await launch();
 try{
-  for(const [width,height] of [[390,740],[1440,900]]) {
-    const page=await browser.newPage({viewport:{width,height},isMobile:width<500});
+  for(const [width,height] of [[320,600],[402,740],[1440,900]]) {
+    const page=await browser.newPage({viewport:{width,height},isMobile:width<500,hasTouch:width<500});
     const errors=[];
+    let empty=false;
+    page.setDefaultTimeout(7500);
     page.on('pageerror',err=>errors.push(err.message));
     await page.route('**/*',r=>{
       const req=r.request(),url=new URL(req.url());
-      if(url.href===origin+'/admin/') return r.fulfill({path:fileURLToPath(new URL('../admin/index.html',import.meta.url))});
-      if(url.hostname==='127.0.0.1' && url.pathname==='/rival/admin/stats') {
-        const [status,json]=post('/admin/stats',req.postDataJSON() ?? {});
-        return r.fulfill({status,json,headers:{'Access-Control-Allow-Origin':origin}});
+      if(url.origin===origin && ['/admin/','/cards.js','/assets/brand/icon-128.png'].includes(url.pathname)){
+        const asset=url.pathname==='/admin/'?'admin/index.html':url.pathname.slice(1);
+        return r.fulfill({path:fileURLToPath(new URL('../'+asset,import.meta.url))});
       }
+      if(url.href==='http://127.0.0.1:8766/rival/admin/stats') {
+        const headers={'access-control-allow-origin':origin,'access-control-allow-headers':'content-type, authorization','access-control-allow-methods':'POST, OPTIONS'};
+        if(req.method()==='OPTIONS')return r.fulfill({status:200,headers});
+        const [status,json]=handle('POST','/admin/stats',req.postDataJSON(),{headers:req.headers(),socket:{}});
+        if(status===200) Object.assign(json,{at,counts,activity:empty?{...report,hourly:[]}:report});
+        return r.fulfill({status,json,headers});
+      }
+      errors.push('Unexpected request: '+url.pathname);
       return r.abort();
     });
-    await page.addInitScript(()=>sessionStorage.setItem('animyth.admin','check-bridges'));
+    await page.addInitScript(()=>{
+      globalThis.AudioContext=globalThis.webkitAudioContext=undefined;
+      HTMLMediaElement.prototype.play=async function(){this.muted=true};
+    });
     await page.goto(origin+'/admin/');
-    await page.waitForSelector('#bridges tr',{timeout:5500});
+    await page.fill('#key','check-bridges');await page.press('#key','Enter');
+    await page.waitForSelector('#activity');
+    if(process.env.ADMIN_SHOTS) {
+      const save=part=>page.screenshot({path:process.env.ADMIN_SHOTS+'/'+width+'-'+part+'.png'});
+      await save('top');
+      for (const id of ['traffic','journey','live','cards']) {
+        await page.locator('#'+id).evaluate(e=>e.scrollIntoView());
+        await save(id);
+      }
+    }
+    await page.click('#archive > summary');
+    await page.waitForSelector('#bridges tr');
     const text=await page.locator('#bridges').innerText();
     assert.match(text,/Live Match · startet \/ afsluttet\s+1 \/ 1/);
     assert.match(text,/Live Match · tidsudløb \/ runder\s+1 \/ 1/);
@@ -33,8 +78,41 @@ try{
     assert.match(text,/Vennekampe · startet \/ afsluttet\s+0 \/ 0/);
     assert.match(text,/1 \/ 1 · 100 %/);
     assert.match(text,/1 \/ 0 · 100 % ja/);
+    assert.deepEqual(await page.locator('#overviewTiles b').allTextContents(),['69','4','17','12','9','10']);
+    assert.match(await page.innerText('#overviewTiles'),/5 med aktivt træk/);
+    assert.match(await page.innerText('#matchTables'),/2 min. 5 sek./);
+    assert.match(await page.innerText('#trafficTables'),/Ashfrog/);
+    assert.match(await page.innerText('#gameTables'),/Kazrith/);
+    assert.match(await page.innerText('#liveTables'),/3,5 s/);
+    assert.match(await page.innerText('#liveTables'),/Cindervale/);
+    assert.match(await page.innerText('#cardTables'),/Ember \+ Grove/);
+    assert.match(await page.innerText('#cardTables'),/Spark Trail/);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    await page.selectOption('#trendUnit','week');
+    assert.equal(await page.locator('#trendRows tbody tr').count(),5);
+    await page.selectOption('#trendUnit','month');
+    assert.equal(await page.locator('#trendRows tbody tr').count(),2);
+    await page.selectOption('#trendUnit','hour');
+    await page.selectOption('#trendDate','2025-12-20');
+    assert.match(await page.innerText('#trendSummary'),/50 i alt/);
+    await page.click('[data-days="7"]');
+    await page.waitForFunction(()=>document.querySelector('#overviewTiles b')?.textContent==='19');
+    await page.click('[data-days="1"]');
+    await page.waitForFunction(()=>document.querySelector('#overviewTiles b')?.textContent==='14');
+    assert.equal(await page.locator('#trendRows tbody tr').count(),12);
+    assert.equal(await page.locator('#days tr').count(),2);
+    assert.match(await page.innerText('#days'),/Ingen tællinger/);
+    assert.equal(await page.evaluate(()=>localStorage.length),0);
+    empty=true;
+    await page.click('#again');
+    await page.waitForFunction(()=>document.querySelector('#overviewTiles b')?.textContent==='–');
+    assert.ok(await page.isHidden('#trendGraph'));
+    assert.equal(await page.locator('#liveTiles b').nth(1).textContent(),'0');
+    await page.click('#out');
+    assert.ok(await page.isVisible('#gate'));
+    assert.equal(await page.locator('#players tr').count(),0);
     assert.deepEqual(errors,[]);
-    console.log('PASS',width,'feedback, counters, no errors');
+    console.log('PASS',browser.browserType().name(),width,'UTC ranges, measures, trends, live, legacy, missing data and lock');
     await page.close();
   }
 }finally{await browser.close()}

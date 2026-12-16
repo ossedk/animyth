@@ -108,6 +108,7 @@
     const opening = session;
     const pulls = session.next();
     if (!pulls) return;
+    Animyth.funnel?.count?.('pack');
     session.pulls = pulls;
     session.flipped = new Set();
     session.all.push(...pulls);

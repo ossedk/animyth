@@ -24,6 +24,14 @@ const art = { ombi: 'assets/duel-ombi-art.webp', mossum: 'assets/mossum.webp', r
 const allowed = origin => (HOSTED ? /^https:\/\/((play\.)?animyth\.gg|animyth\.wecode\.dev)$/ : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/).test(origin ?? '');
 // Only the anonymous game API. No mail, recovery, cross-device saves, admin or portrait generation.
 const portalRoute = /^\/rival\/(?:trail|count|account|collection|deck|me|packs\/(?:seal|open)|board|friends|friend\/(?:add|remove|match)|match|round|pick|hide|forget|live\/(?:room|room-ready|join|enter|leave|poll|plan|invites|presence|emote|replay))$/;
+// Only on technical failures, estimate the affected platform from the HTTP
+// header that arrived with the request. No device API, UA storage or linkage
+// to the counters. Ignore the old client-supplied device object entirely.
+function faultPlatform(header = '') {
+  if (/iPad|Tablet|Android(?!.*Mobile)/i.test(header)) return 'tablet';
+  if (/Mobile|iPhone|iPod|Android/i.test(header)) return 'mobile';
+  return /Windows|Macintosh|Linux|CrOS|X11/i.test(header) ? 'desktop' : 'unknown';
+}
 const visits = new Map();
 mkdirSync(CACHE, { recursive: true });
 const running = new Map();
@@ -84,15 +92,31 @@ createServer(async (request, response) => {
   if (request.method === 'GET' && request.url === '/health') { response.writeHead(200, { ...headers, 'content-type': 'application/json' }).end('{"ok":true}'); return; }
   // Rival matches live in their own small service (tools/rival-server.mjs); this door passes them through.
   if (request.method === 'POST' && request.url.startsWith('/rival/')) {
-    // The counts allow any origin. Game calls require an allowed site and normal server authentication.
-    const open = request.url === '/rival/count';
-    if (!open && !portal && (HOSTED ? !allowed(origin) : origin && !allowed(origin))) { response.writeHead(404, headers).end(); return; }
-    if (open) headers['access-control-allow-origin'] = '*';
+    // No open collector. Only a playtester on our standalone game can
+    // submit counters. The separate portal still has its game endpoints.
+    const counting = request.url.split('?')[0]==='/rival/count';
+    if (counting && HOSTED && !portal && origin!=='https://play.animyth.gg') {
+      response.writeHead(403,headers).end();return;
+    }
+    if (!portal && (HOSTED ? !allowed(origin) : origin && !allowed(origin))) { response.writeHead(404, headers).end(); return; }
     let sent = '';
     for await (const chunk of request) { sent += chunk; if (sent.length > (request.url.startsWith('/rival/save/put') ? 1_810_000 : 20000)) { response.writeHead(413, headers).end(); return; } }
     try {
+      // Acknowledge and drop outstanding receipts so a cached game stops
+      // retrying them. Never pass these bodies on or record their contents.
+      if (counting) {
+        let retired;
+        try { retired = JSON.parse(sent)?.cohort?.events; } catch {}
+        if (Array.isArray(retired) && retired.length) {
+          response.writeHead(200,{...headers,'content-type':'application/json','cache-control':'no-store'})
+            .end(JSON.stringify({accepted:retired.length,counted:0}));
+          return;
+        }
+        if (portal) {response.writeHead(403,headers).end();return;}
+      }
       const answer = await fetch(`http://127.0.0.1:${process.env.RIVAL_PORT ?? 8767}${request.url.slice(6)}`, { method: 'POST', body: sent || '{}',
-        headers: { 'content-type': 'application/json', authorization: request.headers.authorization ?? '', 'user-agent': String(request.headers['user-agent'] ?? '').slice(0, 300), 'x-forwarded-for': String(request.headers['x-real-ip'] ?? request.headers['x-forwarded-for'] ?? request.socket.remoteAddress).split(',')[0].trim(),
+        headers: { 'content-type': 'application/json', authorization: request.headers.authorization ?? '', 'x-forwarded-for': String(request.headers['x-real-ip'] ?? request.headers['x-forwarded-for'] ?? request.socket.remoteAddress).split(',')[0].trim(),
+          ...(request.url === '/rival/trail' ? {'x-fault-platform': faultPlatform(request.headers['user-agent'])} : {}),
           'x-animyth-source': portal ? 'portal' : 'site' } });
       response.writeHead(answer.status, { ...headers, 'content-type': 'application/json', 'cache-control': 'no-store' }).end(await answer.text());
     } catch { response.writeHead(503, { ...headers, 'content-type': 'application/json' }).end('{"error":"asleep"}'); }

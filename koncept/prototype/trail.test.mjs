@@ -1,181 +1,104 @@
+import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 
-const script = readFileSync(new URL('./trail.js', import.meta.url), 'utf8');
+const script=readFileSync(new URL('./trail.js',import.meta.url),'utf8');
 
-// Each tab or frame has a separate JS realm, but shares origin storage and locks.
-// Dropping the realm releases its locks without firing pagehide on a hard kill.
-function browser() {
-  const store = new Map(), held = new Map(), timers = [], reports = [];
-  let now = 0, serial = 0;
-  const storage = {
-    get length() { return store.size; },
-    key: i => [...store.keys()][i],
-    getItem: key => store.get(key) ?? null,
-    setItem: (key, value) => store.set(key, value),
-    removeItem: key => store.delete(key),
+function open({portal=false,host='play.animyth.gg',app=true,blocked=false}={}) {
+  const probes=[],reports=[],events={};
+  const page={
+    location:{hostname:host},
+    document:{
+      documentElement:{hasAttribute:k=>k==='data-crazygames' && portal},
+      querySelector:s=>s.includes('app.js?v=') ? app && {href:'app.js?v=clash-1&private=secret'} : {src:'portal.js?v=portal-1'},
+      querySelectorAll:()=>[{href:'https://play.animyth.gg/collection.js?v=stable'}],
+    },
+    addEventListener(name,fn){events[name]=fn;},
+    fetch(url,options){
+      if (blocked==='sync') throw new Error('offline');
+      if (blocked) return Promise.reject(new Error('offline'));
+      reports.push({url,options,body:JSON.parse(options.body)});
+      return Promise.resolve();
+    },
   };
-  function advance(ms) {
-    const end = now + ms;
-    for (;;) {
-      timers.sort((a,b) => a.at - b.at);
-      if (!timers.length || timers[0].at > end) break;
-      const task = timers.shift();
-      if (task.tab.dead) continue;
-      now = task.at;
-      task.fn();
-      if (task.period) timers.push({...task, at:now + task.period});
-    }
-    now = end;
+  for (const key of ['localStorage','sessionStorage','navigator','crypto','matchMedia','setTimeout',
+    'setInterval','innerWidth','innerHeight','devicePixelRatio','Date','indexedDB','screen','performance']) {
+    Object.defineProperty(page,key,{get(){ probes.push(key);throw new Error(key); }});
   }
-  function open({portal=true, locks=true, hidden=false, denied=false, app=true}={}) {
-    const listeners = {};
-    const on = (name, fn) => { listeners[name] = fn; };
-    const document = {hidden, addEventListener:on, documentElement:{hasAttribute:() => portal},
-      querySelector:selector => selector.includes('app.js?v=')
-        ? app && {href:'app.js?v=live-start-1&other=private'}
-        : {src:'portal.js?v=lantern-1'}};
-    const tab = {
-      event: (name, event={}) => listeners[name](event),
-      hide(value) { document.hidden = value; this.event('visibilitychange'); },
-      kill() {
-        this.dead = true;
-        for (const [key, owner] of held) if (owner === this) held.delete(key);
-      },
-    };
-    const manager = {async request(key, options, callback) {
-      if (locks === 'blocked') throw new Error('restricted frame');
-      if (held.has(key)) {
-        assert(options.ifAvailable);
-        return callback(null);
-      }
-      held.set(key,tab);
-      try { return await callback({name:key}); }
-      finally { if (held.get(key) === tab) held.delete(key); }
-    }};
-    const page = {document, addEventListener:on, Date:{now:() => now}, crypto:{randomUUID:() => 'slot-' + ++serial},
-      innerWidth:1200, innerHeight:800, devicePixelRatio:1, matchMedia:() => ({matches:true}),
-      navigator:{userAgent:'Macintosh', locks:locks ? manager : undefined}, location:{hostname:'play.animyth.gg'},
-      localStorage:denied ? new Proxy({}, {get() { throw new Error('blocked'); }}) : storage,
-      setInterval:(fn, period) => timers.push({fn, period, tab, at:now+period}),
-      setTimeout:(fn, ms) => timers.push({fn, tab, at:now+ms}),
-      fetch:async (url, opts) => reports.push({url, body:JSON.parse(opts.body)})};
-    runInNewContext(script, page);
-    tab.mark = page.Animyth.trail.mark;
-    return tab;
-  }
-  return {open, advance, reports, store};
+  runInNewContext(script,page);
+  return {api:page.Animyth.trail,fire:(type,evt)=>events[type]?.(evt),events,probes,reports};
 }
 
-test('opening another frame cannot report a running battle as two crashes at 10 and 795 seconds', () => {
-  const {open,advance,reports} = browser();
-  const battle = open();
-  advance(100); battle.mark('battle_resume');
-  for (const delay of [6300,200,100,0]) { advance(delay); battle.mark('model'); }
-  advance(3400); open();
-  advance(784950); open();
-  advance(20000);
-  assert.deepEqual(reports.map(r=>r.body.lasted), []);
+for (const portal of [false,true]) {
+  const label=portal?'portal':'standalone';
+  test(label+' reports only the current failure on our own server without identifiers or free text',()=>{
+    const {api,fire,reports,probes}=open({portal});
+    api.mark('world','secret');
+    api.mark('model','privateId');
+    api.mark('battle_resume','secret');
+    fire('error',{message:'secret',error:new TypeError('secret'),filename:'https://play.animyth.gg/app.js?token=secret',lineno:42});
+    fire('unhandledrejection',{reason:{name:'secret',message:'secret'}});
+    fire('webglcontextlost',{target:{id:'arenaCanvas'}});
+    api.loadFailed('collection.js');
+    assert.deepEqual(reports.map(r=>r.body),[
+      {kind:'error',version:'clash-1',trail:[[0,'error','TypeError @ app.js:42']]},
+      {kind:'error',version:'clash-1',trail:[[0,'rejected','Error']]},
+      {kind:'lost',version:'clash-1',trail:[[0,'gl-lost','arenaCanvas']]},
+      {kind:'error',version:'clash-1',trail:[[0,'load-failed','collection.js']]},
+    ]);
+    for (const {url,options} of reports) {
+      assert.equal(url,(portal?'https://play.animyth.gg':'')+'/painter/rival/trail');
+      assert.equal(options.credentials,'omit');
+      assert.equal(options.referrerPolicy,'no-referrer');
+      assert.equal(options.keepalive,true);
+    }
+    assert.deepEqual(probes,[]);
+  });
+}
+
+test('a session has no heartbeat or cross-tab trail, including after reload or external page termination',()=>{
+  for (const portal of [false,true]) for (let tab=0;tab<3;tab++) {
+    const {api,fire,events,probes,reports}=open({portal});
+    assert.deepEqual(Object.keys(events).sort(),['error','unhandledrejection','webglcontextlost']);
+    for (const type of ['boot','battle_resume','live-flat','world','model','globe-freed','battle-resume','realm']) api.mark(type,'secret');
+    for (const event of ['pagehide','pageshow','visibilitychange','webglcontextrestored']) fire(event);
+    assert.deepEqual(probes,[]);
+    assert.deepEqual(reports,[]);
+  }
 });
 
-test('a hard kill is reported once, even with a surviving tab and two simultaneous launches', () => {
-  const {open,advance,reports,store} = browser();
-  const live = open(), lost = open();
-  live.mark('world');
-  lost.mark('battle_resume','private');
-  advance(10200);
-  lost.kill();
-  open({portal:false});
-  assert.equal(reports.length, 0);
-  open();
-  open();
-  advance(20000);
-  assert.deepEqual(reports, [{url:'https://play.animyth.gg/painter/rival/trail', body:{
-    kind:'crash', version:'live-start-1', lasted:10, device:{form:'desktop'},
-    trail:[[0,'boot',''],[0,'battle_resume','']],
-  }}]);
-  // save.js synchronizes animyth.* keys unless explicitly excluded.
-  assert(![...store.keys()].some(key => key.startsWith('animyth.')));
+test('unknown files, model ids and DOM values cannot leak into failures',()=>{
+  const {api,fire,reports}=open({app:false});
+  api.loadFailed('secret.js');
+  api.mark('model-failed','secret');
+  fire('error',{message:'secret',error:new Error('secret'),filename:'extension://id/secret.js',lineno:184});
+  fire('webglcontextlost',{target:{id:'secret',className:'secret'}});
+  fire('unhandledrejection',{reason:{get name(){throw new Error('secret');}}});
+  assert.deepEqual(reports.map(r=>r.body.trail[0]),[
+    [0,'model-failed',''],[0,'error','Error @ page:0'],[0,'gl-lost','canvas'],[0,'rejected','Error'],
+  ]);
+  assert.equal(reports[0].body.version,'portal-1');
+  assert(!JSON.stringify(reports).includes('secret'));
 });
 
-test('the site and portal are separate, and non-preloaded builds keep the old version lookup', () => {
-  const {open,reports} = browser();
-  const site = open({portal:false, app:false});
-  site.mark('battle_resume');
-  site.kill();
-  open();
-  assert.equal(reports.length, 0);
-  open({portal:false});
-  assert.equal(reports.length, 1);
-  assert.equal(reports[0].url, '/painter/rival/trail');
-  assert.equal(reports[0].body.version, 'lantern-1');
-  assert.equal(reports[0].body.device.w, 1200);
+test('unloading a 3D world is quiet, event bursts are bounded and real context loss has an independent limit',()=>{
+  const {fire,reports}=open({host:'localhost'});
+  fire('webglcontextlost',{target:{id:'arenaCanvas',dataset:{freed:'true'}}});
+  assert.equal(reports.length,0);
+  for (let i=0;i<10;i++) fire('error',{message:'fail'});
+  for (let i=0;i<10;i++) fire('webglcontextlost',{target:{classList:{contains:name=>name==='world-canvas'}}});
+  assert.equal(reports.length,6);
+  assert(reports.every(row=>row.url==='http://127.0.0.1:8766/rival/trail'));
+  assert.equal(reports[3].body.trail[0][2],'world-canvas');
 });
 
-test('pagehide, hidden kills and initial background loads are quiet; bfcache restore resumes tracking', async () => {
-  const {open,advance,reports} = browser();
-  const hidden = open({hidden:true});
-  hidden.mark('world'); hidden.kill();
-  const away = open();
-  away.mark('world'); away.hide(true); away.kill();
-  const parked = open();
-  parked.mark('world');
-  parked.event('pagehide',{persisted:true});
-  await new Promise(setImmediate);
-  open();
-  advance(20000);
-  assert.equal(reports.length, 0);
-  parked.event('pageshow',{persisted:true});
-  parked.mark('battle_resume');
-  parked.kill();
-  open();
-  assert.equal(reports.length, 1);
-  assert.equal(reports[0].body.trail.at(-1)[1], 'battle_resume');
-});
-
-for (const locks of [false,'blocked']) test('heartbeat fallback with locks ' + locks, async () => {
-  const {open,advance,reports} = browser();
-  const first = open({locks});
-  await Promise.resolve();
-  first.mark('battle_resume');
-  open({locks});
-  await Promise.resolve();
-  advance(20000);
-  assert.equal(reports.length, 0);
-  first.kill();
-  open({locks});
-  open({locks});
-  await Promise.resolve();
-  advance(20000);
-  await Promise.resolve();
-  assert.deepEqual(reports.map(r=>r.body.lasted), [20]);
-});
-
-test('legacy slots get a heartbeat grace period so an older open build is not reported', async () => {
-  const {open,store,advance,reports} = browser();
-  const old = {start:0,last:10000, device:{form:'desktop'}, steps:[[0,'boot',''],[1,'world','']]};
-  const key = 'animyth.trail.portal.v1';
-  store.set(key, JSON.stringify(old));
-  open();
-  await Promise.resolve();
-  store.set(key, JSON.stringify({...old,last:15000}));
-  advance(20000);
-  assert.equal(reports.length, 0);
-  await Promise.resolve();
-  open();
-  await Promise.resolve();
-  advance(20000);
-  assert.deepEqual(reports.map(r=>r.body.lasted), [15]);
-  assert(!store.has(key));
-});
-
-test('storage denial still allows immediate error and graphics loss reports', () => {
-  const {open,reports} = browser();
-  const page = open({denied:true});
-  page.event('error',{message:'private',error:new Error(),filename:'app.js',lineno:2});
-  page.event('webglcontextlost',{target:{id:'arenaCanvas'}});
-  assert.deepEqual(reports.map(r=>r.body.kind), ['error','lost']);
-  assert(!JSON.stringify(reports).includes('private'));
+test('local script and arena recovery keep running with synchronous and asynchronous report failures',async()=>{
+  for(const blocked of ['sync','async']){
+    const {api,fire,probes}=open({blocked});
+    api.loadFailed('arena.bundle.js');
+    fire('webglcontextlost',{target:{id:'arenaCanvas'}});
+    await Promise.resolve();
+    assert.deepEqual(probes,[]);
+  }
 });

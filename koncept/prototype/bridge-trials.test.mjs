@@ -6,14 +6,14 @@ process.env.RIVAL_ADMIN_KEY = 'bridge-test-only';
 const {handle,clock} = await import('./tools/rival-server.mjs');
 const {ROUND_MS,GRACE_MS} = await import('./tools/rival-live.mjs');
 const {battle,starterDeck,playable} = globalThis.Animyth;
-test('bridge feedback and touch counters reach the admin report without card identities or arbitrary text',()=>{
+test('retired device and bridge counters cannot write to the admin report',()=>{
   const headers = {authorization:'Admin bridge-test-only','x-forwarded-for':'bridge-metrics'};
   const send = (path,body) => handle('POST',path,body,{headers,socket:{}});
   const steps = ['bridge_draw_used','bridge_touch_visible','bridge_unclear','bridge_peek','bridge_seen_mossum','free text'];
-  assert.deepEqual(send('/count',{source:'site',steps}),[200,{counted:4}]);
+  assert.deepEqual(send('/count',{source:'site',steps}),[400,{error:'events'}]);
   const [code,report] = send('/admin/stats',{});
   assert.equal(code,200);
-  assert.deepEqual(report.counts.map(row=>row.step).sort(),steps.slice(0,4).sort());
+  assert.deepEqual(report.counts,[]);
 });
 const away = playable.filter(id=>!starterDeck.includes(id)).slice(0,12);
 const pass = {plays:[],wake:null};

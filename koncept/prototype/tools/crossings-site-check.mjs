@@ -21,9 +21,7 @@ for(const [w,h,engine] of [[402,714,'webkit'],[1440,900,'chromium'],[320,568,'ch
    if(['blob:','data:'].includes(url.protocol))return r.continue();
    if(![home,game].includes(url.origin))return r.abort();
    if(url.pathname==='/painter/rival/count'){
-     const event=r.request().postDataJSON()?.cohort;
-     if(event)counts.push(event);
-     return r.fulfill({json:{accepted:event?.events.length??0}});
+     counts.push(r.request().url());return r.abort();
    }
    if(r.request().method()!=='GET'||url.pathname.includes('/audio/'))return r.abort();
    const base=url.origin===home&&!url.pathname.startsWith('/assets/')?join(root,'site'):root;
@@ -47,9 +45,8 @@ for(const [w,h,engine] of [[402,714,'webkit'],[1440,900,'chromium'],[320,568,'ch
   await p.locator('.first-confirm').click();await p.locator('#commit').click();
   await p.waitForFunction(()=>document.querySelector('#rounds').textContent.includes('2/3'));
   await p.evaluate(()=>Animyth.experiments.flush());
-  const steps=new Set(counts.flatMap(b=>b.events.map(([name])=>name)));
-  assert.deepEqual(steps,new Set(['challenge','picked','continue','played']));assert.deepEqual(errors,[]);
-  console.log(w,engine,'OK',...steps);
+  assert.deepEqual(counts,[]);assert.deepEqual(errors,[]);
+  console.log(w,engine,'OK challenge and actual turn without tracking');
  } catch(e){await snap('error');console.error(await p.locator('body').innerText().then(s=>s.slice(-240)));throw e}
  finally{await browser.close()}
 }
