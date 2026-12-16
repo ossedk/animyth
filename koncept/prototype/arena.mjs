@@ -16,7 +16,7 @@ setTimeout(() => boardUp(),15000);
 import './live-card.mjs';
 import { entryProfiles } from './card-entrances.mjs';
 import { placementFields } from './placement-fields.mjs';
-import { approachAnchor, bankColor, buildMatchTerrain, places, cutStone, glowSprite, haloTexture, laneCenters, loadTripoTerrain, mesh, polygon, seat, shadowTexture, v } from './match-terrain.mjs';
+import { approachAnchor, bankColor, buildMatchTerrain, places, cutStone, glowSprite, haloTexture, laneCenters, loadTripoTerrain, mesh, seat, shadowTexture, v } from './match-terrain.mjs';
 
 const stage = document.getElementById('arenaStage');
 let canvas = document.getElementById('arenaCanvas');
@@ -25,7 +25,7 @@ const handPanel = document.querySelector('.player-panel');
 const orbitButton = document.getElementById('orbitCamera');
 const angleLabel = document.getElementById('cameraAngle');
 const { cards, factions } = window.Animyth;
-const { t, move, card: cardText } = window.AnimythLocale;
+const { t, move } = window.AnimythLocale;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const hasRig = legendReady;
 const unitColor = id => fighters[id]?.hue ?? factions[cards[id].faction].color;
@@ -136,7 +136,6 @@ const angles = [
   { yaw:4.96, label:'otherAngle' },
 ];
 const sculptedActors = new Map();
-const portraits = new Map();
 const sealedCards = new Map();
 const pieces = new Map();
 const visuals = [];
@@ -154,9 +153,6 @@ const center = v(0, 0, 0);
 const glow = haloTexture();
 const shade = shadowTexture();
 const shadowMaterial = new T.MeshBasicMaterial({ map: shade, transparent: true, opacity: .73, depthWrite: false });
-const brass = new T.MeshStandardMaterial({ color: 0x85694d, metalness: .69, roughness: .48 });
-const backdrop = new T.MeshStandardMaterial({ color: 0x2d2828, metalness: .2, roughness: .78 });
-const portalBack = cutStone(polygon(.68,.095,6), .076, .035);
 const slabs = cutStone([[-.21,-.19],[.15,-.21],[.23,-.09],[.19,.18],[-.16,.19],[-.24,.11]], .71, .052);
 const debrisGeometry = new T.IcosahedronGeometry(.10,0);
 const debrisMaterial = new T.MeshStandardMaterial({ color:0x647681, roughness:.88, metalness:.16 });
@@ -200,6 +196,9 @@ function baseDuration(phase) {
   return (featured(phase) ? phaseHero : phaseFallback)[phase.name];
 }
 
+// A loaded file alone is insufficient. The shot must have two actors in their seats.
+const stagedPair = hit => hit.ids.every((id,side) => pieces.get(side+'-'+id)?.rig);
+
 function pairedClashes(phase) {
   if (phase.name !== 'clash') return [];
   function priority(hit) {
@@ -208,7 +207,7 @@ function pairedClashes(phase) {
     if (signature >= 0) return signature;
     return hit.lane===preferredLane ? 2 : 3;
   }
-  return phase.events.filter(hit => hit.ids.every(hasRig) && hit.damage.some(Boolean))
+  return phase.events.filter(hit => stagedPair(hit) && hit.damage.some(Boolean))
     .sort((a,b)=>priority(a)-priority(b));
 }
 
@@ -310,130 +309,44 @@ function playPhaseAudio(phase) {
   return true;
 }
 
-function loadImage(filename) {
-  return new Promise(resolve => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = 'assets/' + filename;
-  });
-}
-
-function cardTexture(id) {
-  const bridges = latest?.view?.bridges === true;
-  const key = bridges && (window.Animyth.bridgeAbilities[id] || cards[id].ability?.id === 'drain') ? 'bridge:'+id : id;
-  if (portraits.has(key)) return portraits.get(key);
-  const card = window.Animyth.bridgeCard(id,bridges);
+// Hidden live plays can reach the board before their GLB. Use the existing portrait
+// as a summoning seal while it arrives. Ready legends allocate no canvas at all.
+function summoningSeal(id) {
+  const { art, faction, portrait } = cards[id];
   const canvas = document.createElement('canvas');
-  canvas.width = 528;
-  canvas.height = 792;
-  const ctx = canvas.getContext('2d');
-  ctx.scale(1.5,1.5);
-  ctx.fillStyle = '#171616';
-  ctx.fillRect(0,0,352,528);
+  canvas.width = canvas.height = 160;
+  const ink = canvas.getContext('2d');
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = 4;
-  portraits.set(key, map);
-  const hue = factions[card.faction].color;
-  const frame = loadImage(card.faction === 'ember' ? 'duel-frame-ombi.webp' : 'duel-frame-tuffel.webp');
-  Promise.all([frame,loadImage(card.art)]).then(([edge, art]) => {
-    if (edge) ctx.drawImage(edge,0,0,352,528);
-    else {
-      ctx.fillStyle = '#332d28';
-      ctx.fillRect(5,5,342,518);
-      ctx.strokeStyle = hue;
-      ctx.lineWidth = 2.8;
-      ctx.strokeRect(10,10,332,508);
-      ctx.strokeStyle = '#171614';
-      ctx.strokeRect(17,17,318,493);
-    }
-    ctx.save();
-    const cut = [23,78,306,293];
-    ctx.beginPath();
-    ctx.moveTo(40,78); ctx.lineTo(312,78); ctx.lineTo(329,94); ctx.lineTo(329,350);
-    ctx.lineTo(312,367); ctx.lineTo(40,367); ctx.lineTo(23,350); ctx.lineTo(23,96);
-    ctx.closePath();
-    ctx.clip();
-    if (art) {
-      const { x, y, zoom } = card.portrait;
-      const aspect = cut[2] / cut[3];
-      const sampleWidth = Math.min(art.width, art.height * aspect) / zoom;
-      const sampleHeight = sampleWidth / aspect;
-      ctx.drawImage(art,(art.width-sampleWidth)*x,(art.height-sampleHeight)*y,sampleWidth,sampleHeight,...cut);
-    }
-    const tint = ctx.createLinearGradient(0,76,0,373);
-    tint.addColorStop(0,'#1a131145');
-    tint.addColorStop(.21,'#06050400');
-    tint.addColorStop(.82,'#06050400');
-    tint.addColorStop(1,'#0e0a09b8');
-    ctx.fillStyle = tint;
-    ctx.fillRect(...cut);
-    ctx.restore();
-    const medallion = (x,y,w,h,corner) => {
-      ctx.beginPath();
-      ctx.moveTo(x+corner,y); ctx.lineTo(x+w-corner,y); ctx.lineTo(x+w,y+corner);
-      ctx.lineTo(x+w,y+h-corner); ctx.lineTo(x+w-corner,y+h); ctx.lineTo(x+corner,y+h);
-      ctx.lineTo(x,y+h-corner); ctx.lineTo(x,y+corner); ctx.closePath();
-      ctx.fillStyle = '#241e1b';
-      ctx.strokeStyle = '#a38063';
-      ctx.lineWidth = 1.7;
-      ctx.fill();
-      ctx.stroke();
-    };
-    medallion(26,21,49,48,8);
-    medallion(271,412,49,68,8);
-    ctx.fillStyle = '#f3e5d0';
-    ctx.font = 'bold 41px Georgia';
-    ctx.textAlign = 'center';
-    ctx.fillText(card.cost,50,59);
-    ctx.fillText(card.power,296,461);
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 34px Georgia';
-    ctx.fillText(card.name.toUpperCase(),85,57,222);
-    ctx.fillStyle = hue;
-    ctx.font = 'bold 13px system-ui';
-    ctx.fillText(factions[card.faction].name.toUpperCase(),41,410);
-    ctx.fillStyle = '#f3e5d0';
-    ctx.font = 'bold 24px Georgia';
-    const ability = cardText(id,bridges).ability;
-    ctx.fillText((ability?.name ?? t('baseCard')).toLocaleUpperCase(document.documentElement.lang),40,441,221);
-    if (ability) {
-      ctx.font = '14px Georgia';
-      const words = ability.text.split(' ');
-      let line = '', y = 461;
-      for (const word of words) {
-        if (ctx.measureText(line + ' ' + word).width > 220) {
-          ctx.fillText(line,40,y);
-          line = '';
-          y += 16;
-        }
-        line = line ? line + ' ' + word : word;
-      }
-      if (line && y < 514) ctx.fillText(line,40,y);
-    }
+  const seal = new T.Sprite(new T.SpriteMaterial({ map, depthWrite:false, toneMapped:false }));
+  scene.add(seal);
+  ink.translate(80,80);
+  const gold = ink.createLinearGradient(0,-60,0,60);
+  gold.addColorStop(0,'#ffecaf'); gold.addColorStop(.6,'#ad7234'); gold.addColorStop(1,'#ffda82');
+  ink.shadowBlur = 14; ink.shadowColor = factions[faction].color;
+  ink.beginPath(); ink.arc(0,0,59,0,2*Math.PI);
+  ink.fillStyle = '#171422'; ink.fill();
+  ink.strokeStyle = gold; ink.lineWidth = 4; ink.stroke();
+  ink.shadowBlur = 0;
+  ink.fillStyle = gold; ink.font = '56px serif'; ink.textAlign = 'center'; ink.fillText('✦',0,19);
+  const image = new Image();
+  image.onload = () => {
+    if (!seal.parent) return;
+    const size = Math.min(image.width,image.height)/portrait.zoom;
+    ink.beginPath(); ink.arc(0,0,54,0,2*Math.PI); ink.clip();
+    ink.drawImage(image,(image.width-size)*portrait.x,(image.height-size)*portrait.y,size,size,-54,-54,108,108);
     map.needsUpdate = true;
-  });
-  return map;
+  };
+  image.src = 'assets/'+art;
+  return seal;
 }
 
-const frontGeometry = new T.PlaneGeometry(1.37,2.06);
-const rearGeometry = new T.BoxGeometry(1.38,2.08,.12);
-const thinTrim = new T.BoxGeometry(1.405,2.102,.045);
-function makePortal(id) {
-  const group = new T.Group();
-  scene.add(group);
-  const trim = mesh(group, brass, thinTrim,0,1.076,.023);
-  const rear = mesh(group, backdrop, rearGeometry,0,1.072,-.02);
-  const frontMat = new T.MeshBasicMaterial({ map: cardTexture(id), toneMapped: false, transparent: true });
-  const front = mesh(group, frontMat, frontGeometry,0,1.075,.061,false);
-  front.receiveShadow = false;
-  const base = mesh(group, backdrop, portalBack,0,.033,.02);
-  const glowFace = glowSprite(glow,unitColor(id),1.82,.14);
-  glowFace.position.set(0,1.08,.111);
-  glowFace.scale.y = 2.34;
-  group.add(glowFace);
-  return { group, front, glowFace, rear, trim, base };
+function clearSeal(piece) {
+  if (!piece.seal) return;
+  piece.seal.removeFromParent();
+  piece.seal.material.map.dispose();
+  piece.seal.material.dispose();
+  piece.seal = null;
 }
 
 function acquireRig(id, side, warden = false) {
@@ -478,18 +391,29 @@ function measureAnchors() {
 }
 
 function spawn(id, side, warden = false) {
-  const card = makePortal(id);
   const rig = hasRig(id) ? acquireRig(id, side, warden) : null;
+  const seal = rig ? null : summoningSeal(id);
+  if (!rig && Object.hasOwn(fighters,id)) void loadLegendModels([id]).catch(()=>{});
   const contact = new T.Mesh(new T.PlaneGeometry(1.66,1.38), shadowMaterial.clone());
   contact.rotation.x = -Math.PI / 2;
   scene.add(contact);
-  return { id, side, card, rig, contact, wanted: v(0,0,0), home: v(0,0,0), current: v(0,0,0), unit: null, motion: null, hit: null };
+  return { id, side, seal, rig, contact, wanted: v(0,0,0), home: v(0,0,0), current: v(0,0,0), unit: null, motion: null, hit: null };
+}
+
+// Keep the piece itself. Tracks, lane shifts, HUD anchors and ability effects
+// all hold its identity. Never replay a phase or poll through a whole duel.
+function attachRig(piece) {
+  piece.rig = acquireRig(piece.id,piece.side,!!piece.unit.boss);
+  piece.rig.root.visible = false;
+  clearSeal(piece);
+}
+
+function listLegends() {
+  stage.dataset.legends = [...pieces.values()].filter(piece => piece.rig).map(piece => piece.side + '-' + piece.id).join(' ');
 }
 
 function release(piece) {
-  piece.card.group.removeFromParent();
-  piece.card.front.material.dispose();
-  piece.card.glowFace.material.dispose();
+  clearSeal(piece);
   piece.contact.removeFromParent();
   piece.contact.geometry.dispose();
   piece.contact.material.dispose();
@@ -2603,9 +2527,6 @@ function attack(piece,motion,p) {
     const arc=phrase ? phrase.lift*anticipation**2*(style.kind==='slam'||style.kind==='dive' ? .4 : 1) : 0;
     const bank=phrase ? phrase.bank*(anticipation-.5*follow) : 0;
     applyRig(piece,point,'attack',beat,size,orientation,leap+arc,lean,bank);
-  } else {
-    piece.card.group.position.copy(point);
-    piece.card.group.rotation.x = .03 + approach*.46 * (piece.side ? 1 : -1);
   }
   trigger(motion,'gather',motion.close && Boolean(piece.rig) && p>=.03,()=>noise('charge',id));
   trigger(motion,'swing',p>=(motion.warp && !ranged ? motion.warp.from-.03 : .24),()=>{
@@ -3296,7 +3217,7 @@ function abilityShow(event, wait = 0) {
 function awake(piece,motion,p) {
   const hue = unitColor(piece.id);
   if (piece.rig) applyRig(piece,piece.home,'wake',p);
-  else piece.card.glowFace.material.opacity = .1 + Math.sin(Math.PI*p)*.52;
+  else piece.seal.scale.multiplyScalar(1 + Math.sin(Math.PI*p)*.18);
   trigger(motion,'charge',p>.11,()=>{
     ripple(piece.home,hue,1.17,.73);
     if (piece.rig) noise('charge',piece.id);
@@ -3349,13 +3270,11 @@ function updatePiece(piece) {
   piece.current.copy(piece.home);
   piece.stretch = null;
   piece.spin = 0;
-  const { card, contact, rig, motion, unit } = piece;
-  card.group.position.copy(piece.home);
-  card.group.scale.setScalar(rig ? 1 : .70);
-  card.group.rotation.set(.025, piece.side === 0 ? .10 : -.095, 0);
-  card.glowFace.material.opacity = unit.awake ? .22 : .057;
-  card.front.material.color.setScalar(1);
-  card.group.visible = !rig;
+  if (!piece.rig && !piece.motion && hasRig(piece.id)) {
+    attachRig(piece);
+    listLegends();
+  }
+  const { seal, contact, rig, motion } = piece;
   if (rig) {
     const seen = piece.hit ? clamp((time-piece.hit.start)/.48) : 0;
     const down = piece.hit?.fallen ? smooth((time-piece.hit.start)/(piece.stance ? 1.05 : .47)) : 0;
@@ -3387,6 +3306,10 @@ function updatePiece(piece) {
       if (piece.stance) { window.Animyth.soundscape?.cry?.(piece.id,{ volume:.7 }); woundHud(piece,0,true); }
     }
   } else {
+    seal.visible = true;
+    seal.position.copy(piece.home);
+    seal.position.y += .76;
+    seal.scale.setScalar(1.48 + (reduce.matches ? 0 : .065 * Math.sin(time*5)));
     contact.position.copy(piece.home).add(v(0,.013,0));
     contact.scale.setScalar(.77);
     contact.visible = true;
@@ -3561,13 +3484,25 @@ function processPhase(phase,score) {
       }
       return duel;
     });
-    const heroes = duels[0]?.hit ?? phase.events.find(hit => hit.ids.some(hasRig));
+    const heroes = duels[0]?.hit ?? phase.events.find(stagedPair);
     if (heroes) {
       featuredLane = heroes.lane;
       phaseLabel(clashLabel(heroes.ids));
     }
     for (const hit of phase.events) {
       const fighters = hit.ids.map((id,side) => pieces.get(side + '-' + id));
+      // A stalled connection never gets a close-up of an empty seat or a
+      // placeholder attack. Resolve this lane from above, with damage visible.
+      if (!stagedPair(hit)) {
+        for (const [side,piece] of fighters.entries()) {
+          impactUi(hit,side);
+          if (piece && hit.damage[side] && !reduce.matches) {
+            piece.hit = { start:time, fallen:hit.fallen[side], power:clamp(hit.damage[side]/4) };
+            burst(worldPoint(piece),unitColor(hit.ids[1-side]),1.2,.36);
+          }
+        }
+        continue;
+      }
       for (const [side,piece] of fighters.entries()) {
         const enemy = fighters[1-side];
         if (reduce.matches || !hit.damage[1-side]) impactUi(hit,1-side);
@@ -3744,20 +3679,14 @@ function sync(view, phase, score, planned = null) {
       piece.home.copy(terrainSeat(side,lane,row));
       if (piece.rig) piece.rig.root.visible = false;
       pieces.set(key,piece);
-      // A late model replaces the temporary card in its seat, even during the reveal.
-      if (!piece.rig && Object.hasOwn(fighters,unit.id)) void loadLegendModels([unit.id]).then(function upgrade() {
-        const old = pieces.get(key);
-        if (old !== piece || old.rig || !hasRig(unit.id)) return;
-        if (old.motion || (latest.phase && latest.phase.name !== 'reveal')) { setTimeout(upgrade,900); return; }
-        release(old);
-        pieces.delete(key);
-        sync(latest.view,latest.phase,latest.score,latest.planned);
-      }).catch(()=>{});
     }
     const piece = pieces.get(key);
     // Night Court: she is back, as a shade. The moon she left lifts and she steps out of the mist on her stone.
     if (unit.shade && !piece.unit && moonMarks.has(key)) shadeReturn(piece,liftMoonMark(key)?.ground);
     piece.unit = unit;
+    // The loader may have finished during an awakening or Call, or since
+    // the last rendered frame. Attach before setting up this phase's shots.
+    if (!piece.rig && hasRig(unit.id)) attachRig(piece);
     piece.lane = lane;
     // Keep an already-deployed ally, its shadow and its HUD in the same seat
     // while the player previews the volunteer in front.
@@ -3791,7 +3720,7 @@ function sync(view, phase, score, planned = null) {
   });
   fitPlacementFields();
   stage.dataset.phase = phase?.name ?? 'idle';
-  stage.dataset.legends = [...pieces.values()].filter(piece => piece.rig).map(piece => piece.side + '-' + piece.id).join(' ');
+  listLegends();
   orbitButton.disabled = Boolean(phase) || view.outcome !== null || !currentPair();
   if (orbitButton.disabled) resetOrbit();
   stage.toggleAttribute('data-plan',Boolean(planned?.length));
@@ -4179,15 +4108,13 @@ function drawBoard(timestamp) {
   updateDuelHud();
   const lane = focusedLane();
   for (const piece of pieces.values()) {
-    if (greeting?.piece===piece) {
-      piece.card.group.visible=false;
-      knockBack(piece);
-    } else updatePiece(piece);
+    if (greeting?.piece===piece) knockBack(piece);
+    else updatePiece(piece);
     const visible = lane===undefined || piece.lane===lane || Boolean(currentDuel());
     if (!visible) {
       if (piece.rig) piece.rig.root.visible = false;
       piece.contact.visible = false;
-      piece.card.group.visible = false;
+      if (piece.seal) piece.seal.visible = false;
     }
   }
   for (const {rig,floor} of ghosts.values()) {
@@ -4416,6 +4343,7 @@ function markMeetings(phase) {
   if (round <= meetingRound) meetings.clear();
   meetingRound = round;
   for (const hit of phase.events) {
+    if (!stagedPair(hit)) continue;
     const key = hit.lane+':'+hit.ids.join('|'), dealt = hit.damage.some(Boolean);
     if (hit.brief === undefined) hit.brief = !lastRound && !hit.twin && !hit.guarded && dealt && !hit.fallen.some(Boolean) && meetings.has(key) && meetings.get(key) < round;
     if (dealt && !meetings.has(key)) meetings.set(key,round);
@@ -4784,6 +4712,22 @@ window.Animyth.arena = {
     const loads = await Promise.allSettled([...new Set(ids.filter(Boolean))].map(id=>loadLegendModels([id])));
     for (const load of loads) if (load.status==='rejected') console.warn('Could not load a combat model.',load.reason);
   },
+  async prepareClash(phase) {
+    if (!renderer || recovery || document.hidden || reduce.matches) return;
+    // Reveal, awaken and Call have already been loading the revealed plays.
+    // Only the two front fighters on each active bridge can hold the camera.
+    // One shared bound for the whole round, including retries of failed loads.
+    const missing = new Set(phase.events.filter(hit=>hit.damage.some(Boolean))
+      .flatMap(hit=>hit.ids).filter(id=>!hasRig(id) && Object.hasOwn(fighters,id)));
+    if (!missing.size) return;
+    let timer;
+    try {
+      await Promise.race([
+        Promise.allSettled([...missing].map(id=>loadLegendModels([id]))),
+        new Promise(done=>{ timer = setTimeout(done,1300); }),
+      ]);
+    } finally { clearTimeout(timer); }
+  },
   duration: phase => renderer && !recovery ? duration(phase) : phaseFallback[phase.name],
   // Developer aid: stand two legends on a lane and play their duel, to look at one pairing without playing up to it.
   async rehearse(a,b,{ lane = 1, damage = [2,2], fallen = [false,false], neighbours = [] } = {}) {
@@ -4912,12 +4856,11 @@ window.Animyth.arena = {
       });
       sculptedActors.delete(key);
     }
-    // Their painted cards too: one picture for each card that ever stood on the board, and one for each ever sealed.
-    for (const faces of [portraits,sealedCards]) for (const [id,face] of faces) {
-      if (staying.has(id.replace(/^bridge:/,''))) continue;
+    for (const [id,face] of sealedCards) {
+      if (staying.has(id)) continue;
       face.dispose();
       if (face.image?.getContext) face.image.width = face.image.height = 0;
-      faces.delete(id);
+      sealedCards.delete(id);
     }
     restLegends(keep);
   },

@@ -22,10 +22,21 @@
     const records=allowed()? A.keepsakes.list(id) : [];
     if(!records.length&&(id||!challengeAvailable()))return '';
     const top=records.find(r=>r.pinned)??records[0];
-    return `<section class="echo-shelf" ${id?'data-echo-card="'+id+'"':''}>
-      <div class="echo-row">${card(top?.card??'bulo')}<div><small>${top?'Haven · Your memory':'Haven · Three bridges'}</small>
-      <strong>${top?top.text:'Can you win with one wave?'}</strong></div></div>
-      <div class="echo-tools">${top?button('album','Your moments · '+records.length):''}${!id&&challengeAvailable()?button('start','Play a crossing','bright'):''}</div></section>`;
+    if(!id) {
+      // In Story the entire shortcut is tappable. Keep the same shelf wrapper
+      // so pinning or forgetting a moment updates the preview in place.
+      const {t}=AnimythLocale;
+      return `<div class="echo-shelf">
+        ${challengeAvailable()?`<button type="button" data-echo="start" aria-haspopup="dialog">
+          ${card('bulo')}<span>${t('storyCrossing')} <small>${t('storyBridges')}</small></span></button>`:''}
+        ${top?`<button type="button" data-echo="album" aria-haspopup="dialog">
+          ${card(top.card)}<span>${t('storyMoments',{count:records.length})} <small>${top.text}</small></span></button>`:''}
+      </div>`;
+    }
+    return `<section class="echo-shelf" data-echo-card="${id}">
+      <div class="echo-row">${card(top.card)}<div><small>Haven · Your memory</small>
+      <strong>${top.text}</strong></div></div>
+      <div class="echo-tools">${button('album','Your moments · '+records.length)}</div></section>`;
   }
   function result(el,tape){
     if(!allowed())return;

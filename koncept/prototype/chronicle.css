@@ -67,12 +67,20 @@ body:has(.chronicle[open]) {overflow:hidden}
 .chronicle [data-place] {width:17%;min-width:118px;height:clamp(106px,23dvh,215px);background:linear-gradient(#0003,#06101add),var(--local) center/cover;padding:5px;text-shadow:0 2px 5px black}
 .ch-choices svg {display:block;margin:auto auto 10px;width:42px;height:42px;filter:drop-shadow(0 3px 4px #000)}
 .chronicle [data-place]:hover {border-color:#ffeab3;box-shadow:0 0 20px #ffcc6888}
-.ch-book {background:linear-gradient(#08131ab0,#080e15 44%),url(assets/story/lantern-boats.webp) center top/100% auto no-repeat!important}
-.ch-shelf {padding:clamp(16px,3.5vw,36px);max-width:770px;margin:auto;text-align:left}
+dialog.ch-book[open] {
+  --gutter:clamp(14px,3.5vw,32px);
+  display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;
+  background:linear-gradient(#07121cb8,#080e15 66%),url(assets/story/lantern-boats.webp) center top/cover no-repeat;
+}
+.ch-shelf {
+  padding:var(--gutter);text-align:left;overflow:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#ad8b59 transparent;
+}
 .ch-shelf p {margin:16px 0;font:500 19px/1.32 var(--reading)}
-.ch-shelf details,.ch-shelf .ch-ending {display:block;border:1px solid #ad8b59;border-radius:12px;overflow:hidden;margin:12px 0;background:#091119df}
-.ch-shelf summary,.ch-shelf .ch-ending {width:100%;display:flex;align-items:center;gap:14px;cursor:pointer;color:var(--gold);padding:16px;background:linear-gradient(90deg,#090f16ef,#090f1655,#090f16ed),var(--local) center/cover;font:700 22px/1.2 var(--title)}
-.ch-shelf .ch-ending {--local:url(assets/story/ending.webp)}
+.ch-shelf details {display:block;border:1px solid #ad8b59;border-radius:12px;overflow:hidden;margin-top:12px;background:#091119df}
+.ch-shelf summary {width:100%;display:flex;align-items:center;gap:12px;cursor:pointer;color:var(--gold);padding:16px;background:linear-gradient(90deg,#090f16ef,#090f1655,#090f16ed),var(--local) center/cover;font:700 22px/1.2 var(--title);text-shadow:0 2px 6px #000}
+.ch-shelf summary:focus-visible {outline:2px solid #fff4cf;outline-offset:-4px}
+.ch-shelf summary::-webkit-details-marker {display:none}
 .ch-shelf summary small {margin-left:auto;font-size:14px}
 .ch-shelf details p {color:#e4be81;margin:10px 16px}
 .ch-shelf details button {display:block;width:100%;border:0;border-radius:0;box-shadow:none;border-top:1px solid #80694569;text-align:left;background:none}
@@ -323,29 +331,90 @@ body:is(.opening,.world-open,.intro-open,:has(.cinema-label:not(:empty),.result-
 }
 
 
-.ch-companion {display:flex;align-items:center;gap:14px;margin:18px 0}
+.ch-book .ch-companion {
+  padding:clamp(10px,1.9vh,18px) var(--gutter);text-align:left;letter-spacing:normal;
+  background:linear-gradient(90deg,#081019ed,#0d1d2c68,#07101ced);border-bottom:1px solid #b9985966;
+}
 .ch-companion img {
-  flex:none;width:56px;height:56px;object-fit:cover;object-position:center 32%;border-radius:50%;
+  flex:none;width:clamp(44px,11vw,56px);aspect-ratio:1;object-fit:cover;object-position:center 32%;border-radius:50%;
   border:2px solid #e3b96c;box-shadow:0 0 0 3px #241709,0 0 24px #fbc67244;
 }
-.ch-shelf .ch-companion p {font:500 clamp(16px,2.1vw,19px)/1.28 var(--reading);margin:0;color:#eadabe}
-.ch-companion strong,.ch-shelf .ch-ending small {display:block;color:#ffdd91;font:700 15px/1.3 var(--title);letter-spacing:.04em}
-.ch-shelf .ch-ending {
-  gap:10px;text-align:left;justify-content:space-between;padding:18px 20px;
-  background:linear-gradient(100deg,#050c18ee 4%,#06112591 73%,#112236a3),url(assets/film/chapters/haven.jpg) center 60%/cover;
-  line-height:1.15;font-size:clamp(18px,3vw,26px);border-color:#e4ba74;min-height:88px;
+.ch-companion h2 {flex:1;font-size:clamp(16px,4.6vw,29px);color:#fff1cd}
+.ch-companion [data-close] {flex:none;padding:0;width:44px;border-radius:50%}
+.ch-companion [data-close] svg {width:21px;height:21px}
+.ch-companion small,.ch-finale small {
+  display:block;color:#ffd483;font:700 12px/1.25 var(--reading);text-transform:uppercase;letter-spacing:.16em;margin-bottom:4px;
 }
-.ch-shelf .ch-ending small {color:#ebc175;font-size:12px;letter-spacing:.13em;margin-bottom:4px}
-.ch-shelf .ch-ending svg {width:38px;height:38px;border:1px solid #ffe6aa;border-radius:50%;background:#140f0bd1;box-shadow:0 0 16px #f4c3685e}
-.ch-shelf summary {gap:12px;text-shadow:0 2px 6px #000}
+.ch-shelf h3 {margin:0;font:700 17px/1.2 var(--title);letter-spacing:.06em;color:#ffdea2;text-shadow:0 2px 5px #000}
+.ch-shelf :is(.ch-chapters,.ch-activities)>h3 {display:flex;align-items:center;gap:8px}
+.ch-shelf :is(.ch-chapters,.ch-activities)>h3::after {content:"";flex:1;height:1px;background:linear-gradient(90deg,#daab62aa,transparent)}
+.ch-book .ch-shelf>* {max-width:720px;margin-inline:auto;min-width:0}
+.ch-book .ch-shelf>*+* {margin-top:24px}
+.ch-chapters>p {font-size:17px;text-wrap:pretty;text-shadow:0 2px 5px #000}
+.ch-highlights>*+.ch-activities {margin-top:20px}
+/* A single poster keeps the two ways to revisit Haven together. */
+.ch-shelf .ch-finale {
+  display:flex;flex-direction:column;justify-content:space-between;gap:20px;
+  min-height:clamp(182px,60vw,290px);padding:clamp(12px,3.3vw,20px);
+  border:1px solid #dab16b;border-radius:15px;box-shadow:0 10px 24px #0005,inset 0 0 0 3px #08101688;
+  background:linear-gradient(0deg,#050e18fa,transparent 42%),linear-gradient(90deg,#050b15eb,#0712219e 39%,transparent 66%),
+    url(assets/film/chapters/haven.jpg) left top/144% auto no-repeat #050e18;
+}
+.ch-finale h3 {max-width:54%;letter-spacing:normal;line-height:1.04;font-size:clamp(22px,6.35vw,31px);color:#fff1c8}
+.ch-finale small {margin-bottom:10px;font-size:clamp(11px,3vw,13px);letter-spacing:.09em}
+.ch-finale>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ch-finale button,.ch-finale button.ch-go {
+  display:flex;align-items:center;justify-content:center;min-height:46px;min-width:0;max-width:none;
+  padding:8px 5px;font:700 clamp(13px,3.7vw,16px)/1.15 var(--reading);text-wrap:balance;
+}
+.ch-finale button.ch-go {border-width:3px}
+.ch-finale .ch-go svg {width:16px;height:16px;margin-right:4px}
+.ch-activities {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ch-activities:not(:has(button)) {display:none}
+.ch-activities .echo-shelf {display:contents}
+.ch-activities h3,.ch-activities [data-echo=album],.ch-activities:not(:has([data-tide-haven])) [data-echo=start],
+.ch-activities:not(:has([data-echo=start])) [data-tide-haven] {grid-column:1/-1}
+.ch-shelf .ch-activities button {
+  min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:9px;min-height:62px;padding:8px 10px;
+  border:1px solid #af905f99;background:linear-gradient(115deg,#18333edb,#0b141fef);
+  color:#fff0c8;text-align:left;font:700 clamp(14px,3.5vw,16px)/1.15 var(--reading);box-shadow:inset 0 1px #ffecb316;
+}
+.ch-activities button small {display:block;color:#b1ded7;font:500 13px/1.23 var(--reading);margin:3px 0 0;text-transform:none;letter-spacing:normal}
+.ch-activities button img,.ch-activities button svg {flex:none;width:32px;height:32px;color:#ffde9a}
+.ch-activities button img {border-radius:50%;object-fit:cover;border:1px solid #e2bd77}
+@media(min-width:760px) {
+  .ch-shelf:has(> *+*) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gutter);align-items:start}
+  .ch-book .ch-shelf>* {margin:0;width:100%}
+  .ch-book .ch-shelf>*:only-child {margin-inline:auto}
+  .ch-shelf .ch-finale {min-height:clamp(225px,28vw,306px)}
+}
+@media(min-width:760px) and (min-height:760px) {
+  .ch-shelf .ch-highlights {position:sticky;top:0}
+}
+@media(max-height:500px) and (orientation:landscape) {
+  dialog.ch-book[open] {--gutter:14px}
+  .ch-book .ch-companion {padding-block:7px}
+  .ch-companion h2 {font-size:20px}
+  .ch-companion img {width:44px}
+  .ch-shelf .ch-finale {min-height:170px;padding:12px}
+  .ch-finale h3 {font-size:22px}
+}
+@media(max-width:390px) {
+  .ch-finale>div {gap:7px}
+  .ch-shelf .ch-activities button {padding:8px;gap:5px}
+  .ch-activities button img,.ch-activities button svg {width:26px;height:26px}
+}
+@media(max-width:364px) {
+  .ch-activities:has([data-tide-haven]):has([data-echo=start]) button:not([data-echo=album]) {
+    flex-direction:column;text-align:center;padding:8px 4px;
+  }
+}
 .ch-shelf summary::after {content:'';border-right:2px solid currentColor;border-bottom:2px solid currentColor;width:7px;height:7px;transform:rotate(45deg);margin:0 4px 4px}
 .ch-shelf details[open] summary::after {transform:rotate(225deg);margin-block:5px 0}
 .ch-shelf details[open] {border-color:#edc988}
 .ch-shelf details p {font:500 clamp(16px,2vw,19px)/1.3 var(--reading)}
 @media(max-width:374px) {
-  .ch-shelf .ch-ending {padding:12px}
   .ch-shelf summary {gap:8px;padding:12px}
-  .ch-companion img {width:44px;height:44px}
 }
 
 /* Unlocked films share the story shelf but play in their own native player. */
@@ -359,8 +428,7 @@ body:is(.opening,.world-open,.intro-open,:has(.cinema-label:not(:empty),.result-
 .ch-shelf .ch-feature span { min-width:0; flex:1; padding-block:8px }
 .ch-shelf .ch-feature small { display:block; font:700 14px/1.35 var(--reading); color:#ffd27c; margin-bottom:4px }
 .ch-shelf .ch-feature svg { flex:none; color:#ffde9a }
-.ch-shelf .ch-feature + .ch-ending { margin-top:4px }
-.ch-shelf details .ch-feature {border-radius:0}
+.chronicle .ch-shelf details .ch-feature {border-radius:0;border-inline:none;box-shadow:none}
 dialog.chronicle.ch-player {
   background:#03070b; padding:0; width:min(96vw,1280px); height:fit-content; max-height:96dvh;
   overflow:auto; border-radius:14px;

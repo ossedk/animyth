@@ -344,7 +344,13 @@
   }
   // Whatever is typed or pasted, only a room code's own letters stay in the box.
   dialog.addEventListener('input', event => { const box = event.target.closest('[data-room-code]'); if (box && box.value !== roomTidy(box.value)) box.value = roomTidy(box.value); });
-  dialog.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.closest('[data-room-code]')) { event.preventDefault(); roomJoin(); } });
+  dialog.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target.closest('[data-room-code]')) {
+      event.preventDefault();
+      A.soundscape?.prepareLiveClock?.();
+      roomJoin();
+    }
+  });
 
   // Two friends and a Warden: who stands where, and what is different from a match against each other.
   const portrait = id => {
@@ -568,6 +574,7 @@
   function stop() {
     endWait(session);
     session = null;
+    clearTimeout(ticking);
     portal?.reportRoom(null);
     const panel=hud();
     panel.hidden = true;
@@ -706,8 +713,8 @@
     });
     document.addEventListener('pointerdown', event => { if (!tray.hidden && !strip.contains(event.target)) shut(); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape' && !tray.hidden) { shut(); opener.focus(); } });
-    clearInterval(ticking); ticking = setInterval(paint, 250);
     addEventListener('resize', paint);
+    document.addEventListener('visibilitychange', paint);
     return strip;
   }
   // The strip sits just under the scoreboard and whatever hangs below it, never over the hand or the round button.
@@ -721,6 +728,7 @@
     strip.style.left = `${Math.round(Math.min(innerWidth - half - 6, Math.max(half + 6, middle)))}px`;
   }
   function clearClock() {
+    A.soundscape?.stopLiveClock?.();
     const button = $('commit');
     if (button?.hasAttribute('data-live-time')) {
       delete button.dataset.liveTime;
@@ -737,15 +745,24 @@
   function paint() {
     const mine = session;
     if (!strip || !mine) return;
+    clearTimeout(ticking);
     const inBattle = fighting() && !document.querySelector('#resultDialog[open]');
     strip.hidden = !inBattle || mine.over;
-    if (strip.hidden) { clearClock(); return; }
+    if (strip.hidden) {
+      clearClock();
+      if (!mine.over) ticking = setTimeout(paint, 250);
+      return;
+    }
     const left = mine.left === null || mine.showing ? null : Math.max(0, mine.left - (performance.now() - mine.at)) / 1000;
     const clock = strip.querySelector('.live-ring'), [head, line] = strip.querySelector('.live-status').children;
     const button = $('commit'), locked = mine.sent || mine.locked[0];
     const state = mine.showing ? 'showing' : locked ? 'locked' : left === null ? 'waiting'
       : left <= 5 ? 'urgent' : left <= 10 ? 'late' : 'choosing';
     const ending = state === 'late' || state === 'urgent', seconds = Math.ceil(left);
+    // Keep the fuse smooth and paint exactly at the next second boundary,
+    // including the very first 10. Re-align to each fresh server deadline.
+    const toBeat = !locked && left > 0 && left <= 11 ? Math.ceil((left - seconds + 1) * 1000) : 250;
+    ticking = setTimeout(paint, Math.max(4, Math.min(250, toBeat)));
     const changed = strip.dataset.state !== state;
     if (changed) strip.dataset.state = state;
     clock.style.setProperty('--left', left === null ? 1 : left / 40);
@@ -763,11 +780,13 @@
       if (changed && seconds > 0) A.ui.announce(timeLabel);
       // Paint also runs during resizes and server clock corrections. Only sound
       // each lower number once. Never replay missed ticks after a hidden tab.
-      if (seconds > 0 && !mine.offline && !mine.gone && !mine.decided && mine.timedOut !== mine.have &&
-          (mine.tickRound !== mine.have || seconds < mine.lastTick)) {
+      if (seconds > 0 && !document.hidden && !mine.offline && !mine.gone && !mine.decided && mine.timedOut !== mine.have &&
+          (mine.tickRound !== mine.have || seconds < mine.lastTick) &&
+          A.soundscape?.cue?.('liveTick', {seconds})) {
+        // A suspended context hasn't played anything. Retry only the number
+        // still on screen when the browser wakes up.
         mine.tickRound = mine.have;
         mine.lastTick = seconds;
-        if (!document.hidden) A.soundscape?.cue?.('liveTick', {seconds});
       }
     } else if (changed || button.hasAttribute('data-live-time')) clearClock();
     const team = mine.coop, friend = team ? nameOf(team.mate) : '';
@@ -933,6 +952,9 @@
   setInterval(() => { if (dialog.open && !session && dialog.querySelector('.arena-body[data-view="friends"] [data-live-friend]')) invites(); }, 4000);
   new MutationObserver(decorate).observe(dialog, { childList: true, attributeFilter:['open'] });
   dialog.addEventListener('click', event => {
+    if (event.target.closest('[data-live], [data-live-friend], [data-live-return], [data-room-join], [data-room-make], [data-room-ready]')) {
+      A.soundscape?.prepareLiveClock?.();
+    }
     const copy = event.target.closest('[data-room-copy]');
     if (copy) {
       const code=dialog.querySelector('.room-code b').textContent.trim();

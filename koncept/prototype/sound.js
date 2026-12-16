@@ -374,7 +374,10 @@
 
   function muteToggle() {
     sound = !sound;
-    if (sound) start();
+    if (sound) {
+      start();
+      if (Animyth.live?.session?.()) prepareLiveClock();
+    } else stopLiveClock();
     if (output) output.gain.setTargetAtTime(sound && !quietSources.size ? 0.51 : 0.0001, context.currentTime, 0.05);
     return sound;
   }
@@ -382,6 +385,7 @@
   // Closing a story must not undo the portal's mute.
   function hush(on, source = 'portal') {
     if (on) quietSources.add(source); else quietSources.delete(source);
+    if (on) stopLiveClock();
     if (output) output.gain.setTargetAtTime(sound && !quietSources.size ? 0.51 : 0.0001, context.currentTime, 0.05);
   }
 
@@ -650,11 +654,15 @@
   }
   window.addEventListener('pageshow', resumeAudio);
   window.addEventListener('pointerdown', resumeAudio, {passive:true});
+  // On touch devices activation can occur on release, after pointerdown.
+  window.addEventListener('pointerup', resumeAudio, {capture:true, passive:true});
   window.addEventListener('keydown', resumeAudio);
   document.addEventListener('visibilitychange', () => {
     if (!context || !sound) return;
-    if (document.hidden) context.suspend().catch(() => {});
-    else resumeAudio();
+    if (document.hidden) {
+      stopLiveClock();
+      context.suspend().catch(() => {});
+    } else resumeAudio();
   });
 
   function packCue(phase, id) {
@@ -753,19 +761,56 @@
     tone({ pitch: root * 1.335, after: 0.035, duration: 0.16, volume: 0.025, attack: 0.003, pan: side ? 0.35 : -0.35 });
   }
 
-  // The live clock owns the cadence. Only sound the current beat, so locking
-  // a move or leaving the arena never leaves a countdown playing in the tail.
+  // The Live button is a user gesture. The synthetic click after matchmaking
+  // comes too late to unlock Web Audio on a fresh mobile session.
+  let clockLoad, clockBuffer, clockVoice;
+  function prepareLiveClock() {
+    if (!Audio || !sound) return;
+    start();
+    if (clockLoad || clockBuffer) return clockLoad;
+    // Independent of the sequential music/FX manifest and its failure modes.
+    clockLoad = fetch('assets/audio/live-clock.wav')
+      .then(async response => {
+        if (response.ok) clockBuffer = await context.decodeAudioData(await response.arrayBuffer());
+      })
+      .catch(() => {}) // The local bell below works even without a recording.
+      .finally(() => { clockLoad = null; });
+    return clockLoad;
+  }
+
+  function stopLiveClock() {
+    if (!clockVoice) return;
+    const { source, gain } = clockVoice;
+    clockVoice = null;
+    const now = context.currentTime;
+    gain.gain.setTargetAtTime(0, now, .003);
+    source.stop(now + .015);
+  }
+
   function liveTick(seconds) {
     if (!Number.isInteger(seconds) || seconds < 1 || seconds > 10) return false;
-    if (!sound || quietSources.size || document.hidden || context?.state !== 'running') return false;
-    const urgent = seconds <= 5;
-    const accent = seconds === 10 || seconds === 5 || seconds === 1;
-    // Alternate the two sides of an escapement. Raise both notes a fifth
-    // for the final seconds, with a short bell partial at each threshold.
-    const pitch = urgent ? (seconds % 2 ? 880 : 659.25) : (seconds % 2 ? 440 : 587.33);
-    grit({ pitch: urgent ? 3200 : 2400, end: 920, duration: .034, volume: urgent ? .085 : .06 });
-    tone({ wave: 'triangle', pitch: pitch * 1.08, end: pitch, attack: .003, duration: .09, volume: urgent ? .095 : .072 });
-    if (accent) tone({ pitch: pitch * 2, end: pitch * 1.996, attack: .004, duration: .21, volume: .04 });
+    if (!sound || quietSources.size || document.hidden || !context) return false;
+    if (context.state !== 'running') { resumeAudio(); return false; }
+    // A single ElevenLabs brass click + rosewood note, rising by a fifth.
+    // No random sample pitch, queued sequence or new beat at zero.
+    const urgency = (10 - seconds) / 9;
+    const rate = 2 ** (7 * urgency / 12);
+    const level = .41 + .29 * urgency + .32 * urgency ** 2;
+    if (clockBuffer) {
+      const source = context.createBufferSource(), gain = context.createGain();
+      source.buffer = clockBuffer;
+      source.playbackRate.value = rate;
+      gain.gain.value = level;
+      source.connect(gain).connect(output);
+      source.onended = () => { if (clockVoice?.source === source) clockVoice = null; };
+      source.start(context.currentTime);
+      clockVoice = { source, gain };
+    } else {
+      const pitch = 587.33 * rate;
+      grit({ pitch: 3100, end: 1100, duration: .043, volume: level * .19 });
+      tone({ wave: 'triangle', pitch: pitch * 1.03, end: pitch, attack: .004, duration: .19, volume: level * .37 });
+      tone({ pitch: pitch * 1.333, attack: .004, duration: .20, volume: level * .18 });
+    }
     return true;
   }
 
@@ -882,5 +927,5 @@
         after, attack:.006, duration:short?.12:fx==='bell'?1.9:.64});
     });
   }
-  Animyth.soundscape = { chapterVoice, storyCue, on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue, supported: Boolean(Audio), laneScore, tally, roundCue, finalRound };
+  Animyth.soundscape = { chapterVoice, storyCue, on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue, supported: Boolean(Audio), laneScore, tally, roundCue, finalRound, prepareLiveClock, stopLiveClock };
 })();

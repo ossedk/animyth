@@ -340,9 +340,21 @@
     const [title,time] = films[id];
     return `<button type="button" class="ch-feature" data-chapter-film="${id}" aria-haspopup="dialog">
       <img alt="" loading="lazy" src="assets/film/chapters/${id}-tile.jpg?v=seven2">
-      <span><small>Watch film · ${time}</small>${title}</span>
+      <span><small>${AnimythLocale.t('storyWatch')} · ${time}</small>${title}</span>
       <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><circle cx="16" cy="16" r="15" stroke="currentColor" fill="none"/><path fill="currentColor" d="M12 9L23 16L12 23Z"/></svg>
     </button>`;
+  }
+  function finalePoster() {
+    const [title,time] = films.haven, {t} = AnimythLocale;
+    return `<section class="ch-finale" aria-labelledby="ch-finale-title">
+      <h3 id="ch-finale-title"><small>${t('storyFinale',{time})}</small>${title}</h3>
+      <div>
+        <button type="button" class="ch-go" data-chapter-film="haven" aria-haspopup="dialog" aria-describedby="ch-finale-title">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3L21 12L6 21Z" fill="currentColor"/></svg>${t('storyWatch')}
+        </button>
+        <button type="button" data-scene="ending" aria-label="${t('storyReplay')} · ${label({ending:true})}" aria-haspopup="dialog">${t('storyReplay')}</button>
+      </div>
+    </section>`;
   }
   function watchFilm(id) {
     if (!films[id] || !(id==='haven' ? C.ended() : C.healed(id))) return;
@@ -444,25 +456,24 @@
     if (active) return;
     const d = dialog(), saved = C.progress();
     d.classList.add('ch-book');
+    const {t} = AnimythLocale;
     const sections = C.order.filter(id => saved[id] > 0);
-    const latest = sections.at(-1);
+    const expanded = focus.split('-')[0] || sections.at(-1);
+    const harbour = A.tide?.haven?.() ?? '', activities = A.echo?.shelf?.() ?? '';
     const portraits = {ember:'forgepup',grove:'oldbough',bastion:'aegisaur',lumen:'prismew',veil:'lunessa',tide:'bulo'};
-    d.innerHTML = `<div class="ch-shelf">
-      <header><h2 id="chronicle-title">Story</h2><button class="ch-quiet" type="button" data-close>Close</button></header>
-      <div class="ch-companion"><img alt="" src="assets/thumbs/${hero()}.webp">
-        <p><strong>${cards[hero()].name}’s journey</strong>${sections.some(id=>C.healed(id)) ? 'Watch a film or revisit a scene.' : 'Finish a realm to unlock its film.'}</p>
-      </div>
-      ${Animyth.tide?.haven?.() ?? ''}
-      ${Animyth.echo?.shelf?.() ?? ''}
-      ${!sections.length ? '<p>Your first chapter will appear here after your first win.</p>' : ''}
-      ${saved.ended ? filmButton('haven') : ''}
-      ${saved.ended ? '<button type="button" class="ch-ending" data-scene="ending"><span><small>Replay scenes · Haven</small>The Seventh Realm</span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 7L25 16L11 25Z" fill="currentColor"/></svg></button>' : ''}
-      ${sections.map(id => `<details ${id === (focus.split('-')[0] || latest) ? 'open' : ''} style="--local:url(assets/${C.healed(id) ? skyline(id) : 'story/' + id}.webp)">
+    const haven = harbour || activities ? `<section class="ch-activities" aria-labelledby="ch-haven-title">
+      <h3 id="ch-haven-title">${crest('light')}${t('storyHaven')}</h3>
+      ${harbour}${activities}
+    </section>` : '';
+    const chapters = `<section class="ch-chapters" aria-labelledby="ch-chapters-title">
+      <h3 id="ch-chapters-title">${t('storyChapters')}</h3>
+      ${!sections.some(id=>C.healed(id)) ? `<p>${t(sections.length?'storyUnlock':'storyFirst')}</p>` : ''}
+      ${sections.map(id => `<details ${id === expanded ? 'open' : ''} style="--local:url(assets/${C.healed(id) ? skyline(id) : 'story/' + id}.webp)">
         <summary>${crest(id)}<span>${factions[id].name}</span><small>${saved[id]} / 7</small></summary>
         ${C.healed(id) ? filmButton(id) : ''}
         <button type="button" class="ch-watch" data-watch-realm="${id}">
           <img alt="" loading="lazy" src="assets/thumbs/${portraits[id]}.webp">
-          <span><small>${C.healed(id) ? 'Replay scenes' : 'Watch so far'}</small>${titles[id]}</span>
+          <span><small>${C.healed(id) ? t('storyReplay') : 'Watch so far'}</small>${titles[id]}</span>
           <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M11 7L25 16L11 25Z" fill="currentColor"/></svg>
         </button>
         ${C.healed(id) ? `<p>${landmark(id)}</p>` : ''}
@@ -471,7 +482,13 @@
         ${saved.ended && id === 'ember' ? '<p>Scoriax can finish the story at last. “The spark crossed the world and lit the way home.”</p>' : ''}
         ${C.paths[id].slice(0,saved[id]).map((s,i) => `<button type="button" data-scene="${id}-${i}"><small>${i+1}</small> ${label({...s,realm:id})}</button>`).join('')}
       </details>`).join('')}
-      </div>`;
+    </section>`;
+    d.innerHTML = `<header class="ch-companion"><img alt="" src="assets/thumbs/${hero()}.webp">
+      <h2 id="chronicle-title"><small>${t('storyTitle')}</small>${t('storyJourney',{name:cards[hero()].name})}</h2>
+      <button class="ch-quiet" type="button" data-close aria-label="${t('storyClose')}">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button></header>
+      <div class="ch-shelf">${saved.ended ? `<div class="ch-highlights">${finalePoster()}${haven}</div>${chapters}` : chapters+haven}</div>`;
     d.addEventListener('cancel',e => { e.preventDefault(); dispose(d); });
     d.addEventListener('keydown',e => e.stopPropagation());
     d.addEventListener('click',e => {

@@ -1002,9 +1002,9 @@
     renderCoach(view);
     renderTools(view, phase);
     if (!document.body.classList.contains('opening')) renderInspector(view, phase);
+    if (phase?.name !== 'reveal') showcase.dismiss();
     Animyth.arena?.sync(live, phase, score, resolving ? [] : plans);
     if (phase?.name === 'reveal') showcase.reveal(phase, opponent(), rivalRun);
-    if (!phase || phase.name === 'call' || phase.name === 'awaken') showcase.dismiss();
     Animyth.placement?.refresh(!resolving ? selected : null, null);
     if (!phase) renderHistory();
     if (!resolving && !phase && selected && !document.body.classList.contains('opening')) {
@@ -1952,8 +1952,8 @@
     const round = next.state.history.at(-1);
     const focusCommit = document.activeElement === $('commit');
     resolving = true;
-    const arriving = [...plan.plays, ...bot.plays].map(play => play.id);
-    // Keep the plan on screen until the reveal. Slow models upgrade in place as they load.
+    // Hidden rivals can only start loading now. Our hand has already had a head start.
+    const arriving = [...bot.plays, ...plan.plays].map(play => play.id);
     if (arriving.length) void Animyth.arena?.prepare(arriving);
     if (activeSolo && state.lesson && state.round === 1) void Animyth.stage.globe();
     const duration = { reveal: 560, awaken: 1160, call: 2300, clash: 820, score: 490 };
@@ -1979,8 +1979,22 @@
       skipShow();
     };
     document.addEventListener('keydown', enterSkips);
+    let cardsUntil = 0;
     for (const phase of next.phases) {
       if (phase.name !== 'score' && !phase.events.length) continue;
+      // Share the remaining reveal time with the model load. A long ability
+      // already gave the cards their moment, and a tap can cut the hold short.
+      const loading = phase.name === 'clash' && Animyth.arena?.prepareClash?.(phase);
+      const left = cardsUntil - performance.now();
+      if (loading || left > 0) {
+        document.body.dataset.skippable = '';
+        await Promise.race([
+          Promise.all([loading, left > 0 && wait(left)]),
+          new Promise(resolve => { skipShow = resolve; }),
+        ]);
+        skipShow = null; delete document.body.dataset.skippable;
+      }
+      cardsUntil = 0;
       if (phase.name === 'awaken') {
         const wakeEvents = phase.events.filter(event => event.type === 'wake');
         const spotlight = wakeEvents.find(event => event.id === 'tuffel')
@@ -1991,6 +2005,15 @@
         announce(wakeEvents.map(eventText).join(' '));
       }
       render({ view: phase.state, phase, score: phase.name === 'score' ? round : undefined });
+      if (phase.name === 'reveal') {
+        const cards = document.querySelector('.play-reveal');
+        if (cards && !document.hidden) {
+          // Full versus prints show rarity, foil and bond. Solo tags contain
+          // only the rival and lane. Keep both readable even with motion off.
+          const quick = reduceMotion.matches || $('fast').getAttribute('aria-pressed') === 'true';
+          cardsUntil = performance.now() + (quick ? 1100 : cards.matches('.play-versus') ? 2300 : 1300);
+        }
+      }
       if (phase.name === 'call') {
         // The Call is a showpiece of its own: each hero steps forward in turn. A tap skips it.
         announce(phase.events.map(eventText).join(' '));

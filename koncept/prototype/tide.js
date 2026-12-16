@@ -143,7 +143,7 @@
     const saved=C.progress(), n=boatCount(saved);
     if (!n) return '';
     const named=routes.includes(saved.tideRoute);
-    return `<button type="button" class="tide-sign" data-tide-haven>${icon(saved.tideRoute)}<span>${named ? mark(saved.tideRoute) : 'Tide harbour'} · ${n} / 6 boats</span></button>`;
+    return `<button type="button" class="tide-sign" data-tide-haven aria-haspopup="dialog">${icon(saved.tideRoute)}<span>${named ? mark(saved.tideRoute) : 'Tide harbour'} <small>${n} / 6 boats</small></span></button>`;
   }
   let panel;
   function show(title,description,actions,leave,options={}) {

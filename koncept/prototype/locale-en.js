@@ -1,6 +1,12 @@
 AnimythLocale.register('en', {
   lanes: ['West Gate', 'Ashbridge', 'East Gate'],
   messages: {
+    storyTitle: 'Story', storyClose: 'Close story', storyJourney: '{name}’s journey',
+    storyFinale: 'Finale · {time}', storyWatch: 'Watch film', storyReplay: 'Replay scenes',
+    storyChapters: 'Chapters', storyHaven: 'Haven', storyCrossing: 'Play a crossing',
+    storyBridges: 'Three bridges', storyMoments: 'Your moments · {count}',
+    storyFirst: 'Your first chapter will appear here after your first win.',
+    storyUnlock: 'Finish a realm to unlock its film.',
     // Kalyra. The first line is the sleeping landscape. Each of the next
     // seven belongs to one cleared campaign step, including the story.
     realmBefore: 'Before', realmNow: 'Now', realmMap: 'See the land',
