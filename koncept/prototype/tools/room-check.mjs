@@ -131,13 +131,18 @@ try {
       await fault(host,{drop:'after'});
       await fault(guest,{drop:'before',dropPoll:true});
     }
-    for(let n=1;n<=6;n++){
+    for(let n=1;n<=9;n++){
       await both(async p=>{
         await hit(p,'#commit');
         if(await p.locator('#passConfirm').isVisible()) await hit(p,'#passConfirm');
-        if(n<6) await p.waitForFunction(step=>Animyth.live.session()?.have===step && !document.querySelector('#commit').disabled,n+1);
-        else await p.waitForSelector('#resultDialog[open]');
+        await p.waitForFunction(step=>document.querySelector('#resultDialog[open]') ||
+          (Animyth.live.session()?.have===step && !document.querySelector('#commit').disabled),n+1);
       });
+      if(await host.locator('#resultDialog[open]').count()){
+        assert(n>=6);
+        assert(await guest.locator('#resultDialog[open]').count());
+        break;
+      }
       if(n===1 && testRetry) {
         const [left,right]=await both(p=>p.evaluate(()=>{const f=window.fault; window.fault=null; return f;}));
         assert.equal(left.plans,1); assert.equal(right.plans,2);
@@ -173,7 +178,7 @@ try {
     };
     const phoneSize=guest.viewportSize();
     await guest.setViewportSize({width:320,height:568});
-    const fits = p=>p.locator('[data-room-make=trials]').evaluate(async el=>{
+    const fits = p=>p.locator('[data-room-make=duel]').evaluate(async el=>{
       await document.fonts.ready;
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       const {x,right,height}=el.getBoundingClientRect();
@@ -185,9 +190,9 @@ try {
     await shot(guest,'trials-narrow');
     await guest.setViewportSize(phoneSize);
     await both(async (p,i)=>{assert(await fits(p));await shot(p,'trials-hub-'+i);});
-    await join('trials');
+    await join('duel');
     await both(async (p,i)=>{
-      assert.match(await p.locator('.room-pair').innerText(),/Bridge trials/i);
+      assert.match(await p.locator('.room-pair').innerText(),/Overtime/i);
       assert(await p.locator('.room-trial-rules').isVisible());
       await shot(p,'trials-consent-'+i);
     });
@@ -344,7 +349,7 @@ try {
   await both(p=>hit(p,'#resultHome'));
   assert.deepEqual(await both(p=>p.locator('#friendResult,#friendDetails').count()),[0,0]);
   assert.deepEqual(await both(p=>p.locator('#resultDialog > #resultRecap').count()),[1,1]);
-  console.log('PASS six rounds in duel, no automatic mascot sharing, result cleanup');
+  console.log('PASS full duel, no automatic mascot sharing, result cleanup');
   await both(open); await join('duel'); await start();
   await fault(host,{terminal:desktopKit?401:404});
   await fault(guest,{terminal:'idle'});

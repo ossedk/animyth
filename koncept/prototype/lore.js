@@ -68,7 +68,7 @@
     'On Awakening': { name: 'On Awakening', icon: 'awaken', text: 'Choose a legend already on the board. It needs to survive the On Play abilities to wake up.', example: ['Awaken Lapwyn', 'Draw a card if one is left'] },
     Draw: { name: 'Draw a card', icon: 'stack', text: 'A bonus card comes from your deck after you lock in. Look for +1 in your hand next round. An empty deck gives no card.', example: ['Play Halowl', 'Use the new card next round'] },
     Initiative: { name: 'Initiative', icon: 'spark', text: 'One side resolves its play abilities first. The other side goes first next round. Both front legends still strike together.', example: ['You go first now', 'Your rival goes first next round'] },
-    Overtime: { name: 'Overtime', icon: 'crown', text: 'In a private Bridge trial, a tie after round six gives you a fresh hand. Take the lead on bridges to win.', example: ['You take two bridges', 'Your rival takes one. You win!'] },
+    Overtime: { name: 'Overtime', icon: 'crown', text: 'Tied after round six in Rivals? Draw four fresh cards. Take the lead at round end to win. Solo, co-op and Classic battles skip overtime.', example: ['You take two bridges', 'Your rival takes one. You win!'] },
     Passive: { name: 'Passive', icon: 'shield', text: 'Always on while the legend stands on the board.', example: ['It is on the board', 'The effect is active'] },
     'Round Start': { name: 'Round Start', icon: 'replay', text: 'Happens at the start of every round while it is on the board.', example: ['A new round begins', 'The ability fires'] },
     'When defeated': { name: 'When defeated', icon: 'moon', text: 'Happens when the legend runs out of Health.', example: ['Health reaches 0', 'The ability fires'] },

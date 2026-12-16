@@ -40,7 +40,7 @@
   async function ask(path, body = {}, account = store.get(KEY)) {
     // Bound the entire read, including a stalled body, on every live endpoint. AbortController
     // also works in older WebKit versions without AbortSignal.timeout.
-    const controller = path.startsWith('/live/') || path === '/hide' || path === '/board' || path === '/public-name' ? new AbortController() : null;
+    const controller = path.startsWith('/live/') || path === '/hide' || path === '/board' || path === '/public-name' || path === '/round' ? new AbortController() : null;
     const timer = controller && setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch(BASE + path, { method: 'POST', signal:controller?.signal, credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'content-type': 'application/json', ...(account ? { authorization: `Bearer ${account.id}.${account.secret}` } : {}) }, body: JSON.stringify(body) });
@@ -407,7 +407,7 @@
     const button = dialog.querySelector(friend ? `[data-friendly="${friend}"]` : '[data-find]'), label = button.innerHTML; button.disabled = true; button.textContent = friend ? '…' : 'Looking for a rival…';
     try {
       await storeDeck();
-      found = await ask(friend ? '/friend/match' : '/match', friend ? { code: friend } : {});
+      found = await ask(friend ? '/friend/match' : '/match', { bridgeVersion: 1, code: friend ?? undefined });
       const rival = found.rival;
       panel().innerHTML = shell(`
         <p class="rival-kicker">${rival.friendly ? 'A friendly match' : rival.training ? 'No rival is near your strength right now' : 'Your rival'}</p>
@@ -415,6 +415,7 @@
           <b aria-hidden="true"><i></i>VS</b>
           <figure class="${rival.training ? 'is-training' : ''}"><img alt="" src="${face(rival)}"><figcaption><strong>${title(rival)}</strong><span>${rival.training ? 'Played by the computer' : place(rival)}</span>${element(rival)}</figcaption></figure></div>
         <p class="rival-how">${rival.training ? 'This is a training rival, not another player. The match still counts for your league.' : rival.friendly ? 'This is your friend\'s deck. The computer plays it for them, and nothing changes in your league.' : 'This is another Awakener\'s deck. The computer plays it for them; they are not here right now.'}</p>
+        ${found.state.bridges ? '<p class="rival-how">Tied after 6 rounds? Start overtime with 4 fresh cards. Take the lead to win.</p>' : ''}
         <div class="rival-actions"><button type="button" class="primary" data-battle>Battle</button><button type="button" class="quiet" data-back>Not now</button></div>`);
       dialog.querySelector('[data-battle]').focus({ preventScroll: true });
       A.soundscape?.cue?.('call-ready', { volume: .7 });
@@ -427,14 +428,35 @@
   }
   function battle() {
     if (!found) return;
-    const match = found.match, rival = found.rival;
+    const { match, rival, state } = found;
+    let turn = state.round, pending = null;
     A.rivalRun = {
-      state: found.state, result: null,
+      state, result: null,
       rival: { ...rival, title: title(rival), line: rival.friendly ? 'A friendly match' : rival.training ? 'Played by the computer' : place(rival) },
       // One round: my plan goes up, the rival's plan comes back. The server's copy of the match is the one that counts.
       async round(plan) {
-        try { const answer = await ask('/round', { match, plan }); if (answer.result) streakHere += 1; return answer; }
-        catch (error) { return error.status === 404 || error.status === 400 ? { gone: true } : null; }
+        try {
+          const answer = await ask('/round', { match, plan, ...(state.bridges && { bridgeVersion: 1, round: turn }) });
+          if (state.bridges) pending = answer;
+          if (answer.result) streakHere += 1;
+          return answer;
+        } catch (error) { return [400, 404, 409].includes(error.status) ? { gone: true } : null; }
+      },
+      // Only the locked plays and our own earned draws are needed to animate the reveal.
+      reveal(view, bot) {
+        if (!pending) return;
+        const [own, foe] = view.sides;
+        own.deck.splice(0, pending.draws.length, ...pending.draws);
+        if (pending.discount) foe.discount = pending.discount;
+        for (const [index, play] of bot.plays.entries()) foe.hand[index] = play.id;
+      },
+      // Preserve the local public history. Fresh deals and Glimpse come from the server.
+      adopt(next) {
+        if (!pending) return;
+        const { history, ...view } = pending.next;
+        Object.assign(next, view);
+        turn = next.round;
+        pending = null;
       },
     };
     found = null;

@@ -359,6 +359,12 @@
   box-shadow:inset 0 1px 0 #f6e2b64d, inset 0 0 0 4px #07181a66, 0 6px 12px #0005;
 }
 .arena-body .room-card .primary.room-choice.room-trial:is(:hover,:focus-visible) { border-color:#ffe3a2; }
+@media (min-width:701px) and (min-height:541px) {
+  .battle-live:has(#liveHud:not([hidden])) .round-call:not([data-final]) { top:var(--live-banner-top,132px); }
+}
+.live-format {
+  margin: 4px auto; font: 600 14px/1.35 var(--display); color: #ffe2a5; text-align: center;
+}
 .room-trial .icon { color:#ffdf95; }
 .room-trial small { color:#c1f5ea; opacity:1; }
 .room-pair .room-trial-rules {

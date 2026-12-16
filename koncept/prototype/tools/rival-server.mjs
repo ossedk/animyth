@@ -7,12 +7,12 @@ import { cohorts } from './cohorts.mjs';
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
-import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { liveRoutes, deckVersion } from './rival-live.mjs';
+import { liveRoutes, deckVersion, cleanPlan, duelView } from './rival-live.mjs';
 import { livePool } from './live-pool.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -180,7 +180,7 @@ function expireDeckCache() {
   for (const key of publicCache.keys()) if (key.startsWith('decks:')) publicCache.delete(key);
 }
 // Later additions to the first tables.
-for (const sql of ['alter table decks add column display text', 'alter table matches add column display text',
+for (const sql of ['alter table decks add column display text', 'alter table matches add column display text', 'alter table matches add column bridge text',
   'alter table owned add column packs integer not null default 0', 'alter table owned add column counted integer not null default 0', 'alter table owned add column claimed_at integer not null default 0',
   'alter table players add column chapter_no integer not null default 0', 'alter table players add column chapter_matches integer not null default 0',
   'alter table players add column code text', 'alter table players add column login text', 'alter table matches add column friendly integer not null default 0', 'alter table players add column public_name integer not null default 0']) { try { db.exec(sql); } catch {} }
@@ -341,8 +341,9 @@ function findRival(player, mine) {
   return (pool.length ? pool : rows)[Math.floor(Math.random() * (pool.length || rows.length))] ?? null;
 }
 
-function start(player, mine, found, friendly) {
-  const league = leagueOf(player.points), seed = randomBytes(4).readUInt32LE(0);
+const dealRandom = () => randomInt(2 ** 32) / 2 ** 32;
+function start(player, mine, found, friendly, bridges) {
+  const league = leagueOf(player.points);
   // No fitting deck: a training rival, and it is always told as one.
   const keeper = keepers[Math.min(keepers.length - 1, league)];
   const foe = found ? JSON.parse(found.deck) : keeper.deck, foeCall = found ? found.call : null;
@@ -353,15 +354,17 @@ function start(player, mine, found, friendly) {
     ? { training: false, friendly, name: found.hidden ? null : [found.name0, found.name1], look: found.hidden ? null : found.look, artifact: display.artifact, sigil: display.sigil, realm: found.realm, faction: leadFaction(foe), ...standing(found.points) }
     : { training: true, keeper: keeper.name, faction: leadFaction(foe), ...standing(league * 300) };
   const state = battle.createMatch(player.matches, {
-    deck: JSON.parse(mine.deck), foe, random: seeded(seed), gifts: [myBuild, foeBuild], calls: [mine.call, foeCall],
+    deck: JSON.parse(mine.deck), foe, random: dealRandom, bridges, gifts: [myBuild, foeBuild], calls: [mine.call, foeCall],
     realms: [player.realm, found?.realm ?? null], foeName: 'Rival',
   });
   const id = randomBytes(12).toString('base64url');
   // One open match at a time: an abandoned one is closed without a result.
-  db.prepare('update matches set done = 1 where player = ? and done = 0').run(player.id);
-  db.prepare('insert into matches (id, player, rival, training, state, started, friendly, display, deck_version) values (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, player.id, found?.player ?? null, found ? 0 : 1, JSON.stringify(state), now(), friendly ? 1 : 0, JSON.stringify(display.copies ?? {}), deckVersion(JSON.parse(mine.deck)));
+  db.prepare('update matches set done = 1, bridge = null where player = ? and done = 0').run(player.id);
+  // Both deck snapshots survive edits and restarts. Never attach them to a client view.
+  const bridge = bridges ? JSON.stringify({ rivalVersion: deckVersion(foe) }) : null;
+  db.prepare('insert into matches (id, player, rival, training, state, started, friendly, display, deck_version, bridge) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, player.id, found?.player ?? null, found ? 0 : 1, JSON.stringify(state), now(), friendly ? 1 : 0, JSON.stringify(display.copies ?? {}), deckVersion(JSON.parse(mine.deck)), bridge);
   db.prepare('update players set seen = ? where id = ?').run(now(), player.id);
-  return [200, { match: id, state, rival }];
+  return [200, { match: id, state: bridges ? duelView(state, 0) : state, rival }];
 }
 // A finished match that counts: points, the hidden strength number, the week's three matches, the chapter's outfit piece
 // and the chapter's Call. `outcome` is 1, 0 or -1 as this player saw it; `rivalId` is the other player, if there was one.
@@ -546,7 +549,7 @@ const routes = {
     const mine = db.prepare('select * from decks where player = ?').get(player.id);
     if (!mine) return [400, { error: 'deck' }];
     if (!allowed('match:' + player.id, 12, 600e3)) return [429, { error: 'slow' }];
-    return start(player, mine, findRival(player, mine), false);
+    return start(player, mine, findRival(player, mine), false, body?.bridgeVersion === 1);
   },
   // A friendly match against a friend's stored deck. It changes no points, no league and no weekly count.
   'POST /friend/match': (body, request, player) => {
@@ -555,30 +558,58 @@ const routes = {
     if (!allowed('match:' + player.id, 12, 600e3)) return [429, { error: 'slow' }];
     const found = db.prepare(`select d.*, p.rating, p.rd, p.points, p.name0, p.name1, p.look, p.realm, p.hidden from friends f join players p on p.id = f.friend join decks d on d.player = p.id
       where f.player = ? and p.code = ?`).get(player.id, tidy(body?.code));
-    return found ? start(player, mine, found, true) : [404, { error: 'friend' }];
+    return found ? start(player, mine, found, true, body?.bridgeVersion === 1) : [404, { error: 'friend' }];
   },
   // One round: the player's plan in, the rival's plan out. The server's own copy of the match is the one that counts.
   'POST /round': (body, request, player) => {
-    const row = db.prepare('select * from matches where id = ? and player = ? and done = 0').get(String(body?.match ?? ''), player.id);
+    const row = db.prepare('select * from matches where id = ? and player = ?').get(String(body?.match ?? ''), player.id);
     if (!row) return [404, { error: 'match' }];
-    const state = JSON.parse(row.state), plan = body.plan;
-    if (!plan || !Array.isArray(plan.plays) || plan.plays.length > 12) return [400, { error: 'plan' }];
-    const mine = { plays: plan.plays.map(play => ({ id: String(play?.id), lane: Number(play?.lane) })), wake: typeof plan.wake === 'string' ? plan.wake : null, call: Number.isInteger(plan.call) ? plan.call : null };
-    if (mine.call === null) delete mine.call;
+    const state = JSON.parse(row.state), bridge = row.bridge && JSON.parse(row.bridge);
+    if (bridge) {
+      if (body.bridgeVersion !== 1) return [409, { error: 'room-version' }];
+      // Lost answer on a phone? Return exactly the locked turn (including the
+      // original plan), never play a second turn or reroll an overtime hand.
+      if (bridge.turn === body.round && bridge.answer)
+        return [200, { ...bridge.answer, next: duelView(state, 0) }];
+      if (body.round !== state.round) return [409, { error: 'round' }];
+    }
+    if (row.done) return [404, { error: 'match' }];
+    const mine = cleanPlan(body.plan, state.bridges);
+    if (!mine) return [400, { error: 'plan' }];
     let bot, next;
     try { bot = battle.choosePlan(state, 1); next = battle.resolveRound(state, [mine, bot], false); } catch { return [400, { error: 'plan' }]; }
     const display = JSON.parse(row.display ?? '{}');
     const copies = Object.fromEntries(bot.plays.filter(play => display[play.id]).map(({ id }) => [id, display[id]]));
-    const outcome = next.state.outcome;
-    if (outcome === null) {
-      db.prepare('update matches set state = ? where id = ?').run(JSON.stringify(next.state), row.id);
-      return [200, { bot, copies, round: next.state.round }];
+    const answer = { bot, copies };
+    if (bridge) {
+      const [own, foe] = state.sides;
+      answer.mine = mine;
+      answer.draws = own.deck.slice(0, own.deck.length - next.state.sides[0].deck.length);
+      if (bot.plays.some(play => play.id === foe.discount)) answer.discount = foe.discount;
+      if (state.round === 6 && next.state.outcome === 0)
+        next.state = battle.openOvertime(next.state, [row.deck_version.split('.'), bridge.rivalVersion.split('.')], dealRandom);
+      bridge.turn = state.round;
+      bridge.answer = answer;
     }
-    db.prepare('update matches set state = ?, done = 1 where id = ?').run(JSON.stringify(next.state), row.id);
-    if (row.friendly) return [200, { bot, copies, outcome, result: { friendly: true, change: 0, me: publicPlayer(player) } }];
-    // The rival is told their deck defended itself; it never costs them anything.
-    if (row.rival && outcome === -1) db.prepare('update players set defended = defended + 1 where id = ?').run(row.rival);
-    return [200, { bot, copies, outcome, result: settle(player, outcome, row.rival, row.deck_version) }];
+    const outcome = next.state.outcome;
+    // Keep the result, standings and retry receipt in a single durable commit.
+    db.exec('begin immediate');
+    try {
+      if (outcome === null) answer.round = next.state.round;
+      else {
+        answer.outcome = outcome;
+        if (row.friendly) answer.result = { friendly: true, change: 0, me: publicPlayer(player) };
+        else {
+          if (row.rival && outcome === -1) db.prepare('update players set defended = defended + 1 where id = ?').run(row.rival);
+          answer.result = settle(player, outcome, row.rival, row.deck_version);
+        }
+      }
+      db.prepare('update matches set state = ?, done = ?, bridge = ? where id = ?')
+        .run(JSON.stringify(next.state), Number(outcome !== null), bridge ? JSON.stringify(bridge) : null, row.id);
+      db.exec('commit');
+    } catch (error) { db.exec('rollback'); throw error; }
+    if (bridge) answer.next = duelView(next.state, 0);
+    return [200, answer];
   },
   // What the game on this device owns, sent the first time whole, and later only as a small top-up for packs opened offline.
   'POST /collection': (body, request, player) => {
@@ -857,7 +888,7 @@ const acquisition = cohorts(db);
 const countSteps = new Set(['visit', 'returned', 'story_seen', 'companion_picked', 'awakener_made', 'first_pack', 'first_card', 'first_win', 'second_battle',
   'battle_loaded', 'battle_resume', 'first_commit', 'battle_draw', 'battle_start', 'battle_won', 'battle_lost', 'minute_1', 'minute_3', 'minute_5', 'minute_10', 'minute_20', 'minute_30']);
 // Aggregate playtest tallies only. No player-selected data or hand contents.
-for (const name of ['friend','solo','friend_end','solo_end','multi','extra','decided','shared','draw_available','draw_used',
+for (const name of ['ranked','ranked_end','ranked_round','ranked_clock','deck','deck_end','friend','solo','friend_end','solo_end','multi','extra','decided','shared','draw_available','draw_used',
   'touch_visible','touch_clipped','pointer_visible','pointer_clipped','undo','friend_round','clock','first','second',
   'spark','reflect','letter','peek','swap','heal','arc','chain','clear','unclear','reorder',
   'play_swashle','play_harbrook','play_gatelin','play_pyrrit','play_mirrow','play_zipzap','play_gloamer','play_flarrow'])

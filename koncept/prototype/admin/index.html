@@ -145,7 +145,7 @@
       </section>
       <section>
         <h2>Broer og kombinationer <small>Animyth · antal handlinger, ikke unikke spillere</small></h2>
-        <p>En privat kamp kan give to svar. Ved genindlæsning kan nogle handlinger mangle. Korttræk tælles ved spillerens næste afsluttede tur.</p>
+        <p>Begge spillere kan bidrage fra samme livekamp. Ved genindlæsning kan nogle handlinger mangle. Korttræk tælles ved spillerens næste afsluttede tur.</p>
         <div class="panel"><table id="bridges"></table></div>
       </section>
       <section>
@@ -251,12 +251,15 @@
       const n = key => number(bridge(key));
       const bridgeRows = [
         ['Solo · startet / afsluttet',n('solo')+' / '+n('solo_end')],
-        ['Private forsøg · startet / afsluttet',n('friend')+' / '+n('friend_end')],
+        ['Live Match · startet / afsluttet',n('ranked')+' / '+n('ranked_end')],
+        ['Rivaldæk · startet / afsluttet',n('deck')+' / '+n('deck_end')],
+        ['Vennekampe · startet / afsluttet',n('friend')+' / '+n('friend_end')],
         ['Ture med flere kort / tryk på ny rækkefølge',n('multi')+' / '+n('reorder')],
         ['Hele bonuskortet synligt · touch',ratio(bridge('touch_visible'),bridge('touch_visible')+bridge('touch_clipped'))+' ('+n('touch_clipped')+' beskåret)'],
         ['Hele bonuskortet synligt · mus',ratio(bridge('pointer_visible'),bridge('pointer_visible')+bridge('pointer_clipped'))+' ('+n('pointer_clipped')+' beskåret)'],
         ['Træk fortrudt',n('undo')],
-        ['Private runder · automatisk låst af uret / spillet',n('clock')+' / '+n('friend_round')],
+        ['Live Match · tidsudløb / runder',n('ranked_clock')+' / '+n('ranked_round')],
+        ['Vennekampe · tidsudløb / runder',n('clock')+' / '+n('friend_round')],
         ['Vinderen havde initiativ i runde 1 · ja / nej',n('first')+' / '+n('second')],
         ['Ekstra kort brugt med det samme',n('draw_used')+' / '+n('draw_available')+' · '+ratio(bridge('draw_used'),bridge('draw_available'))],
         ['Swashle · byttet / spillet',n('swap')+' / '+n('play_swashle')],

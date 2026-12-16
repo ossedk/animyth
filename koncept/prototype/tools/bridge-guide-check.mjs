@@ -14,10 +14,17 @@ const exercises = [
   ['draw', ['halowl','Leviarch costs 6'], ['flarrow','Leviarch costs 5']],
   ['read', ['leviarch','Try again'], ['gloamer','Exactly']],
 ];
+function checkModes(copy) {
+  for (const label of ['Live match','Rival deck','Play a friend → Play each other','Classic','Overtime']) {
+    assert.ok(copy.includes(label), 'Missing guidance for '+label);
+  }
+  assert.doesNotMatch(copy,/bridge trials?/i);
+  assert.match(copy,/live match(?:es)?, (?:a )?friendly duel(?:s)? (?:or|and) (?:a )?battle(?:s)? against (?:a )?saved deck/i);
+}
 async function walkthrough(browser,width,height) {
   const { page, errors } = await freshPage(browser,width,height,{ember:6},true,'',p =>
     p.addInitScript(() => {
-      localStorage.setItem('animyth.collection.v3',JSON.stringify({starterOpened:6,matches:32,wins:52,cards:{pyrrit:{copies:1,finish:'foil'}}}));
+      localStorage.setItem('animyth.collection.v3',JSON.stringify({starterOpened:6,matches:32,wins:52,cards:{pyrrit:{copies:1,finish:'foil'},mirrow:{copies:1,finish:'standard'}}}));
     }));
   page.setDefaultTimeout(7500);
   const click = selector => width < 500 ? page.locator(selector).tap() : page.locator(selector).click();
@@ -28,6 +35,7 @@ async function walkthrough(browser,width,height) {
   await click('#rulesTab2');
   await click('[data-bridge-guide]');
   await page.waitForSelector('#guide-bridges');
+  checkModes(await page.locator('#guide-bridges').textContent());
   const progress = () => page.evaluate(()=>JSON.stringify(Animyth.collection.read()));
   const before = await progress();
   assert.equal(await page.locator('.bridge-pairs summary').count(),8);
@@ -50,7 +58,7 @@ async function walkthrough(browser,width,height) {
   assert.equal(await progress(),before);
   await page.evaluate(()=>Animyth.ui.inspectLegend('pyrrit'));
   await page.locator('.bridge-note').waitFor();
-  assert.match(await page.locator('.bridge-note').textContent(),/Spark Trail/);
+  assert.match(await page.locator('.bridge-note').textContent(),/Solo & Rivals · 2 Power[\s\S]*Spark Trail[\s\S]*Classic · 3 Power · No ability/);
   await page.locator('[data-practice]').scrollIntoViewIfNeeded();
   await shot('legend');
   await click('[data-practice]');
@@ -62,9 +70,20 @@ async function walkthrough(browser,width,height) {
     document.querySelector('#rulesDialog').showModal();
   });
   await click('#rulesTab3');
+  assert.match(await page.locator('#rulesBody .rules-chips').textContent(),/Tied in Rivals/);
+  assert.match(await page.locator('#rulesBody .rules-fine').textContent(),/Solo, co-op and Classic battles have no overtime/);
   await click('[data-bridge-guide]');
   await page.waitForFunction(()=>{ const box = document.querySelector('#bridgeOvertime').getBoundingClientRect(); return box.top>0 && box.bottom<innerHeight; });
   await shot('overtime');
+  await page.evaluate(()=>Animyth.book.show('deck'));
+  const spark = page.locator('.deck-add[data-deck-card=pyrrit]');
+  assert.match(await spark.getAttribute('aria-label'), /2 Power/);
+  assert.match(await spark.getAttribute('aria-description'), /Spark Trail.*Classic · 3 Power/);
+  assert.equal(await spark.locator('.card-ability-text b').textContent(), 'Spark Trail');
+  assert.equal(await spark.locator('.stat-piece').first().textContent(), '2');
+  const mirror = page.locator('.deck-add[data-deck-card=mirrow]');
+  assert.match(await mirror.getAttribute('aria-description'), /Afterglow.*Classic.*Reflection/);
+  assert.equal(await mirror.locator('.card-ability-text b').textContent(), 'Afterglow');
   assert.deepEqual(errors,[]);
   await page.close();
   console.log(browser.browserType().name(),width,height,'ok');
@@ -99,10 +118,10 @@ async function siteWalkthrough(browser,width,height) {
   };
   await page.goto(origin+'/site/arena/#how',{waitUntil:'domcontentloaded'});
   await check('.arena-how .grow-rival li:first-child','arena');
-  assert.match(await page.locator('#how').textContent(),/Overtime/);
+  checkModes(await page.locator('#how').textContent());
   await page.locator('#how a[href="../legends/pyrrit/"]').click();
   await check('.power','spark');
-  assert.match(await page.locator('.power').textContent(),/Spark Trail/);
+  assert.match(await page.locator('.power').textContent(),/Solo & Rivals[\s\S]*Spark Trail[\s\S]*Classic · 3 Power · No ability/);
   await page.locator('.power a').click();
   await page.waitForURL(origin+'/site/arena/#how');
   await check('.arena-how .grow-rival li:nth-child(2)','overtimeSite');

@@ -30,12 +30,13 @@ const styles = {
 // Only information a player could see. Even a simulation that draws a card cannot
 // inspect the next card in either deck. No unrevealed trait, history or pending plan.
 function visible(state, side) {
-  const { round, rounds, firstPriority, outcome, openLanes, place } = state;
-  return { round, rounds, firstPriority, outcome, openLanes, place, history: [],
+  const { round, rounds, firstPriority, outcome, openLanes, place, bridges, overtime } = state;
+  return { round, rounds, firstPriority, outcome, openLanes, place, bridges, overtime, history: [],
     traits: state.traits.map(trait => trait && trait.round <= round ? trait : null),
     sides: state.sides.map((player, seat) => {
       const { board, energy, gifts, realm, points, wakes, played, kin, woke, crest } = player;
       return { board, energy, gifts, realm, points, wakes, played, kin, woke, crest, deck: [],
+        ...(bridges && seat === side && { discount: player.discount, peek: player.peek }),
         hand: seat === side ? player.hand : [], call: seat === side ? player.call : null, called: player.called };
     }) };
 }
@@ -104,7 +105,7 @@ export function createOpponents({ cards, playable, battle, factions, gifts, call
   function plan(state, side, profile) {
     const { skill, style } = profile, random = draw(state, side, profile);
     const seen = visible(state, side), me = seen.sides[side], foe = seen.sides[1 - side];
-    const remaining = seen.rounds - seen.round, noise = [4, 2.25, 1.2, 0.55, 0.25][skill];
+    const remaining = seen.overtime ? 0 : seen.rounds - seen.round, noise = [4, 2.25, 1.2, 0.55, 0.25][skill];
     const move = { plays: [], wake: null };
     // Reuse the server's own clash, score, Wake and Call resolution. Stop before
     // the next round starts. Stronger rivals favour the actual score over style,
@@ -126,6 +127,7 @@ export function createOpponents({ cards, playable, battle, factions, gifts, call
         return score;
       }
       let total = value(side) - value(1 - side);
+      if (seen.overtime && after.outcome) total += (side === 0 ? 1 : -1) * after.outcome * 30;
       for (const { id, lane } of candidate.plays) {
         if (style === 'trickster' && foe.board[lane].length) total += 0.85;
         if (style === 'reserve') total += cards[id].cost * 0.25;
@@ -152,11 +154,18 @@ export function createOpponents({ cards, playable, battle, factions, gifts, call
       return true;
     }
     const lanes = me.board.map((_, i) => i);
+    // Swashle may swap only two fronts already in play when the round started.
+    function placements(id, lane) {
+      const play = { id, lane };
+      return seen.bridges ? [play, ...battle.destinations(seen, side, play).map(destination => ({ ...play, destination }))] : [play];
+    }
     for (;;) {
       const draft = move.plays.length ? battle.preview(seen, side, move.plays) : seen;
       const next = [];
       for (const id of draft.sides[side].hand) for (const lane of lanes) {
-        if (battle.canPlay(draft, side, id, lane)) next.push({ ...move, plays: [...move.plays, { id, lane }] });
+        if (battle.canPlay(draft, side, id, lane)) {
+          for (const play of placements(id, lane)) next.push({ ...move, plays: [...move.plays, play] });
+        }
       }
       if (!improve(next)) break;
     }
@@ -169,7 +178,9 @@ export function createOpponents({ cards, playable, battle, factions, gifts, call
       const others = move.plays.filter((_, i) => i !== index);
       const draft = battle.preview(seen, side, others), alternatives = [];
       function consider(id, lane) {
-        if (battle.canPlay(draft, side, id, lane)) alternatives.push({ ...move, plays: move.plays.with(index, { id, lane }) });
+        if (battle.canPlay(draft, side, id, lane)) {
+          for (const choice of placements(id, lane)) alternatives.push({ ...move, plays: move.plays.with(index, choice) });
+        }
       }
       for (const lane of lanes) if (lane !== play.lane) consider(play.id, lane);
       if (skill === 4) for (const id of draft.sides[side].hand) if (id !== play.id) consider(id, play.lane);

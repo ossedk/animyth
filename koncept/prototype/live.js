@@ -6,8 +6,8 @@
   const A = window.Animyth, SET = 'animyth.live.v1', WAIT_OPEN = 30, WAIT_FRIEND = 120;
   if (!A?.rival?.ui) return;
   const { ask: send } = A.rival.api, ui = A.rival.ui;
-  const supportsTrials = () => Boolean(A.battle?.openOvertime && A.bridgeAbilities);
-  const ask = (path, body = {}) => send(path, supportsTrials() ? { ...body, bridgeVersion: 1 } : body);
+  const supportsBridges = () => Boolean(A.battle?.openOvertime && A.bridgeAbilities);
+  const ask = (path, body = {}) => send(path, supportsBridges() ? { ...body, bridgeVersion: 1 } : body);
   const $ = id => document.getElementById(id);
   const t = (key, args) => window.AnimythLocale?.t(key, args) ?? key;
   const portal = A.portal?.storage ? A.portal : null;
@@ -114,8 +114,7 @@
       <h2 id="rivalTitle" class="live-title">${t('roomTitle')}</h2>
       <div class="room-cards">
         <section class="room-card" aria-labelledby="roomMakeHead"><h3 id="roomMakeHead">${t('roomMake')}</h3><p>${t('roomMakeHow')}</p>
-          <button type="button" class="primary room-choice" data-room-make="duel"><svg class="icon" aria-hidden="true"><use href="#i-sword"/></svg> ${t('roomDuel')}<small>${t('roomDuelSmall')}</small></button>
-          ${supportsTrials() ? `<button type="button" class="primary room-choice room-trial" data-room-make="trials"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg> Bridge trials<small>New abilities · Overtime on a tie</small></button>` : ''}
+          <button type="button" class="primary room-choice room-trial" data-room-make="duel"><svg class="icon" aria-hidden="true"><use href="#i-sword"/></svg> ${t('roomDuel')}<small>${supportsBridges() ? 'Your decks · Overtime on a tie' : t('roomDuelSmall')}</small></button>
           <button type="button" class="primary room-choice room-coop" data-room-realms><svg class="icon" aria-hidden="true"><use href="#i-stack"/></svg> ${t('roomCoop')}<small>${t('roomCoopSmall')}</small></button></section>
         <section class="room-card" aria-labelledby="roomJoinHead"><h3 id="roomJoinHead">${t('roomJoin')}</h3><p>${t('roomJoinHow')}</p>
           <div class="room-entry"><input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="${ROOM_LENGTH + 2}" placeholder="${t('roomCodeHint')}" aria-label="${t('roomCodeLabel')}" data-room-code value="${roomTidy(typed)}">
@@ -148,7 +147,7 @@
     const code = note.room, coop = note.mode === 'coop', warden = coop ? A.cards[WARDENS[note.realm]].name : '';
     portal?.reportRoom(code, true);
     return `<div class="live-wait room-wait">
-      <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>${note.mode === 'trials' ? 'Bridge trials' : t(coop ? 'coopKicker' : 'roomKicker')}</p>
+      <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>${t(coop ? 'coopKicker' : 'roomKicker')}</p>
       <h2 id="rivalTitle" class="live-title">${portal ? 'Invite a friend' : t('roomWaitTitle')}</h2>
       <div class="room-code"><span>${t('roomYourCode')}</span><b aria-label="${code.split('').join(' ')}">${code.split('').map(letter => `<i>${letter}</i>`).join('')}</b></div>
       <button type="button" class="quiet" data-room-copy>${portal ? 'Copy invite link' : 'Copy room code'}</button>
@@ -194,7 +193,7 @@
     if (portal) portal.reportRoom(note.room, false);
     return `<div class="live-wait room-pair" data-team="${Boolean(note.role)}">
       <div class="room-heading">
-        <h2 id="rivalTitle" class="live-title" tabindex="-1">${note.mode === 'trials' ? 'Bridge trials' : note.role ? t('roomBoss', {warden:A.cards[WARDENS[note.realm]].name}) : t('roomDuelTitle')}</h2>
+        <h2 id="rivalTitle" class="live-title" tabindex="-1">${note.role ? t('roomBoss', {warden:A.cards[WARDENS[note.realm]].name}) : t('roomDuelTitle')}</h2>
         <span class="rival-small" data-room-time></span>
       </div>
       ${note.role ? loanGallery(note) : `<p class="rival-how">${t('roomDuelHow')}</p>`}
@@ -308,6 +307,8 @@
     timer = setTimeout(update, 1000);
   }
   async function roomHost(mode, realm = null) {
+    // Both the friend menu and a portal party use the same negotiated duel protocol.
+    if (mode === 'duel' && supportsBridges()) mode = 'trials';
     const mine = ++search;
     dialog.innerHTML = ui.shell(`<p class="rival-wait" role="status"><i class="arena-spin" aria-hidden="true"></i>${t('roomOpening')}</p>`);
     try {
@@ -396,11 +397,12 @@
     if (answer.coop) return versusWarden(answer, back);
     const mine = ++search, rival = answer.rival;
     dialog.innerHTML = ui.shell(`
-      <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>Live${answer.state.bridges ? ' · Bridge trials' : answer.friendly ? ' · friendly' : ''}</p>
+      <p class="rival-kicker live-kicker"><i aria-hidden="true"></i>Live${answer.friendly ? ' · Friendly' : ' · Ranked'}</p>
       <div class="rival-versus live-versus"><figure><img alt="" src="${A.farArt(A.awakener.get().portrait)}"><figcaption><strong>${myName()}</strong><span>You</span></figcaption></figure>
         <b aria-hidden="true"><i></i>VS</b>
         <figure><img alt="" src="${ui.face(rival)}"><figcaption><strong>${ui.title(rival)}</strong><span>${ui.place(rival)}</span>${ui.element?.(rival) ?? ''}</figcaption></figure></div>
       <p class="rival-how">${back ? 'Your live match is still going. ' : ''}${answer.friendly ? `You each have 40 seconds a round. ${settings().emotes ? 'You can send eight emotes, and nobody can write to anybody.' : 'Emotes are switched off on this device.'} Nothing changes in your league.` : t('liveRankedHint')}</p>
+      <p class="live-format">${answer.state.bridges ? (answer.state.overtime ? 'Overtime · First lead wins' : 'Tied after 6 rounds? Play overtime.') : 'Classic rules · 6 rounds'}</p>
       ${canCelebrate()?friendMedal(answer.celebration?.mascot):''}
       <p class="live-count" role="status">${ring(4, 4)}<span>The match begins…</span></p>`);
     if (!dialog.open) dialog.showModal();
@@ -421,7 +423,7 @@
     const run = {
       live: true, loan: Boolean(team?.role || rival.loan), state: answer.state, ownedPlays:answer.ownedPlays ?? [], copies: answer.copies, result: null, ...(team ? { place: rival.realm } : {}),
       rival: team ? { ...rival, title: A.cards[rival.warden].name, line: t('coopLine', { title: `${myName()} & ${nameOf(team.mate)}` }) }
-        : { ...rival, title: ui.title(rival), line: answer.state.bridges ? 'Live · Bridge trials' : answer.friendly ? 'Live · friendly' : `Live · ${ui.place(rival)}` },
+        : { ...rival, title: ui.title(rival), line: answer.friendly ? 'Live · friendly' : `Live · ${ui.place(rival)}` },
       // My plan goes up, and the answer comes when both have chosen or the time is up.
       async round(plan) {
         const mine = session, number = mine.have;
@@ -598,7 +600,7 @@
       const caption=mirrored?'friendMirror':({'last-heart':'friendLastHeart',clash:!moment.points?'friendClash':moment.points===1?'friendHitOne':'friendHit',play:'friendPlay',wake:'friendWake',
         together:moment.points===1?'friendTogetherOne':'friendTogether'})[moment.kind];
       box.innerHTML=`<div class="friend-scene" style="--flame:${A.factions[A.cards[moment.ids[0]].faction].color}">
-        ${portrait(moment.ids[0])}<div><small>${t('friendMoment')}</small><em>${t('friendRound',{round:moment.round,lane:laneWord(moment.lane)})}</em>
+        ${portrait(moment.ids[0])}<div><small>${t('friendMoment')}</small><em>${moment.round > 6 ? 'Overtime '+(moment.round-6)+'/3 · '+laneWord(moment.lane) : t('friendRound',{round:moment.round,lane:laneWord(moment.lane)})}</em>
         <strong>${t(caption,{a,b,count:moment.points})}</strong></div>${b?portrait(moment.ids[1]):''}</div>`;
     }
     box.insertAdjacentHTML('beforeend',`<div class="friend-applause">
@@ -715,6 +717,7 @@
     const top = Math.max(8, ...anchors.map(box => box.bottom)) + 8, middle = board?.width ? board.left + board.width / 2 : innerWidth / 2;
     const half = strip.offsetWidth / 2;
     strip.style.top = `${Math.round(top)}px`;
+    document.body.style.setProperty('--live-banner-top', `${Math.ceil(top + strip.offsetHeight + 16)}px`);
     strip.style.left = `${Math.round(Math.min(innerWidth - half - 6, Math.max(half + 6, middle)))}px`;
   }
   function clearClock() {

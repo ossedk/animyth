@@ -7,6 +7,7 @@ process.env.RIVAL_ADMIN_KEY='check-bridges';
 const {handle}=await import('./rival-server.mjs');
 const post=(path,body)=>handle('POST',path,body,{headers:{authorization:'Admin check-bridges'},socket:{}});
 assert.equal(post('/count',{source:'site',steps:['bridge_undo','bridge_clear','bridge_draw_available','bridge_draw_used']})[1].counted,4);
+assert.equal(post('/count',{source:'site',steps:['bridge_ranked','bridge_ranked_end','bridge_ranked_round','bridge_ranked_clock','bridge_deck']})[1].counted,5);
 const browser=await launch();
 try{
   for(const [width,height] of [[390,740],[1440,900]]) {
@@ -26,6 +27,10 @@ try{
     await page.goto(origin+'/admin/');
     await page.waitForSelector('#bridges tr',{timeout:5500});
     const text=await page.locator('#bridges').innerText();
+    assert.match(text,/Live Match · startet \/ afsluttet\s+1 \/ 1/);
+    assert.match(text,/Live Match · tidsudløb \/ runder\s+1 \/ 1/);
+    assert.match(text,/Rivaldæk · startet \/ afsluttet\s+1 \/ 0/);
+    assert.match(text,/Vennekampe · startet \/ afsluttet\s+0 \/ 0/);
     assert.match(text,/1 \/ 1 · 100 %/);
     assert.match(text,/1 \/ 0 · 100 % ja/);
     assert.deepEqual(errors,[]);

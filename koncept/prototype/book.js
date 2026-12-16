@@ -11,8 +11,8 @@
   const pal = () => Animyth.intro?.companion?.() ?? 'ombi';
   const points = { common: 1, rare: 2, epic: 3, legendary: 4 };
 
-  // The atlas shows the classic face. Pair it with an explicit second reading
-  // when a legend changes in solo play and the optional private ruleset.
+  // Show the abilities used by regular solo and Rivals decks. Keep the
+  // Classic version available for co-op and older opponents.
   const bridgePartners = {
     swashle: ['harbrook', 'Bring a wounded friend to the harbour. If either front falls before the swap, both stay put.'],
     harbrook: ['swashle', 'Put Harbrook behind a healthy front. Swap in a wounded friend first to use the light.'],
@@ -24,14 +24,16 @@
     flarrow: ['halowl', 'Play Flarrow first. An empty deck gives Halowl nothing to deliver.'],
   };
   const bridgeVariant = id => Object.hasOwn(Animyth.bridgeAbilities, id) || cards[id].ability?.id === 'drain';
-  const trialLabel = id => 'Solo & Bridge trials' + (id === 'pyrrit' ? ' · 2 Power' : '');
+  const bridgeLabel = id => 'Solo & Rivals' + (id === 'pyrrit' ? ' · 2 Power' : '');
+  const classicLabel = id => 'Classic' + (id === 'pyrrit' ? ' · '+cards[id].power+' Power' : '');
   function bridgeNote(id) {
     if (!bridgeVariant(id)) return '';
     const ability = cardText(id, true).ability;
     return `<div class="bridge-note">
-      <small>${trialLabel(id)}</small>
+      <small>${bridgeLabel(id)}</small>
       <strong>${icon('spark')}${ability.name}</strong>
       <p>${gloss(ability.timing)} · ${ability.text}</p>
+      ${cardText(id).ability ? '' : `<small>${classicLabel(id)} · No ability</small>`}
     </div>`;
   }
   const practiceTopics = {
@@ -267,11 +269,12 @@
     return node.kind === 'rival' ? cards[Animyth.campaign.rivalPal()]?.faction ?? node.realm : warden ? warden.faction : node.realm;
   };
   function abilityDescription(id) {
-    const ability = cardText(id).ability;
-    const variant = bridgeVariant(id) && cardText(id, true).ability;
+    const ability = cardText(id, true).ability;
+    const variant = bridgeVariant(id);
+    const classic = variant && cardText(id).ability;
     const lines = [
-      ability && `${variant ? 'Classic · ' : ''}${ability.name} · ${ability.timing}. ${ability.text}`,
-      variant && `${trialLabel(id)} · ${variant.name} · ${variant.timing}. ${variant.text}`,
+      ability && `${variant ? bridgeLabel(id)+' · ' : ''}${ability.name} · ${ability.timing}. ${ability.text}`,
+      variant && `${classicLabel(id)} · ${classic ? classic.name+' · '+classic.timing+'. '+classic.text : 'No ability'}`,
     ].filter(Boolean);
     return lines.length ? ` aria-description="${lines.join(' ')}"` : '';
   }
@@ -289,16 +292,18 @@
   function showAbility(tile) {
     hideAbility();
     const id = tile.dataset.drag ?? tile.dataset.deckCard;
-    const ability = cardText(id).ability;
-    const variant = bridgeVariant(id) && cardText(id, true).ability;
-    if (!ability && !variant) return;
+    const ability = cardText(id, true).ability;
+    const variant = bridgeVariant(id);
+    const classic = variant && cardText(id).ability;
+    if (!ability) return;
     const card = cards[id], faction = factions[card.faction];
     previewTile = tile;
     preview.classList.toggle('touch', tile === heldCard);
     preview.style.setProperty('--faction', faction.color);
-    preview.innerHTML = `<small>${icon(faction.mark)}${card.name}${variant ? ' · Classic' : ''}${ability ? ' · '+ability.timing : ''}</small>
-      ${ability ? `<strong>${ability.name}</strong><p>${ability.text}</p>` : '<p>No ability</p>'}
-      ${variant ? `<small>${trialLabel(id)} · ${variant.timing}</small><strong>${variant.name}</strong><p>${variant.text}</p>` : ''}`;
+    preview.innerHTML = `<small>${icon(faction.mark)}${card.name}${variant ? ' · '+bridgeLabel(id) : ''} · ${ability.timing}</small>
+      <strong>${ability.name}</strong><p>${ability.text}</p>
+      ${variant ? `<small>${classicLabel(id)} · ${classic ? classic.timing : 'No ability'}</small>` : ''}
+      ${classic ? `<strong>${classic.name}</strong><p>${classic.text}</p>` : ''}`;
     dialog.append(preview);
     positionAbility(tile);
   }
@@ -371,11 +376,11 @@
   }
 
   function deckTile(id, progress) {
-    const card = cards[id], owned = progress.cards[id], inDeck = progress.deck.includes(id), full = progress.deck.length >= deckTools.SIZE;
+    const card = Animyth.bridgeCard(id, true), owned = progress.cards[id], inDeck = progress.deck.includes(id), full = progress.deck.length >= deckTools.SIZE;
     return `<div class="deck-tile${inDeck ? ' picked' : ''}${owned ? '' : ' missing'}" style="--faction:${factions[card.faction].color}" draggable="${Boolean(owned)}" data-drag="${id}">
       <button type="button" class="deck-add" data-rarity="${card.rarity}" data-finish="${owned?.finish ?? 'standard'}" data-deck-card="${id}"${!owned || (!inDeck && full) ? ' disabled' : ''} aria-pressed="${inDeck}"${abilityDescription(id)}
         aria-label="${card.name}, costs ${card.cost}, ${card.power} Power, ${card.life} Health${inDeck ? ', in your deck' : ''}">
-        ${Animyth.cardFace(id, { finish: owned?.finish ?? 'standard', edition: owned?.edition ?? null, serial: owned?.serial, alive: false, lazy: true })}
+        ${Animyth.cardFace(id, { bridges: true, finish: owned?.finish ?? 'standard', edition: owned?.edition ?? null, serial: owned?.serial, alive: false, lazy: true })}
         ${inDeck ? `<span class="deck-check">${icon('check')}</span>` : ''}
       </button>
       ${owned ? `<button type="button" class="deck-info" data-deck-info="${id}" aria-label="About ${card.name}"${abilityDescription(id)}>i</button>` : ''}</div>`;
@@ -478,7 +483,7 @@
           const id = slots[index];
           const mine = progress.cards[id] ?? {};
           return id ? `<button type="button" class="tray-card" data-deck-card="${id}" style="--faction:${factions[cards[id].faction].color}" aria-label="Remove ${cards[id].name} from deck"${abilityDescription(id)}>
-            ${Animyth.cardFace(id, { finish: mine.finish ?? 'standard', edition: mine.edition ?? null, serial: mine.serial, alive: false })}</button>`
+            ${Animyth.cardFace(id, { bridges: true, finish: mine.finish ?? 'standard', edition: mine.edition ?? null, serial: mine.serial, alive: false })}</button>`
             : `<span class="tray-card empty" aria-hidden="true">${icon('stack')}</span>`;
         }).join('')}
       </section>`;
@@ -721,20 +726,22 @@
       ${fromLegend ? `<button type="button" data-return-legend="${fromLegend}">← Back to ${cards[fromLegend].name}</button>` : ''}
     </div>
     <h4 class="guide-sub"><span>Bridge abilities</span></h4>
-    <p>Try these in solo battles after your first lesson, or host a private <b>Bridge trial</b> under Play a friend. Live matches, ordinary friend games and co-op use the classic cards.</p>
-    <p>All cards land first. The side with initiative resolves its abilities in play order, then the other side does the same. Initiative changes sides each round. Awakening and Calls come before the clash.</p>
+    <p>Try these moves in solo battles after your first lesson. Open <b>Rivals</b> for ranked play. <b>Live match</b> uses the same rules against a person or an AI. Choose <b>Rival deck</b> to face a saved deck. For a friendly duel, choose <b>Play a friend → Play each other</b>.</p>
+    <p>Co-op uses <b>Classic</b> cards. If a rival has an older game version, look for <b>Classic</b> before the match. These battles use the original abilities and end without overtime.</p>
+    <p>Playing two or more cards? Tap a numbered portrait under <b>Reveal order</b> to make that legend go first. All cards land together. The side with initiative uses its abilities first, then the other side takes a turn. Initiative switches each round. Awakening and Calls come before the clash.</p>
     <div class="bridge-pairs">${Object.entries(bridgePartners).map(([id,[partner,tip]])=>{
       const ability = cardText(id,true).ability;
       return `<details><summary>${miniature(id)}<span>${cards[id].name} <small>${ability.name}</small></span></summary>
         <p>${id==='pyrrit' ? 'Starts at 2 Power. ' : ''}${ability.timing} · ${ability.text}</p>
         <p><b>${cards[partner].name}</b> · ${tip}</p></details>`;
     }).join('')}</div>
-    <p><b>Drain</b> heals after the clash in these battles. Your legend must survive to get the Health back.</p>
+    <p>In solo and Rivals, <b>Drain</b> heals after the clash. Your legend must survive to get the Health back.</p>
     <h4 class="guide-sub"><span>Bonus draws</span></h4>
     <p>Read the timing. Halowl draws on play. A draw marked <b>On Awakening</b> needs a star. Extra cards come from your deck, on top of the usual draw. Use them from next round. An empty deck or a final turn leaves no extra play.</p>
     <h4 class="guide-sub" id="bridgeOvertime" tabindex="-1"><span>Overtime</span></h4>
-    <p><b>Private Bridge trials only.</b> Tied after six rounds? Keep your points and clear the board. Each player gets four random cards from their original deck and one Awakening. No Calls, Gifts or lane traits.</p>
-    <p>Play up to three more rounds with 6, 7 and 7 energy. Draw one more card at the start of rounds eight and nine. Each bridge is worth one point. The first lead at round end wins. Still tied after nine? Higher total Power wins. Equal Power means a draw.</p>`;
+    <p><b>Rivals only.</b> Tied after six rounds? Live matches, friendly duels and battles against saved decks go to overtime. Solo, co-op and Classic battles skip overtime.</p>
+    <p>Keep your points and clear the board. Each player gets four random cards from their original deck and one Awakening. No Calls, Gifts or lane traits.</p>
+    <p>Play up to three more rounds with 6, 7 and 7 energy. Draw one card at the start of Overtime 2 and 3. Each bridge is worth one point. The first lead at round end wins. Still tied after Overtime 3? Higher total Power wins. Equal Power means a draw.</p>`;
   }
   function answerPuzzle(button) {
     const drill = drills[drillKey], choice = button.dataset.answer;

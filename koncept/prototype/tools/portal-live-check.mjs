@@ -43,7 +43,7 @@ try {
   const state = p => p.evaluate(async () => {
     const session = Animyth.live.session(), sdk = await Animyth.portal.ready;
     const saved = JSON.parse(sdk.data.getItem('animyth.save'));
-    return {match:session.match, round:session.have, friendly:session.friendly,
+    return {match:session.match, round:session.have, friendly:session.friendly, bridges:session.view.bridges,
       emotes:Animyth.live.settings().emotes, untouched:!saved['animyth.collection.v3'] &&
         !saved['animyth.awakener.v1'] && !JSON.stringify(saved).includes('secret')};
   });
@@ -55,6 +55,7 @@ try {
   await both(p => hit(p, '[data-room-ready]'));
   await both(ready);
   const [a,b] = await both(state);
+  assert(a.bridges && b.bridges);
   assert(a.match && a.match === b.match && a.friendly && b.friendly && a.untouched && b.untouched && !b.emotes);
   await both(async p => {
     await hit(p,'#hand button:not([aria-disabled])');
@@ -77,16 +78,22 @@ try {
   const back = await state(guest);
   assert.equal(back.match,a.match);
   assert.equal(back.round,2);
-  for (let n=2; n<=6; n++) {
+  for (let n=2; n<=9; n++) {
     await both(async p => {
       await hit(p,'#commit');
       if (await p.locator('#passConfirm').isVisible()) await hit(p,'#passConfirm');
     });
     if (n<6) await both(p => round(p,n+1));
+    else {
+      await both(p=>p.waitForFunction(next=>document.querySelector('#resultDialog[open]') ||
+        (Animyth.live.session()?.have===next && !document.querySelector('#commit').disabled),n+1));
+      if (await host.locator('#resultDialog[open]').count()) break;
+    }
   }
   await both(p => hit(p,'#resultDialog[open] #rematch'));
   await both(ready);
   const [next,other] = await both(state);
+  assert(next.bridges && other.bridges);
   assert(next.match && next.match !== a.match && next.match === other.match && next.untouched && other.untouched);
   assert.deepEqual(errors,[]);
   for (const reports of lostReports) {

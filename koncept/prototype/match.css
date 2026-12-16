@@ -1630,7 +1630,10 @@ body:has(.turn-honour) :is(.round-call,.ch-witness,#bark) {visibility:hidden}
   display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
   gap:6px; padding:6px 12px; color:var(--paper); font-size:15px;
 }
-#tacticsQuestion button { padding:6px 14px; min-height:44px; font-size:14px; }
+#tacticsQuestion button { min-width:94px; padding:6px 14px; min-height:44px; font-size:14px; }
+@media (max-width:560px) {
+  #tacticsQuestion span { flex-basis:100%; text-align:center; }
+}
 
 #bridgeTools details > div { max-height:55dvh; overflow-y:auto; overscroll-behavior:contain; }
 @media (max-height:520px) {

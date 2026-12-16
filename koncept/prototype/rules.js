@@ -23,7 +23,7 @@
         <small class="rules-same">The same for both sides</small></div>`,
       fine: 'rule2' },
     { key: 'fight', icon: 'sword', tab: 'Fight', title: 'Play the round',
-      text: 'Both sides reveal. Your abilities happen in the order you played the cards. Then the fronts strike together. Both hits count.',
+      text: 'See numbered portraits? Tap one to use that ability first. Both sides reveal, then the fronts strike together. Both hits count.',
       practice: 'Try a combo',
       chips: [['spark', 'An element that beats another hits +1 harder'], ['moon', 'At 0 Health a legend goes back to sleep']],
       ribbon: () => `<strong>Each element beats the next</strong><div class="rules-row ring">${ring.map(id =>
@@ -31,7 +31,7 @@
       fine: 'rule3' },
     { key: 'score', icon: 'crown', tab: 'Score', title: 'Win the lanes',
       text: 'After each fight, add up the Power still standing on each bridge. The higher side takes its points. Most points at the end wins.',
-      chips: [['check', 'Keep the points you score'], ['close', 'A tied lane gives nothing'], ['crown', 'Private Bridge trials only · a tied battle goes to overtime']],
+      chips: [['check', 'Keep the points you score'], ['close', 'A tied lane gives nothing'], ['crown', 'Tied in Rivals? Play overtime unless marked Classic']],
       practice: 'How overtime works',
       ribbon: () => `<strong>A lane is worth more later</strong><div class="rules-row">${[['1–2', 1], ['3–4', 2], ['5–6', 3]].map(([rounds, worth]) =>
         `<span class="rules-worth"><b>${worth}</b><small>${worth === 1 ? 'point' : 'points'} · rounds ${rounds}</small></span>`).join('')}</div>`,

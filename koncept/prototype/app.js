@@ -761,7 +761,8 @@
       }
       if (!selected && !hasPlanned && !handDraws.has(state) && step?.realm==='ember' && step.index===1 && view.round===1 && mine.hand.includes('halowl'))
         prompt = 'Play Halowl to draw 1 for next round.';
-      if (!selected && !hasPlanned && mine.discount && mine.hand.includes(mine.discount))
+      if (!selected && !hasPlanned && mine.discount && mine.hand.includes(mine.discount) &&
+          battle.cost(state,0,mine.discount) < cards[mine.discount].cost)
         prompt = `Flarrow · ${nameOf(mine.discount)} costs ${battle.cost(state,0,mine.discount)} this round.`;
       if (!selected && plans.some(p=>p.destination!=null)) prompt = 'Fronts will swap when cards reveal.';
     }
@@ -889,7 +890,7 @@
       case 'reflect': return `${card} copied +${event.amount} Power from ${target}.`;
       case 'arc': return `${card} · ${target} took ${event.amount} damage.`;
       case 'glimpse': return `${card} · ${side} can see one opposing card next round.`;
-      case 'letter': return `${card} · ${target} drew a card with a discount for next round.`;
+      case 'letter': return `${card} · ${target} drew a bonus card. It costs 1 less next round, down to 1.`;
       case 'drainHeal': return `${card} recovered ${event.amount} Health after the clash.`;
       case 'mur': return t('wallLog', { lane: lanes[event.lane] });
       case 'maske': return t('maskLog', { target, amount: event.amount });
@@ -928,7 +929,7 @@
         const owner = lane.winner === 1 ? t('you') : lane.winner === -1 ? t('keeper') : t('ties');
         return `${lanes[index]} ${lane.totals.join('–')} (${owner})`;
       }).join(' · ');
-      return `<section class="history-round"><h3>${t('roundLog', { round: record.round, score: roundSummary(record) })}</h3><p>${results}</p>
+      return `<section class="history-round"><h3>${record.round>6 ? roundTitle(record.round,state.rounds)+' · '+roundSummary(record) : t('roundLog', { round: record.round, score: roundSummary(record) })}</h3><p>${results}</p>
         ${record.events.map(event => `<p>${eventText(event)}</p>`).join('')}</section>`;
     }).join('');
   }
@@ -1106,7 +1107,7 @@
       const rarity = rarities[card.rarity];
       const stamp = owned.edition === 'founder' ? `${editions.founder.name} · ${String(owned.serial ?? 0).padStart(4, '0')}/${editions.founder.limit}` : owned.edition ? editions[owned.edition].name : '';
       const tag = (kind, body, extra = '') => `<span class="sheet-tag sheet-${kind}"${extra}>${body}</span>`;
-      $('archiveInspect').innerHTML = `<div class="atlas-figure atlas-figure-game">${gameCard(archiveId, { ...owned, labels: false })}${Animyth.studio.symbol(progress.books[archiveId]?.motif)}</div>
+      $('archiveInspect').innerHTML = `<div class="atlas-figure atlas-figure-game">${gameCard(archiveId, { ...owned, bridges: true, labels: false })}${Animyth.studio.symbol(progress.books[archiveId]?.motif)}</div>
         <section class="atlas-detail card-sheet" aria-label="${card.name}" data-rarity="${card.rarity}" style="${factionStyle(card)};--rarity:${rarity.color}">
           <header class="sheet-head">
             <h3 style="--len:${card.name.length}">${card.name}</h3>
@@ -1117,8 +1118,8 @@
             <div><dt>${t('power')}</dt><dd>${icon('sword')}${card.power}</dd></div>
             <div class="sheet-life"><dt>${t('health')}</dt><dd>${icon('heart')}${card.life}</dd></div>
           </dl>
-          ${about.ability ? `<div class="sheet-ability"><strong>${icon(factions[card.faction].mark)}${about.ability.name}${Animyth.bridgeAbilities[archiveId] || card.ability?.id === 'drain' ? ' · Classic' : ''}</strong><p>${Animyth.book.gloss(`${about.ability.timing}\u2060: ${about.ability.text}`)}</p></div>` : ''}
           ${Animyth.book.bridgeNote(archiveId)}
+          ${about.ability ? `<div class="sheet-ability"><strong>${icon(factions[card.faction].mark)}${about.ability.name}${Animyth.bridgeAbilities[archiveId] || card.ability?.id === 'drain' ? ' · Classic' : ''}</strong><p>${Animyth.book.gloss(`${about.ability.timing}\u2060: ${about.ability.text}`)}</p></div>` : ''}
           <div class="sheet-action">
             <small>Deck ${progress.slot+1} · ${progress.deck.length}/12</small>
             ${full && !inDeck ? `<button type="button" class="quiet deck-edit" data-edit-deck>${icon('pack')} Edit deck</button>`
@@ -1434,7 +1435,10 @@
         if (first) parts.push(first);
       }
     }
-    if (!spark && recap.turn && !(state.outcome===1 && recap.turn.round===turn.round)) {
+    if (state.overtime) {
+      const last = state.history.at(-1);
+      parts.unshift(`<p class="recap-turn">${icon('crown')}${roundTitle(last.round,state.rounds)}<b>+${last.scored[0]} / +${last.scored[1]}</b></p>`);
+    } else if (!spark && recap.turn && !(state.outcome===1 && recap.turn.round===turn.round)) {
       const round = state.history.find(record => record.round === recap.turn.round);
       parts.unshift(`<p class="recap-turn">${icon('crown')}${t(recap.turn.swing > 0 ? 'recapBest' : 'recapTurn', { round: recap.turn.round })}<b>+${round.scored[0]} / +${round.scored[1]}</b></p>`);
     }
@@ -1472,14 +1476,15 @@
     const tally = Animyth.funnel?.bridge;
     if (!tally) return;
     const events = next.history.at(-1).events.filter(e=>e.side===0);
-    if (state.round===1) tally(rivalRun?.live ? 'friend' : 'solo');
+    const mode = rivalRun?.live ? (rivalRun.rival.friendly ? 'friend' : 'ranked') : rivalRun ? 'deck' : 'solo';
+    if (state.round===1) tally(mode);
     if (plan.plays.length>1) tally('multi');
-    if (rivalRun?.live) tally('friend_round');
+    if (rivalRun?.live) tally(mode+'_round');
     if (state.overtime && state.round===7) tally('extra');
     if (rivalRun?.live && next.outcome!==null && next.outcome!==0)
       tally((state.firstPriority===0)===(next.outcome===1) ? 'first':'second');
     if (next.outcome!==null) {
-      tally(rivalRun?.live ? 'friend_end':'solo_end');
+      tally(mode+'_end');
       if (state.overtime) tally(next.outcome===0 ? 'shared':'decided');
     }
     const bonus = handDraws.get(state)?.notes;
@@ -1900,7 +1905,7 @@
     }
     rivalRun?.adopt?.(next.state);
     bridgeRound(plan,next.state);
-    if (state.bridges && rivalRun?.live && fromClock===true) Animyth.funnel?.bridge?.('clock');
+    if (state.bridges && rivalRun?.live && fromClock===true) Animyth.funnel?.bridge?.(rivalRun.rival.friendly ? 'clock' : 'ranked_clock');
     if (next.state.outcome !== null) {
       lastTape = null;
       if (rivalRun?.loan) {
