@@ -1690,7 +1690,13 @@
   }
 
   function dismissOpening() {
-    if (Animyth.stage?.mobile && !Animyth.arena) document.body.classList.add('battle-live','arena-offline');
+    // The Live clock belongs to the server. An arena API can already exist while
+    // its terrain is still loading. Use the same hand, lanes and handlers until
+    // the renderer takes over, including on desktop and in the portal iframe.
+    if (!isLiveBoard() && (rivalRun?.live || (Animyth.stage?.mobile && !Animyth.arena))) {
+      document.body.classList.add('battle-live','arena-offline');
+      if (rivalRun?.live) Animyth.trail?.mark('live-flat');
+    }
     Animyth.stage?.arena();
     document.body.classList.remove('opening');
     $('openingIntro').hidden = true;
@@ -2377,7 +2383,10 @@
     lift: id => chooseCard(id, false, true),
     drop: lane => selectLane(lane, false),
   });
-  window.addEventListener('storage', () => refreshCollection());
+  window.addEventListener('storage', event => {
+    // Another tab's five-second diagnostic heartbeat is not a collection edit.
+    if (!event.key?.startsWith('animyth-trail:')) refreshCollection();
+  });
   // The 3D arena arrives after the first screens. Hand it the current board when it does.
   window.addEventListener('animyth:arena', () => { if (!resolving) render(); });
   renderCollectionBadge();

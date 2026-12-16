@@ -9,7 +9,15 @@
     document.head.append(script);
   });
   let arena = null;
-  const loadArena = () => arena ??= load('arena.bundle.js').then(() => window.dispatchEvent(new Event('animyth:arena')), () => {});
+  const loadArena = () => arena ??= load('arena.bundle.js').catch(async () => {
+    // Retry an explicit script load failure only. A second script racing a
+    // slow first download would create two renderers for the same canvas.
+    await new Promise(resolve => setTimeout(resolve, 750));
+    await load('arena.bundle.js');
+  }).then(() => window.dispatchEvent(new Event('animyth:arena')), () => {
+    arena = null;
+    window.Animyth.trail?.loadFailed?.('arena.bundle.js');
+  });
   // The actual hand is known only after packs, lessons and campaign choices.
   // Never create a battle renderer behind the globe on a phone.
   const mobile = (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 820)

@@ -107,15 +107,25 @@ function hash(i, variant = 0) {
 
 export async function loadTripoTerrain() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const textures = new T.TextureLoader();
+  // A transient failure should not discard the other decoded Tripo assets.
+  // Only retry the failed resource, never the entire terrain or renderer.
+  async function required(source, name) {
+    try { return await source.loadAsync(name); }
+    catch {
+      await new Promise(resolve => setTimeout(resolve, 750));
+      return source.loadAsync(name);
+    }
+  }
   // The far ruins are scenery behind the board: they are fetched after the board itself and set in place when they arrive.
   const rampart = loader.loadAsync('assets/askekammeret-rampart-tripo.glb?v=4').then(model => fitTextures(model.scene), () => null);
   const [bridge, gate, world, skyline, stoneDetail, masonry] = await Promise.all([
-    loader.loadAsync('assets/askebroen-tripo.glb?v=4'),
-    loader.loadAsync('assets/askekammeret-gate-tripo.glb?v=4'),
-    loader.loadAsync('assets/world-tripo.glb?v=2'),
-    new T.TextureLoader().loadAsync('assets/askekammeret-skyline.webp').catch(() => null),
-    new T.TextureLoader().loadAsync('assets/askekammeret-basalt.webp'),
-    new T.TextureLoader().loadAsync('assets/askekammeret-murvaerk.webp'),
+    required(loader, 'assets/askebroen-tripo.glb?v=4'),
+    required(loader, 'assets/askekammeret-gate-tripo.glb?v=4'),
+    required(loader, 'assets/world-tripo.glb?v=2'),
+    textures.loadAsync('assets/askekammeret-skyline.webp').catch(() => null),
+    required(textures, 'assets/askekammeret-basalt.webp'),
+    required(textures, 'assets/askekammeret-murvaerk.webp'),
   ]);
   for (const model of [bridge,gate,world]) if (model) fitTextures(model.scene);
   return { bridge:bridge.scene, gate:gate.scene, world:world.scene, rampart, skyline, stoneDetail, masonry };

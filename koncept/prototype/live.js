@@ -217,7 +217,7 @@
   }
   function watchRoom(initial, mine) {
     if (!dialog.open) dialog.showModal();
-    let note, revision, request = 0, reviewUntil = 0;
+    let note, revision, unconfirmed, request = 0, reviewUntil = 0;
     let share = false, restoreMascot;
     function bindMascot() {
       const button=dialog.querySelector('[data-mascot]'), select=dialog.querySelector('[data-mascot-select]');
@@ -243,11 +243,14 @@
     function draw(next) {
       if (mine !== search) return;
       if (next.match) { currentRoom = null; versus(next); return; }
-      if (!next.room) { roomClosed(next.reason); return; }
-      const changed = next.changed || (note?.paired && note.revision !== next.revision);
+      if (!next.room || next.room !== initial.room) { roomClosed(next.reason); return; }
+      const changed = next.changed || (note?.paired && (note.revision !== next.revision || note.role !== next.role));
+      // A lost response may already have changed the server's state. Never replay a
+      // Ready, Undo or Swap. Ask again only if the same deal still needs that action.
+      if (unconfirmed && (changed || !next.paired || (!unconfirmed.swap && next.accepted === unconfirmed.accept))) unconfirmed = null;
       note = next;
       if (changed) reviewUntil = performance.now() + 4000;
-      const key = note.paired + '-' + note.revision;
+      const key = note.paired + '-' + note.revision + '-' + note.role;
       if (key !== revision) {
         revision = key;
         dialog.innerHTML = ui.shell(note.paired ? roomPair(note) : roomInvite(note));
@@ -260,8 +263,13 @@
       const count = dialog.querySelector('.live-count .live-ring');
       if (count) count.style.setProperty('--left', Math.max(0, note.left / (ROOM_SECONDS * 1000)));
       const status = dialog.querySelector('[data-room-status]');
-      const text = t(note.versionMismatch ? 'roomVersion' : !note.paired ? 'roomWaiting' : performance.now() < reviewUntil ? 'roomReview' :
+      let text = t(note.versionMismatch ? 'roomVersion' : !note.paired ? 'roomWaiting' : performance.now() < reviewUntil ? 'roomReview' :
         !note.here ? 'roomAway' : note.accepted ? 'roomAwait' : note.friendReady ? 'roomOtherReady' : 'roomTogether');
+      if (unconfirmed) {
+        const action = t(unconfirmed.swap ? 'roomSwap' : unconfirmed.accept ? 'roomReady' : 'roomUndo');
+        const state = unconfirmed.swap ? 'Roles unchanged' : note.accepted ? 'Still ready' : 'Still not ready';
+        text = `${state}. Press “${action}” again.`;
+      }
       if (status.textContent !== text) status.textContent = text;
       const ready = dialog.querySelector('[data-room-ready]');
       if (ready) {
@@ -285,19 +293,23 @@
     let timer;
     async function update(change) {
       clearTimeout(timer);
-      if (mine !== search || currentRoom !== initial.room) return;
+      if (mine !== search || currentRoom !== initial.room || !dialog.open) return;
       const token = ++request;
-      if (change) for (const button of dialog.querySelectorAll('[data-room-ready],[data-room-role],[data-mascot],[data-mascot-select]')) button.disabled = true;
+      if (change) {
+        unconfirmed = null;
+        for (const button of dialog.querySelectorAll('[data-room-ready],[data-room-role],[data-mascot],[data-mascot-select]')) button.disabled = true;
+      }
       try {
         const response = change
           ? await ask('/live/room-ready', { roomProtocol:ROOM_PROTOCOL, code:note.room, role:note.role, revision:note.revision, ...change })
           : await ask('/live/poll', { room:note.room, view:true, visible:!document.hidden });
-        if (token !== request || mine !== search) return;
+        if (token !== request || mine !== search || !dialog.open) return;
         draw(response);
       } catch (error) {
-        if (token !== request || mine !== search) return;
-        if (error.status === 401) { roomHub(roomError(error)); return; }
+        if (token !== request || mine !== search || !dialog.open) return;
+        if (error.status === 401 || error.status === 409) { roomHub(roomError(error)); return; }
         if (error.status === 404) { roomClosed(error.answer?.error); return; }
+        if (change) unconfirmed = change;
         const status = dialog.querySelector('[data-room-status]');
         if (status) status.textContent = t(error.status === 429 ? 'roomSlow' : 'roomReconnect');
       }
@@ -979,6 +991,7 @@
   dialog.addEventListener('close', () => {
     if (session || dialog.open) return;
     search += 1;
+    returning = null;
     portal?.reportRoom(null);
     if (dialog.querySelector('.live-wait [data-live-cancel]')) leaveWaiting();
     if (portal?.party) portal.exitParty();
@@ -992,31 +1005,49 @@
 
   // ---- Coming back: a page that was closed or reloaded in the middle of a live match can return to it ----
   let returning = null;
+  const startup = search;
+  const canRecover = () => search === startup && !session && !A.rivalRun && !currentRoom && !portal?.party && !dialog.open && A.rival.api.hasAccount() && A.rival.ready();
   const calm = () => document.body.classList.contains('world-open') && !['intro-open', 'lesson-open', 'awk-open'].some(name => document.body.classList.contains(name)) && !document.querySelector('dialog[open]');
-  async function comeBack(tries = 40) {
-    if (!A.rival.api.hasAccount() || !A.rival.ready() || session || portal?.party || currentRoom) return;
-    const previous = search;
+  async function comeBack(tries = 40, retries = 2) {
+    if (!canRecover()) return;
+    if (document.hidden) {
+      document.addEventListener('visibilitychange', () => comeBack(tries, retries), {once:true});
+      return;
+    }
+    // Let the hub finish loading before asking. A later interaction takes precedence.
+    if (!calm()) {
+      if (tries > 0 && retries === 2) setTimeout(() => comeBack(tries - 1, retries), 1500);
+      return;
+    }
+    // The browser may suspend the entire request and resolve it only after waking.
+    // Check for a visibility change even when the page is already visible again.
+    let answer, interrupted = false;
+    const interrupt = () => { interrupted = true; };
+    document.addEventListener('visibilitychange', interrupt, {once:true});
     try {
       // Recovery can resume a match but must never trigger a new fallback after a reload.
-      const answer = await ask('/live/poll', { view: true, visible:!document.hidden });
-      if (previous !== search) return;
-      if (answer.room && answer.roomProtocol === ROOM_PROTOCOL && settings().rooms) {
-        if (calm()) watchRoom(answer, ++search);
-        else if (tries > 0) setTimeout(() => { if (previous === search) comeBack(tries - 1); }, 1500);
-        return;
+      answer = await ask('/live/poll', { view:true, visible:true });
+    } catch (error) {
+      if (retries > 0 && (!error.status || error.status === 408 || error.status >= 500) && canRecover() && calm()) {
+        setTimeout(() => comeBack(tries, retries - 1), retries === 2 ? 1000 : 2000);
       }
-      if (!answer.match || answer.over || answer.taken || !answer.state) return;
-      const offer = left => {
-        if (session || previous !== search) return;
-        if (!calm()) { if (left > 0) setTimeout(() => offer(left - 1), 1500); return; }
-        returning = answer;
-        dialog.innerHTML = ui.shell(`<div class="live-wait"><p class="rival-kicker live-kicker"><i aria-hidden="true"></i>Live</p><h2 id="rivalTitle" class="live-title">Your live match is still going</h2>
-          <p class="rival-how">${t('liveRecover', {round:answer.round})}</p>
-          <div class="rival-actions"><button type="button" class="primary" data-live-return>Return to the match</button><button type="button" class="quiet" data-live-cancel>${t('liveLeave')}</button></div></div>`);
-        if (!dialog.open) dialog.showModal();
-      };
-      offer(tries);
-    } catch {}
+      return;
+    } finally { document.removeEventListener('visibilitychange', interrupt); }
+    if (!canRecover() || !calm()) return;
+    if (document.hidden || interrupted) {
+      if (retries > 0) comeBack(tries, retries - 1);
+      return;
+    }
+    if (answer.room && answer.roomProtocol === ROOM_PROTOCOL && settings().rooms) {
+      watchRoom(answer, ++search);
+      return;
+    }
+    if (!answer.match || answer.over || answer.taken || !answer.state) return;
+    returning = answer;
+    dialog.innerHTML = ui.shell(`<div class="live-wait"><p class="rival-kicker live-kicker"><i aria-hidden="true"></i>Live</p><h2 id="rivalTitle" class="live-title">Your live match is still going</h2>
+      <p class="rival-how">${t('liveRecover', {round:answer.round})}</p>
+      <div class="rival-actions"><button type="button" class="primary" data-live-return>Return to the match</button><button type="button" class="quiet" data-live-cancel>${t('liveLeave')}</button></div></div>`);
+    dialog.showModal();
   }
   if (document.readyState === 'complete') setTimeout(comeBack, 2500);
   else addEventListener('load', () => setTimeout(comeBack, 2500));

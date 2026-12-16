@@ -37,10 +37,11 @@
   const place = me => me.tier ? `${me.leagueName} ${roman[me.tier - 1]}` : `${me.leagueName} · ${me.into} points`;
   let streakHere = 0;
 
+  // Opening Rivals and preparing a seat also wait on the account, collection and deck.
+  // Bound both headers and body. A timeout does not mean a write is safe to repeat.
+  const timed = new Set(['/account', '/collection', '/deck', '/me', '/hide', '/board', '/public-name', '/round']);
   async function ask(path, body = {}, account = store.get(KEY)) {
-    // Bound the entire read, including a stalled body, on every live endpoint. AbortController
-    // also works in older WebKit versions without AbortSignal.timeout.
-    const controller = path.startsWith('/live/') || path === '/hide' || path === '/board' || path === '/public-name' || path === '/round' ? new AbortController() : null;
+    const controller = path.startsWith('/live/') || timed.has(path) ? new AbortController() : null;
     const timer = controller && setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch(BASE + path, { method: 'POST', signal:controller?.signal, credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'content-type': 'application/json', ...(account ? { authorization: `Bearer ${account.id}.${account.secret}` } : {}) }, body: JSON.stringify(body) });

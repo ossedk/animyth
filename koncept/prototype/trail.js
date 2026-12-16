@@ -4,12 +4,16 @@
 (() => {
   const A = (globalThis.Animyth ??= {});
   const portal = document.documentElement.hasAttribute('data-crazygames') || A.portal?.active;
-  const KEY = portal ? 'animyth.trail.portal.v1' : 'animyth.trail.v1', MOST = 40;
+  const legacy = portal ? 'animyth.trail.portal.v1' : 'animyth.trail.v1', MOST = 40, BEAT = 5000;
+  // One slot per document, including same-origin frames and duplicated tabs. Keep
+  // slot names out of the animyth.* cloud-save namespace and out of the payload.
+  const prefix = portal ? 'animyth-trail:portal:' : 'animyth-trail:site:';
+  const slot = prefix + (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36));
   const BASE = portal ? 'https://play.animyth.gg/painter/rival'
     : /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8766/rival' : '/painter/rival';
-  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
-  const write = value => { try { localStorage.setItem(KEY, JSON.stringify(value)); } catch {} };
-  const version = document.querySelector('script[src*="?v="]')?.src.split('?v=')[1] ?? '';
+  const bundle = document.querySelector('link[data-game-script][href*="app.js?v="]')?.href
+    ?? document.querySelector('script[src*="?v="]')?.src;
+  const version = bundle?.split('?v=')[1]?.split(/[&#]/)[0] ?? '';
   const gpu = () => { try { if (matchMedia('(pointer: coarse)').matches) return ''; const gl = document.createElement('canvas').getContext('webgl'); const info = gl.getExtension('WEBGL_debug_renderer_info'); const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); return name; } catch { return ''; } };
   function device() {
     const type = A.portal?.deviceType;
@@ -31,11 +35,61 @@
     } catch {}
   };
 
-  // The session before this one: gone without a goodbye, and not merely put in the background, means it was killed.
-  const before = read();
-  if (before && !before.bye && !before.hidden && before.steps?.length > 1) send('crash', before);
-
-  const session = { start: Date.now(), last: Date.now(), version, device: device(), steps: [], bye: false, hidden: false };
+  const session = { start: Date.now(), last: Date.now(), version, device: device(), steps: [], bye: false, hidden: document.hidden };
+  let before = null, recording = false, release;
+  // Hold our own slot until pagehide. A hard kill releases the lock, leaving its
+  // trail behind. Never queue for another page's lock: it is still playing.
+  function guard(key, visit) {
+    try {
+      if (navigator.locks?.request) {
+        navigator.locks.request(key, {ifAvailable:key !== slot}, lock => {
+          if (lock) return visit(true);
+        }).catch(() => visit(false));
+        return;
+      }
+    } catch {}
+    visit(false);
+  }
+  function write() {
+    if (!recording) return;
+    try {
+      if (session.bye || session.hidden) localStorage.removeItem(slot);
+      else localStorage.setItem(slot, JSON.stringify(session));
+    } catch {}
+  }
+  function start() {
+    guard(slot, locked => {
+      if (session.bye) return;
+      session.locked = locked;
+      recording = true;
+      write();
+      if (locked) return new Promise(done => { release = done; });
+    });
+  }
+  function check(key, locked, unchanged) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw || (unchanged && raw !== unchanged)) return;
+      const old = JSON.parse(raw);
+      // Old builds and restricted frames may have no Web Locks. Give the
+      // previous document three heartbeats to show it is still running.
+      if (!unchanged && !(locked && old?.locked)) {
+        setTimeout(() => guard(key, lock => check(key, lock, raw)), 3 * BEAT);
+        return;
+      }
+      localStorage.removeItem(key);
+      if (old && !old.bye && !old.hidden && old.steps?.length > 1) {
+        before = old;
+        send('crash', old);
+      }
+    } catch {}
+  }
+  try {
+    const keys = Array.from({length:localStorage.length}, (_, i) => localStorage.key(i));
+    for (const key of keys) {
+      if (key === legacy || key?.startsWith(prefix)) guard(key, lock => check(key, lock));
+    }
+  } catch {}
   let errors = 0;
   function mark(what, note = '') {
     // The portal only needs event codes. Never include player choices, URLs,
@@ -44,13 +98,25 @@
     session.last = Date.now();
     session.steps.push([Math.round((session.last - session.start) / 100) / 10, String(what).slice(0, 24), String(note ?? '').slice(0, 140)]);
     if (session.steps.length > MOST) session.steps.splice(0, session.steps.length - MOST);
-    write(session);
+    write();
   }
   mark('boot', `${innerWidth}x${innerHeight}`);
+  start();
   // A heartbeat, so the report says how far into a battle the page got.
-  setInterval(() => { if (document.hidden) return; session.last = Date.now(); write(session); }, 5000);
-  addEventListener('pagehide', () => { session.bye = true; write(session); });
-  addEventListener('pageshow', () => { session.bye = false; write(session); });
+  setInterval(() => { if (document.hidden) return; session.last = Date.now(); write(); }, BEAT);
+  addEventListener('pagehide', () => {
+    session.bye = true;
+    write();
+    recording = false;
+    release?.();
+    release = null;
+  });
+  addEventListener('pageshow', () => {
+    if (!session.bye) return;
+    session.bye = false;
+    session.hidden = document.hidden;
+    start();
+  });
   document.addEventListener('visibilitychange', () => { session.hidden = document.hidden; mark(document.hidden ? 'hidden' : 'shown'); });
   const category = value => /^(?:Type|Syntax|Range|Reference|URI|Eval)?Error$/.test(value?.name) ? value.name : 'Error';
   addEventListener('error', event => {
