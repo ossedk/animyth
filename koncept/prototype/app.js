@@ -1956,6 +1956,10 @@
       }
     }
     const round = next.state.history.at(-1);
+    // At this point Live has adopted the server's outcome, including a fresh
+    // overtime deal. Direction stays on the local phase, outside saved history.
+    const decision = Animyth.arena?.decidingBridge?.(round, next.state);
+    if (decision) next.phases.find(phase => phase.name === 'clash').decision = decision;
     const focusCommit = document.activeElement === $('commit');
     resolving = true;
     // Hidden rivals can only start loading now. Our hand has already had a head start.
@@ -2051,7 +2055,7 @@
       } else if (phase.name === 'score' && Animyth.arena?.scoreMoment) {
         // The count: each lane's point flies to its score, which counts up as it lands. A tap lands them all.
         document.body.dataset.skippable = '';
-        const moment = Animyth.arena.scoreMoment({ lanes:round.lanes, before, after:phase.state.sides.map(side=>side.points), taken, highlight });
+        const moment = Animyth.arena.scoreMoment({ lanes:round.lanes, before, after:phase.state.sides.map(side=>side.points), taken, highlight, decision });
         await Promise.race([moment.done, new Promise(resolve => { skipShow = resolve; })]);
         moment.finish();
         skipShow = null; delete document.body.dataset.skippable;

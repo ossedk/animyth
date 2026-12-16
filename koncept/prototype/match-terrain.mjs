@@ -4,6 +4,7 @@ import { MeshoptDecoder } from '../showcase/vendor/three/addons/libs/meshopt_dec
 import { air, installRavineMist, installRuinSky } from './ravine-fog.mjs';
 import { fitTextures, handheld } from './device.mjs';
 import { buildSurveyMasonry } from './ruin-masonry.mjs';
+import { fixedShadows } from './terrain-shadows.mjs';
 import { mergeGeometries } from '../showcase/vendor/three/addons/utils/BufferGeometryUtils.js';
 
 // Deck endpoints are surveyed against the approved 1672 × 941 overview.
@@ -917,6 +918,12 @@ function guidedBridges(scene,heightAt) {
 }
 
 export function buildMatchTerrain(scene, glow, source, onDeckChange) {
+  // Keep the sun's static casters ahead of every animated object.
+  const fixed = new T.Group();
+  scene.add(fixed);
+  const overhead = new T.DirectionalLight(0xffd5a4,3.45);
+  overhead.shadow.mapSize.set(handheld ? 1024 : 2048,handheld ? 1024 : 2048);
+  const invalidateShadows = fixedShadows(scene,overhead,fixed);
   scene.background = new T.Color(0x1a324e);
   scene.fog = new T.FogExp2(0x405e7a,.023);
   installRuinSky(scene,source.skyline);
@@ -931,7 +938,7 @@ export function buildMatchTerrain(scene, glow, source, onDeckChange) {
   detail.wrapS = detail.wrapT = T.RepeatWrapping;
   detail.anisotropy = 8;
   const rock = ruinStone(texture,detail);
-  const {profiles:emberDeck,foundations} = installBridges(scene,source.bridge,detail);
+  const {profiles:emberDeck,foundations} = installBridges(fixed,source.bridge,detail);
   let deck = emberDeck;
   const heightAt = (x,z) => deckHeight(deck,x,z);
   // The models stand staggered so both creatures can be seen. The placement
@@ -964,14 +971,14 @@ export function buildMatchTerrain(scene, glow, source, onDeckChange) {
   ];
   // The Ash Chamber's ruins, walls and chains: welded among themselves, then free to step aside as one.
   const scenery = new T.Group();
-  scene.add(scenery);
+  fixed.add(scenery);
   for (const [size,position,rotation] of ruins) {
     mountRuin(scenery,source.world.clone(true),size,position,rotation);
   }
   tintModel(source.gate,0xa9bacd,detail);
   source.gate.rotation.y = -Math.PI/2;
   const gatePosition = v(3.64,-.19,-8.74);
-  const emberGate = mountRuin(scene,source.gate,v(7.46,5.08,3.79),gatePosition);
+  const emberGate = mountRuin(fixed,source.gate,v(7.46,5.08,3.79),gatePosition);
   emberGate.userData.live = true; emberOnly.push(emberGate);
   source.masonry.colorSpace = T.SRGBColorSpace;
   buildSurveyMasonry(scenery,rock,source.masonry);
@@ -983,6 +990,7 @@ export function buildMatchTerrain(scene, glow, source, onDeckChange) {
     mountRuin(scenery,wall.clone(true),v(12.1,5.6,3.4),v(-5.4,-3.3,-22.2),-.24);
     mountRuin(scenery,wall.clone(true),v(10.9,5.1,3.7),v(15.1,-2.22,-14.5),.76);
     mountRuin(scenery,wall,v(15.1,6.45,3.8),v(-19.1,-3.69,-28.1),.34);
+    if (scenery.visible) invalidateShadows();
   });
   const portal = archPortal(scene,glow,gatePosition), veil = portal.veil;
 
@@ -1046,11 +1054,9 @@ export function buildMatchTerrain(scene, glow, source, onDeckChange) {
   const seams = lavaFissures(scene,glow,rock);
   const ambient = new T.HemisphereLight(0xb8cdef,0x8c6347,1.51);
   scene.add(ambient);
-  const overhead = new T.DirectionalLight(0xffd5a4,3.45);
   overhead.position.set(-7.3,7.7,4.27);
   overhead.castShadow = true;
   Object.assign(overhead.shadow.camera,{left:-12,right:12,top:11,bottom:-11,near:.4,far:34});
-  overhead.shadow.mapSize.set(handheld ? 1024 : 2048,handheld ? 1024 : 2048);
   overhead.shadow.radius = 2.2;
   overhead.shadow.bias = -.00025;
   overhead.shadow.normalBias = .044;
@@ -1128,7 +1134,7 @@ export function buildMatchTerrain(scene, glow, source, onDeckChange) {
     const group = new T.Group();
     group.userData.live = true;
     const { glow:light,big,bridge:shade = .62 } = dressing[id] ?? dressing.grove;
-    const set = installBridges(group,dressLiving(models.bridge,shade),detail,model => model);
+    const set = installBridges(fixed,dressLiving(models.bridge,shade),detail,model => model);
     standWhole(group,dressLiving(models.gate,.9,false),5.7,v(gatePosition.x,-.62,gatePosition.z-.35),Math.PI/2);
     for (const [i,{at}] of torches.entries()) standWhole(group,dressLiving(i ? models.lantern.clone(true) : models.lantern,1,false),1.55,at,i*2.1+.4);
     // Around the bridges: great trees where the ruins stood, root tangles where the walls were, glowing mushrooms along the banks.
@@ -1147,13 +1153,17 @@ export function buildMatchTerrain(scene, glow, source, onDeckChange) {
       models.ground.colorSpace = T.SRGBColorSpace; models.ground.wrapS = models.ground.wrapT = T.RepeatWrapping; models.ground.anisotropy = 8;
     }
     scene.add(group);
-    return raised[id] = { group,profiles:set.profiles,ground:models.ground };
+    return raised[id] = { group,foundations:set.foundations,profiles:set.profiles,ground:models.ground };
   }
   function settle() {
+    invalidateShadows();
     const own = raised[current];
     for (const piece of emberOnly) piece.visible = !own;
     walled = Boolean(own);
-    for (const [id,{group}] of Object.entries(raised)) group.visible = id === current;
+    for (const [id,{group,foundations}] of Object.entries(raised)) {
+      group.visible = id === current;
+      for (const bridge of foundations) bridge.visible = group.visible;
+    }
     deck = own?.profiles ?? emberDeck;
     rails.refit();
     onDeckChange?.();
@@ -1202,6 +1212,7 @@ export function buildMatchTerrain(scene, glow, source, onDeckChange) {
   }
   let current = 'ember';
   return {
+    stoneDetail:detail,
     guide:rails.guide,
     placementFrame,
     heightAt,

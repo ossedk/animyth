@@ -675,6 +675,9 @@ function boneRig(id, model, heat, materials) {
 
   return {
     root, scale, full: true, bones: true,
+    // Limb numbers vary between Tripo rigs. Use the same anatomical front
+    // pair as the animation, excluding wings and walking-only hind feet.
+    strikingPaws: legs.filter(leg=>leg.front).map(leg=>leg.chain.at(-1)),
     // The open jaws and the way they point, in the world, for a breath to pour from. Read after the pose is set.
     mouth: muzzles[id] && neck.length ? (at, toward) => {
       const head = neck.at(-1); head.updateWorldMatrix(true, false);

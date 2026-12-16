@@ -9,6 +9,8 @@ import { hollowWarden, wardenStature } from './wardens.mjs';
 import { handheld } from './device.mjs';
 import { score as combatScore, celebration } from './combat-score.mjs';
 import { fighters } from './roster-moves.mjs';
+import { readAnatomy, contactPoint, strikeOrigin, duelRow, reactionOf } from './clash-detail.mjs';
+import { decidingBridge, heldAtOne } from './duel-finale.mjs';
 let warming = null, boardUp;
 // Creatures wait for the board: on a slow connection the first picture must not share the line with them.
 const boardReady = new Promise(done => { boardUp = done; });
@@ -105,7 +107,6 @@ const clockStart = now();
 const phaseFallback = { reveal: 580, awaken: 820, call: 2300, clash: 820, score: 510 };
 const callHues = { guard: '#ffd76a', twin: '#ff9a4d', restore: '#7dffa8', gale: '#9fd8ff', crest: '#5fe6e0' };
 const phaseHero = { awaken: 1480, call: 2300, clash: 1340, score: 510 };
-let lastRound = false;
 // Pacing & drama: taps on the clash, pairs already seen this match, the final round's sweep and the match's ending.
 let hurried = 0, sweepAt = 0, ending = null, meetingRound = 0, seenRound = 0, lastNoise = 0;
 const meetings = new Map();
@@ -202,6 +203,7 @@ const stagedPair = hit => hit.ids.every((id,side) => pieces.get(side+'-'+id)?.ri
 function pairedClashes(phase) {
   if (phase.name !== 'clash') return [];
   function priority(hit) {
+    if (phase.decision?.strike && hit.lane === phase.decision.lane) return 4;
     if (hit.twin || hit.guarded) return -1;
     const signature = signaturePairs.indexOf(signaturePair(hit));
     if (signature >= 0) return signature;
@@ -506,7 +508,7 @@ function homeward(piece, from, hue) {
   }, clear() { orb.removeFromParent(); halo.removeFromParent(); orb.material.dispose(); halo.material.dispose();
     burst(to,hue,.8,.3); } });
 }
-function flash(point, hue, size, seconds) {
+function flash(point, hue, size, seconds, intensity=1) {
   const object = glowSprite(glow,hue,size,.83);
   object.position.copy(point);
   scene.add(object);
@@ -516,8 +518,8 @@ function flash(point, hue, size, seconds) {
   source.position.copy(point);
   progress({ duration: seconds, render(p) {
     object.scale.setScalar(size * (.36 + .64 * p));
-    object.material.opacity = .74 * (1 - p) ** 2;
-    source.intensity = 14 * (1 - p) ** 2;
+    object.material.opacity = .74 * intensity * (1 - p) ** 2;
+    source.intensity = 14 * intensity * (1 - p) ** 2;
   }, clear() { object.removeFromParent(); source.intensity = 0; object.material.dispose(); } });
 }
 
@@ -631,15 +633,32 @@ function raiseStone(point, side, time = .82) {
   if (reduce.matches) return;
   const wall = new T.Group();
   const mat = new T.MeshStandardMaterial({ color: 0x45535d, emissive: 0x52728c, emissiveIntensity: .12, transparent: true, depthWrite: false, roughness: .72 });
-  wall.position.copy(point).add(v(0,0,side ? .51 : -.51));
+  // The duel camera can face either way. Split the Bastion wall around the
+  // silhouette in camera space rather than across the lens in world space.
+  const close=Boolean(currentDuel());
+  if(close) {
+    mat.map=terrain.stoneDetail;
+    mat.color.setHex(0x75849a);
+    mat.emissive.setHex(0xff9d42);
+  }
+  wall.position.copy(point);
+  if(close) wall.rotation.y=Math.atan2(camera.matrixWorld.elements[8],camera.matrixWorld.elements[10]);
+  else wall.position.z+=side ? .51 : -.51;
   scene.add(wall);
   for (let i = -2; i <= 2; i++) {
-    const stone = mesh(wall,mat,slabs,i*.34,0,Math.abs(i)*.068,false);
-    stone.rotation.y = i*.22;
-    stone.scale.set(1.0,.62 + Math.cos(i*.81)*.30,.85 + (i+2)*.057);
+    if(close && !i) continue;
+    const stone = mesh(wall,mat,slabs,close?Math.sign(i)*(.51+.25*Math.abs(i)):i*.34,0,close?-.2:Math.abs(i)*.068,false);
+    if(close) {
+      stone.rotation.set(.16*i,i*.66,-Math.sign(i)*.43);
+      stone.scale.set(.64,.36+.42/Math.abs(i),.58);
+    } else {
+      stone.rotation.y = i*.22;
+      stone.scale.set(1.0,.62 + Math.cos(i*.81)*.30,.85 + (i+2)*.057);
+    }
   }
   progress({ duration: time, render(p) {
-    wall.scale.y = Math.max(.02,smooth(p*3.8));
+    wall.scale.y = Math.max(.02,smooth(p*5))*(close ? .67*(1-smooth((p-.51)/.49)) : 1);
+    mat.emissiveIntensity=close ? .035+.53*(1-p)**4 : .12;
     mat.opacity = .91 * Math.min(1,(1-p)*2.15);
   }, clear() { wall.removeFromParent(); mat.dispose(); } });
 }
@@ -683,6 +702,7 @@ function burst(point, hue, size, seconds) {
     star.material.opacity = (1-p)**1.6;
     core.material.opacity = (1-p)**3;
   }, clear() { for (const sprite of [star,core]) { sprite.removeFromParent(); sprite.material.dispose(); } } });
+  return star;
 }
 
 // Fast radial lines that outrun the eye for a few frames.
@@ -1588,12 +1608,24 @@ function lifeBoard() {
   map.colorSpace = T.SRGBColorSpace;
   const sprite = new T.Sprite(new T.SpriteMaterial({ map, transparent:true, depthTest:false, depthWrite:false, toneMapped:false }));
   sprite.renderOrder = 40;
+  sprite.name = 'duel-hearts';
   return { canvas, map, sprite, ink:canvas.getContext('2d') };
 }
 function drawLife(board,full,left,crack = 0) {
   const { ink, canvas } = board;
   ink.clearRect(0,0,canvas.width,canvas.height);
   ink.lineJoin = 'round';
+  // Match the dark lacquer and fine gold rim of the permanent stat plates.
+  const span=full>6 ? 272 : full*74+34;
+  const rim=ink.createLinearGradient(0,12,0,116);
+  rim.addColorStop(0,'#ffdea2');rim.addColorStop(.52,'#956533');rim.addColorStop(1,'#e1b977');
+  const panel=ink.createLinearGradient(0,12,0,116);
+  panel.addColorStop(0,'#32251ddd');panel.addColorStop(1,'#080c14e0');
+  ink.beginPath();
+  ink.roundRect((512-span)/2,14,span,100,50);
+  ink.lineWidth=6;ink.strokeStyle='#120e0cba';ink.stroke();
+  ink.fillStyle=panel;ink.fill();
+  ink.lineWidth=3.5;ink.strokeStyle=rim;ink.stroke();
   const heart = (x,y,r,alive,breaking) => {
     heartPath(ink,x,y,r);
     ink.lineWidth = r*.34; ink.strokeStyle = '#1b0d10'; ink.stroke();
@@ -1642,28 +1674,27 @@ function updateDuelHud() {
   const walk = duelHud.duel.plan.walk ?? stepIn;
   const seen = smooth((age-walk*.5)/(walk*.5))*smooth(leaving/((duelHud.duel.plan.brief ? .18 : .3)*authored));
   for (const board of duelHud.boards) {
-    const piece = board.piece, tall = .79+.58*(piece.rig?.bulk ?? 1);
-    const beat = clamp((realNow()-board.pulse)/.45), pop = 1+.32*Math.sin(beat*Math.PI)*(1-beat);
+    const piece = board.piece;
+    const beat = clamp((realNow()-board.pulse)/.42), pop = 1+.17*Math.sin(beat*Math.PI)*(1-beat);
     const gone = piece.hit?.fallen ? smooth((time-piece.hit.start-.5)/.4) : 0;
-    board.sprite.position.copy(piece.current).add(v(0,tall,0));
-    // On an upright phone the two stand one above the other on the screen, so your own legend carries its hearts at its side.
-    if (width/height < .85 && piece.side === 0) {
-      const right = v(camera.matrixWorld.elements[0],0,camera.matrixWorld.elements[2]).normalize();
-      board.sprite.position.copy(piece.current).addScaledVector(right,(duelHud.duel.side ?? 1)*(.55+.4*(piece.rig?.bulk ?? 1))).add(v(0,.75,0));
-    }
-    // The same size on the screen for the near fighter and the far one.
-    const reach = camera.position.distanceTo(board.sprite.position), wide = reach*Math.tan(T.MathUtils.degToRad(camera.fov)/2)*(width < 700 ? .5 : .56);
-    const portrait=width/height<.85;
-    const bar=portrait?Math.min(wide*pop,reach*Math.tan(T.MathUtils.degToRad(camera.fov)/2)*width/height*.94):wide*pop;
+    // Keep counters with each fighter's stance. They must not swap sides or
+    // cover the opponent's face when a large attacker crosses the screen.
+    const under = width/height<.85 && piece.side===0;
+    const tall = piece.rig?.anatomy?.height ?? 1.24;
+    const screen=board.sprite.position.copy(piece.home);
+    // Let the label travel part of a long lunge, never across its opponent.
+    // In portrait, leave space below the near fighter's feet during recoil.
+    if (!under) screen.lerp(piece.current,.36);
+    screen.y+=under ? -.38 : tall+.17;
+    const depth=-screen.applyMatrix4(camera.matrixWorldInverse).z;
+    screen.applyMatrix4(camera.projectionMatrix);
+    const row=board.row=duelRow(width,height,piece.side,(screen.x+1)*width/2,
+      (1-screen.y)*height/2+(under ? 1 : -1)*Math.min(16,height*.02),board.full,pop);
+    row.z=screen.z;
+    row.scale=2*Math.max(depth,.01)/(height*camera.projectionMatrix.elements[5]);
+    const bar=row.scale*row.bar;
     board.sprite.scale.set(bar,bar/4,1);
-    // Keep every heart inside the view even when a large defender lunges.
-    const screen=board.sprite.position.clone().project(camera);
-    const depth=-board.sprite.position.clone().applyMatrix4(camera.matrixWorldInverse).z;
-    const radius=bar*.5*camera.projectionMatrix.elements[0]/Math.max(depth,.01);
-    const bound=Math.max(.08,.942-radius*(board.full>6 ? .47 : .146*board.full));
-    screen.x=T.MathUtils.clamp(screen.x,-bound,bound);
-    screen.y=T.MathUtils.clamp(screen.y,portrait?-.61:-.8,portrait ? .68 : .79);
-    board.sprite.position.copy(screen.unproject(camera));
+    screen.set(2*row.x/width-1,1-2*row.y/height,row.z).unproject(camera);
     board.sprite.material.opacity = seen*(1-gone);
     if (board.crackUntil && realNow() > board.crackUntil) { board.crackUntil = 0; drawLife(board,board.full,board.left); }
   }
@@ -1685,52 +1716,54 @@ function damageNumber(piece,dealt,heavy) {
   canvas.width = 256; canvas.height = 192;
   const ink = canvas.getContext('2d');
   ink.font = '900 150px Cinzel, Georgia, serif'; ink.textAlign = 'center'; ink.textBaseline = 'middle'; ink.lineJoin = 'round';
-  ink.lineWidth = 26; ink.strokeStyle = '#2a0a08'; ink.strokeText('\u2212'+dealt,128,100);
+  ink.lineWidth = 26; ink.strokeStyle = '#2a0a08'; ink.strokeText('\u2212'+dealt,128,100,222);
   const fill = ink.createLinearGradient(0,30,0,170);
   fill.addColorStop(0,'#fff6c9'); fill.addColorStop(.5,heavy ? '#ff9a3a' : '#ffd25a'); fill.addColorStop(1,heavy ? '#ff4d2e' : '#ff8a2e');
-  ink.fillStyle = fill; ink.fillText('\u2212'+dealt,128,100);
+  ink.fillStyle = fill; ink.fillText('\u2212'+dealt,128,100,222);
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   const sprite = new T.Sprite(new T.SpriteMaterial({ map, transparent:true, depthTest:false, depthWrite:false, toneMapped:false }));
   sprite.renderOrder = 41;
   sprite.name = 'duel-damage';
-  const screen = new T.Vector3();
-  const phone = width/height < .85;
-  const from = piece.home.clone().add(v(0,phone ? .3+.2*(piece.rig?.bulk ?? 1) : .55+.3*(piece.rig?.bulk ?? 1),0));
-  // Off to the side of the body, away from the camera's line to the hearts.
-  const aside = v(camera.matrixWorld.elements[0],0,camera.matrixWorld.elements[2]).normalize().multiplyScalar((piece.side ? -1 : 1)*(duelHud?.duel.side ?? 1)*-.7);
-  // On a phone the foe's hearts sit over its head and yours at your side, so the number lands on the body instead, clear of both.
-  if (phone) aside.set(0,0,0);
-  // It waits unseen where it will appear: one started from inside another effect is first drawn a frame later.
-  sprite.position.copy(from); sprite.material.opacity = 0;
+  const board = duelHud?.boards.find(item => item.piece === piece);
+  // A second hit (Twin Strike) replaces the first number on this one fighter.
+  if (board) board.damage=sprite;
+  sprite.material.opacity = 0;
+  sprite.visible=false;
   scene.add(sprite);
-  const born = realNow(), bornAt = time, life = 1.35;
+  const born = realNow(), bornAt = time, life = 1.15;
   progress({ duration: life*authored*1.6, render() {
     const age = Math.max((realNow()-born)/life,(time-bornAt)/(life*authored));
-    const jump = 1-Math.pow(1-clamp(age/.16),3), settle = 1+.5*Math.sin(clamp(age/.22)*Math.PI)*(1-clamp(age/.22));
-    sprite.position.copy(from).addScaledVector(aside,jump).add(v(0,(phone ? .22 : .5)*jump+.25*smooth((age-.75)/.25),0));
-    const reach = camera.position.distanceTo(sprite.position), wide = reach*Math.tan(T.MathUtils.degToRad(camera.fov)/2)*(width < 700 ? .3 : .3)*(heavy ? 1.15 : 1);
-    sprite.scale.set(wide*settle,wide*settle*.75,1);
-    // As the lens turns to the winner, keep the full number on the bridge.
-    // The projected half-width depends on depth and the changing camera lens.
-    const depth = -screen.copy(sprite.position).applyMatrix4(camera.matrixWorldInverse).z;
-    if (depth > 0) {
-      const limit = Math.max(0,.98-.5*sprite.scale.x*camera.projectionMatrix.elements[0]/depth);
-      screen.copy(sprite.position).project(camera);
-      if (Math.abs(screen.x)>limit) {
-        screen.x = Math.sign(screen.x)*limit;
-        sprite.position.copy(screen.unproject(camera));
-      }
+    sprite.visible=age<1 && (!board || (board.damage===sprite && duelHud?.boards.includes(board)));
+    if (!sprite.visible) return;
+    const settle = 1+.18*Math.sin(clamp(age/.25)*Math.PI);
+    const rise = (1-clamp(age/.2))**3*.19 - smooth((age-.6)/.4)*.26;
+    const row=board?.row;
+    if (row) {
+      sprite.position.set(2*row.dx/width-1,1-2*(row.y+row.number*rise)/height,row.z).unproject(camera);
+      const wide=row.number*row.scale*settle*(heavy?1:.9);
+      sprite.scale.set(wide,wide*.75,1);
+    } else {
+      // A piercing attack can also damage a reserve outside the close-up.
+      const pos=sprite.position.copy(piece.home);
+      pos.y+=1.2-rise;
+      const depth=-pos.applyMatrix4(camera.matrixWorldInverse).z;
+      pos.applyMatrix4(camera.projectionMatrix);
+      if (depth<=0 || Math.abs(pos.x)>1 || Math.abs(pos.y)>1) { sprite.visible=false; return; }
+      pos.x=T.MathUtils.clamp(pos.x,-.82,.82);pos.y=T.MathUtils.clamp(pos.y,-.75,.75);pos.unproject(camera);
+      const wide=depth*.071*settle;
+      sprite.scale.set(wide,wide*.75,1);
     }
-    sprite.material.opacity = clamp(age/.05)*(1-smooth((age-.8)/.2));
-    sprite.visible = age < 1;
-  }, clear() { sprite.removeFromParent(); map.dispose(); sprite.material.dispose(); } });
+    sprite.material.opacity = clamp(age/.045)*(1-smooth((age-.72)/.28));
+  }, clear() {
+    if(board?.damage===sprite) board.damage=null;
+    sprite.removeFromParent(); map.dispose(); sprite.material.dispose();
+  } });
 }
 // What the blow itself looks like where it lands.
 // Replace the generic mark during close shots. Each accent leaves room for
 // the damage number and the existing legendary finisher on the same beat.
-function accentMark(piece,enemy,style,s,weight) {
-  const spot=worldPoint(enemy).lerp(worldPoint(piece),style.ranged ? .06 : .16);
+function accentMark(piece,enemy,style,s,weight,spot) {
   const size=(1.03+.49*weight)*s.span*(finishers[piece.id] ? .82 : 1);
   const color=style.hue, glint=style.echo, angle=s.angle+style.roll*.16;
   const cut=(tilt,length=1,hue=color)=>slash(spot,hue,size*length,tilt,.25,.69*s.side);
@@ -1747,9 +1780,8 @@ function accentMark(piece,enemy,style,s,weight) {
     case 'petals': sigil('rose',spot,glint,size,.36,{flat:false,spin:s.side*.6});motes(spot,color,few(8),.41,{spread:.57,rise:.93,gravity:1.9,size:.085});break;
   }
 }
-function strikeMark(piece, enemy, style, weight) {
-  const heart = worldPoint(enemy), size = (1.25+weight*.7)*style.grade;
-  const point = heart.clone().lerp(worldPoint(piece),style.ranged ? .08 : .22);
+function strikeMark(piece, enemy, style, weight, point) {
+  const size = (1.25+weight*.7)*style.grade;
   switch (style.kind) {
     case 'jab':
       streaks(point,style.echo,few(12),1.5*style.grade,.26,.15);
@@ -1793,7 +1825,8 @@ function strikeMark(piece, enemy, style, weight) {
 // What leaves the attacker when it throws, breathes or sends something through the ground.
 function loose(piece, enemy, style, seconds) {
   const faction = cards[piece.id].faction;
-  const muzzle = worldPoint(piece).add(v(0,.18,0)).lerp(worldPoint(enemy),.12), mark = worldPoint(enemy);
+  const mark = contactPoint(piece,enemy,style);
+  const muzzle = strikeOrigin(piece,mark,style).lerp(mark,.065);
   flash(muzzle,style.hue,.8*style.grade,.25);
   if (style.kind === 'breath') return breath(muzzle,mark,style.hue,style.echo,seconds);
   if (style.kind === 'erupt') {
@@ -1842,19 +1875,134 @@ function elementImpact(faction, point, ground, weight, hue) {
   }
 }
 
-// One clash, layered: a hard white core, fast streaks, a ground ring, the element's own debris and a mark that stays.
-function impact(piece, enemy, dealt, fallen, near = .3) {
-  const hue = unitColor(piece.id);
-  const weight = clamp((dealt+(fallen ? 2 : 0))/5);
-  const point = worldPoint(enemy).lerp(worldPoint(piece),near);
-  burst(point,hue,1.0+weight*1.1,.2+weight*.08);
-  flash(point,hue,1.0+weight*.5,.3);
-  streaks(point,hue,10+Math.round(weight*10),1.1+weight*.9,.3);
-  sparks(point,hue,14+Math.round(weight*14),1.06,.61);
-  ripple(enemy.home,hue,.84+weight*.6,.55);
-  if (weight > .5) ripple(enemy.home,0xffffff,1.3+weight*.5,.38);
-  elementImpact(cards[piece.id].faction,point,enemy.home,weight,hue);
-  scorch(enemy.home,hue,.7+weight*.5);
+// Cool vapour rolls out to either side of the impact. A single batch also
+// gives shadowfire a dark core on phones without requiring another render pass.
+function vapour(point, dark) {
+  const count=lite?14:22, size=dark ? .88:.82;
+  const attr=new T.BufferAttribute(new Float32Array(count*3),3);
+  const geometry=new T.BufferGeometry().setAttribute('position',attr);
+  const material=sparksMaterial.clone();
+  material.blending=T.NormalBlending;
+  material.color.setHex(dark ? 0x170e2f : 0xe7fbff);
+  material.toneMapped=false;
+  const plume=new T.Points(geometry,material);
+  plume.frustumCulled=false;
+  plume.renderOrder=3;
+  const right=v().setFromMatrixColumn(camera.matrixWorld,0);
+  const towards=v().setFromMatrixColumn(camera.matrixWorld,2);
+  scene.add(plume);
+  progress({duration:dark ? .72:.85,render(p){
+    for(let i=0;i<count;i++){
+      const side=i%2 ? -1:1, phase=i*2.39996, rise=.73+.38*Math.cos(phase);
+      const drift=side*(.13+(.56+.24*Math.sin(phase))*(1-(1-p)**3))+.08*Math.sin(phase+p*8);
+      const forward=.12+.14*Math.cos(phase);
+      attr.setXYZ(i,point.x+right.x*drift+towards.x*forward,point.y+rise*p+.09*Math.cos(phase+p*5),point.z+right.z*drift+towards.z*forward);
+    }
+    attr.needsUpdate=true;
+    material.size=size*(.35+smooth(p*2.5))*(1-.37*p);
+    material.opacity=(dark ? .67:.30)*Math.sin(Math.PI*Math.sqrt(p));
+  },clear(){plume.removeFromParent();geometry.dispose();material.dispose();}});
+}
+
+// Contact materials replace the generic shower, never change the combat rules.
+// Keep the two outlines legible while light moves away from the contact point.
+function materialResponse(kind,point,ground,weight,hue,answer) {
+  const size=.84+weight*.32;
+  switch(kind) {
+    case 'steam':
+      vapour(point,false);
+      motes(point,0xffbb60,12,.57,{spread:1.04,rise:1.65,gravity:5,size:.081});
+      ripple(ground,0x77edec,1.44,.55);
+      break;
+    case 'cinders':
+      leafBurst(point,size,true);
+      motes(point,0xff742a,21,.92,{spread:.7,rise:1.3,gravity:.78,size:.13});
+      scorch(ground,0xf56a33,.88);
+      break;
+    case 'spray':
+      // Water shears off armour, then falls back onto the stone.
+      shards(point,0xacf5ff,few(14),.52,1.2);
+      motes(point,0xb0f9ff,24,.75,{spread:1.65,rise:1.75,gravity:7.8,size:.11});
+      ripple(ground,0x79dffd,1.72,.57);
+      break;
+    case 'roots':
+      fissures(ground,0x92cd51,5,1.06,1.06);
+      leafBurst(ground.clone().add(v(0,.15,0)),.86);
+      scatterStone(ground);
+      break;
+    case 'eclipse':
+      sigil('moon',point,0xc098ff,1.12*size,.52,{flat:false,dark:true,spin:.6});
+      slash(point,0xffeaaa,1.85*size,-.67,.43,.22);
+      shards(point,0xffedb5,few(14),.54,1.16);
+      break;
+    case 'nightfire':
+      vapour(point,true);
+      vortex(point,0xab65ff,23,.65,{height:.9,radius:.4,turns:.8,size:.14});
+      motes(point,0xff7c4a,10,.73,{rise:1.55,gravity:1.16,size:.087});
+      break;
+    case 'forge':
+      fissures(ground,0xff7022,4,.85,.85);
+      sparks(point,0xffae3e,few(22),1.25,.62);
+      break;
+    case 'prism':
+      shards(point,0xffebae,few(16),.6,1.36);
+      sigil('hex',point,0xffe89b,size,.38,{flat:false,spin:.6});
+      break;
+    case 'obsidian':
+      shards(point,0xb792ea,few(16),.48,1.28);
+      fissures(ground,0x9367e5,4,.84,.83);
+      break;
+    case 'sunrise':
+      sigil('sun',point,answer,1.36*size,.38,{flat:false,spin:1.06});
+      motes(point,0xffb450,16,.89,{rise:1.18,gravity:.45});
+      break;
+    case 'bloom':
+      leafBurst(point,.84);
+      sigil('rose',ground,0xffefad,1.7,.67,{spin:1.2});
+      break;
+    case 'dew':
+      leafBurst(point,.86);
+      motes(point,0xb4ffff,15,.74,{spread:.86,rise:1.65,gravity:6.5,size:.12});
+      break;
+    case 'nightfall':
+      leafBurst(point,.78);
+      vortex(ground,0xbc83ff,19,.78,{height:.92,radius:.7,turns:.66,size:.13});
+      break;
+    case 'glitter':
+      sigil('stars',point,0xffefb5,1.18*size,.48,{flat:false,spin:.38});
+      ripple(ground,0xa0e7ff,1.68,.7);
+      break;
+    case 'undertow':
+      vortex(ground,0x879cff,26,.76,{inward:true,height:.72,radius:.89,turns:1.4});
+      ripple(ground,answer,1.35,.61);
+      break;
+    default: elementImpact(kind,point,ground,weight,hue);
+  }
+}
+
+function impact(piece,enemy,dealt,fallen,point,motion) {
+  if (reduce.matches) return;
+  const hue=unitColor(piece.id), answer=unitColor(enemy.id);
+  const weight=clamp((dealt+(fallen ? 2 : 0))/5);
+  const faction=cards[piece.id].faction, rival=cards[enemy.id].faction;
+  const quick=rush!==1 || motion.brief;
+  const ground=enemy.home;
+  // Wardens already have a separate authored spectacle. Retain the material
+  // response, keeping the white contact core smaller under that signature.
+  const signature=finishers[piece.id] || grand[piece.id];
+  const size=(.68+weight*.62)*(signature ? .72:1);
+  const core=burst(point,hue,size,.17);
+  core.name='duel-contact';
+  core.userData.attacker=piece.id;
+  if (motion.hit.guarded?.[enemy.side]){
+    sigil('shield',point,0xffdd94,.91,.36,{flat:false,spin:0});
+    shockRing(point,0xffd074,1.08,.32);
+  }
+  if (quick) { ripple(ground,hue,1.03,.31); return; }
+  if (!signature) flash(point,hue,size,.17,.33);
+  streaks(point,hue,7+Math.round(weight*5),.74+weight*.48,.24);
+  core.userData.reaction=reactionOf(faction,rival) ?? faction;
+  materialResponse(core.userData.reaction,point,ground,weight,hue,answer);
 }
 
 function impactUi(hit, side, standing = false) {
@@ -2079,7 +2227,7 @@ const attackMoves = {
 const grand = {
   kazrith(from,to,hue) { pillar(to.home,0xff7a2a,1); streaks(worldPoint(to),0xffb347,few(30),2.6,.6,.6); scorch(to.home,hue,1.6); motes(worldPoint(to),0xffd27a,few(40),1.2,{ rise:1.7, spread:.8 }); },
   cindervale(from,to,hue) { leafBurst(worldPoint(to),1.8,true); motes(worldPoint(to),0xffe08a,few(34),1.4,{ rise:1.2, gravity:1.4, spread:.9 }); ripple(to.home,0x9be37a,2,.7); trace(worldPoint(from),worldPoint(to),0xffe08a); },
-  aegisaur(from,to,hue) { raiseStone(to.home,from.side); scatterStone(to.home); ripple(to.home,hue,2.2,.7); ripple(to.home,0xffffff,1.5,.5); jolt(.4); },
+  aegisaur(from,to,hue) { raiseStone(to.home,from.side,.74); fissures(to.home,0xffc56a,5,1.04,.94); ripple(to.home,hue,1.74,.56); },
   prismane(from,to) { const heart = worldPoint(to); for (const [index,tint] of [0xff6b6b,0xffd166,0x7ae582,0x6fd6ff,0xb9a0ff].entries()) trace(heart.clone().add(v((index-2)*.5,2.4,-.3)),heart,tint); flash(heart,0xffffff,2.2,.5); streaks(heart,0xfff3c4,few(28),2.4,.5,.2); },
   lunessa(from,to) { const heart = worldPoint(to); wisps(heart,0xb9a0ff,few(26),1.2,1.5); burst(heart,0xe6dcff,2,.55); ripple(to.home,0x6b4fd6,2.2,.8); pillar(to.home,0xb9a0ff,.9); },
   bulo(from,to) { for (const size of [1.4,2.1,2.9]) ripple(to.home,0x6fd6ff,size,.5+size*.12); motes(worldPoint(to),0xc9f1ff,few(44),1.1,{ rise:2.2, gravity:5, spread:1, size:.08 }); burst(worldPoint(to),0x9fe6ff,1.9,.45); },
@@ -2339,7 +2487,7 @@ const finishers = {
   aegisaur: {
     wind(c) { sigil('keyhole',lift(c.at,.45),B2,1.5,c.lead+.2,{ flat:false, spin:0, on:c.me }); fissures(c.home,B2,8,1.3,1.8); gather(lift(c.at,.3),B2,c.lead,1); },
     hit(c) { for (const far of [-.5,0,.5]) beam(lift(pushed(c.at,c.across,far),.3),pushed(c.to,c.dir,1.2),far ? B4 : B2,.2,.4);
-      sigil('keyhole',c.ground,B2,2.8,1.8,{ spin:-1.5 }); spikes(c.ground,'bastion',1.3); shockRing(c.to,B2,2.6,.4); after(.25,() => { ripple(c.ground,B2,2.6,.7); scatterStone(c.ground); }); },
+      sigil('keyhole',c.ground,B2,2.1,1.12,{ spin:-1.5 }); shockRing(c.to,B2,1.78,.36); after(.25,() => { ripple(c.ground,B2,2.6,.7); scatterStone(c.ground); }); },
   },
   // Siege: its towers rise in a ring round the enemy, the gate comes down, and every wall looses at once.
   citadrel: {
@@ -2554,14 +2702,14 @@ function attack(piece,motion,p) {
     const amount = Math.min(first,Math.max(0,hp-Number(Boolean(motion.hit.guarded?.[enemy.side]))));
     if (amount) { woundHud(enemy,amount); damageNumber(enemy,amount,false); }
     enemy.hit={ start:time,fallen:false,from:piece.home.clone(),soft:true };
-    slash(worldPoint(enemy),0xffca51,1.08,-.7,.22,.48);
+    slash(contactPoint(piece,enemy,style),0xffca51,1.08,-.7,.22,.48);
     noise('impact',id);
     hitStop(.044);
   });
   trigger(motion,'touch',!twin&&style.combo&&motion.close&&!motion.brief&&p>=.41,()=>{
     // The first touch of a two-beat attack: a flick, a flinch, no harm done yet.
     enemy.hit = { start: time, fallen: false, from: piece.home.clone(), soft: true };
-    slash(worldPoint(enemy).lerp(worldPoint(piece),.25),style.echo,.9*style.grade,style.roll-1.2,.18,.5);
+    slash(contactPoint(piece,enemy,style),style.echo,.9*style.grade,style.roll-1.2,.18,.5);
     hitStop(.03);
     noise('swing',id);
   });
@@ -2587,14 +2735,15 @@ function attack(piece,motion,p) {
     // Preserve authored finishers. Smaller legends leave a single elemental
     // trail instead, following their stance rather than a screen-space swipe.
     if (!motion.close || finishers[id] || grand[id] || !piece.rig) return;
-    const hand=worldPoint(piece), target=worldPoint(enemy);
+    const target=contactPoint(piece,enemy,style), hand=strikeOrigin(piece,target,style);
     const anchor=piece.home.clone().add(v(0,.35,0));
     if (ranged) energyRibbon(anchor,hand,style.echo,style.arc,.035,style.wind,style.sweep);
     else energyRibbon(anchor,target,style.hue,style.arc,.047*style.grade,style.wind,style.sweep);
   });
   // Under reduced motion the signature moves stay away and the blow lands as it always did.
-  const finisher = reduce.matches || motion.brief ? null : finishers[id], legend = cards[id].rarity === 'legendary';
-  trigger(motion,'grand',p>=.30&&!motion.brief&&Boolean(finisher || grand[id]&&piece.rig),()=>{
+  const fullFX = !reduce.matches && rush===1 && !motion.brief;
+  const finisher = fullFX ? finishers[id] : null, legend = cards[id].rarity === 'legendary';
+  trigger(motion,'grand',p>=.30&&fullFX&&Boolean(finisher || grand[id]&&piece.rig),()=>{
     // A Warden gathers itself: the board dims and time slows before the blow.
     slowMo(finisher && legend ? .52 : .34,finisher && legend ? .3 : .4);
     if (!finisher || grand[id]) pillar(piece.home,hue,.9);
@@ -2614,29 +2763,35 @@ function attack(piece,motion,p) {
     const falls = motion.hit.fallen[enemy.side] && !owes;
     enemy.hit = { start: time, fallen: falls, from: piece.home.clone(), power: clamp(dealt/4) };
     if (motion.hit.fallen[enemy.side] && owes) enemy.doomed = { from: piece.home.clone(), hit: motion.hit };
-    if (grand[id] && piece.rig && !motion.brief) { grand[id](piece,enemy,hue); jolt(.45,.5); }
+    const contact=contactPoint(piece,enemy,style);
+    if (grand[id] && piece.rig && fullFX) { grand[id](piece,enemy,hue); jolt(.45,.5); }
     if (finisher) {
-      finisher.hit(finisherScene(piece,enemy,hue,0));
+      finisher.hit({...finisherScene(piece,enemy,hue,0),to:contact.clone()});
       jolt(legend ? .5 : .3,legend ? .6 : .35);
-      if (legend) { flash(worldPoint(enemy),hue,2.6,.45); if (!motion.finale) slowMo(.42,.34); }
+      if (legend) { flash(contact,hue,1.52,.3,.52); if (!motion.finale) slowMo(.42,.34); }
     }
     if (motion.finale) {
-      // The decisive blow: a long breath of slow motion, a hard push in, and the light drains from the board.
-      slowMo(.95,.18);
-      jolt(.9,1);
-      burst(worldPoint(enemy),0xffffff,2.2,.45);
-      streaks(worldPoint(enemy),hue,few(26),2.4,.55);
-      ripple(enemy.home,0xffffff,2.6,.6);
+      // The winner's colour continues into the count. Keep the centre of
+      // the frame clear for the striking limb and the victim's recoil.
+      if (!reduce.matches && rush === 1) {
+        slowMo(.65,.24);
+        jolt(.12,.55);
+        const point = enemy.current.clone();
+        point.y = terrain.heightAt(point.x,point.z);
+        ripple(point,bankColor[piece.side],1.7,.58);
+        motes(point,bankColor[piece.side],few(12),.76,{ spread:.85, rise:1.55, gravity:2, size:.07 });
+      }
     }
     // Both fighters freeze for a few frames on contact; heavier blows hold longer and shake the camera.
-    hitStop(motion.close ? (falls ? .25 : dealt >= 3 ? .17 : .12) : falls ? .13 : dealt >= 3 ? .09 : .06);
+    hitStop(motion.close ? (falls ? .11 : dealt >= 3 ? .078 : .06) : .045);
     // The blow that ends it gets a breath of slow motion once the freeze lets go.
     if (motion.close && falls && !motion.finale) slowMo(.25+.32,.3);
     jolt(falls ? .8 : .22 + dealt*.13, falls ? .9 : .25 + dealt*.12);
-    impact(piece,enemy,dealt,falls,ranged ? .08 : .3);
-    if (piece.rig && !reduce.matches) {
-      if(phrase && motion.close && rush===1 && !motion.brief) accentMark(piece,enemy,style,phrase,weight);
-      else strikeMark(piece,enemy,style,weight);
+    impact(piece,enemy,dealt,falls,contact,motion);
+    lastStandLight(enemy,motion.hit);
+    if (piece.rig && fullFX) {
+      if(phrase && motion.close) accentMark(piece,enemy,style,phrase,weight,contact);
+      else strikeMark(piece,enemy,style,weight,contact);
     }
     window.Animyth.soundscape?.impactLayer?.(clamp((dealt+(falls ? 2 : 0))/5));
     if (move.lift > 2.5) { jolt(.35); scatterStone(enemy.home); }
@@ -3470,12 +3625,14 @@ function processPhase(phase,score) {
         const apart = .92+((fighters[hit.ids[0]]?.scale ?? 1)+(fighters[hit.ids[1]]?.scale ?? 1))*.2;
         duel.middle = middle;
         duel.pieces.forEach((piece,side) => {
-          if (piece.rig && !piece.rig.bulk) {
+          // A custom lens scale (Leviarch) says nothing about the pose.
+          if (piece.rig && !piece.rig.anatomy) {
             const size = new T.Box3().setFromObject(piece.rig.root).getSize(v(0,0,0));
             // Phone overview enlarges pawns. Exclude that temporary magnification
             // from the duel lens so a small fighter still fills its close-up.
             const magnification=piece.rig.root.scale.y/(piece.rig.scale*.82*(piece.warden?wardenStature:1));
-            piece.rig.bulk = T.MathUtils.clamp(Math.max(size.x,size.y,size.z)/(1.25*Math.max(1,magnification)),1,2.2) || 1;
+            piece.rig.anatomy = readAnatomy(piece.rig.root,size.y/Math.max(1,magnification));
+            piece.rig.bulk ??= T.MathUtils.clamp(Math.max(size.x,size.y,size.z)/(1.25*Math.max(1,magnification)),1,2.2) || 1;
           }
           const mark = middle.clone().addScaledVector(along,(side ? 1 : -1)*apart);
           piece.stance = { mark, start:duel.start, walk:plan.walk ?? stepIn, out:duel.start+plan.length-.15*authored, back:plan.back ?? stepBack };
@@ -3506,8 +3663,17 @@ function processPhase(phase,score) {
       for (const [side,piece] of fighters.entries()) {
         const enemy = fighters[1-side];
         if (reduce.matches || !hit.damage[1-side]) impactUi(hit,1-side);
-        if (!piece || !enemy || !hit.damage[1-side]) continue;
         const duel = duels.find(item => item.hit===hit);
+        if (!piece || !enemy) continue;
+        if (!hit.damage[1-side]) {
+          // A complete block has no attack beat. Show the shield when this
+          // pair meets, without faking a hit or delaying the next lane.
+          if (!reduce.matches) after(duel ? duel.start-time+(duel.plan.walk ?? stepIn) : .04,()=>{
+            if (latest?.phase!==phase || rush!==1 || reduce.matches || (duel && currentDuel()!==duel)) return;
+            sigil('shield',worldPoint(enemy),0xffdd94,.86,.48,{flat:false,spin:0});
+          });
+          continue;
+        }
         const delay = reduce.matches ? 0 : (duel ? duel.start-time+duel.plan.starts[side] : 0) + (piece.rig && piece.id==='ombi' ? .04 : 0);
         begin(piece,'attack',delay,enemy,hit);
         piece.motion.close = Boolean(duel);
@@ -3517,8 +3683,7 @@ function processPhase(phase,score) {
         piece.motion.together = Boolean(duel?.plan.together);
         piece.motion.brief = Boolean(duel?.plan.brief);
         piece.doomed = null; piece.cheer = null; piece.cheered = false;
-        // The last blow of the last duel of the last round gets the finishing-blow camera.
-        piece.motion.finale = lastRound && Boolean(duel) && duel === duels.at(-1) && side === duel.plan.order.at(-1);
+        piece.motion.finale = Boolean(duel && phase.decision?.strike && phase.decision.lane === hit.lane && phase.decision.side === side);
       }
     }
   } else if (phase.name === 'score') {
@@ -3662,7 +3827,8 @@ function sync(view, phase, score, planned = null) {
   if (phase!==latest?.phase) activeCall=null;
   const hasWarden = view.sides[1].board.some(row => row.some(unit => unit.boss));
   latest = { view, phase, score, planned, hasWarden };
-  lastRound = view.round >= (view.rounds ?? 6);
+  dealLights?.remove();
+  dealLights = null;
   // A new match: the pairs seen so far are forgotten and the ending's light goes out.
   if (view.round < seenRound) { meetings.clear(); for (const key of [...moonMarks.keys()]) liftMoonMark(key); }
   seenRound = view.round;
@@ -4337,6 +4503,20 @@ async function initializeArena() {
   }
 }
 // ── Pacing & drama ──────────────────────────────────────────────────────────────────────────────────────────────
+// Two low beats under a survivor. The light stays at the fighter's feet,
+// never over the last heart and never on an overkill or a simultaneous KO.
+function lastStandLight(piece, hit) {
+  if (reduce.matches || rush !== 1 || !piece.stance || !heldAtOne(hit,piece.side)) return;
+  const ground = piece.current.clone();
+  ground.y = terrain.heightAt(ground.x,ground.z);
+  const guard = hit.guarded?.[piece.side];
+  const epoch = latest.phase;
+  ripple(ground,guard ? 0xffcb71 : 0xf45339,.85,.39);
+  after(.22,() => {
+    if (latest?.phase === epoch && !reduce.matches && rush === 1) ripple(ground,guard ? 0xffe6a3 : 0xff9a64,1.14,.46);
+  });
+}
+
 // Which pairs have already met in which lane this match. A second meeting where nobody falls is told short.
 function markMeetings(phase) {
   const round = latest?.view?.round ?? 0;
@@ -4345,7 +4525,7 @@ function markMeetings(phase) {
   for (const hit of phase.events) {
     if (!stagedPair(hit)) continue;
     const key = hit.lane+':'+hit.ids.join('|'), dealt = hit.damage.some(Boolean);
-    if (hit.brief === undefined) hit.brief = !lastRound && !hit.twin && !hit.guarded && dealt && !hit.fallen.some(Boolean) && meetings.has(key) && meetings.get(key) < round;
+    if (hit.brief === undefined) hit.brief = hit.lane !== phase.decision?.lane && !hit.twin && !hit.guarded && dealt && !hit.fallen.some(Boolean) && meetings.has(key) && meetings.get(key) < round;
     if (dealt && !meetings.has(key)) meetings.set(key,round);
   }
 }
@@ -4419,7 +4599,61 @@ function celebrateTurn(highlight) {
   return banner;
 }
 
-function scoreMoment({ lanes = [], before = [0,0], after = before, taken = [], highlight } = {}) {
+// A tapered glint follows the same curve as the point. Transforms and
+// opacity run on the compositor, without a second canvas or per-frame reads.
+function bridgeLight(parent, path, duration, tint, delay = 0) {
+  const light = document.createElement('i');
+  light.className = 'bridge-light';
+  light.setAttribute('aria-hidden','true');
+  light.style.cssText = `position:fixed;pointer-events:none;z-index:60;top:0;left:0;width:92px;height:24px;
+    transform-origin:82px 12px;opacity:0;background:
+    radial-gradient(ellipse 4px 11px at 82px 12px,#fffce0,transparent),
+    radial-gradient(ellipse 10px 4px at 82px 12px,#fff,transparent),
+    radial-gradient(ellipse 47px 2px at 47px 12px,#fffad7,${tint}99 72%,transparent),
+    radial-gradient(ellipse 70px 12px at 72px 12px,${tint}b8,transparent)`;
+  parent.append(light);
+  let angle = 0;
+  const frames = path.map(({x,y},i) => {
+    const a=path[Math.max(0,i-1)], b=path[Math.min(path.length-1,i+1)];
+    // Keep the tip facing forward across the -π/π boundary on the east lane.
+    const turn=Math.atan2(b.y-a.y,b.x-a.x)-angle;
+    angle += Math.atan2(Math.sin(turn),Math.cos(turn));
+    const k=i/(path.length-1);
+    const length=Math.min(1.05,Math.hypot(b.x-a.x,b.y-a.y)/80);
+    return {transform:`translate(${x-82}px,${y-12}px) rotate(${angle}rad) scaleX(${.32+length})`,opacity:Math.min(1,k*6,(1-k)*7)};
+  });
+  const animation = light.animate(frames,{duration,delay});
+  animation.onfinish = () => light.remove();
+  return light;
+}
+
+let dealLights = null;
+function lightFreshHand() {
+  const cards = [...document.querySelectorAll('#hand button[data-card]')];
+  if (!cards.length || document.hidden || !renderer || recovery || !terrain) return;
+  const layer = document.createElement('div');
+  layer.setAttribute('aria-hidden','true');
+  layer.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:54';
+  const boxes = cards.map(card => card.getBoundingClientRect()).filter(box => box.width && box.left < innerWidth && box.right > 0);
+  if (!boxes.length) return;
+  const bridges = laneCenters.map((_,lane) => pagePoint(terrainSeat(0,lane,0).lerp(terrainSeat(1,lane,0),.5),lane));
+  dealLights = layer;
+  document.body.append(layer);
+  boxes.forEach((box,i) => {
+    const lane = Math.round(2*i/Math.max(1,boxes.length-1));
+    const from = bridges[lane];
+    const to = {x:box.left+box.width*.5,y:box.top+box.height*.16};
+    const path = Array.from({length:15},(_,j) => {
+      const k=j/14, p=k*k;
+      const bend=(i < boxes.length/2 ? -1 : 1)*Math.sin(Math.PI*k)*Math.min(34,box.width*.36);
+      return {x:from.x+(to.x-from.x)*p+bend,y:from.y+(to.y-from.y)*p};
+    });
+    bridgeLight(layer,path,585,i%2 ? '#ffbc55' : '#81e8ef',i*40);
+  });
+  setTimeout(() => { layer.remove(); if (dealLights===layer) dealLights=null; },650+boxes.length*40);
+}
+
+function scoreMoment({ lanes = [], before = [0,0], after = before, taken = [], highlight, decision } = {}) {
   const shown = [...before];
   const boards = [document.getElementById('playerScore'),document.getElementById('botScore')];
   const paint = () => boards.forEach((board,side) => { if (board) board.textContent = shown[side]; });
@@ -4456,8 +4690,9 @@ function scoreMoment({ lanes = [], before = [0,0], after = before, taken = [], h
     const box = board.getBoundingClientRect();
     pops.push(pagePop('score-burst',`<i></i><i></i>`,{ x: box.left+box.width/2, y: box.top+box.height/2 },.8));
   };
-  // Only lanes where somebody stood take a turn, one after another from west to east.
+  // Hold a deciding lane for the final count, even if it had no opposing fighter.
   const counted = lanes.map((outcome,lane) => ({ outcome, lane })).filter(({ outcome }) => outcome.winner || outcome.totals?.some(Boolean));
+  if (decision) counted.sort((a,b) => Number(a.lane===decision.lane)-Number(b.lane===decision.lane));
   counted.forEach(({ outcome, lane },turn) => timers.push(setTimeout(() => {
     const side = outcome.winner === 1 ? 0 : outcome.winner === -1 ? 1 : null, pan = (lane-1)*.5;
     const live = Boolean(renderer && !recovery && terrain);
@@ -4495,14 +4730,16 @@ function scoreMoment({ lanes = [], before = [0,0], after = before, taken = [], h
     document.body.append(token);
     flights.push(token);
     // An arc that rises before it falls into the score, quick at the end like something caught.
-    const bend = { x: from.x+(to.x-from.x)*.3, y: Math.min(from.y,to.y)-Math.max(60,Math.abs(to.x-from.x)*.18) };
-    const frames = [];
+    const bend = { x: from.x+(to.x-from.x)*.3, y: Math.max(24,Math.min(from.y,to.y)-Math.max(60,Math.abs(to.x-from.x)*.18)) };
+    const frames = [], path = [];
     for (let index = 0; index <= 14; index++) {
       const k = index/14, e = k*k*(3-2*k)*.35+k*k*.65, a = 1-e;
       const x = a*a*from.x+2*a*e*bend.x+e*e*to.x, y = a*a*from.y+2*a*e*bend.y+e*e*to.y;
+      if (lane === decision?.lane) path.push({x,y});
       const size = k < .16 ? .4+k/.16*.95 : 1.35-(k-.16)/.84*.75;
       frames.push({ transform: `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%) scale(${size.toFixed(3)})`, opacity: k > .94 ? .4 : 1 });
     }
+    if (path.length) flights.push(bridgeLight(document.body,path,flight,side ? '#85d6ff' : '#ffbd50'));
     const flightAnimation = token.animate(frames,{ duration: flight, easing: 'linear', fill: 'forwards' });
     flightAnimation.onfinish = () => {
       token.remove();
@@ -4523,6 +4760,7 @@ function scoreMoment({ lanes = [], before = [0,0], after = before, taken = [], h
 // a sweep of the camera and the music rising.
 function roundCall({ round = 1, rounds = 6, worth = 1, ceiling = 0, lead = 0 } = {}) {
   document.querySelector('.round-call')?.remove();
+  if (round === 7 && rounds === 9 && !reduce.matches) lightFreshHand();
   const final = round >= rounds;
   const call = document.createElement('div');
   call.className = 'round-call';
@@ -4692,6 +4930,7 @@ window.Animyth.arena = {
     clock += 1.6; slowUntil = 0; frozenUntil = 0; dimUntil = 0; delete stage.dataset.awakening;
   },
   hurry,
+  decidingBridge,
   scoreMoment,
   roundCall,
   finale,

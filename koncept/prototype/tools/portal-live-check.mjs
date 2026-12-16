@@ -5,6 +5,7 @@
 // becoming interactive, then release them with a card planned on each device.
 // Or --retry-arena to drop each first request and check automatic recovery.
 // --lost-ready drops the desktop response and phone request for the first Ready.
+// --motion also requires an animated cross-device clash on the middle bridge.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mutePage} from './local-rival-test.mjs';
@@ -19,6 +20,8 @@ const desktop = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
 const errors = [];
 const lostReports = [[],[]];
 const lateArena = process.argv.includes('--late-arena');
+const motion = process.argv.includes('--motion');
+const reducedMotion = motion ? 'no-preference' : 'reduce';
 const retryArena = process.argv.includes('--retry-arena');
 const lostReady = process.argv.includes('--lost-ready'), attempts = [0,0];
 const blocked = [0,0], accepted = [false,false];
@@ -35,8 +38,8 @@ console.log('Portal lobby', new Date(started).toISOString(), lateArena ? 'late a
 let mobile;
 try {
   mobile = await webkit.launch();
-  const host = await desktop.newPage({viewport:{width:1366,height:768}, reducedMotion:'reduce'});
-  const guest = await mobile.newPage({viewport:{width:402,height:714}, userAgent:devices['iPhone 14'].userAgent, isMobile:true, hasTouch:true, reducedMotion:'reduce'});
+  const host = await desktop.newPage({viewport:{width:1366,height:768}, reducedMotion});
+  const guest = await mobile.newPage({viewport:{width:402,height:714}, userAgent:devices['iPhone 14'].userAgent, isMobile:true, hasTouch:true, reducedMotion});
   const both = fn => Promise.all([host,guest].map(fn));
   const hit = async (p,selector) => {
     const target = p.locator(selector).first();
@@ -116,7 +119,7 @@ try {
   assert(a.match && a.match === b.match && a.friendly && b.friendly && a.untouched && b.untouched && !b.emotes);
   const planned = await both(async p => {
     await hit(p,'#hand button:not([aria-disabled])');
-    await hit(p,'.placement-target');
+    await hit(p,motion ? '.placement-target[data-lane="1"]' : '.placement-target');
     await p.waitForSelector('.is-planned');
     return p.locator('.is-planned').first().getAttribute('data-anchor');
   });
@@ -137,6 +140,14 @@ try {
     assert.equal(await p.locator('.is-planned').first().getAttribute('data-anchor'),planned[i]);
     await hit(p,'#commit');
   });
+  if (motion) {
+    await both(p=>p.waitForFunction(()=>{
+      const {renderer,shot,legends}=document.querySelector('#arenaStage').dataset;
+      return renderer==='ready' && shot?.startsWith('clash-') && shot.endsWith('-1') &&
+        legends?.includes('0-') && legends.includes('1-') && Animyth.arena.stats()?.triangles>100;
+    }));
+    console.log('PASS animated clash with both actors on both clients');
+  }
   const round = (p,number) => p.waitForFunction(n => Animyth.live.session()?.have === n && !document.querySelector('#commit').disabled, number);
   await both(p => round(p,2));
   await guest.reload({waitUntil:'domcontentloaded'});
