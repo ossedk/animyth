@@ -88,6 +88,39 @@
     #activity .tile small { color:var(--dim); font-size:12px; }
     #activity .tile.now { background:linear-gradient(145deg,#172b25,#101916); border-color:#28463f; }
     #activity .tile.now b { color:var(--aqua); }
+    #activity #overviewTiles { grid-template-columns:repeat(6,minmax(0,1fr)); }
+    #activity .outcomes { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:14px; }
+    #activity .outcomes .box { display:flex; flex-direction:column; }
+    #activity .outcomes .heading { gap:8px; }
+    #activity .outcomes h3 { margin:0; }
+    #activity .outcomes select { appearance:none; min-height:44px; padding:7px 34px 7px 12px;
+      background-image:linear-gradient(45deg, transparent 50%,var(--gold) 50%),linear-gradient(135deg,var(--gold) 50%,transparent 50%);
+      background-position:calc(100% - 17px) 52%,calc(100% - 12px) 52%; background-size:5px 5px; background-repeat:no-repeat; }
+    #activity .measure { display:flex; align-items:center; flex-wrap:wrap; gap:5px 16px; }
+    #activity .measure strong { color:#ffda8d; font:600 clamp(32px,3vw,46px)/1.15 Georgia,serif; font-variant-numeric:tabular-nums; }
+    #activity .measure span { flex:1 1 152px; font-size:14px; }
+    #activity .present { background:linear-gradient(145deg,#13231e,var(--panel)); border-color:#28463f; }
+    #activity .present small, #activity .present strong { color:var(--aqua); }
+    .split { display:flex; height:10px; border-radius:6px; overflow:hidden; background:#393425; margin:18px 0 12px; }
+    .split i, .fresh dt::before { background:var(--aqua); }
+    .split b, .returning dt::before { background:#ac9be9; }
+    #activity .profileRows { display:grid; gap:10px; font-size:14px; margin:0 0 6px; }
+    .profileRows div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; }
+    .profileRows dd { font-variant-numeric:tabular-nums; font-weight:600; margin:0; }
+    .profileRows .mode { border-top:1px solid var(--line); padding-top:10px; }
+    .profileRows .fresh dt::before, .profileRows .returning dt::before { content:''; display:inline-block; width:9px; height:9px; margin-right:7px; border-radius:50%; }
+    #activity .sampleWarning { color:var(--gold); }
+    #activity .steps { display:grid; gap:12px; list-style:none; padding:0; margin:16px 0 8px; font-size:14px; font-variant-numeric:tabular-nums; }
+    .steps li { display:grid; grid-template-columns:8em minmax(10px,1fr) minmax(2em,auto); gap:12px; align-items:center; }
+    .steps i { height:9px; background:#362f22; border-radius:6px; }
+    .steps i::before { content:''; display:block; height:100%; width:var(--ratio); border-radius:inherit; background:linear-gradient(90deg,#ac792e,#ffda8d); }
+    .steps b { text-align:right; }
+    #activity .outcomes details { margin-top:auto; }
+    #activity .outcomes details p { margin:0; }
+    #activity .outcomes summary { min-height:44px; display:list-item; padding-bottom:6px; font-size:14px; }
+    @media (max-width:1079px) {
+      #activity #overviewTiles { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    }
     #activity .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,max(305px,30%)),1fr)); gap:14px; }
     #activity .box { min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:clamp(12px,1.4vw,20px); }
     #activity .scroll { overflow:auto; max-height:330px; }
@@ -112,7 +145,9 @@
     @media (max-width:820px) {
       [id] { scroll-margin-top:10px; }
       nav { display:none; }
-      #activity .tiles, .tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      #activity .tiles, .tiles, #activity #overviewTiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      #activity .outcomes { grid-template-columns:minmax(0,1fr); }
+      #activity .outcomes select { font-size:16px; }
       .tile { padding:11px; overflow-wrap:anywhere; }
       .tile b { font-size:23px; }
       #activity .pick { width:100%; }
@@ -175,14 +210,37 @@
     </header>
     <main>
       <nav aria-label="Gå til afsnit">
-        <a href="#overview">Overblik</a><a href="#traffic">Trafik</a><a href="#matches">Kampe</a><a href="#live">Livekampe</a><a href="#cards">Kort</a><a href="#journey">Spiltest</a><a href="#profiles">Profiler</a><a href="#reports">Fejl</a><a href="#people">Spillere</a><a href="#archive">Arkiv</a>
+        <a href="#overview">Overblik</a><a href="#engaged">Aktive profiler</a><a href="#traffic">Trafik</a><a href="#matches">Kampe</a><a href="#live">Livekampe</a><a href="#cards">Kort</a><a href="#journey">Spiltest</a><a href="#profiles">Profiler</a><a href="#reports">Fejl</a><a href="#people">Spillere</a><a href="#archive">Arkiv</a>
       </nav>
       <p class="dim" id="activityUnavailable" hidden>Serveren leverer endnu ingen nye tællinger. De tidligere tal findes i arkivet.</p>
       <div id="activity" hidden>
         <section id="overview">
           <div class="heading"><h2>Fra hjemmeside til spil</h2><small id="trafficRange"></small></div>
           <div class="tiles" id="overviewTiles"></div>
-          <p>En spiller kan gå direkte til spillet, indlæse en side flere gange eller spille flere kampe. Vi kan derfor ikke udlede, hvor mange unikke besøgende der spiller. En streg betyder, at der mangler registreringer.</p>
+          <p>Her tæller vi handlinger. Samme person kan klikke flere gange, åbne spillet direkte eller spille flere kampe. Vi kan derfor ikke måle andelen af unikke besøgende, der spiller. En streg betyder, at der mangler registreringer.</p>
+        </section>
+        <section id="engaged">
+          <div class="heading"><h2>Aktive profiler og nye kampe</h2></div>
+          <p id="noProfiles" class="dim" hidden>Profilstatistikken er endnu ikke tilgængelig.</p>
+          <div class="outcomes" id="outcomes">
+            <div class="box present">
+              <div class="heading"><h3>Unikke aktive profiler</h3><small id="todayRange"></small></div>
+              <div id="activeProfiles"></div>
+              <p>Hver profil tæller én gang i alt. En profil kan optræde i begge kamptyper. En spiller kan have flere profiler.</p>
+              <details><summary>Hvem tæller med i dag?</summary>
+                <p>Vi ser på kort spillet i afgjorte runder i serverkampe startet siden midnat UTC. Private kampe tæller også. Profiler kan mangle, hvis en computer har overtaget deres plads. Dagens tal følger datoen i UTC uanset periodevalg.</p>
+              </details>
+            </div>
+            <div class="box">
+              <div class="heading"><h3>Fra første til anden kamp</h3>
+                <select id="groupRange" aria-label="Profiler efter oprettelsestidspunkt"><option value="period">Valgt periode</option><option value="all">Alle profiler</option></select>
+              </div>
+              <div id="profileProgress"></div>
+              <details><summary>Hvilke resultater tæller?</summary>
+                <p>Hvert trin viser, hvor mange af de samme profiler der har opnået mindst så mange resultater mod rivaldæk eller i offentlig Live, inklusive kampe mod AI. Overtagelse kan give et resultat. Solo, vennekampe og samarbejde er udeladt. Nyere profiler har haft kortere tid til at spille.</p>
+              </details>
+            </div>
+          </div>
         </section>
         <section class="box" aria-label="Udvikling">
           <div class="heading">
@@ -208,7 +266,7 @@
         <section id="traffic">
           <div class="heading"><h2>Besøg og trafikkilder</h2></div>
           <div class="grid" id="trafficTables"></div>
-          <p>Play tæller, når browseren angiver animyth.gg som henvisning til spilsiden. Manglende henvisninger og gemte filer kan give lavere tal. Robotter og forudindlæsning kan give højere tal. Et filkald bekræfter ikke, at en spiller tog et træk.</p>
+          <p>Play-klik tæller kald til /play. En henvisning tæller, når browseren oplyser animyth.gg som kilde ved åbning af spilsiden. Robotter og gentagelser kan øge tallene. Manglende henvisninger og gemte filer kan sænke dem.</p>
         </section>
         <section id="matches">
           <div class="heading"><h2>Kampe på serveren</h2></div>
@@ -322,7 +380,7 @@
       timeRange=null;
       $('app').hidden=true;
       // Remove the previous search results as well as hiding the dashboard.
-      for (const id of ['players','trails','playerCount','reportSummary','reportTotal']) $(id).replaceChildren();
+      for (const id of ['players','trails','playerCount','reportSummary','reportTotal','activeProfiles','profileProgress']) $(id).replaceChildren();
       $('gate').hidden=false;
       $('wrong').textContent=message;
       $('key').value='';
@@ -371,9 +429,19 @@
     const pageTotal = m => sumOf([...m].filter(([key])=>key.startsWith('page_')).map(([,n])=>n));
     const liveCount = server => sumKeys(server,['live_human','live_ai','live_friend','live_coop']);
     const matchCount = server => sumOf([liveCount(server),server.get('deck_start')]);
+    // Both special routes are included in play_click. Missing rows when
+    // play_click is absent are not evidence of zero clicks.
+    function playLinks(site) {
+      const all=site.get('play_click'), challenge=site.get('play_challenge')??0, deck=site.get('play_deck')??0;
+      return all==null ? {} : {ordinary:Math.max(0,all-challenge-deck),challenge,deck};
+    }
     const series = [
       ['Sidevisninger',m=>pageTotal(m.site)],
-      ['Play-henvisninger',m=>m.site.get('play')],
+      ['Play-klik',m=>m.site.get('play_click')],
+      ['Play · almindeligt spil',m=>playLinks(m.site).ordinary],
+      ['Play · udfordring',m=>playLinks(m.site).challenge],
+      ['Play · delt dæk',m=>playLinks(m.site).deck],
+      ['Fra animyth.gg',m=>m.site.get('play')],
       ['Spilside hentet',m=>m.game.get('open')],
       ['3D-motor hentet',m=>m.game.get('ready')],
       ['Arena hentet',m=>m.game.get('arena')],
@@ -428,7 +496,7 @@
     }
     for (const id of ['trendMetric','trendUnit','trendDate']) $(id).addEventListener('change',trend);
 
-    function traffic(site) {
+    function traffic(site,game) {
       const pages = {home:'Forside',arena:'Arena',legends:'Legends',awakener:'Awakener',parents:'Forældre',terms:'Vilkår',privacy:'Privatliv'};
       const pagesByName = [], legends = [];
       for(const [key,n] of site){
@@ -436,7 +504,14 @@
         else if(key.startsWith('page_')) pagesByName.push([pages[key.slice(5)]??key.slice(5),n]);
       }
       if(legends.length) pagesByName.push(['Alle kortsider',sumOf(legends.map(([,n])=>n))]);
-      $('trafficTables').innerHTML=ranking('Sider på animyth.gg',pagesByName)+
+      const links=playLinks(site);
+      $('trafficTables').innerHTML=stats('Play-klik på hjemmesiden',[
+          ['I alt',site.get('play_click')],['Almindeligt spil',links.ordinary],['Udfordring',links.challenge],['Delt dæk',links.deck]
+        ],'De tre typer af links indgår i antallet af Play-klik.',['Link','Klik'])+
+        stats('Spil og grafik',[
+          ['Spilside',game.get('open')],['Heraf fra animyth.gg',site.get('play')],['3D-motor',game.get('ready')],['Arena',game.get('arena')]
+        ],'En fil kan blive hentet, inden spilleren tager sit første træk.',['Indhold','Hentet'])+
+        ranking('Sider på animyth.gg',pagesByName)+
         ranking('Mest sete kort',legends,'Visninger af de enkelte kortsider på hjemmesiden.')+
         ranking('Trafik fra kendte links',[['CrazyGames','crazygames'],['Playmint','playmint'],['SlowDen','slowden'],['X','x']].map(([label,key])=>[label,site.get('source_'+key)]),
           'Kun kendte kilder i linket. En ankomst fra CrazyGames tæller ikke som en spilstart.');
@@ -466,6 +541,10 @@
         ],'Gennemsnit fra oprettelse til normal afslutning, inklusive ventetid i kampen.')+
         stats('Mod et gemt rivaldæk',solo.slice(0,-1).map(([label,key])=>[key==='start'?'Udfordringer':label,server.get('deck_'+key)]),
           'Tallene følger tidspunktet for hver handling. En kamp kan starte og slutte på hver sin dag.');
+      const deck = data.profileStats?.deckPeriods?.[days];
+      if (deck) $('matchTables').insertAdjacentHTML('beforeend',stats('Aktive profiler mod rivaldæk',[
+        ['Unikke profiler',deck.active],['Oprettet i perioden',deck.newActive],['Oprettet tidligere',deck.existingActive]
+      ],'Profiler med et spillet kort i kampe mod rivaldæk startet '+rangeText(deck.since,data.at)+'.',['Profiler','Antal']));
     }
     function multiplayer(server,live) {
       const v = key => server.get('live_'+key);
@@ -510,6 +589,38 @@
         ranking('Kort mod rivaldæk',top('deck_card_',card))+
         ranking('Elementpar mod rivaldæk',top('deck_pair_',pair));
     }
+    const rangeText=(from,to)=>shortDate(from)+(isoDay(from)===isoDay(to)?'':' – '+shortDate(to))+' · UTC';
+    const relativeWidth=(n,base)=>base>0&&Number.isFinite(n)?Math.min(100,Math.max(0,n/base*100)):0;
+    function milestones() {
+      const stats=data?.profileStats;
+      const all=$('groupRange').value==='all';
+      const group=all?stats?.all:stats?.cohorts?.[days];
+      if(!group){ $('profileProgress').textContent='Ingen profilstatistik for denne periode.'; return; }
+      const {created,one,two,three,ten}=group;
+      // Only a numerator and denominator from this same set of profiles
+      // can be compared. Clicks and views never enter this calculation.
+      const share=one>0 && Number.isFinite(two) ? (two/one).toLocaleString('da-DK',{style:'percent',maximumFractionDigits:1}) : '–';
+      const summary=one>0 ? fmt(two)+' af '+fmt(one)+' med en første kamp nåede også kamp nr. 2.' : 'Ingen profiler i gruppen har et første resultat endnu.';
+      const warning=one>0 && one<10 ? '<p class="sampleWarning">Lille datagrundlag · Under 10 profiler med et første resultat.</p>' : '';
+      const label=all?'Alle nuværende profiler':'Profiler oprettet '+rangeText(group.since,data.at);
+      $('profileProgress').innerHTML='<div class="measure"><strong>'+share+'</strong><span>'+summary+'</span></div>'+warning+'<p>'+label+'</p>'+
+        '<ol class="steps">'+[['Oprettet',created],['Mindst 1 kamp',one],['Mindst 2 kampe',two],['Mindst 3 kampe',three],['Mindst 10 kampe',ten]]
+          .map(([step,n])=>'<li><span>'+step+'</span><i aria-hidden="true" style="--ratio:'+relativeWidth(n,created)+'%"></i><b>'+fmt(n)+'</b></li>').join('')+'</ol>';
+    }
+    $('groupRange').addEventListener('change',milestones);
+    function activeProfiles() {
+      const today=data.profileStats?.today;
+      $('noProfiles').hidden=!!today;
+      $('outcomes').hidden=!today;
+      if(!today) return;
+      const {active,newActive,existingActive,live,deck}=today;
+      $('todayRange').textContent='I dag · '+rangeText(today.since,data.at);
+      $('activeProfiles').innerHTML='<div class="measure"><strong>'+fmt(active)+'</strong><span>har spillet mindst ét kort i en serverkamp startet i dag.</span></div>'+
+        '<div class="split" aria-hidden="true"><i style="width:'+relativeWidth(newActive,active)+'%"></i><b style="width:'+relativeWidth(existingActive,active)+'%"></b></div>'+
+        '<dl class="profileRows">'+[['Oprettet i dag',newActive,'fresh'],['Oprettet tidligere',existingActive,'returning'],['I Live',live,'mode'],['Mod rivaldæk',deck,'']]
+          .map(([name,n,type])=>'<div class="'+type+'"><dt>'+name+'</dt><dd>'+fmt(n)+'</dd></div>').join('')+'</dl>';
+      milestones();
+    }
     function activity() {
       const feed=data.activity;
       const available=Array.isArray(feed?.hourly);
@@ -524,7 +635,7 @@
         const ms=Date.parse(row.hour+':00:00Z');
         if(ms>=Math.floor(from/hourMs)*hourMs && ms<=to)rows.push({...row,ms});
       }
-      $('trafficRange').textContent=shortDate(from)+(isoDay(from)===isoDay(to)?'':' – '+shortDate(to))+' · UTC';
+      $('trafficRange').textContent=rangeText(from,to);
       const dates=$('trendDate'), selected=dates.value;
       if(!timeRange || timeRange.days!==days) $('trendUnit').value=isoDay(from)===isoDay(to)?'hour':'day';
       const options=[];
@@ -536,14 +647,15 @@
       const {site,game,server}=aggregate(rows);
       $('overviewTiles').innerHTML=tiles([
         [pageTotal(site),'Sidevisninger','animyth.gg'],
-        [site.get('play'),'Play-henvisninger','Fra hjemmesiden'],
-        [game.get('open'),'Spilside hentet','play.animyth.gg'],
-        [game.get('ready'),'3D-motor hentet','Spillets grafik'],
-        [game.get('arena'),'Arena hentet','3D-model af broen'],
-        [matchCount(server),'Kampe oprettet',fmt(sumKeys(server,['live_active','deck_active']))+' med aktivt træk']
+        [site.get('play_click'),'Play-klik','Alle spillinks'],
+        [game.get('open'),'Spilside hentet','Alle kilder'],
+        [site.get('play'),'Fra animyth.gg','Del af hentninger'],
+        [matchCount(server),'Kampe oprettet','Live og rivaldæk'],
+        [sumKeys(server,['live_active','deck_active']),'Kampe med træk','Første spillede kort']
       ]);
       trend();
-      traffic(site);
+      activeProfiles();
+      traffic(site,game);
       gameStats(game,server);
       multiplayer(server,feed.live);
     }
@@ -586,7 +698,7 @@
     function draw() {
       const t = data.totals;
       $('stamp').textContent = `Hentet ${when(data.at)}`;
-      $('totals').innerHTML = [[t.players, 'Profiler i alt'], [t.today, 'Aktive seneste døgn'], [t.week, 'Aktive 7 dage'], [t.month, 'Aktive 30 dage'], [t.newWeek, 'Nye 7 dage'], [t.withCode, 'Med gemmekode'], [t.parents, 'Forældre bekræftet'],
+      $('totals').innerHTML = [[t.players, 'Profiler i alt'], [t.today, 'Set seneste døgn'], [t.week, 'Set 7 dage'], [t.month, 'Set 30 dage'], [t.newWeek, 'Nye 7 dage'], [t.withCode, 'Med gemmekode'], [t.parents, 'Forældre bekræftet'],
         [t.matches, 'Rivalkampe'], [t.liveRunning, 'Live-kampe i gang'],
         ...(data.matchmaking ? [[data.matchmaking.playing, 'Heraf mod AI'], [data.matchmaking.limit, 'Aktuelt AI-loft'], [data.matchmaking.recentHumans, 'Unikke spillere mod hinanden · åben kø, 15 min.']] : []),
         [t.packsOpened, 'Pakker åbnet'], [t.crashesWeek, 'Mulige nedbrud 7 dage', t.crashesWeek > 0], [t.errorsWeek, 'Fejl 7 dage', t.errorsWeek > 0]]

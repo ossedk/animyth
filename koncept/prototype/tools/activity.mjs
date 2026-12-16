@@ -6,6 +6,8 @@ const sources = new Set(['crazygames','playmint','slowden','x']);
 const tester = /^(?:solo_(?:start|round|active|win|loss|draw|leave)|legends|awakening|pack|story|campaign_(?:ember|grove|bastion|veil|lumen|tide)_[1-7]_(?:start|win|loss|draw))$/;
 const hour = at => new Date(at).toISOString().slice(0,13);
 const retention = 60*86400000;
+const deckChoice = /^\?deck=[a-z]{4,10}(?:\.[a-z]{4,10}){11}(?:&call=(?:guard|twin|restore|gale|crest))?$/;
+const challengeChoice = /^\?challenge=wave-[12]$/;
 
 export function activity(db, now, cards) {
   db.exec(`CREATE TABLE IF NOT EXISTS activity_counts (
@@ -65,6 +67,15 @@ export function activity(db, now, cards) {
     if(sources.has(from))bump('site','source_'+from);
     return true;
   }
+  // The navigation itself performs the count. No client-side handlers,
+  // tracking tokens or per-click records. Only the kind of game is counted.
+  function play(choice) {
+    const type=typeof choice==='string' && choice.length < 168 &&
+      (challengeChoice.test(choice) ? 'challenge' : deckChoice.test(choice) ? 'deck' : '');
+    bump('site','play_click');
+    if (type) bump('site','play_'+type);
+    return 'https://play.animyth.gg/'+(type ? choice : '');
+  }
   function playtest(body) {
     if(!body || Object.keys(body).length!==1 || !Array.isArray(body.events) || !body.events.length ||
       body.events.length>12 || body.events.some(k=>typeof k!=='string'||!tester.test(k)))return 0;
@@ -72,7 +83,7 @@ export function activity(db, now, cards) {
     return body.events.length;
   }
   return {
-    page,playtest,flush,
+    page,play,playtest,flush,
     metric:(key,n)=>bump('server',key,n),
     prune:()=>cleanup.run(hour(now()-retention)),
     report(live){flush();return {since,hourly:rows.all(hour(now()-retention)),live};}

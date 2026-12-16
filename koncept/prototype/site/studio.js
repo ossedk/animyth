@@ -145,7 +145,7 @@
       <section class="ks-panel">
         <nav><button data-tab="figure" ${demo||hero?'':'disabled'}>Wardrobe</button><button data-tab="bond" ${id?'':'disabled'}>Memories</button></nav>
         <div class="ks-scroll"></div>
-        <footer><span role="status"></span>${demo?'<a href="https://play.animyth.gg/">Play Animyth</a>':'<button data-apply>Save look</button>'}</footer>
+        <footer><span role="status"></span>${demo?'<a class="needs-play" href="https://animyth.gg/play">Play Animyth</a>':'<button data-apply>Save look</button>'}</footer>
       </section></div>`;
     const q=s=>dialog.querySelector(s);
     let canvas=q('canvas');

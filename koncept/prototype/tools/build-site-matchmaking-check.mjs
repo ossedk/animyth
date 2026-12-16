@@ -9,6 +9,8 @@ const { webkit } = createRequire(import.meta.url)('playwright');
 const root = resolve(import.meta.dirname, '..');
 const output = resolve(process.argv[2] || join(root, '../../reports/Animyth-ai/site'));
 const host = 'https://animyth.gg', game = 'https://play.animyth.gg';
+const cards = 'ombi.askefroe.revling.mossum.plumm.skifer.bulo.tuffel.olumo.agerly.vexara.kazrith'.split('.');
+const decks = [{cards,call:'twin'},{cards:cards.toReversed(),call:null}];
 const leagues = ['Spark', 'Kindle', 'Blaze', 'Radiant', 'Legend'];
 mkdirSync(output, { recursive: true });
 
@@ -58,7 +60,7 @@ for (const [width, height, engine] of [[402, 714, 'webkit'], [320, 568, 'chromiu
         if (league === 4) await first.promise;
         return route.fulfill({ json: league === 3 ? {league, leagueName:leagues[league], rows:[]} : board(league) });
       }
-      if (url.pathname === '/painter/rival/public/decks') return route.fulfill({ json: { decks: [] } });
+      if (url.pathname === '/painter/rival/public/decks') return route.fulfill({ json: { decks } });
       if (req.method() !== 'GET' || url.pathname.includes('/audio/')) return route.abort();
       const base = url.origin === game || url.pathname.startsWith('/assets/') ? root : join(root, 'site');
       const path = resolve(base, '.' + url.pathname + (url.pathname.endsWith('/') ? 'index.html' : ''));
@@ -77,6 +79,12 @@ for (const [width, height, engine] of [[402, 714, 'webkit'], [320, 568, 'chromiu
       return page.screenshot({ path: join(output, width + '-' + label + '.jpg'), quality: 90 });
     };
     await page.goto(host + '/arena/', { waitUntil: 'domcontentloaded' });
+    const playDeck = page.locator('.deck-list a.needs-play');
+    await playDeck.first().waitFor();
+    assert.deepEqual(await playDeck.evaluateAll(links => links.map(a => a.href)), [
+      host + '/play?deck=' + cards.join('.') + '&call=twin',
+      host + '/play?deck=' + cards.toReversed().join('.'),
+    ]);
     for (const asset of ['link[href*="living.css?v="]', 'script[src*="living.js?v="]']) {
       const version = await page.locator(asset).evaluate(el => new URL(el.href || el.src).searchParams.get('v'));
       assert.match(version, /world-board-/);
@@ -168,6 +176,10 @@ for (const [width, height, engine] of [[402, 714, 'webkit'], [320, 568, 'chromiu
     }
     await page.goto(host + '/terms/?from=portal#live');
     assert.equal(await page.locator('a.play:visible').count(), 0);
+    await page.goto(host + '/awakener/?legend=forgepup#studio');
+    const wardrobeLink = page.getByRole('link',{name:'Play Animyth',exact:true});
+    await wardrobeLink.waitFor();
+    assert.equal(await wardrobeLink.getAttribute('href'),host + '/play');
     assert.deepEqual(errors, []);
     console.log('PASS', engine, width, height, 'World top 100, ties, league response order, active count, Terms, mobile links, portal');
   } finally { await browser.close(); }

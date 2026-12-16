@@ -23,7 +23,8 @@ const arenaVersion = V + '-world-board-1';
 const SITE = 'https://animyth.gg/';
 // The website is the top of its own domain (the site folder is what the web server serves there), and the game lives beside it.
 // `root` is the way from a page up to the game's folder, for its pictures; `at(root)` is the way to the top of the website.
-const PLAY = 'https://play.animyth.gg/';
+// One ordinary navigation. The server redirects to the game, including challenges and public decks.
+const PLAY = SITE + 'play';
 const at = root => root.slice(3) || './';
 // A picture's fingerprint goes into its address (rillik.webp?v=1a2b3c4d): the web cache keeps a picture for hours under
 // one address, so a repainted legend gets a new one and shows at once. `pic` takes a path inside assets/.
@@ -150,7 +151,7 @@ const foot = (root, version = V, { showTerms = false } = {}) => `<footer>
   <p>Animyth · Every legend wakes.</p>
   <p class="imprint">Animyth is made by Appointed A/S · CVR 37496510 · Thorsgade 59, 2. sal, 2200 København N, Denmark · <a href="mailto:info@appointed.dk">info@appointed.dk</a> · <a href="tel:+4571743242">+45 71 74 32 42</a></p>
 </footer>
-<script src="${at(root)}living.js?v=${version}-privacy1" data-root="${root}"></script>
+<script src="${at(root)}living.js?v=${version}-play1" data-root="${root}"></script>
 </body>
 </html>`;
 const gem = item => `<i class="gem" style="--rarity:${rarities[item.rarity][1]}" aria-hidden="true"></i>`;
@@ -374,7 +375,7 @@ function awakenerPage() {
   </div>
 </section>
 <script type="application/json" id="studio-catalogue">${JSON.stringify(catalogue).replace(/</g,'\\u003c')}</script>
-<script defer src="${at(root)}studio.js?v=13"></script>
+<script defer src="${at(root)}studio.js?v=14"></script>
 <section class="you" id="you">
   <div class="wrap you-in">
     <div class="you-stage rise">

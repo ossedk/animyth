@@ -4,7 +4,7 @@
   const html = document.documentElement, body = document.body;
   html.classList.remove('no-js');
   // `root` leads up to the game's folder (its pictures and models); `top` is the top of this website; the game itself has its own address.
-  const root = document.currentScript.dataset.root, top = root.slice(3) || './', play = 'https://play.animyth.gg/', assets = root + 'assets/', version = new URL(document.currentScript.src).searchParams.get('v') ?? '1';
+  const root = document.currentScript.dataset.root, top = root.slice(3) || './', play = 'https://animyth.gg/play', assets = root + 'assets/', version = new URL(document.currentScript.src).searchParams.get('v') ?? '1';
   if (new URLSearchParams(location.search).get('from') === 'portal') body.classList.add('portal');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const $ = (pick, from = document) => from.querySelector(pick), $$ = (pick, from = document) => [...from.querySelectorAll(pick)];
@@ -781,7 +781,7 @@ void main() {
     const ask = (path, body = {}) => fetch(api + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(answer => answer.ok ? answer.json() : Promise.reject(answer.status));
     const esc = text => String(text ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
     // Outfit looks are painted on the server and served from there; the plain looks ship with the site.
-    const face = look => /-o-/.test(look) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? `${play}painter/art/assets/awakener/ready/${encodeURIComponent(look)}.webp` : `${assets}awakener/ready/${encodeURIComponent(look)}.webp`;
+    const face = look => /-o-/.test(look) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? `https://play.animyth.gg/painter/art/assets/awakener/ready/${encodeURIComponent(look)}.webp` : `${assets}awakener/ready/${encodeURIComponent(look)}.webp`;
     const nameOf = name => Array.isArray(name) ? name.join(' ') : name;
     const legends = fetch(`${top}legends.json?v=${version}`).then(answer => answer.json()).then(list => Object.fromEntries(list.map(item => [item.id, item]))).catch(() => ({}));
     const tones = { common: '#b9b4a8', rare: '#6fb4ff', epic: '#c48bff', legendary: '#ffc861' };

@@ -4,6 +4,7 @@
 // Nothing personal is stored: a random id, the two name words the Awakener already has (as numbers), a ready-made look,
 // the deck, and the league. No free text, no address, no pictures from the child. Idle accounts are deleted after a year.
 import { activity } from './activity.mjs';
+import { profileStats, profileReader } from './profile-stats.mjs';
 import { cohorts } from './cohorts.mjs';
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
@@ -27,7 +28,10 @@ const { cards, battle, gifts, calls, keepers, factions, outfits, playable, start
 const { odds, packSize } = collection;
 
 const PORT = Number(process.env.RIVAL_PORT ?? 8767);
-const db = new DatabaseSync(process.env.RIVAL_DB ?? join(here, '..', 'rival.sqlite'));
+const database = process.env.RIVAL_DB ?? join(here, '..', 'rival.sqlite');
+const db = new DatabaseSync(database);
+const serving = process.argv[1] === fileURLToPath(import.meta.url);
+const readProfiles = serving && database !== ':memory:' ? profileReader(database) : null;
 db.exec(`
   pragma journal_mode = wal;
   create table if not exists players (
@@ -954,7 +958,7 @@ export function adminStats(body, request) {
     o.cards, (select count(*) from sealed s where s.player = p.id and s.opened = 1) as packs, (select count(*) from parents x where x.player = p.id and x.confirmed = 1) as parent,
     (select count(*) from friends f where f.player = p.id) as friends from players p left join owned o on o.player = p.id order by p.seen desc limit 1000`).all()
     .map(({ cards, ...row }) => ({ ...row, rating: Math.round(row.rating), league: leagueNames[leagueOf(row.points)], cards: owns(cards) }));
-  return [200, {
+  const panel = {
     at, version: process.env.RIVAL_VERSION ?? '', matchmaking: pool.stats(),
     activity: totals.report(liveSummary()),
     totals: {
@@ -968,7 +972,9 @@ export function adminStats(body, request) {
     cohorts: acquisition.report(at),
     counts: db.prepare('select day, source, step, n from counts where day >= ? order by day desc').all(countDay(at - 60 * day)),
     ...reports(body?.reports, at),
-  }];
+  };
+  const report = profileStats => [200, {...panel, profileStats}];
+  return readProfiles ? readProfiles(at).then(report) : report(profileStats(db, at));
 }
 
 // Accounts nobody has used for a year are deleted, with their decks and matches. Finished matches are kept 30 days.
@@ -1004,10 +1010,15 @@ export function handle(method, path, body, request) {
   return route(body, request, player);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (serving) {
   sweep(); setInterval(sweep, 6 * 3600e3).unref();
   const service=createServer((request, response) => {
     // Loopback only. Public /painter/rival/ forwards POSTs, never this GET.
+    if(request.method==='GET' && request.url==='/_play'){
+      const location=totals.play(request.headers['x-play-choice']);
+      response.writeHead(302,{location,'cache-control':'private, no-store'}).end();
+      return;
+    }
     if(request.method==='GET' && request.url==='/_activity'){
       totals.page(request.headers);
       response.writeHead(204).end();
@@ -1015,10 +1026,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     const chunks = []; let size = 0;
     request.on('data', chunk => { size += chunk.length; if (size > (request.url.startsWith('/save/put') ? SAVE_LIMIT + 2000 : 20000)) request.destroy(); else chunks.push(chunk); });
-    request.on('end', () => {
+    request.on('end', async () => {
       let body = null, status = 400, answer = { error: 'body' };
       try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}; } catch { body = null; }
-      if (body) try { [status, answer] = handle(request.method, request.url.split('?')[0], body, request); } catch (error) { console.error(new Date().toISOString(), request.url, error.message); status = 500; answer = { error: 'server' }; }
+      if (body) try { [status, answer] = await handle(request.method, request.url.split('?')[0], body, request); } catch (error) { console.error(new Date().toISOString(), request.url, error.message); status = 500; answer = { error: 'server' }; }
       response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       response.end(JSON.stringify(answer));
     });

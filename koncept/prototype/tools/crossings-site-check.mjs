@@ -12,7 +12,7 @@ const home='https://animyth.gg', game='https://play.animyth.gg';
 for(const [w,h,engine] of [[402,714,'webkit'],[1440,900,'chromium'],[320,568,'chromium']]){
  const browser=await(engine==='webkit'?webkit.launch():launch());
  const p=await browser.newPage({viewport:{width:w,height:h},isMobile:w<480,hasTouch:w<480,reducedMotion:'reduce',serviceWorkers:'block'});
- const errors=[];const counts=[];
+ const errors=[], counts=[], playLinks=[];
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
  await p.addInitScript(()=>{globalThis.AudioContext=globalThis.webkitAudioContext=undefined;
    HTMLMediaElement.prototype.play=async function(){this.muted=true}});
@@ -20,6 +20,13 @@ for(const [w,h,engine] of [[402,714,'webkit'],[1440,900,'chromium'],[320,568,'ch
    const url=new URL(r.request().url());
    if(['blob:','data:'].includes(url.protocol))return r.continue();
    if(![home,game].includes(url.origin))return r.abort();
+   if(url.origin===home && url.pathname==='/play'){
+     // Keep the second navigation under Playwright interception. A real HTTP
+     // redirect could continue past the mock and contact the hosted game.
+     playLinks.push(url.href);
+     if(!r.request().isNavigationRequest() || r.request().method()!=='GET' || !/^\?challenge=wave-[12]$/.test(url.search))return r.abort();
+     return r.fulfill({contentType:'text/html',body:`<meta http-equiv="refresh" content="0;url=${game}/${url.search}">`});
+   }
    if(url.pathname==='/painter/rival/count'){
      counts.push(r.request().url());return r.abort();
    }
@@ -33,6 +40,9 @@ for(const [w,h,engine] of [[402,714,'webkit'],[1440,900,'chromium'],[320,568,'ch
   await p.goto(home+'/');await p.locator('.wave-call').scrollIntoViewIfNeeded();
   await p.waitForTimeout(300);await snap('board');
   const links=p.locator('.wave-links a');assert.equal(await links.count(),2);
+  assert.deepEqual(await p.locator('a.needs-play').evaluateAll(nodes=>nodes.map(a=>a.href)),
+    ['','','?challenge=wave-1','?challenge=wave-2','',''].map(query=>home+'/play'+query));
+  assert.deepEqual(playLinks,[]);
   for(const a of await links.all()){const box=await a.boundingBox(); assert(box.height>=44&&box.x>=0&&box.x+box.width<=w)}
   const choice=w===402?1:0;
   await links.nth(choice).click();await p.waitForURL(game+'/?challenge=wave-'+(choice+1));
@@ -45,6 +55,7 @@ for(const [w,h,engine] of [[402,714,'webkit'],[1440,900,'chromium'],[320,568,'ch
   await p.locator('.first-confirm').click();await p.locator('#commit').click();
   await p.waitForFunction(()=>document.querySelector('#rounds').textContent.includes('2/3'));
   await p.evaluate(()=>Animyth.experiments.flush());
+  assert.deepEqual(playLinks,[home+'/play?challenge=wave-'+(choice+1)]);
   assert.deepEqual(counts,[]);assert.deepEqual(errors,[]);
   console.log(w,engine,'OK challenge and actual turn without tracking');
  } catch(e){await snap('error');console.error(await p.locator('body').innerText().then(s=>s.slice(-240)));throw e}

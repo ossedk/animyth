@@ -34,3 +34,21 @@ test('only allowlisted documents, sources and assets are mirrored into UTC total
   assert.equal(db.prepare('select count(*) n from activity_counts').get().n,0);
   db.close();
 });
+
+test('Play only chooses a game and counts requests by type, never raw deck or referral',()=>{
+  const db=new DatabaseSync(':memory:');
+  const a=activity(db,()=>Date.parse('2026-12-16T16:30:00Z'),globalThis.Animyth.cards);
+  const game='https://play.animyth.gg/';
+  const deck='?deck='+Object.keys(globalThis.Animyth.cards).slice(0,12).join('.');
+  for(const entry of [undefined,'','?next=https://example.com','?from=portal','?challenge=wave-3',
+    '?challenge=wave-2&email=private',deck+'&tracking=123',deck+'&call=unknown',deck+'%0aevil'])
+    assert.equal(a.play(entry),game);
+  const valid=['?challenge=wave-1','?challenge=wave-2',deck,...['gale','twin','guard','restore','crest'].map(c=>deck+'&call='+c)];
+  for(const entry of valid)assert.equal(a.play(entry),game+entry);
+  const saved=a.report({}).hourly;
+  assert.ok(saved.every(r=>r.source==='site'));
+  assert.deepEqual(Object.fromEntries(saved.map(r=>[r.key,r.n])),{play_click:17,play_challenge:2,play_deck:6});
+  assert.equal(saved.length,3);
+  assert.ok(!JSON.stringify(saved).includes(deck));
+  db.close();
+});

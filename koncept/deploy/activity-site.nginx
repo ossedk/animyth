@@ -1,3 +1,29 @@
+# Play only forwards the two game choices. Never forward a referral or an ID.
+location = /play {
+    set $play_choice "";
+    if ($args ~ "^challenge=wave-[12]$") { set $play_choice "?$args"; }
+    if ($args ~ "^deck=[a-z]{4,10}(?:\.[a-z]{4,10}){11}(?:&call=(?:guard|twin|restore|gale|crest))?$") { set $play_choice "?$args"; }
+    set $play_game https://play.animyth.gg/$play_choice;
+    expires -1;
+    if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+    if ($request_method = HEAD) { return 302 $play_game; }
+    if ($http_sec_purpose ~* prefetch) { return 302 $play_game; }
+    if ($http_purpose ~* prefetch) { return 302 $play_game; }
+    set $play_api http://127.0.0.1:8767/_play;
+    proxy_pass $play_api;
+    proxy_pass_request_headers off;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header X-Play-Choice $play_choice;
+    proxy_connect_timeout 100ms;
+    proxy_read_timeout 200ms;
+    proxy_intercept_errors on;
+    error_page 400 403 404 429 500 502 503 504 = @play_direct;
+}
+location @play_direct {
+    expires -1;
+    return 302 $play_game;
+}
 # Animyth totals: static content stays local even if the counter is down.
 location ~ ^/(?:(?:parents|terms|privacy|arena|awakener|legends(?:/[a-z]+)?)/)?index\.html$ {
     set $count_path $uri;
