@@ -93,10 +93,19 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffe4a0;outline-off
 #archiveDialog .deck-check{inset:5px 5px auto auto;translate:none;transform:none;width:24px;height:24px}
 #archiveDialog .deck-tile.picked .deck-add{outline:2px solid #ffce75;outline-offset:-3px}
 #archiveDialog .deck-info{bottom:21%;right:2px}
+/* Keep the rotating premium finish inside its card. The cut path alone
+   clips the paint but leaves the oversized sheet in the scroll bounds. */
+#deckView .card-finish{overflow:hidden}
+#deckView .grand-aura{inset:0}
 @media(min-width:801px) and (min-aspect-ratio:1/1){
   #archiveDialog .archive-layout{--atlas-panel-height:min(67dvh,43vw);margin-top:16px}
   #archiveDialog .sheet-action{position:sticky;bottom:0;background:linear-gradient(#121820,#0c1018);padding:7px;z-index:2}
-  #archiveDialog .deck-view{height:calc(100dvh - 125px);margin-top:20px}
+}
+@media(min-width:801px) and (orientation:landscape){
+  /* Let the actual navigation height set the space left for the two scrollers and tray. */
+  #archiveDialog[open][data-view=deck]{display:flex;flex-direction:column}
+  #archiveDialog .deck-view{flex:1;min-height:0;height:auto;margin-block:20px clamp(8px,2dvh,24px)}
+  #deckView .deck-grid,#deckView .deck-side{scrollbar-gutter:stable}
   #deckView .deck-side{display:flex;flex-direction:column;overflow:auto;gap:7px;justify-content:flex-start}
   #deckView .deck-side>*{flex-shrink:0}
   #deckView .deck-actions:has([data-deck=finish]){margin-top:auto}
@@ -411,7 +420,7 @@ body :is(.intro-skip,.intro-mute) { min-height:44px; min-width:44px; }
   #archiveDialog .sheet-action { padding:3px; }
   #archiveDialog .atlas-figure.atlas-figure-game { height:calc(var(--atlas-panel-height) * .69); }
   #archiveDialog .card-sheet { padding:9px; }
-  #archiveDialog .deck-view { margin-top:6px; height:calc(100dvh - 85px); grid-template-rows:minmax(0,1fr) auto; }
+  #archiveDialog .deck-view { margin-top:6px; grid-template-rows:minmax(0,1fr) auto; }
   #deckView .deck-pool { min-width:0; padding:6px; gap:4px; }
   #deckView .deck-grid { grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); }
   #deckView .deck-quick { display:flex; }

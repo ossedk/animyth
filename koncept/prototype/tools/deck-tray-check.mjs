@@ -11,6 +11,48 @@ const {webkit}=createRequire(import.meta.url)('playwright');
 const output=resolve(process.argv[2] || '../../reports/Animyth-ai/deck-tray/qa');
 mkdirSync(output,{recursive:true});
 
+async function checkFullscreen(browser) {
+  const {page,errors}=await freshPage(browser,1440,900,{},false,'',mutePage);
+  try {
+    await page.evaluate(()=>document.addEventListener('keydown',()=>document.documentElement.requestFullscreen(),{once:true}));
+    await page.keyboard.press('f');
+    await page.waitForFunction(()=>!!document.fullscreenElement);
+    await page.evaluate(()=>{
+      const {starterDeck:deck,collection}=Animyth;
+      const cards=Object.fromEntries(deck.map(id=>[id,{copies:1,finish:'premium'}]));
+      localStorage.setItem('animyth.collection.v3',JSON.stringify({...collection.read(),cards,deck,slot:0,decks:[{cards:deck}]}));
+      Animyth.book.show('deck');
+      return document.fonts.ready;
+    });
+    for(const [width,height] of [[1440,900],[2880,1800],[1920,1080]]) {
+      await page.setViewportSize({width,height});
+      const frames=await page.evaluate(()=>{
+        const dialog=document.querySelector('#archiveDialog'), grid=document.querySelector('#deckGrid');
+        const effects=dialog.getAnimations({subtree:true}).filter(a=>['finish-turn','aura-breathe'].includes(a.animationName));
+        if(!effects.some(a=>a.animationName==='finish-turn'))throw Error('Missing animated premium cards');
+        for(const a of effects)a.pause();
+        // Sample the rotating foil at its narrowest and widest, plus the glow at peak scale.
+        return [0,1125,2100,2250].map(ms=>{
+          for(const a of effects)a.currentTime=ms;
+          return [dialog.scrollWidth-dialog.clientWidth,dialog.scrollHeight-dialog.clientHeight,
+            grid.scrollWidth-grid.clientWidth,grid.clientWidth,grid.scrollHeight];
+        });
+      });
+      for(const frame of frames)assert.deepEqual(frame,[0,0,0,...frames[0].slice(3)],width+'px animated deck overflow');
+    }
+    // Removing the Owned filter should add vertical scrolling without resizing the cards.
+    const grid=page.locator('#deckGrid');
+    const before=await grid.evaluate(el=>[el.clientWidth,el.scrollHeight>el.clientHeight]);
+    await page.locator('#deckView [data-filter=owned]').click();
+    assert.equal(before[1],false);
+    assert.deepEqual(await grid.evaluate(el=>[el.clientWidth,el.scrollHeight>el.clientHeight]),[before[0],true]);
+    await grid.locator('.deck-tile').last().scrollIntoViewIfNeeded();
+    assert(await grid.evaluate(el=>el.scrollTop>0));
+    assert.deepEqual(errors,[]);
+    console.log(browser.browserType().name(),'fullscreen deck passed');
+  } finally { await page.context().close(); }
+}
+
 async function check(browser,width,height) {
   const engine=browser.browserType().name(), name=engine+'-'+width, mobile=width<500;
   const {page,errors}=await freshPage(browser,width,height,{},true,'',mutePage);
@@ -130,6 +172,9 @@ async function check(browser,width,height) {
 
 for(const [start,sizes] of [[launch,[[1440,850],[402,714]]],[()=>webkit.launch(),[[402,714],[320,568]]]]) {
   const browser=await start();
-  try { for(const [width,height] of sizes)await check(browser,width,height); }
+  try {
+    await checkFullscreen(browser);
+    for(const [width,height] of sizes)await check(browser,width,height);
+  }
   finally { await browser.close(); }
 }
