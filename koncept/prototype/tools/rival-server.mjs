@@ -20,8 +20,18 @@ import { livePool } from './live-pool.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 if (process.argv[1] === fileURLToPath(import.meta.url)) process.env.ANIMYTH_WAY_HOME ??= '1';
+// In production .js files run as ES modules. Shared browser scripts cannot
+// rely on the CommonJS require inside cards or battle in that environment.
+if (process.env.ANIMYTH_WAY_HOME === '1' || globalThis.AnimythWayHome === true) {
+  require('../wayhome-cards.js');
+  require('../wayhome-text.js');
+  require('../wayhome-assets.js');
+}
 require('../cards.js');
-if (globalThis.Animyth.wayHomeEnabled) require('../wayhome.js');
+if (globalThis.Animyth.wayHomeEnabled) {
+  require('../wayhome.js');
+  require('../wayhome-effects.js');
+}
 require('../battle.js');
 // The pack odds are the game's own published ones: collection.js is loaded once, with nowhere to save, to read them.
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };

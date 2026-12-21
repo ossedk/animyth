@@ -2,7 +2,10 @@
 // newer client. Storage and random seeds are synthetic and never touch disk.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createContext, runInContext } from 'node:vm';
 import { createOpponents } from './live-opponents.mjs';
 import { coopRules, LOANS, WARDENS } from './rival-coop.mjs';
@@ -20,6 +23,24 @@ function client(storage,expanded) {
 }
 const old=client(new Map(),false),home=client(new Map(),true);
 const same=(a,b)=>assert.deepEqual(structuredClone(a),structuredClone(b));
+
+test('The standalone rival service loads 200 legends and their effects in an ES module package',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'animyth-home-esm-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  mkdirSync(join(dir,'tools'));
+  writeFileSync(join(dir,'package.json'),JSON.stringify({type:'module'}));
+  for(const name of ['cards','battle','collection','wayhome','wayhome-cards','wayhome-text','wayhome-assets','wayhome-effects','wayhome-chapters'])
+    copyFileSync(new URL('../'+name+'.js',import.meta.url),join(dir,name+'.js'));
+  for(const name of ['rival-server','rival-live','rival-coop','activity','cohorts','profile-stats','live-opponents','live-pool'])
+    copyFileSync(new URL(name+'.mjs',import.meta.url),join(dir,'tools',name+'.mjs'));
+  execFileSync(process.execPath,['--input-type=module','-e',`
+    import assert from 'node:assert/strict';
+    await import('./tools/rival-server.mjs');
+    assert.equal(globalThis.Animyth.playable.length,200);
+    assert.equal(typeof globalThis.Animyth.wayHomeEffects.begin,'function');
+    assert.equal(typeof globalThis.Animyth.homeChapters.verify,'function');
+  `],{cwd:dir,env:{RIVAL_DB:':memory:',RIVAL_MAIL:'off',ANIMYTH_WAY_HOME:'1'},stdio:'pipe'});
+});
 
 test('The 150-card house roster still agrees on every saved opponent after a 200-card upgrade',()=>{
   assert.equal(old.playable.length,150);
