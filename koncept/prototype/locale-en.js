@@ -1,6 +1,14 @@
 AnimythLocale.register('en', {
   lanes: ['West Gate', 'Ashbridge', 'East Gate'],
   messages: {
+    homeFollow: 'Follow the light', homeWatch: 'Watch Tovo’s arrival', homePlay: 'Play film',
+    homeReplay: 'Replay film', homeMeet: 'Meet Tovo', homeSkip: 'Skip', homePause: 'Pause film',
+    homeResume: 'Resume film', homeSound: 'Film sound', homeBack: 'Back to Kalyra',
+    homeTitle: 'The Way Home', homeChapter: 'Haven · Prologue', homeShelf: 'Back to Story',
+    homeBoot: 'A wet boot steps off the seventh boat. Three steps later, it sneezes.',
+    homeCup: 'Two tiny claws lift the tongue of the boot. “Mind the cup.”',
+    homeQuiet: 'The seventh boat touches shore.', homeStep0: 'One step.', homeStep1: 'Two steps.', homeStep2: 'Three…', homeStep3: 'Atchiff!',
+    homeFilmError: 'The film couldn’t load. You can still meet Tovo.',
     storyTitle: 'Story', storyClose: 'Close story', storyJourney: '{name}’s journey',
     storyFinale: 'Finale · {time}', storyWatch: 'Watch film', storyReplay: 'Replay scenes',
     storyChapters: 'Chapters', storyHaven: 'Haven', storyCrossing: 'Play a crossing',

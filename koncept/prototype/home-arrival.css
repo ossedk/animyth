@@ -1,0 +1,126 @@
+/* The invitation belongs to the whole Haven shelf, even at 320px. */
+.ch-activities .home-row {grid-column:1/-1; display:flex;align-items:stretch;gap:8px;min-width:0}
+.ch-shelf .home-row .home-shelf {
+  flex:1;min-width:0;padding:0 12px 0 0;gap:10px;display:flex;align-items:center;
+  text-align:left;font:700 clamp(16px,2.4vw,23px)/1.2 var(--title);
+  background:linear-gradient(90deg,transparent 4%,#0b2129db 33%,#102631e6),url('assets/story/lantern-boats.webp') center 62% / cover;
+}
+.ch-shelf .home-row .home-shelf img {border:0;border-radius:0;object-position:50% 37%;width:clamp(54px,16vw,86px);height:78px}
+.ch-shelf .home-shelf small {font-size:clamp(12px,1.8vw,14px)}
+.ch-shelf .home-row [data-home-film] {width:clamp(48px,14vw,66px);justify-content:center;padding:0;flex:none}
+.ch-shelf .home-row [data-home-film] svg {width:28px;height:28px}
+@media (max-width:374px) {
+  .ch-shelf .home-row .home-shelf {font-size:15px;gap:6px;padding-right:6px}
+  .ch-shelf .home-row .home-shelf b {display:none}
+}
+/* Letterbox the two compositions. The scene keeps its framing through
+   rotation, and the controls stay outside the phone's unsafe area. */
+dialog.arrival {
+  --edge:clamp(14px,3vw,42px);position:fixed;inset:0;
+  padding:0;margin:0;width:100%;height:100%;height:100dvh;
+  max-width:none;max-height:none;overflow:auto;overscroll-behavior:contain;
+  border:0;border-radius:0;background:#03090f;color:#fff4db;isolation:isolate;
+}
+.arrival::backdrop {background:#03090f}
+.arrival [hidden],.arrival:not([data-mode="choice"]) :is(section,.arrival-art),
+.arrival:not([data-mode="film"]) :is(.arrival-bar,video,.arrival-caption) {display:none}
+.arrival .arrival-stage {
+  position:relative;min-height:100%;display:grid;align-items:center;
+  background:linear-gradient(#04121e22,#0209126b),url('assets/story/lantern-boats.webp') center/cover;
+}
+.arrival video {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;background:#03090f}
+.arrival[data-ready] video {opacity:1}
+.arrival .arrival-bar {
+  position:absolute;z-index:2;display:flex;align-items:center;gap:10px;
+  inset:max(var(--edge),env(safe-area-inset-top)) max(var(--edge),env(safe-area-inset-right)) auto max(var(--edge),env(safe-area-inset-left));
+}
+.arrival button {
+  appearance:none;cursor:pointer;min-height:46px;min-width:46px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  border-radius:8px;padding:8px 18px;font:700 16px/1.26 var(--title);color:#fff2cf;text-shadow:0 2px 6px #000b;
+  background:linear-gradient(0deg,#071119e8,#142530e8);border:1px solid #e6ba73b0;box-shadow:0 3px 14px #0005;
+  touch-action:manipulation;white-space:normal;
+}
+.arrival button svg {width:22px;height:22px}
+.arrival .arrival-bar button:not([data-a="skip"]) {padding:0;border-radius:50%}
+.arrival button[data-a="skip"] {margin-left:auto}
+.arrival button:is(:hover,:focus-visible) {filter:brightness(1.16)}
+.arrival button:focus-visible {outline:3px solid #ffedc5;outline-offset:3px}
+.arrival button:active {filter:brightness(.91)}
+.arrival button:disabled {opacity:.62;cursor:default}
+.arrival .arrival-caption {
+  position:absolute;bottom:max(7%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  margin:0;padding:8px 22px;max-width:90%;width:max-content;border-radius:7px;
+  background:#030910c9;text-align:center;text-wrap:balance;color:#fff7e2;
+  font:600 clamp(20px,2vw,30px)/1.24 'Alegreya',Georgia,serif;text-shadow:0 1px 5px #030910;
+}
+.arrival .arrival-caption:empty {display:none}
+.arrival[data-mode="choice"] .arrival-stage {
+  grid-template-columns:48fr 52fr;
+  background:linear-gradient(90deg,#06151c11 12%,#06131cf5 57%,#04121bf2),url('assets/story/lantern-boats.webp') 30% center/cover;
+}
+.arrival .arrival-art {
+  position:absolute;inset:0 38% 0 0;pointer-events:none;
+  background:url('assets/story/home-thread.webp') center 39% / cover no-repeat;
+  mask-image:linear-gradient(90deg,black 54%,transparent 100%);
+}
+.arrival section {
+  position:relative;grid-column:2;display:flex;flex-direction:column;align-items:center;gap:clamp(14px,2.5vh,32px);
+  padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) 12px;
+  text-align:center;text-shadow:0 2px 12px #020d13;text-wrap:balance;
+}
+.arrival .arrival-kicker {display:flex;align-items:center;gap:14px;color:#ffe1a7;font:700 clamp(13px,1.25vw,19px)/1.3 var(--title);letter-spacing:.14em}
+.arrival .arrival-kicker::before,.arrival .arrival-kicker::after {
+  content:"";width:clamp(30px,5vw,110px);height:1px;background:linear-gradient(90deg,transparent,#f4c274)
+}
+.arrival .arrival-kicker::after {transform:scaleX(-1)}
+.arrival h1 {
+  margin:0;font:800 clamp(32px,4.65vw,92px)/1.08 var(--title);letter-spacing:-.03em;color:#ffe6a5;
+  background:linear-gradient(#fffbe1 16%,#ffeaaf 43%,#e0a154 92%);background-clip:text;-webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 3px 9px #0009)
+}
+.arrival section p {margin:0;max-width:32ch;color:#fff0d3;font:500 clamp(20px,2vw,30px)/1.32 'Alegreya',Georgia,serif}
+.arrival section .arrival-note {font:500 15px/1.3 var(--reading);color:#f4d293}
+.arrival .arrival-choices {display:flex;flex-direction:column;align-items:stretch;gap:10px;width:min(100%,324px);margin-top:5px}
+.arrival [data-a="meet"] {
+  font-size:clamp(18px,1.5vw,24px);min-height:58px;color:#321b08;border:5px solid transparent;
+  border-image:url("assets/hud-primary-metal.webp?v=2") 18 29 20 29 / 12px 19px stretch;
+  background:radial-gradient(ellipse at 50% 33%,#ffeb86a1,transparent 58%),url("assets/hud-primary-face.webp") center/100% 100%;
+  clip-path:polygon(13px 0,calc(100% - 13px) 0,100% 13px,100% calc(100% - 13px),calc(100% - 13px) 100%,13px 100%,0 calc(100% - 13px),0 13px);
+  text-shadow:0 1px 0 #ffdb86ad;box-shadow:inset 0 0 11px #fff3a97a;
+}
+.arrival [data-a="meet"]:focus-visible {outline-offset:-8px;outline-color:#362315}
+.arrival [data-a="again"] {border:none;background:none;box-shadow:none;font:600 16px var(--reading);color:#f5d49f}
+.arrival [data-a="again"] svg {width:18px;height:18px}
+@media (orientation:portrait), (max-width:540px) and (min-height:500px) {
+  .arrival[data-mode="choice"] .arrival-stage {display:flex;align-items:flex-end;background:#06151d}
+  .arrival .arrival-art {
+    inset:0 0 auto;height:62%;background-position:center 36%;
+    mask-image:linear-gradient(black 54%,transparent 100%);
+  }
+  .arrival section {
+    width:100%;padding:48px 20px max(14px,env(safe-area-inset-bottom));margin-top:clamp(140px,30dvh,440px);
+    gap:clamp(10px,1.7dvh,22px);background:linear-gradient(transparent,#06151dc9 17%,#06151d 49%);
+  }
+  .arrival h1 {font-size:clamp(31px,8.85vw,74px)}
+  .arrival section p {font-size:clamp(18px,5vw,26px)}
+  .arrival .arrival-choices {width:min(100%,330px)}
+  .arrival [data-a="meet"] {min-height:53px}
+}
+@media(max-height:650px) {
+  .arrival section {gap:8px}
+  .arrival .arrival-choices {margin:0;gap:7px}
+}
+@media (max-height:490px) and (orientation:landscape) {
+  .arrival[data-mode="choice"] .arrival-stage {grid-template-columns:42fr 58fr}
+  .arrival section {padding-block:12px;gap:6px;padding-right:max(14px,env(safe-area-inset-right))}
+  .arrival section p {font-size:17px}
+  .arrival .arrival-kicker {font-size:12px}
+  .arrival h1 {font-size:clamp(23px,4.4vw,36px)}
+  .arrival [data-a="meet"] {min-height:46px}
+  .arrival .arrival-art {right:44%}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .arrival[data-mode="choice"] .arrival-art,.arrival[data-mode="choice"] section {animation:arrival-in .58s ease-out both}
+  .arrival video {transition:opacity .28s}
+  @keyframes arrival-in {from {opacity:0} to {opacity:1}}
+}

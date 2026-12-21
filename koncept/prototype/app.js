@@ -160,11 +160,12 @@
     };
     if (node?.kind !== 'story') { arrive(); return; }
     hush();
-    Animyth.chronicle.show(node, () => {
+    Animyth.chronicle.show(node, ({ skipped } = {}) => {
       const completed = campaign.clear(node);
       if (completed) collection.award(1);
       refreshCollection();
       if (node.ending) {
+        if (completed && Animyth.homeArrival?.finale(skipped)) return;
         Animyth.world?.open();
         return;
       }

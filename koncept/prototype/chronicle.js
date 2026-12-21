@@ -243,12 +243,13 @@
       const current = slides[at];
       cinema?.schedule(timed && !current.action && current.effect !== 'choose' && at < slides.length-1);
     }
-    const ending = () => {
+    const ending = (skipped = false) => {
       cinema?.close();
       if (!d.isConnected) return;
       dispose(d);
       if (!replay && !souvenir && outcome === 1 && !step.ending && step.kind !== 'story') C.finishScene(step);
-      done();
+      if (step.ending && !replay) done({ skipped });
+      else done();
     };
     const next = () => {
       if (slides[at].effect === 'choose') return;
@@ -261,7 +262,7 @@
       // Never silently pick a souvenir. A skipped finale can be watched in the book.
       const choice = slides.findIndex(s => s.effect === 'choose');
       if (choice >= at && !place) { at = choice; render(); return; }
-      ending();
+      ending(true);
     }
     function render() {
       const current = slides[at], fx = current.effect;
@@ -271,7 +272,9 @@
       const scene = step.ending ? (at < 2 ? 'story/lantern-boats' : 'story/ending') :
         restored && r !== 'veil' ? skyline(r) : 'story/' + r;
       const choice = fx === 'choose', back = at > 0 && slides[at-1].effect !== 'choose';
-      const action = replay && at === slides.length-1 ? returnLabel : current.action || (at < slides.length-1 ? 'Next' : 'Continue');
+      const endingAction = step.ending && !replay && at === slides.length-1 && A.homeArrival;
+      const action = endingAction ? AnimythLocale.t('homeFollow') :
+        replay && at === slides.length-1 ? returnLabel : current.action || (at < slides.length-1 ? 'Next' : 'Continue');
       if (step.ending && !replay) C.bookmark(at);
       d.dataset.effect = fx;
       d.dataset.realm = r;
@@ -494,7 +497,13 @@
     d.addEventListener('keydown',e => e.stopPropagation());
     d.addEventListener('click',e => {
       if (e.target.closest('[data-close]')) { dispose(d); return; }
-      if (e.target.closest('[data-way-home]')) { dispose(d); A.homeChapters.open(); return; }
+      if (e.target.closest('[data-home-film]')) { A.homeArrival.replay(); return; }
+      if (e.target.closest('[data-way-home]')) {
+        dispose(d);
+        if (saved.ended && A.homeArrival) A.homeArrival.continue(true);
+        else A.homeChapters.open();
+        return;
+      }
       if (e.target.closest('[data-sign]')) {
         // A pre-Chronicle save may have finished Tide without choosing a sign.
         dispose(d);

@@ -10,7 +10,7 @@ const webkit=process.argv.includes('--webkit');
 const browser=webkit?await createRequire(import.meta.url)('playwright').webkit.launch():await launch();
 const out=resolve(process.env.HOME_SHOTS || '/tmp/animyth-wayhome-check');
 mkdirSync(out,{recursive:true});
-const campaign={ended:true,ember:7,grove:7,bastion:7,lumen:7,veil:7,tide:7,place:'bastion'};
+const campaign={ended:true,tovoArrival:true,ember:7,grove:7,bastion:7,lumen:7,veil:7,tide:7,place:'bastion'};
 async function play(width,height) {
   const {page,errors}=await freshPage(browser,width,height,campaign,true,'',mutePage);
   const write=async label=>page.screenshot({path:out+'/'+(webkit?'webkit':'chrome')+'-'+width+'-'+label+'.png',timeout:8000});

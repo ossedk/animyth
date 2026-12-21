@@ -201,6 +201,33 @@ function falls(texture, anchors) {
   return points;
 }
 
+function homeAvailable() {
+  const A = window.Animyth;
+  return A.wayHomeEnabled && A.campaign?.ended() && !resume && !A.ui.pending?.() &&
+    !A.homeChapters?.invited() && !A.echo?.landing && !A.rivalRun;
+}
+
+// Keep the same destinations on the planet, the painted map and the compact
+// fallback. Play still starts a free battle after Haven.
+function havenActions(destination, progress) {
+  const A = window.Animyth;
+  const haven = document.createElement('button');
+  haven.type = 'button'; haven.className = 'ch-haven';
+  haven.innerHTML = A.chronicle.crest('light') + ' Haven';
+  haven.setAttribute('aria-label','Haven · Open the completed story');
+  haven.onclick = () => A.chronicle.library('ending');
+  destination.replaceChildren(haven);
+  if (!homeAvailable()) return;
+  const next = document.createElement('button');
+  const verb = progress?.wayHome?.companion ? 'Revisit' : 'Continue';
+  next.type = 'button';
+  next.setAttribute('data-home-continue', '');
+  next.setAttribute('aria-haspopup', 'dialog');
+  next.setAttribute('aria-label', verb + ' The Way Home');
+  next.innerHTML = `<img alt="" src="assets/thumbs/tovo.webp"><span><small>${verb}</small> The Way Home</span>`;
+  destination.prepend(next);
+}
+
 function build(root) {
   // All runtime references belong to this particular WebGL scene.
   const realms = realmSpecs.map(spec => ({ ...spec }));
@@ -643,14 +670,7 @@ function build(root) {
     for (const realm of realms) realm.label.toggleAttribute('data-route', realm.id === now?.realm);
     destination.textContent = now ? (now.ending ? 'The Seventh Realm' : factions[now.realm].name + ' · ' + now.name) : 'Free battle';
     lantern.hidden = !saved.ended;
-    if (saved.ended) {
-      const haven = document.createElement('button');
-      haven.type = 'button'; haven.className = 'ch-haven';
-      haven.innerHTML = window.Animyth.chronicle.crest('light') + ' Haven';
-      haven.setAttribute('aria-label','Haven · Open the completed story');
-      haven.onclick = () => window.Animyth.chronicle.library('ending');
-      destination.replaceChildren(haven);
-    }
+    if (saved.ended) havenActions(destination, progress);
     const rival = now ? '' : window.Animyth.keepers?.[Math.min(wins, (window.Animyth.keepers?.length ?? 1) - 1)]?.name;
     const fresh = !(progress.matches > 0);
     let hero = null;
@@ -1299,11 +1319,21 @@ function build(root) {
   };
 }
 
-let world = null, resume = false, entering = 0, leaving = 0;
+let world = null, resume = false, entering = 0, leaving = 0, arrival = 0;
 const root = document.getElementById('world');
+function refresh(first) {
+  if (world) return world.refresh(first);
+  const destination = root?.querySelector('.destination');
+  if (!destination) return;
+  destination.hidden = !window.Animyth.campaign?.ended();
+  if (!destination.hidden) {
+    root.dataset.next = 'Play';
+    havenActions(destination, window.Animyth.collection?.read());
+  } else destination.replaceChildren();
+}
 function open(backToBattle = false) {
   if (!root) return;
-  if (!root.hidden && !leaving) return true;
+  if (!root.hidden && !leaving && !(homeAvailable() && window.Animyth.campaign.fresh() === 'kalyra')) return true;
   root.removeAttribute('data-profile');
   clearTimeout(leaving); leaving = 0;
   root.classList.remove('leaving');
@@ -1319,17 +1349,34 @@ function open(backToBattle = false) {
         <img class="world-still" alt="The world of Kalyra, a globe of six realms" src="assets/world/hero.webp">
         <div class="world-shade" aria-hidden="true"></div>
         <header class="world-title"><p>The World of</p><h1>Kalyra</h1></header>
-        <div class="world-actions opening-actions"><button type="button" class="primary world-play">Play</button></div>`;
+        <div class="world-actions opening-actions"><span class="destination" hidden></span><button type="button" class="primary world-play">Play</button></div>`;
     }
   }
   root.hidden = false; document.body.classList.add('world-open');
-  world?.overview(); world?.arrive(); world?.refresh(); world?.start();
+  world?.overview(); world?.arrive(); refresh(); world?.start();
   if (root.dataset.still) window.Animyth.stage?.revealWorld();
   root.querySelector('.world-play').textContent = resume ? 'Back to battle' : root.dataset.next || document.getElementById('skipOpening')?.textContent || 'Play';
   if (resume) { window.Animyth.soundscape?.scene?.('menu'); return true; }
+  let arrived = false;
+  // Wait for the first painted frame and any realm celebration. Never open
+  // over another panel or interrupt a player who has left the globe.
+  const welcomeHome = () => {
+    arrival = 0;
+    if (root.hidden || root.inert || leaving || entering || root.matches('[data-focused],[data-map],[data-profile]') ||
+        document.querySelector('dialog[open],.intro') || !homeAvailable()) return;
+    if (document.documentElement.classList.contains('loading-world') || root.querySelector('.world-healed')) {
+      arrival = setTimeout(welcomeHome, 200);
+      return;
+    }
+    arrived = window.Animyth.homeArrival?.welcome();
+  };
   const welcome = () => {
     const healed = window.Animyth.campaign?.fresh(true);
-    if (healed) { world?.refresh(); world?.celebrate(healed); }
+    if (healed) { refresh(); world?.celebrate(healed); }
+    if (homeAvailable()) {
+      clearTimeout(arrival);
+      arrival = setTimeout(welcomeHome, healed && world ? 6250 : 320);
+    }
   };
   const healed = window.Animyth.campaign?.fresh();
   if (!window.Animyth.chronicle.resume(welcome)) welcome();
@@ -1337,7 +1384,7 @@ function open(backToBattle = false) {
   // The first visit of a new day brings a welcome-back gift and a short recap. There is no streak to lose.
   const back = window.Animyth.daily?.welcome();
   if (back?.returning && !healed) setTimeout(() => {
-    if (root.hidden || leaving || entering || resume || document.querySelector('dialog[open],.intro')) return;
+    if (root.hidden || leaving || entering || resume || arrived || arrival || document.querySelector('dialog[open],.intro')) return;
     world?.refresh();
     window.Animyth.daily.show({ back: true, gift: back.gift });
   }, 1400);
@@ -1346,6 +1393,7 @@ function open(backToBattle = false) {
 }
 function close() {
   if (!root || root.hidden) return;
+  clearTimeout(arrival); arrival = 0;
   window.Animyth.soundscape?.ambience?.(null);
   clearTimeout(entering); entering = 0;
   if (leaving) return;
@@ -1363,11 +1411,22 @@ function close() {
   if (handheld) finish();
   else { root.classList.add('leaving'); leaving = setTimeout(finish, 650); }
 }
-window.Animyth.world = { open, close, refresh: first => world?.refresh(first), hero: () => world?.hero() ?? null };
+window.Animyth.world = { open, close, refresh, hero: () => world?.hero() ?? null,
+  film(active) {
+    if (active) world?.stop();
+    else if (!root?.hidden && !leaving) world?.start();
+  },
+};
 
 // Opening: the globe is the first thing the player sees; Play hands over to the existing start button.
 root?.addEventListener('click', event => {
-  if (!event.target.closest('.world-play') || root.hasAttribute('data-diving')) return;
+  if (root.hasAttribute('data-diving')) return;
+  if (event.target.closest('[data-home-continue]')) {
+    clearTimeout(arrival); arrival = 0;
+    if (!leaving && homeAvailable()) window.Animyth.homeArrival?.continue();
+    return;
+  }
+  if (!event.target.closest('.world-play')) return;
   const enter = () => {
     close();
     if (resume) {

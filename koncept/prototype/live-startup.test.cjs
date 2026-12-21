@@ -167,3 +167,19 @@ test('a lost Undo or Swap never carries consent across role changes', async () =
     assert.equal(sim.requests.filter(r => r.path === '/live/room-ready').length, 1);
   }
 });
+
+test('the Haven invitation waits for live recovery and never covers a live seat or room', async () => {
+  for (const [result, idle] of [[active,false], [paired,false], [{idle:true},true], [{status:401},true]]) {
+    const sim = fixture([result]);
+    let calls = 0;
+    sim.A.homeArrival = { afterRecovery() {
+      assert.equal(sim.A.live.checkingReturn(),false);
+      calls++;
+    }};
+    sim.boot();
+    assert.equal(sim.A.live.checkingReturn(),true);
+    await sim.step(2500);
+    assert.equal(calls,idle ? 1 : 0);
+    assert.equal(sim.requests.length,1);
+  }
+});

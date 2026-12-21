@@ -272,14 +272,16 @@
   const thumb=id=>`<img alt="" src="assets/thumbs/${id}.webp">`;
   const count=()=>H.earned(get()).length;
   function shelf() {
-    return `<button type="button" class="home-shelf" data-way-home>${thumb('tovo')}<span><small>${A.campaign.ended()?'After Haven · '+count()+' / 50':'Try a borrowed deck'}</small>The Way Home</span><b aria-hidden="true">›</b></button>`;
+    const film = A.campaign.ended() && A.homeArrival;
+    return `<div class="home-row"><button type="button" class="home-shelf" data-way-home>${thumb('tovo')}<span><small>${A.campaign.ended()?'After Haven · '+count()+' / 50':'Try a borrowed deck'}</small>The Way Home</span><b aria-hidden="true">›</b></button>
+      ${film ? `<button type="button" data-home-film aria-haspopup="dialog" aria-label="${AnimythLocale.t('homeWatch')}" title="${AnimythLocale.t('homeWatch')}"><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" stroke="currentColor" fill="none"/><path d="M13 9L24 16L13 23Z" fill="currentColor"/></svg></button>` : ''}</div>`;
   }
   const invited=()=> {
     if (typeof location==='undefined' || A.portal?.active) return false;
     const params=new URLSearchParams(location.search);
     return params.get('wayhome')==='1' && ['0','4'].includes(params.get('trial'));
   };
-  function open(revisit=null,invite=false,example=null) {
+  function open(revisit=null,invite=false,example=null,fromGlobe=false) {
     if (A.rivalRun || document.querySelector('.home-map[open]')) return;
     const dialog=document.createElement('dialog');
     dialog.className='home-map';
@@ -288,6 +290,11 @@
     dialog.onclose=()=>dialog.remove();
     function close() {
       dialog.close();
+      if (fromGlobe) {
+        A.world?.refresh();
+        document.querySelector('[data-home-continue]')?.focus({preventScroll:true});
+        return;
+      }
       if (!invite) { A.chronicle.library(); return; }
       const url=new URL(location.href);
       url.searchParams.delete('trial');

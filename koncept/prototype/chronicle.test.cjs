@@ -79,7 +79,13 @@ test('all 42 steps plus the finale are single-use, with independent Tide and fin
     c.choosePlace('grove'); c.choosePlace('lumen'); c.bookmark(6);
     assert.equal(c.progress().place,'grove');
     assert.equal(c.progress().finalePage,6);
+    c.acknowledgeArrival();
+    assert.equal(c.progress().tovoArrival,undefined);
     assert.ok(c.clear(last)); assert.equal(c.clear(last),null);
+    const completed=c.progress();
+    c.acknowledgeArrival();
+    c.acknowledgeArrival();
+    assert.deepEqual(c.progress(),{...completed,tovoArrival:true});
     assert.equal(c.fresh(true),'kalyra'); assert.equal(c.fresh(true),null);
     assert.equal(c.node(),null);
     assert.equal(c.progress().finalePage,undefined);

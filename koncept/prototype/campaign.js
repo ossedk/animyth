@@ -209,6 +209,10 @@
     healed: id => progress()[id] >= (paths[id]?.length ?? Infinity),
     healedCount: () => order.filter(id => progress()[id] >= paths[id].length).length,
     ended: () => Boolean(progress().ended),
+    acknowledgeArrival() {
+      const saved = progress();
+      if (saved.ended && !saved.tovoArrival) store.set({ ...saved, tovoArrival: true });
+    },
     // The realm that was healed since the globe was last looked at.
     fresh(take = false) {
       const saved = progress(), id = saved.fresh ?? null;

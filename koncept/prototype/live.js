@@ -1008,6 +1008,7 @@
   // ---- Coming back: a page that was closed or reloaded in the middle of a live match can return to it ----
   let returning = null;
   const startup = search;
+  let checkedReturn = false;
   const canRecover = () => search === startup && !session && !A.rivalRun && !currentRoom && !portal?.party && !dialog.open && A.rival.api.hasAccount() && A.rival.ready();
   const calm = () => document.body.classList.contains('world-open') && !['intro-open', 'lesson-open', 'awk-open'].some(name => document.body.classList.contains(name)) && !document.querySelector('dialog[open]');
   async function comeBack(tries = 40, retries = 2) {
@@ -1032,6 +1033,9 @@
     } catch (error) {
       if (retries > 0 && (!error.status || error.status === 408 || error.status >= 500) && canRecover() && calm()) {
         setTimeout(() => comeBack(tries, retries - 1), retries === 2 ? 1000 : 2000);
+      } else if (canRecover() && calm()) {
+        checkedReturn = true;
+        A.homeArrival?.afterRecovery();
       }
       return;
     } finally { document.removeEventListener('visibilitychange', interrupt); }
@@ -1040,11 +1044,15 @@
       if (retries > 0) comeBack(tries, retries - 1);
       return;
     }
+    checkedReturn = true;
     if (answer.room && answer.roomProtocol === ROOM_PROTOCOL && settings().rooms) {
       watchRoom(answer, ++search);
       return;
     }
-    if (!answer.match || answer.over || answer.taken || !answer.state) return;
+    if (!answer.match || answer.over || answer.taken || !answer.state) {
+      A.homeArrival?.afterRecovery();
+      return;
+    }
     returning = answer;
     dialog.innerHTML = ui.shell(`<div class="live-wait"><p class="rival-kicker live-kicker"><i aria-hidden="true"></i>Live</p><h2 id="rivalTitle" class="live-title">Your live match is still going</h2>
       <p class="rival-how">${t('liveRecover', {round:answer.round})}</p>
@@ -1089,5 +1097,6 @@
     }
     if (mine === search) { ask('/live/leave').catch(() => {}); roomHub(t('roomInterrupted')); }
   }
-  A.live = { settings, look, room: roomHub, coopLine, emotes: EMOTES, session: () => session, instant, replay };
+  A.live = { settings, look, room: roomHub, coopLine, emotes: EMOTES, session: () => session, instant, replay,
+    checkingReturn: () => !checkedReturn && canRecover() };
 })();

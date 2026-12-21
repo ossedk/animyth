@@ -6,7 +6,7 @@ import { freshPage, launch } from './isolated-game.mjs';
 
 const out = process.env.HOME_SHOTS;
 if (out) mkdirSync(out, { recursive: true });
-const campaign = { ended:true, ember:7, grove:7, bastion:7, lumen:7, veil:7, tide:7 };
+const campaign = { ended:true,tovoArrival:true, ember:7, grove:7, bastion:7, lumen:7, veil:7, tide:7 };
 const browser = await launch();
 async function check(width, height) {
   const { page, errors } = await freshPage(browser, width, height, campaign, true, '', p =>
