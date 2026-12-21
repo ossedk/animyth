@@ -32,10 +32,12 @@ const styles = {
 function visible(state, side) {
   const { round, rounds, firstPriority, outcome, openLanes, place, bridges, overtime } = state;
   return { round, rounds, firstPriority, outcome, openLanes, place, bridges, overtime, history: [],
+    ...(state.wayHome === true && { wayHome: true }),
     traits: state.traits.map(trait => trait && trait.round <= round ? trait : null),
     sides: state.sides.map((player, seat) => {
       const { board, energy, gifts, realm, points, wakes, played, kin, woke, crest } = player;
       return { board, energy, gifts, realm, points, wakes, played, kin, woke, crest, deck: [],
+        ...(state.wayHome === true && { traces: player.traces ?? [], bonusEnergy: player.bonusEnergy ?? 0 }),
         ...(bridges && seat === side && { discount: player.discount, peek: player.peek }),
         hand: seat === side ? player.hand : [], call: seat === side ? player.call : null, called: player.called };
     }) };
@@ -157,6 +159,9 @@ export function createOpponents({ cards, playable, battle, factions, gifts, call
     // Swashle may swap only two fronts already in play when the round started.
     function placements(id, lane) {
       const play = { id, lane };
+      if (seen.wayHome && battle.canCover(seen, side, lane)) {
+        return [play, { ...play, cover: true }, ...battle.destinations(seen, side, play).map(destination => ({ ...play, destination }))];
+      }
       return seen.bridges ? [play, ...battle.destinations(seen, side, play).map(destination => ({ ...play, destination }))] : [play];
     }
     for (;;) {
@@ -164,7 +169,12 @@ export function createOpponents({ cards, playable, battle, factions, gifts, call
       const next = [];
       for (const id of draft.sides[side].hand) for (const lane of lanes) {
         if (battle.canPlay(draft, side, id, lane)) {
-          for (const play of placements(id, lane)) next.push({ ...move, plays: [...move.plays, play] });
+          for (const play of placements(id, lane)) {
+            next.push({ ...move, plays: [...move.plays, play] });
+            if (seen.wayHome) for (let i=move.plays.length-1; i>=0 && move.plays[i].lane!==lane; i--) {
+              next.push({ ...move, plays: move.plays.toSpliced(i, 0, play) });
+            }
+          }
         }
       }
       if (!improve(next)) break;

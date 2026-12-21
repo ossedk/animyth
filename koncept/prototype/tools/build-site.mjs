@@ -1,13 +1,30 @@
 // Builds the website around the game: the home page, the codex of legends and one page for each legend.
 //   node tools/build-site.mjs        (run from the prototype folder; then sh tools/build.sh for the 3D stage)
-// The stories live in site/stories/<realm>.json; the cards come from cards.js, so the site never disagrees with the game.
-import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
+// The original stories live in site/stories/<realm>.json. Set ANIMYTH_WAY_HOME=0
+// only to build a classic edition without The Way Home.
+// To preview without updating the site or the in-game data, start a local game,
+// then serve the printed directory on loopback. Change the game port as needed.
+//   ANIMYTH_WAY_HOME=1 ANIMYTH_PREVIEW_PLAY_URL=http://127.0.0.1:8080/ node tools/build-site.mjs --preview
+//   python3 -m http.server 8081 --bind 127.0.0.1 --directory <printed directory>
+import { copyFileSync, cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, symlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here = join(dirname(fileURLToPath(import.meta.url)), '..'), site = join(here, 'site');
+const here = join(dirname(fileURLToPath(import.meta.url)), '..'), source = join(here, 'site');
+const preview = process.argv.includes('--preview');
+const site = preview ? mkdtempSync(join(tmpdir(), 'animyth-site-')) : source;
+if (preview) {
+  for (const name of readdirSync(source).filter(name => /\.(css|js)$/.test(name))) {
+    copyFileSync(join(source, name), join(site, name));
+  }
+  symlinkSync(join(here, 'assets'), join(site, 'assets'));
+  for (const name of ['parents', 'privacy', 'terms']) cpSync(join(source, name), join(site, name), { recursive: true });
+  console.log('Preview directory ' + site);
+}
+process.env.ANIMYTH_WAY_HOME ??= '1';
 globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
 // Use the game's generated descriptions for the newer cards and alternate
@@ -15,16 +32,28 @@ createRequire(import.meta.url)(join(here, 'cards.js'));
 createRequire(import.meta.url)(join(here, 'locale.js'));
 const locale = globalThis.AnimythLocale;
 locale.register('en', { cards: {} });
-const { cards, factions, placeRules, outfits, calls, forge, leagues } = globalThis.Animyth;
+const { cards, factions, placeRules, outfits, calls, forge, leagues, wayHomeEnabled } = globalThis.Animyth;
+const wayHome = wayHomeEnabled ? globalThis.AnimythHomeText : {};
+const newCount = Object.keys(wayHome).length;
 const growHeroes = ['tan-braids-brown-ember-rillik', 'olive-scarf-black-veil-ombi', 'beige-curly-chestnut-lumen-mossum', 'ebony-braids-black-grove-mossum'];
-const V = 28;  // bump when living.css, living.js or the stage change
+const V = wayHomeEnabled ? '31-home' : 28;
 const arenaVersion = V + '-world-board-1';
 // Link previews need whole addresses, so shared pictures point at the live site.
 const SITE = 'https://animyth.gg/';
 // The website is the top of its own domain (the site folder is what the web server serves there), and the game lives beside it.
 // `root` is the way from a page up to the game's folder, for its pictures; `at(root)` is the way to the top of the website.
-// One ordinary navigation. The server redirects to the game, including challenges and public decks.
-const PLAY = SITE + 'play';
+// The /play redirect accepts only the existing wave and public deck queries.
+// The two borrowed rounds need an explicit invitation on the game origin.
+let localGame;
+if (preview && process.env.ANIMYTH_PREVIEW_PLAY_URL) {
+  const local = new URL(process.env.ANIMYTH_PREVIEW_PLAY_URL);
+  if (!['http:', 'https:'].includes(local.protocol) || !['localhost', '127.0.0.1', '[::1]'].includes(local.hostname) ||
+      local.username || local.password || local.search || local.hash) throw Error('Use a local game URL without a query or fragment');
+  localGame = local.href;
+}
+const PLAY = localGame ? localGame + (wayHomeEnabled ? '?wayhome=1' : '') : SITE + 'play';
+const challenge = PLAY + (PLAY.includes('?') ? '&amp;' : '?') + 'challenge=';
+const trialGame = (localGame ?? 'https://play.animyth.gg/') + '?wayhome=1&amp;trial=';
 const at = root => root.slice(3) || './';
 // A picture's fingerprint goes into its address (rillik.webp?v=1a2b3c4d): the web cache keeps a picture for hours under
 // one address, so a repainted legend gets a new one and shows at once. `pic` takes a path inside assets/.
@@ -69,12 +98,13 @@ const rank = { legendary: 0, epic: 1, rare: 2, common: 3 };
 
 const stories = {};
 for (const realm of order) {
-  const file = join(site, 'stories', `${realm}.json`);
+  const file = join(source, 'stories', `${realm}.json`);
   if (existsSync(file)) Object.assign(stories, JSON.parse(readFileSync(file, 'utf8')));
 }
+Object.assign(stories, wayHome);
 // The in-game bond album reads just these short details, even when the site is hosted separately.
 const bonds = Object.fromEntries(Object.entries(stories).map(([id, { line, home, loves, secret }]) => [id, { line, home, loves, secret }]));
-writeFileSync(join(here, 'assets/story/bonds.json'), JSON.stringify(bonds, null, 2) + '\n');
+if (!preview) writeFileSync(join(here, 'assets/story/bonds.json'), JSON.stringify(bonds, null, 2) + '\n');
 // Keep the game independent of the site host. No long stories or audio in the opening download.
 const crossings = [
   ['cindervale','furnax','The smith draws a little house on the letters. The moth knows where to fly.'],
@@ -83,6 +113,8 @@ const crossings = [
   ['glintor','wardstone','A piece of the old gate is still on duty. Look at the dent in Glintor’s armour.'],
   ['lullamoth','solette','A jar of daylight stays open for the fifth line. “You belong here.”'],
   ['skimmit','scoriax','The spark crosses the sea in a ring of ripples. Someone is saving it a place.'],
+  ...Object.entries(wayHome).filter(([, story]) => story.crossing)
+    .map(([id, { friend, crossing }]) => [id, friend, crossing]),
 ];
 const roads = {};
 for (const [a,b,text] of crossings) {
@@ -91,15 +123,17 @@ for (const [a,b,text] of crossings) {
 }
 const lines = Object.fromEntries(Object.keys(cards).map(id => {
   if (!stories[id]?.line || /[<>]/.test(stories[id].line)) throw new Error('Missing or unsafe card line ' + id);
+  if (cards[id].wave === 2 && (!roads[id] || roads[id].friend !== stories[id].friend))
+    throw new Error('Missing or mismatched Way Home friendship for ' + id);
   return [id, stories[id].line];
 }));
-writeFileSync(join(here,'legend-lines.js'), '// Generated by tools/build-site.mjs from the illustrated stories.\nAnimyth.legendLines = ' +
+if (!preview) writeFileSync(join(here,'legend-lines.js'), '// Generated by tools/build-site.mjs from the illustrated stories.\nAnimyth.legendLines = ' +
   JSON.stringify(lines,null,2) + ';\nAnimyth.crossings = ' + JSON.stringify(roads,null,2) + ';\n');
 const living = id => existsSync(join(here, 'assets', 'living', `${id}-depth.webp`));
 const all = Object.entries(cards).map(([id, card], index) => {
   const story = stories[id] ?? {};
   return { id, no: index + 1, name: card.name, realm: card.faction, rarity: card.rarity, cost: card.cost, power: card.power, life: card.life, art: /\.webp$/.test(card.art) && existsSync(join(here, 'assets', card.art)) ? card.art : `${id}.webp`,
-    living: living(id), ability: ability(id), title: story.title ?? '', line: story.line || oldLine(id) || `A legend of ${factions[card.faction].name}, asleep in its card.`,
+    living: living(id), ability: wayHome[id]?.ability ?? ability(id), title: story.title ?? '', line: story.line || oldLine(id) || `A legend of ${factions[card.faction].name}, asleep in its card.`,
     home: story.home ?? '', story: story.story ?? [], loves: story.loves ?? '', fears: story.fears ?? '', secret: story.secret ?? '', friend: cards[story.friend] ? story.friend : '', sound: story.sound ?? '' };
 });
 const by = Object.fromEntries(all.map(item => [item.id, item]));
@@ -108,7 +142,7 @@ const ofRealm = realm => all.filter(item => item.realm === realm).sort((a, b) =>
 // ---- Shared pieces ------------------------------------------------------------------------------------------------
 // Search engines: the site stays out of search results until INDEX is true; everything else (canonical addresses,
 // link previews, structured data, the sitemap) is ready either way, so opening it is one change here.
-const INDEX = true;
+const INDEX = !preview;
 const robots = INDEX ? 'index, follow, max-image-preview:large' : 'noindex';
 const head = ({ root, title, about, path, share, ld, extra = '' }) => {
   const url = `${SITE}${path}`, picture = `${SITE}assets/${pic(`share/${share}.jpg`)}`;
@@ -155,7 +189,7 @@ const foot = (root, version = V, { showTerms = false } = {}) => `<footer>
 </body>
 </html>`;
 const gem = item => `<i class="gem" style="--rarity:${rarities[item.rarity][1]}" aria-hidden="true"></i>`;
-const tile = (root, item, lazy = true) => `<a class="tile" href="${at(root)}legends/${item.id}/" data-id="${item.id}" data-realm="${item.realm}" data-rarity="${item.rarity}" data-name="${esc(item.name.toLowerCase())}" style="--hue:${factions[item.realm].color};--rarity:${rarities[item.rarity][1]}">
+const tile = (root, item, lazy = true) => `<a class="tile" href="${at(root)}legends/${item.id}/" data-id="${item.id}"${wayHome[item.id] ? ' data-wayhome="1"' : ''} data-realm="${item.realm}" data-rarity="${item.rarity}" data-name="${esc(item.name.toLowerCase())}" style="--hue:${factions[item.realm].color};--rarity:${rarities[item.rarity][1]}">
   <img src="${root}assets/${thumb(item.id)}" alt="" width="420" height="525"${lazy ? ' loading="lazy" decoding="async"' : ''}>${gem(item)}<span class="tile-name">${esc(item.name)}</span>${item.title ? `<span class="tile-title">${esc(item.title)}</span>` : ''}</a>`;
 // A living portrait: a canvas that gives the painting depth and lets it blink; the picture itself is what shows without scripts.
 const portrait = (root, item, cls = '', lazy = false) => `<div class="alive ${cls}" data-art="${root}assets/${pic(item.art)}"${item.living ? ` data-depth="${root}assets/${pic(`living/${item.id}-depth.webp`)}" data-blink="${root}assets/${pic(`living/${item.id}-blink.webp`)}"` : ''}><img src="${root}assets/${pic(item.art)}" alt="${esc(item.name)}, a legend of ${factions[item.realm].name}" width="660" height="990"${lazy ? ' loading="lazy" decoding="async"' : ''}><i class="sheen" aria-hidden="true"></i></div>`;
@@ -220,6 +254,95 @@ function filmLibrary(root) {
 }
 
 
+// Resolve the same one-turn positions as the loan games. The public page
+// only needs the illustrated results and the buttons to switch between them.
+function tactics(root) {
+  const require = createRequire(import.meta.url);
+  for (const name of ['battle', 'wayhome', 'wayhome-chapters']) require(join(here, name + '.js'));
+  const { battle, homeChapters } = globalThis.Animyth;
+  const picture = id => `<img src="${root}assets/${thumb(id)}" alt="" width="420" height="525" loading="lazy" decoding="async">`;
+  const row = (label, id, note, badge = '') =>
+    `<div class="tactic-slot"><small>${label}</small><div>${picture(id)}${badge}</div><b>${cards[id].name}</b>${note}</div>`;
+  function outcome(trial, plays, choice, counter = false) {
+    const { state, foe } = homeChapters.exercise(trial);
+    if (counter) {
+      state.sides[1].hand.push('cindrel');
+      foe.plays.push({ id: 'cindrel', lane: 1 });
+    }
+    const { lanes, scored } = battle.resolveRound(state, [{ plays }, foe]).state.history.at(-1);
+    const power = lane => lanes[lane].totals.join(' – ');
+    let rows, reason;
+    if (trial === 4) {
+      rows = ['West', 'Middle', 'East'].map((label, lane) => {
+        const n = plays.findIndex(p => p.lane === lane);
+        const rival = cards[foe.plays.find(p => p.lane === lane).id];
+        return row(label, plays[n].id, `<span>vs ${rival.name}</span><strong>${power(lane)}</strong>`,
+          `<em><span class="sr">Reveal </span>${n + 1}</em>`);
+      }).join('');
+      reason = choice === 'scoriax'
+        ? 'Scoriax wounds Reefling. Pyrrit spots the hit next door and gains 2 Power. Mirrow copies the bonus. Scoriax falls, but both friends hold their bridges with one Health left.'
+        : 'Mirrow finds no bonus to copy. Pyrrit sees no damage yet. Scoriax bites too late, so you lose the west and tie the other two bridges.';
+    } else {
+      const front = choice === 'cover';
+      const stats = id => {
+        const ally = state.sides[0].board[1].find(unit => unit.id === id);
+        return `<span>${ally ? battle.power(ally, state.sides[1].board[1]) : cards[id].power} Power<br>${ally?.life ?? cards[id].life} Health</span>`;
+      };
+      const rear = front ? 'mossum' : 'skifer', lead = front ? 'skifer' : 'mossum';
+      rows = row('Your rear', rear, stats(rear)) + row('Your front', lead, stats(lead)) +
+        row('Rival', 'pearlback', stats('pearlback'), counter ? `<i>${picture('cindrel')}<span class="sr">with Cindrel</span></i>` : '');
+      reason = counter ? 'Cindrel strikes first and adds 2 Power from the rear. ' : '';
+      reason += front
+        ? `Shaleback survives with ${counter ? 1 : 2} Health. Mossum keeps all 4 Power behind the shell.`
+        : 'Pearlback hits Mossum for 4. Mossum falls, leaving Shaleback alone.';
+      reason += ` The bridge ends ${power(1)} in Power.`;
+    }
+    return `<div data-outcome="${choice}" data-counter="${counter}"${choice === 'mirrow' || choice === 'cover' || counter ? ' hidden' : ''}>
+      <div class="tactic-board">${rows}</div>
+      <p class="tactic-key">${trial === 4 ? 'Power after the clash · You vs rival' : 'Before the clash' + (counter ? ' · Cindrel backs Pearlback' : '')}</p>
+      <p class="tactic-score"><span>You</span> <b>${scored.join(' – ')}</b> <span>Rival</span> <small>Round points</small></p>
+      <p class="tactic-why">${reason}</p>
+    </div>`;
+  }
+  const order = ['scoriax', 'pyrrit', 'mirrow'].map((id, lane) => ({ id, lane }));
+  const tryIt = (trial, label) => `<a class="play needs-play" href="${trialGame}${trial}">${label}</a>`;
+  return `
+<section class="tactics" id="tactics" aria-labelledby="tactics-title">
+  <div class="head"><p class="eyebrow">The Way Home</p><h2 id="tactics-title">Two turns to try</h2>
+    <p>Change one decision and follow the points. Then play the round with borrowed cards. No account needed.</p>
+  </div>
+  <div class="tactic-pair">
+    <article id="chain" class="tactic" aria-labelledby="chain-title">
+      <p class="eyebrow">Round 6 · 5 of 7 Energy</p><h3 id="chain-title">Who goes first?</h3>
+      <p>Each bridge is worth three points. Keep the cards in place and switch the reveal order.</p>
+      <div class="tactic-choices" role="group" aria-label="Reveal order">
+        <button type="button" aria-pressed="true" data-choice="scoriax">Scoriax first</button>
+        <button type="button" aria-pressed="false" data-choice="mirrow">Mirrow first</button>
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        ${outcome(4, order, 'scoriax')}
+        ${outcome(4, [...order].reverse(), 'mirrow')}
+      </div>
+      ${tryIt(4, 'Play the chain')}
+    </article>
+    <article id="footprint" class="tactic" aria-labelledby="footprint-title">
+      <p class="eyebrow">Round 3 · Middle bridge</p><h3 id="footprint-title">Who takes the hit?</h3>
+      <p>Ombi fell last round. Can Shaleback take that footprint in front of Mossum?</p>
+      <div class="tactic-choices" role="group" aria-label="Shaleback’s position">
+        <button type="button" aria-pressed="true" data-choice="behind">Play behind</button>
+        <button type="button" aria-pressed="false" data-choice="cover">Protect Mossum</button>
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        ${[false, true].map(counter => outcome(0, [{ id: 'skifer', lane: 1 }], 'behind', counter) +
+          outcome(0, [{ id: 'skifer', lane: 1, cover: true }], 'cover', counter)).join('')}
+      </div>
+      <button type="button" data-add-cindrel aria-pressed="false">Rival plays Cindrel</button>
+      ${tryIt(0, 'Play the footprint')}
+    </article>
+  </div>
+</section>`;
+}
+
 function home() {
   const root = '../';
   const realmBlock = (realm, index) => {
@@ -242,7 +365,7 @@ function home() {
   const handIds = ['kazrith', 'calderon', 'lunessa'].filter(id => by[id]);
   const castIds = all.filter(item => item.rarity === 'legendary' || item.rarity === 'epic').sort((x, y) => rank[x.rarity] - rank[y.rarity] || x.no - y.no).slice(0, 12).map(item => item.id);
   const sleepers = ['ombi', 'mossum', 'rillik', 'plumm', 'tuffel', 'olumo', 'kazrith', 'lunessa', 'aegisaur', 'bulo', 'cindrel', 'pipple', 'vexara', 'agerly', 'brontik', 'yggrum'].filter(id => by[id]);
-  return `${head({ root, extra:'<link rel="stylesheet" href="./chapter-films.css?v=3">', title: 'Animyth · Collect 150 legends, battle in 3D', about: 'A free card battle game in your browser. Collect 150 legends, play a card and watch your legend leap out of it to battle across three bridges. Nothing to install, nothing to buy.', path: '', share: 'home', ld: [{ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Animyth', url: SITE, image: `${SITE}assets/share/home.jpg`, description: 'A free collectible card battle game in the browser: collect 150 legends and watch them leap out of their cards to battle in 3D.', genre: ['Collectible card game', 'Strategy'], gamePlatform: ['Web browser', 'Phone', 'Tablet', 'Computer'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, publisher: maker, author: maker }, { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Animyth', url: `${SITE}site/` }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'The Third Tap', description: 'The bridge is gone. Can a little iron puppy send a message across the gap? The prologue to The Seven Lights.', thumbnailUrl: `${SITE}assets/film/third-tap/poster.webp`, uploadDate: '2026-12-13', duration: 'PT3M21S', contentUrl: `${SITE}assets/film/third-tap/kalyra.mp4`, inLanguage: 'en', isFamilyFriendly: true, publisher: maker }] })}
+  return `${head({ root, extra:'<link rel="stylesheet" href="./chapter-films.css?v=3">', title: `Animyth · Collect ${all.length} legends, battle in 3D`, about: `A free card battle game in your browser. Collect ${all.length} legends, play a card and watch your legend leap out of it to battle across three bridges. Nothing to install, nothing to buy.`, path: '', share: 'home', ld: [{ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Animyth', url: SITE, image: `${SITE}assets/share/home.jpg`, description: `A free collectible card battle game in the browser: collect ${all.length} legends and watch them leap out of their cards to battle in 3D.`, genre: ['Collectible card game', 'Strategy'], gamePlatform: ['Web browser', 'Phone', 'Tablet', 'Computer'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, publisher: maker, author: maker }, { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Animyth', url: `${SITE}site/` }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'The Third Tap', description: 'The bridge is gone. Can a little iron puppy send a message across the gap? The prologue to The Seven Lights.', thumbnailUrl: `${SITE}assets/film/third-tap/poster.webp`, uploadDate: '2026-12-13', duration: 'PT3M21S', contentUrl: `${SITE}assets/film/third-tap/kalyra.mp4`, inLanguage: 'en', isFamilyFriendly: true, publisher: maker }] })}
 <body class="page-home">${bar(root, 'world')}
 <main id="main">
 <section class="hero">
@@ -250,7 +373,7 @@ function home() {
   <div class="hero-in">
     <img class="mark" src="${root}assets/brand/wordmark-560.webp" srcset="${root}assets/brand/wordmark-560.webp 560w, ${root}assets/brand/wordmark.webp 1400w" sizes="min(760px, 88vw)" alt="Animyth" width="1400" height="394" fetchpriority="high">
     <h1>Every legend wakes</h1>
-    <p class="lede">Collect 150 legends. Play a card, and watch your legend leap out of it to battle.</p>
+    <p class="lede">Collect ${all.length} legends. Play a card, and watch your legend leap out of it to battle.</p>
     <div class="actions"><a class="play big needs-play" href="${PLAY}">Play free</a><a class="ghost watch" href="#film" data-watch><i aria-hidden="true"></i>Watch the films</a></div>
     <p class="note">Free in your browser. No in-game purchases. <a class="battle-link" href="#battle">See real gameplay ↓</a></p>
     <div class="hero-hand" aria-hidden="true">${handIds.map((id, index) => `<a class="hand-card" href="legends/${id}/" tabindex="-1" style="--i:${index - 1};--rarity:${rarities[by[id].rarity][1]}"><img src="${root}assets/${thumb(id)}" alt="" width="420" height="525" decoding="async"></a>`).join('')}</div>
@@ -259,7 +382,7 @@ function home() {
 
 <section class="battle" id="battle">
   <div class="wrap">
-    <div class="head rise"><p class="eyebrow">How a battle goes</p><h2>Three bridges. One brave idea.</h2><p>Easy to learn in one match. Hard to master.</p></div>
+    <div class="head rise"><p class="eyebrow">How a battle goes</p><h2>Three bridges. One brave idea.</h2><p>Easy to learn in one match. Hard to master.${wayHomeEnabled ? ' <a href="#tactics">Try two tactics ↓</a>' : ''}</p></div>
     <figure class="board rise">
       <div class="game-screen">
         <picture><source media="(max-aspect-ratio: 20/23)" srcset="${root}assets/gameplay/battle-tall.webp?v=ash4" width="1080" height="1920"><img src="${root}assets/gameplay/battle-wide.webp?v=ash4" alt="Kazrith and Aegisaur face each other on Ashbridge in the Ash Chamber." width="1920" height="1080" loading="lazy" decoding="async"></picture>
@@ -278,13 +401,14 @@ function home() {
       <img src="${root}assets/thumbs/bulo.webp" width="420" height="525" alt="Bulo, Warden of Tide" loading="lazy" decoding="async">
       <div><p class="eyebrow">One turn left · No sign-up</p><h3 id="wave-title">Where would you play Bulo?</h3>
         <p>It’s tied at 2–2. One wave could clear the middle, but where will the other legend land?</p></div>
-      <div class="wave-links"><a class="play needs-play" href="${PLAY}?challenge=wave-1">Try the wave</a><a class="ghost needs-play" href="${PLAY}?challenge=wave-2">Try a new rival</a></div>
+      <div class="wave-links"><a class="play needs-play" href="${challenge}wave-1">Try the wave</a><a class="ghost needs-play" href="${challenge}wave-2">Try a new rival</a></div>
     </aside>
     <div class="steps">
       <div class="step rise" style="--i:0"><b>1</b><h3>Play a card</h3><p>Each round brings a little more Energy. Spend it to send a legend to one of the three bridges.</p></div>
       <div class="step rise" style="--i:1"><b>2</b><h3>Watch it step out</h3><p>Your legend leaves its card, in full 3D, and meets whoever stands across from it.</p></div>
       <div class="step rise" style="--i:2"><b>3</b><h3>Hold the bridge</h3><p>The side with the most Power on a bridge scores it. Later rounds count for more, so a comeback is always possible.</p></div>
     </div>
+${wayHomeEnabled ? tactics(root) : ''}
   </div>
 </section>
 
@@ -309,9 +433,9 @@ ${filmLibrary(root)}
 
 <section class="cast" id="legends">
   <div class="wrap">
-    <div class="head rise"><p class="eyebrow">150 legends, six realms</p><h2>Who will you wake first?</h2></div>
+    <div class="head rise"><p class="eyebrow">${all.length} legends, six realms</p><h2>Who will you wake first?</h2></div>
     <div class="cast-row rise">${castIds.map(id => tile(root, by[id])).join('\n')}</div>
-    <div class="closing rise"><a class="ghost" href="legends/">Meet all 150 legends</a></div>
+    <div class="closing rise"><a class="ghost" href="legends/">Meet all ${all.length} legends</a>${wayHomeEnabled ? `<a class="ghost" href="legends/?wayhome=1">The Way Home · ${newCount} new legends</a>` : ''}</div>
   </div>
 </section>
 
@@ -319,7 +443,7 @@ ${filmLibrary(root)}
   <div class="wrap tease-in">
     <a class="tease-card rise" href="awakener/#studio" style="--hue:#c4a0e3">
       <div class="tease-art"><img src="${root}assets/awakener/ready/${awakeners[0]}.webp" alt="" width="660" height="990" loading="lazy" decoding="async"></div>
-      <div class="tease-words"><p class="eyebrow">Your hero</p><h2>Your wardrobe</h2><p>Pick one of 18 Awakeners and watch them come alive in 3D. Try on a cloak and match a brooch with a legend. All 150 legends can remember their battles with you.</p><span class="ghost">Try the wardrobe</span></div>
+      <div class="tease-words"><p class="eyebrow">Your hero</p><h2>Your wardrobe</h2><p>Pick one of 18 Awakeners and watch them come alive in 3D. Try on a cloak and match a brooch with a legend. All ${all.length} legends can remember their battles with you.</p><span class="ghost">Try the wardrobe</span></div>
     </a>
     <a class="tease-card rise" href="arena/" style="--hue:#7fd0ff">
       <div class="tease-art arena-art"><img src="${root}assets/awakener/ready/${growHeroes[0]}-o-wavecrest.webp" alt="" width="640" height="960" loading="lazy" decoding="async"></div>
@@ -365,7 +489,7 @@ function awakenerPage() {
 </div></section>
 <section id="studio">
   <div class="wrap ks-pitch">
-    <div><p class="eyebrow">Wardrobe · 150 legends</p><h2>Wear a memory together</h2>
+    <div><p class="eyebrow">Wardrobe · ${all.length} legends</p><h2>Wear a memory together</h2>
       <p>Pick any of the 18 Awakeners. Each stands in 3D in the outfit of their own realm and breathes and moves like the legends in battle. Tap a medal to change the cape, bracers, belt or boots: Steel, Leaf Cloak or Shield. Choose Greet for a bow when motion is on, or Inspect for a close look. Drag to turn, or tap Front to start over. Other outfits use painted portraits.</p>
       <p>Picture Forgepup holding the bridge with one last point of Health. Pin a silver moon to its card and pick a matching brooch for your Awakener.</p>
       <p>Each legend remembers its first battle with you. Choose a greeting after three battles, uncover more designs at six and pin a favourite memory at ten. Wins and losses both count.</p>
@@ -532,12 +656,13 @@ ${foot(root, arenaVersion, { showTerms: true })}`;
 // ---- The codex ----------------------------------------------------------------------------------------------------
 function codex() {
   const root = '../../';
-  return `${head({ root, title: 'All 150 legends · Animyth', about: 'All 150 legends of Animyth, realm by realm: their stories, read aloud, and how they fight. Choose one and meet it in 3D.', path: 'legends/', share: 'legends', ld: crumbs(['Legends', 'legends/']) })}
+  return `${head({ root, title: `All ${all.length} legends · Animyth`, about: wayHomeEnabled ? `Explore ${all.length} legends of Animyth, including ${newCount} from The Way Home. Read their stories, meet their friends and see how they fight.` : `All ${all.length} legends of Animyth, realm by realm: their stories, read aloud, and how they fight. Choose one and meet it in 3D.`, path: 'legends/', share: 'legends', ld: crumbs(['Legends', 'legends/']) })}
 <body class="page-codex">${bar(root, 'legends')}
 <main id="main">
 <section class="codex-head"><div class="wrap">
-  <p class="eyebrow">The Codex</p><h1>150 legends are asleep</h1><p class="lede">Each one has a story. Choose a realm, or go looking for a name.</p>
-  <div class="filters">
+  <p class="eyebrow">The Codex</p><h1>${all.length} legends are asleep</h1><p class="lede">Each one has a story. Choose a realm, or go looking for a name.</p>
+  <div class="filters">${wayHomeEnabled ? `
+    <div class="tabs" role="group" aria-label="Story"><button type="button" data-wayhome-only aria-pressed="false">The Way Home · ${newCount}</button></div>` : ''}
     <div class="tabs" role="group" aria-label="Realm"><button type="button" data-realm="" aria-pressed="true">All</button>${order.map(realm => `<button type="button" data-realm="${realm}" style="--hue:${factions[realm].color}" aria-pressed="false">${factions[realm].name}</button>`).join('')}</div>
     <div class="tabs rar" role="group" aria-label="Rarity"><button type="button" data-rarity="" aria-pressed="true">Every rarity</button>${Object.entries(rarities).reverse().map(([id, [name, tone]]) => `<button type="button" data-rarity="${id}" style="--hue:${tone}" aria-pressed="false">${name}</button>`).join('')}</div>
     <label class="find"><span class="sr">Find a legend by name</span><input type="search" placeholder="Find a legend" autocomplete="off" spellcheck="false"></label>
@@ -557,14 +682,17 @@ function legend(item) {
   const root = '../../../', realm = item.realm, hue = factions[realm].color, [rarity, tone] = rarities[item.rarity];
   const kin = ofRealm(realm), at = kin.findIndex(entry => entry.id === item.id), before = kin.at(at - 1), after = kin[(at + 1) % kin.length];
   const road = roads[item.id], traveller = by[road?.friend];
-  const friend = by[item.friend], numerals = ['1', '2', '3'];
+  const friend = item.friend !== traveller?.id && by[item.friend], numerals = ['1', '2', '3'];
   const isWarden = realms[realm].warden === item.id;
+  const fromHome = Boolean(wayHome[item.id]);
+  const hasStage = !fromHome || (globalThis.AnimythHomeAssets[item.id]?.model && existsSync(join(here, 'assets', item.id + '-tripo.glb')));
+  const hasTale = existsSync(join(here, 'assets', 'audio', 'tales', `${taleFile(item)}.mp3`));
   const effect = cards[item.id].ability?.id;
   const alternate = Object.hasOwn(globalThis.Animyth.bridgeAbilities, item.id) || effect === 'drain';
   const classic = item.ability ?? ((alternate || ['tempo', 'stjernekort'].includes(effect)) ? locale.card(item.id).ability : null);
   const bridge = alternate ? locale.card(item.id, true).ability : null;
   const facts = [['Home', item.home], ['Loves', item.loves], ['A little afraid of', item.fears], ['Secret', item.secret]].filter(([, text]) => text);
-  return `${head({ root, title: `${item.name}${item.title ? ', ' + item.title : ''} · Animyth`, about: `${item.line} A ${rarity.toLowerCase()} legend of ${factions[realm].name} in Animyth: its story, read aloud, and how it fights.`, path: `legends/${item.id}/`, share: existsSync(join(here, 'assets', 'share', 'legends', `${item.id}.jpg`)) ? `legends/${item.id}` : 'legends', ld: crumbs(['Legends', 'legends/'], [item.name, `legends/${item.id}/`]) })}
+  return `${head({ root, title: `${item.name}${item.title ? ', ' + item.title : ''} · Animyth`, about: `${item.line} A ${rarity.toLowerCase()} legend of ${factions[realm].name} in Animyth: its story${hasTale ? ', read aloud,' : ''} and how it fights.`, path: `legends/${item.id}/`, share: existsSync(join(here, 'assets', 'share', 'legends', `${item.id}.jpg`)) ? `legends/${item.id}` : 'legends', ld: crumbs(['Legends', 'legends/'], [item.name, `legends/${item.id}/`]) })}
 <body class="page-legend" data-id="${item.id}" data-realm="${realm}" data-big="${item.rarity === 'epic' || item.rarity === 'legendary'}" style="--hue:${hue};--rarity:${tone}">${bar(root, 'legends')}
 <main id="main">
 <section class="lg-hero">
@@ -572,35 +700,35 @@ function legend(item) {
   <div class="wrap lg-hero-in">
     <div class="lg-art">${portrait(root, item, 'lg-portrait')}</div>
     <div class="lg-words">
-      <p class="eyebrow"><a href="../?realm=${realm}">${factions[realm].name}</a> · <span style="color:${tone}">${rarity}</span> · No. ${String(item.no).padStart(3, '0')}</p>
+      <p class="eyebrow"><a href="../?realm=${realm}">${factions[realm].name}</a> · <span style="color:${tone}">${rarity}</span> · No. ${String(item.no).padStart(3, '0')}${fromHome ? ' · <a href="../?wayhome=1">The Way Home</a>' : ''}</p>
       <h1>${esc(item.name)}</h1>
       ${item.title ? `<p class="lg-title">${esc(item.title)}</p>` : ''}${isWarden && !/^Warden/i.test(item.title) ? `<p class="lg-warden">Warden of ${factions[realm].name}</p>` : ''}
       <blockquote class="lg-line">${esc(item.line)}</blockquote>
       <dl class="lg-stats"><div><dt>Energy</dt><dd>${item.cost}</dd></div><div><dt>Power</dt><dd>${item.power}</dd></div><div><dt>Health</dt><dd>${item.life}</dd></div></dl>
-      <div class="actions"><button type="button" class="play cry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path d="M15 9a4.200 4.200 0 010 6M17.500 6.500a7.800 7.800 0 010 11" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg>Hear ${esc(item.name)}</button><a class="ghost" href="#awake">See it awake</a></div>
+      <div class="actions"><button type="button" class="play cry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path d="M15 9a4.200 4.200 0 010 6M17.500 6.500a7.800 7.800 0 010 11" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg>Hear ${esc(item.name)}</button>${hasStage ? '<a class="ghost" href="#awake">See it awake</a>' : '<a class="ghost" href="#story">Read the story</a>'}</div>
       <p><a class="ghost" href="../../awakener/?legend=${item.id}#studio">Explore ${esc(item.name)}’s keepsakes ›</a></p>
       ${item.sound ? `<p class="lg-sound" aria-hidden="true">${esc(item.sound)}</p>` : ''}
     </div>
   </div>
 </section>
 
-<section class="lg-stage" id="awake">
+${hasStage ? `<section class="lg-stage" id="awake">
   <div class="wrap">
     <div class="head rise"><p class="eyebrow">Out of the card</p><h2>${esc(item.name)}, awake</h2><p>This is how ${esc(item.name)} looks when it steps onto the bridge. Drag to turn it around.</p></div>
-    <div class="stage rise" data-id="${item.id}"><div class="stage-scene" style="background-image:url(${root}assets/story/${realm}.webp)"></div>
+    <div class="stage rise" data-id="${item.id}"${fromHome ? ' data-home-model' : ''}${existsSync(join(here, 'assets', 'audio', 'strikes', item.id + '.mp3')) ? '' : ' data-no-strike-clip'}><div class="stage-scene" style="background-image:url(${root}assets/story/${realm}.webp)"></div>
       <canvas aria-label="${esc(item.name)} in 3D"></canvas>
       <button type="button" class="play stage-wake">Wake ${esc(item.name)}</button>
       <p class="stage-wait" hidden>Waking…</p>
       <div class="stage-moves" hidden><button type="button" data-move="cheer">Cheer</button><button type="button" data-move="attack">Strike</button><button type="button" data-move="hit">Brace</button></div>
     </div>
   </div>
-</section>
+</section>` : ''}
 
 ${item.story.length ? `<section class="lg-story" id="story">
-  <div class="wrap"><div class="head rise"><p class="eyebrow">The story of ${esc(item.name)}</p><h2>${esc(item.title || item.name)}</h2>${existsSync(join(here, 'assets', 'audio', 'tales', `${taleFile(item)}.mp3`)) ? `<button type="button" class="ghost listen" data-tale="${root}assets/audio/tales/${taleFile(item)}.mp3" aria-pressed="false"><i aria-hidden="true"></i><span>Listen to the story</span></button>` : ''}</div></div>${isWarden || item.id === 'heartwood' ? `
+  <div class="wrap"><div class="head rise"><p class="eyebrow">The story of ${esc(item.name)}</p><h2>${esc(item.title || item.name)}</h2>${hasTale ? `<button type="button" class="ghost listen" data-tale="${root}assets/audio/tales/${taleFile(item)}.mp3" aria-pressed="false"><i aria-hidden="true"></i><span>Listen to the story</span></button>` : ''}</div></div>${isWarden || item.id === 'heartwood' ? `
   <div class="wrap"><p class="lede rise">${isWarden ? 'The card remembers the day its Warden returns. Play that memory in any battle. At the end of the realm’s path, help it come true.' : 'The card holds a glimpse of a year still to come. Watch for the missing ring on your journey through Kalyra.'}</p></div>` : ''}
   <div class="wrap tale">
-    <aside class="keepsake" data-part="0" aria-hidden="true"><div class="keepsake-card"><img src="${root}assets/${thumb(item.id)}" alt="" width="420" height="525" loading="lazy"><i></i></div><p><span>Awake in Kalyra</span><span>Asleep in a card</span><span>Awake again</span></p></aside>
+    <aside class="keepsake" data-part="0" aria-hidden="true"><div class="keepsake-card"><img src="${root}assets/${thumb(item.id)}" alt="" width="420" height="525" loading="lazy"><i></i></div><p>${fromHome ? item.story.map(part => `<span>${esc(part.h)}</span>`).join('') : '<span>Awake in Kalyra</span><span>Asleep in a card</span><span>Awake again</span>'}</p></aside>
     <div class="chapters">
     ${item.story.map((part, index) => `<article class="chapter rise" data-part="${index}"><p class="numeral" aria-hidden="true">${numerals[index] ?? ''}</p><h3>${esc(part.h)}</h3><p class="prose">${esc(part.p)}</p></article>`).join('\n    ')}
     </div>
@@ -616,12 +744,12 @@ ${facts.length || classic || bridge ? `<section class="lg-facts">
 
 <section class="lg-kin">
   <div class="wrap">
-    ${friend ? `<a class="friend rise" href="../${friend.id}/" style="--hue:${factions[friend.realm].color}"><img src="${root}assets/${thumb(friend.id)}" alt="" width="420" height="525" loading="lazy"><span><em>${esc(item.name)}'s best friend</em><b>${esc(friend.name)}</b>${friend.title ? `<i>${esc(friend.title)}</i>` : ''}<u>Read ${esc(friend.name)}'s story</u></span></a>` : ''}${traveller ? `
+${friend ? `    <a class="friend rise" href="../${friend.id}/" style="--hue:${factions[friend.realm].color}"><img src="${root}assets/${thumb(friend.id)}" alt="" width="420" height="525" loading="lazy"><span><em>${esc(item.name)}'s best friend</em><b>${esc(friend.name)}</b>${friend.title ? `<i>${esc(friend.title)}</i>` : ''}<u>Read ${esc(friend.name)}'s story</u></span></a>` : ''}${traveller ? `
     <a class="friend rise" href="../${traveller.id}/" style="--hue:${factions[traveller.realm].color}"><img src="${root}assets/${thumb(traveller.id)}" alt="" width="420" height="525" loading="lazy"><span><em>Across the bridge · ${factions[traveller.realm].name}</em><b>${esc(traveller.name)}</b><i>${esc(road.text)}</i><u>Read ${esc(traveller.name)}’s story</u></span></a>` : ''}
     <div class="head rise"><p class="eyebrow">Also from ${factions[realm].name}</p><h2>Who sleeps nearby</h2></div>
     <div class="grid small">${kin.filter(entry => entry.id !== item.id).slice(0, 12).map(entry => tile(root, entry)).join('\n')}</div>
     <nav class="pager rise" aria-label="More legends"><a href="../${before.id}/"><span>Before</span>${esc(before.name)}</a><a href="../?realm=${realm}">All of ${factions[realm].name}</a><a href="../${after.id}/"><span>Next</span>${esc(after.name)}</a></nav>
-    <div class="closing rise"><p class="lede">${esc(item.name)} is still asleep in its card.</p><a class="play big needs-play" href="${PLAY}">Play free and wake it</a></div>
+    <div class="closing rise"><p class="lede">${esc(item.name)} is still asleep in its card.</p><a class="play big needs-play" href="${PLAY}">${fromHome ? 'Play The Way Home' : 'Play free and wake it'}</a></div>
   </div>
 </section>
 </main>
@@ -648,6 +776,8 @@ const pagesForMap = ['', 'legends/', 'awakener/', 'arena/', 'parents/', 'privacy
 put(join(site, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pagesForMap.map(path => `<url><loc>${SITE}${path}</loc></url>`).join('\n')}\n</urlset>\n`);
 put(join(site, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /painter/\nDisallow: /site/\n\nSitemap: ${SITE}sitemap.xml\n`);
 // The game's own domain: the game may be found, its services, the owner's panel and its copy of the website may not.
-put(join(here, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /painter/\nDisallow: /admin/\nDisallow: /site/\n`);
-rmSync(join(here, 'sitemap.xml'), { force: true });
+if (!preview) {
+  put(join(here, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /painter/\nDisallow: /admin/\nDisallow: /site/\n`);
+  rmSync(join(here, 'sitemap.xml'), { force: true });
+}
 console.log(`site built: ${all.length} legends, ${all.filter(item => item.story.length).length} with a story, ${all.filter(item => item.living).length} living portraits`);

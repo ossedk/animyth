@@ -5,16 +5,17 @@ const key = 'animyth.campaign.v1';
 global.localStorage = {getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
 global.window = global;
 global.document = {documentElement:{}, querySelectorAll:()=>[]};
-global.location = {search:''};
+global.location = {hostname:'play.animyth.gg',search:''};
 let pal = 'ombi', matches = 0;
 global.Animyth = { intro:{companion:()=>pal}, collection:{read:()=>({matches})} };
 for(const file of ['locale','locale-en','cards','campaign','lore']) require('./'+file+'.js');
 const {campaign:c, cards, playable, memories} = Animyth;
 const before = Object.fromEntries(playable.map(id=>[id,AnimythLocale.card(id).ability]));
 require('./legend-lines.js');
-test('card lines come from the 150 illustrated stories without changing abilities',()=>{
-  const legends = Object.assign({},...c.order.map(id=>require('./site/stories/'+id+'.json')));
-  assert.equal(Object.keys(Animyth.legendLines).length,150);
+test('card lines come from the 200 illustrated stories without changing abilities',()=>{
+  const legends = Object.assign({},...c.order.map(id=>require('./site/stories/'+id+'.json')),AnimythHomeText);
+  assert.equal(playable.length,200);
+  assert.equal(Object.keys(Animyth.legendLines).length,200);
   for (const id of playable) {
     assert.equal(AnimythLocale.card(id).lore,legends[id].line);
     assert.deepEqual(AnimythLocale.card(id).ability,before[id]);
@@ -22,10 +23,11 @@ test('card lines come from the 150 illustrated stories without changing abilitie
   for(const realm of c.order) {
     assert.ok(Object.keys(memories).filter(id=>cards[id].faction===realm && memories[id].length===3).length>=7);
   }
-  assert.equal(Object.keys(Animyth.crossings).length,12);
+  assert.equal(Object.keys(Animyth.crossings).length,62);
   for (const [id,{friend,text}] of Object.entries(Animyth.crossings)) {
     assert.notEqual(cards[id].faction,cards[friend].faction);
-    assert.notEqual(legends[id].friend,friend);
+    if (cards[id].wave === 2) assert.equal(legends[id].friend,friend);
+    else assert.notEqual(legends[id].friend,friend);
     assert.deepEqual(Animyth.crossings[friend],{friend:id,text});
   }
 });

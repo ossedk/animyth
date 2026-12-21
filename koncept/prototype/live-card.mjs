@@ -2,7 +2,7 @@
 // It breathes, follows the pointer with its head, and leans out over the frame.
 // One small renderer is shared; it only runs while a living card is on screen.
 import * as T from '../showcase/vendor/three/build/three.module.min.js';
-import { buildLegendModel, loadLegendModels } from './legend-models.mjs';
+import { buildLegendModel, loadLegendModels, hasModel } from './legend-models.mjs';
 import { fighters } from './roster-moves.mjs';
 
 // The canvas is larger than the card so the legend can reach past the frame: fractions of the card's size.
@@ -88,7 +88,7 @@ function clear() {
 async function mount(host, id) {
   if ((current?.host === host && current.id === id) || mount.pending === host) return;
   clear();
-  if (!Object.hasOwn(fighters,id)) return;
+  if (!hasModel(id)) return;
   const ticket = mount.ticket = Symbol();
   mount.pending = host;
   try { await loadLegendModels([id]); } catch { return; }

@@ -7,7 +7,8 @@
   if (!A?.rival?.ui) return;
   const { ask: send } = A.rival.api, ui = A.rival.ui;
   const supportsBridges = () => Boolean(A.battle?.openOvertime && A.bridgeAbilities);
-  const ask = (path, body = {}) => send(path, supportsBridges() ? { ...body, bridgeVersion: 1 } : body);
+  const ask = (path, body = {}) => send(path, supportsBridges()
+    ? { ...body, bridgeVersion: 1, ...(A.wayHomeEnabled && { wayHomeVersion: 1 }) } : body);
   const $ = id => document.getElementById(id);
   const t = (key, args) => window.AnimythLocale?.t(key, args) ?? key;
   const portal = A.portal?.storage ? A.portal : null;
@@ -197,7 +198,7 @@
         <span class="rival-small" data-room-time></span>
       </div>
       ${note.role ? loanGallery(note) : `<p class="rival-how">${t('roomDuelHow')}</p>`}
-      ${note.mode === 'trials' ? `<p class="room-trial-rules"><strong>New abilities · Overtime</strong>
+      ${note.mode === 'trials' ? `<p class="room-trial-rules"><strong>${note.wayHomeVersion === 1 ? 'The Way Home · Footprints' : 'New abilities'} · Overtime</strong>
         Tied after round 6? Start with clear bridges and four fresh cards. First lead wins. After three more ties, total Power decides.</p>` : ''}
       ${mascotPicker(note)}
       <footer><p role="status" data-room-status></p>
@@ -333,7 +334,8 @@
         await ask('/live/room', { mode, realm, roomProtocol:ROOM_PROTOCOL });
       if (mine !== search) { if (answer.room) ask('/live/leave', {room:answer.room}).catch(() => {}); return; }
       // An older server may interpret an unknown mode as an ordinary duel.
-      if (answer !== pending && mode === 'trials' && answer.room && answer.mode !== 'trials') {
+      if (answer !== pending && mode === 'trials' && answer.room &&
+          (answer.mode !== 'trials' || (A.wayHomeEnabled && answer.wayHomeVersion !== 1))) {
         ask('/live/leave', {room:answer.room}).catch(() => {});
         roomHub(t('roomVersion'));
         return;
@@ -420,7 +422,7 @@
         <b aria-hidden="true"><i></i>VS</b>
         <figure><img alt="" src="${ui.face(rival)}"><figcaption><strong>${ui.title(rival)}</strong><span>${ui.place(rival)}</span>${ui.element?.(rival) ?? ''}</figcaption></figure></div>
       <p class="rival-how">${back ? 'Your live match is still going. ' : ''}${answer.friendly ? `You each have 40 seconds a round. ${settings().emotes ? 'You can send eight emotes, and nobody can write to anybody.' : 'Emotes are switched off on this device.'} Nothing changes in your league.` : t('liveRankedHint')}</p>
-      <p class="live-format">${answer.state.bridges ? (answer.state.overtime ? 'Overtime · First lead wins' : 'Tied after 6 rounds? Play overtime.') : 'Classic rules · 6 rounds'}</p>
+      <p class="live-format">${answer.state.wayHome ? 'The Way Home · ' : ''}${answer.state.bridges ? (answer.state.overtime ? 'Overtime · First lead wins' : 'Tied after 6 rounds? Play overtime.') : 'Classic rules · 6 rounds'}</p>
       ${canCelebrate()?friendMedal(answer.celebration?.mascot):''}
       <p class="live-count" role="status">${ring(4, 4)}<span>The match begins…</span></p>`);
     if (!dialog.open) dialog.showModal();

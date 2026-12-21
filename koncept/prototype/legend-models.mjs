@@ -6,6 +6,9 @@ import { strikes, setStrike } from './strike-keys.mjs';
 import { bellWhale } from './leviarch.mjs';
 import { score, gestureAt, celebration } from './combat-score.mjs';
 import { fighters } from './roster-moves.mjs';
+import { homeMoves } from './way-home-moves.mjs';
+import { bindHomeRig,animateHomeRig } from './way-home-rig.mjs';
+import { actorDetail } from './arena-lod.mjs';
 import { entryProfiles, entrancePose } from './card-entrances.mjs';
 
 import { KTX2Loader } from '../showcase/vendor/three/addons/loaders/KTX2Loader.js';
@@ -26,10 +29,10 @@ export function packedPictures(renderer) {
   try { loader.setKTX2Loader(new KTX2Loader().setWorkerLimit(2).setTranscoderPath('vendor/basis/').detectSupport(renderer)); packed = true; }
   catch (error) { console.warn('Packed pictures are not available here.',error); }
 }
-const fetchModel = name => {
+const fetchModel = (name,canPack=true) => {
   const url = path => window.Animyth?.portal?.asset?.(path) ?? path;
   const full = () => loader.loadAsync(url(name));
-  return packed ? loader.loadAsync(url(name.replace('.glb?v=','.k1.glb?v=k1-'))).catch(full) : full();
+  return packed && canPack ? loader.loadAsync(url(name.replace('.glb?v=','.k1.glb?v=k1-'))).catch(full) : full();
 };
 
 // Full skeletons with recorded motions, per creature. Timings are in seconds of the recorded clip:
@@ -72,20 +75,31 @@ async function fetchLegend(id, classic) {
     if (full?.animations.some(clip => clip.name === 'idle') && full.animations.some(clip => clip.name === 'attack')) {
       fitTextures(full.scene);
       fullLegends.set(id,full);
-      return;
+      return actorDetail(full.scene,true);
     }
     if (full) rest(full.scene);
   }
   // Also the independent fallback for a missing or incomplete animated file.
-  const {scene} = await fetchModel('assets/' + id + '-tripo.glb?v=' + (id === 'leviarch' ? 'leviarch-tide-1' : id === 'kazrith' ? 'roster-10' : renewed.has(id) ? 'roster-11' : 'roster-9'));
+  const home=Object.hasOwn(homeMoves,id);
+  const {scene} = await fetchModel('assets/' + id + '-tripo.glb?v=' + (home ? 'home-1' : id === 'leviarch' ? 'leviarch-tide-1' : id === 'kazrith' ? 'roster-10' : renewed.has(id) ? 'roster-11' : 'roster-9'),!home);
+  if(home) {
+    legends.set(id,fitTextures(bindHomeRig(id,scene)));
+    return actorDetail(legends.get(id),true);
+  }
   faceForward(id,scene,T.Group);
   if (!scene.userData.bones && !(id==='leviarch' && scene.getObjectByName('tripoTail_1')?.isBone) &&
       (!scene.getObjectByName('head')?.isBone || !scene.getObjectByName('fore_L')?.isBone)) {
     throw new Error('Missing combat joints: ' + id);
   }
   legends.set(id,fitTextures(scene));
+  return actorDetail(scene,true);
+}
+// Portrait-only cards have a combat score but no model to request yet.
+export function hasModel(id) {
+  return Object.hasOwn(fighters,id) && (!Object.hasOwn(homeMoves,id) || Boolean(globalThis.AnimythHomeAssets?.[id]?.model));
 }
 function loadLegend(id, classic = false) {
+  if (!hasModel(id)) return Promise.resolve();
   if (classic ? legends.has(id) : legendReady(id)) return Promise.resolve();
   if (pending.has(id)) return classic ? pending.get(id).then(()=>loadLegend(id,true)) : pending.get(id);
   pending.set(id,fetchLegend(id,classic).finally(()=>pending.delete(id)));
@@ -109,7 +123,7 @@ export function warmCompanion(id) {
   if (!handheld || packed) return loadLegend(id);
 }
 export function loadLegendModels(ids, {classic=false}={}) {
-  return Promise.all(ids.filter(id=>Object.hasOwn(fighters,id)).map(id=>loadLegend(id,classic)));
+  return Promise.all(ids.filter(hasModel).map(id=>loadLegend(id,classic)));
 }
 
 // Kazrith's eyes are painted here, not in its picture: the sculpt has only a pale socket where each one sits.
@@ -154,8 +168,28 @@ function shadeTripo(material,id,heat,breath) {
   material.roughness = .86;
   material.metalness = .08;
   if (fighters[id].profile && id!=='kazrith') {
-    material.roughness = .73;
-    material.metalness = ['revling','bulo','vexara'].includes(id) ? .17 : .055;
+    const card=globalThis.Animyth?.cards?.[id];
+    const metal=card?.faction==='bastion' || /armour|bronze|brass|copper|metal|iron/i.test(card?.look??'');
+    const scales=card?.faction==='tide'||card?.archetype==='serpent'||['revling','bulo','vexara'].includes(id);
+    const fur=/fox|pup|cat|mouse|kitten|lynx|rabbit|bear|fur|lion|wolf|otter|moth/i.test(card?.look??'');
+    material.roughness=metal ? .59:scales ? .48:fur ? .88:.73;
+    material.metalness=metal ? .30:scales ? .12:fur ? .01:.045;
+    // Keep baked roughness detail. Chromatic glints in the dark eye paint
+    // catch a small, tight highlight, while cloth and fur keep a broad one.
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.animythHeat=heat;
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <common>','#include <common>\nuniform float animythHeat;')
+        .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+          vec3 dye = diffuseColor.rgb;
+          float bright = max(max(dye.r,dye.g),dye.b);
+          float accent = smoothstep(.13,.5,bright-min(min(dye.r,dye.g),dye.b));
+          float gloss = accent*smoothstep(.15,.55,bright);
+          roughnessFactor = mix(max(.28,roughnessFactor),.26,gloss*.66);`)
+        .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+          totalEmissiveRadiance += dye * (gloss * (.025 + .13 * animythHeat));`);
+    };
+    material.customProgramCacheKey=()=> 'animyth-tripo-pigment';
     if (id==='agerly') material.color.set(0xa6b86c);
     material.emissive.set(fighters[id].hue);
     material.emissiveIntensity = .015;
@@ -402,6 +436,7 @@ function makeRig(id, { classic = false } = {}) {
     object.castShadow = true;
     object.receiveShadow = true;
   });
+  if(model.userData.home)return animateHomeRig(id,model,threshold,heat);
   if(id==='leviarch' && model.getObjectByName('tripoTail_1'))return bellWhale(model,ownMaterials,threshold);
   if (model.userData.bones) {
     const boned = boneRig(id, model, heat, ownMaterials);
@@ -525,7 +560,7 @@ function fullRig(id, heat, breath, threshold) {
       const dt = Math.min(.1, Math.max(0, t - last)); last = t;
       let name = 'idle', time = t % clips.idle.length;
       if (action === 'attack' && clips.attack) {
-        const { contact, end } = tune.attack, hitAt = .53;
+        const { contact, end } = tune.attack, hitAt = .59;
         name = 'attack';
         time = p < hitAt ? contact * (p / hitAt) ** 1.35 : contact + (end - contact) * ((p - hitAt) / (1 - hitAt));
       } else if (action === 'hit' && clips.hit) { name = 'hit'; time = tune.hit[0] + (tune.hit[1] - tune.hit[0]) * p; }
@@ -643,7 +678,7 @@ function boneRig(id, model, heat, materials) {
   }
   const entrance = mantle.length ? entryProfiles[id] : null;
   // Its feet, and how high each one's last joint rides when it stands, so a heavy move can be kept on top of the ground.
-  const spot = new T.Vector3(), soles = mantle.length ? legs.map(leg => leg.chain.at(-1)) : [];
+  const spot = new T.Vector3(), soles = legs.filter(leg=>!leg.arm && !flyer).map(leg=>leg.chain.at(-1));
   const height = bone => model.worldToLocal(bone.getWorldPosition(spot)).y;
   model.updateWorldMatrix(true, true);
   const standing = soles.map(height);
@@ -790,7 +825,7 @@ function boneRig(id, model, heat, materials) {
         pitch(bone, hit * .45 + strike * .28 - cheer * .2 + flick * .25 + Math.sin(t * 2.1 + index) * .02);
       }
 
-      if (soles.length && !fall) {
+      if (soles.length && !fall && (mantle.length || action==='attack' || action==='hit')) {
         model.updateWorldMatrix(true, true);
         let under = 0;
         for (const [index, bone] of soles.entries()) under = Math.max(under, standing[index] - height(bone) - lift / size);
@@ -908,7 +943,7 @@ function rosterRig(id,root,threshold,model,body,head,fore,hind,materials,heat) {
         const side = i===0 ? -1 : 1;
         const gait = arrival ? arrival.rhythm*side : Math.sin(p*24*pace+i*Math.PI)*step;
         const flap = Math.sin(t*5.7*pace+side*.4)*(hover ? .14 : .052)*(keyed ? .4 : 1);
-        const opening = arrival?.open ?? 0;
+        const opening = (arrival?.open ?? 0) + (id==='pyrrit' ? flare*1.35 : 0);
         const leads = (i===0) === (hand===1);
         const arm = k(leads ? 'fa' : 'fb'), gallop = run*Math.sin(p*58+i*Math.PI)*.5;
         if (isWinged) {

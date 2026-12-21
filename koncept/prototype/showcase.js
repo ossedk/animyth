@@ -140,13 +140,17 @@
   // Keep the original first-person memories. The rest come from Kalyra's illustrated stories.
   let album, dialog;
   async function memoryLine(node, id, index, moment) {
+    if (id==='tovo' && index===2 && !collection.read().wayHome?.companion) {
+      node.textContent = 'This memory waits for the boot to be mended.';
+      return;
+    }
     const line = A.memories[id]?.[index];
     if (line) { node.textContent = '“' + line + '”'; return; }
     if (index === 3 && moment) {
       node.textContent = 'Our battle · ' + A.studio.describe(moment);
       return;
     }
-    const story = (await (album ??= fetch('assets/story/bonds.json').then(r => r.json()).catch(() => ({}))))[id];
+    const story = (await (album ??= fetch('assets/story/bonds.json?v=home-1').then(r => r.json()).catch(() => ({}))))[id];
     if (!node.isConnected) return;
     const pages = story && [story.line, 'Home · ' + story.home, 'Loves · ' + story.loves, story.secret];
     node.textContent = pages?.[index] || AnimythLocale.card(id).lore || cards[id].name;

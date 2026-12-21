@@ -898,5 +898,305 @@
     "home": "The open deep sea",
     "loves": "The hush after the bell",
     "secret": "Leviarch hums the bell's note in its sleep so it will not forget it."
+  },
+  "tovo": {
+    "line": "The seventh boat brought a single wet boot. It walked three steps and sneezed.",
+    "home": "The toe of an old boot",
+    "loves": "Low tides, toast crumbs and a table of his own",
+    "secret": "Tovo knows the word for every part of a boot except the bit a foot goes in."
+  },
+  "clapper": {
+    "line": "All winter the hour struck a little higher and a little out of breath.",
+    "home": "The lower belfry",
+    "loves": "Rope ends, steep stairs and half past one",
+    "secret": "The bell keeper knitted him four little slippers so he can go to bed quietly."
+  },
+  "wicket": {
+    "line": "The Great Gate closes at sundown, all but a mouse’s width.",
+    "home": "The hinge at the foot of the Great Gate",
+    "loves": "Cork crumbs, level tables and the last guest",
+    "secret": "His smallest wedge holds open the lid of a biscuit tin."
+  },
+  "pennykin": {
+    "line": "Pennykin has exact change for a ferry that stopped running years ago.",
+    "home": "A crack in the old toll step",
+    "loves": "Smooth coins, river reeds and window seats",
+    "secret": "She can make one ear give change for the other. It takes practice."
+  },
+  "mortice": {
+    "line": "Say “locked” near Mortice and watch him turn round.",
+    "home": "The key room under the wall",
+    "loves": "Sunday rounds and the smell of brass polish",
+    "secret": "There is a little mirror in the key room now. He prefers to guess."
+  },
+  "plumbob": {
+    "line": "One stone on the straightest road in Bastion leans towards the sea.",
+    "home": "The surveyor’s ledge",
+    "loves": "Straight roads, calm air and helpful builders",
+    "secret": "She put a bench by the crooked stone so Lenslet could show others."
+  },
+  "rivetusk": {
+    "line": "Rivetusk holds a hull together with two tusks and a tune.",
+    "home": "The dry dock below Bastion",
+    "loves": "A clean hammer blow and a tune with a bass part",
+    "secret": "He once made a tiny rivet out of toffee for a loose tooth."
+  },
+  "cairnox": {
+    "line": "The empty boot was one small stone lighter than the other.",
+    "home": "The scales at the lower gate",
+    "loves": "Even loads and the red sides of apples",
+    "secret": "He knows his own weight in apples. He counted every one."
+  },
+  "archonel": {
+    "line": "Once the oldest bridge in Bastion lay down so a child could cross in dry shoes.",
+    "home": "The arch over the white river",
+    "loves": "Stonecutters’ songs and the sound of new shoes",
+    "secret": "The river on his back has a bend he added himself. It goes round a ticklish spot."
+  },
+  "snuffin": {
+    "line": "All night a soot sparrow kept one little bowl of water warm.",
+    "home": "The ledge above the bellows",
+    "loves": "Dust baths, water baths and the last warm coal",
+    "secret": "Her feathers are the colour of honey underneath all that soot."
+  },
+  "kettlekit": {
+    "line": "When the cat’s tail whistles, the leather is soft enough to bend.",
+    "home": "The copper vats in Ember",
+    "loves": "Tea leaves, hot baths and a good question",
+    "secret": "She keeps one saucer flat on the floor for guests who live in shoes."
+  },
+  "scuttlejaw": {
+    "line": "Two lamps, a string between them, and a salamander with a very steady chin.",
+    "home": "The lamp room over the Ash Chamber",
+    "loves": "Fresh wicks, long passages and making faces",
+    "secret": "He still has the register. His name is the only one with a brown edge."
+  },
+  "sparrax": {
+    "line": "When the smallest forge goes cold, Sparrax turns up with the hottest coal.",
+    "home": "The row of little smithies",
+    "loves": "Evening rounds, long tongs and a door left ajar",
+    "secret": "He eats his supper with the tongs. Peas are his speciality."
+  },
+  "flintail": {
+    "line": "Everybody thought there were two forges on the hill. There was one very quick fox.",
+    "home": "The path between the chimneys",
+    "loves": "Oatcakes, a long run and short introductions",
+    "secret": "He answers to either name if he smells breakfast."
+  },
+  "searloom": {
+    "line": "Her finest work lies inside a boot where nobody will ever see it.",
+    "home": "The underside of the forge bench",
+    "loves": "Soft linings and the first mile in new boots",
+    "secret": "Each of her little mitts took a whole winter to knit. She was learning."
+  },
+  "kilnbat": {
+    "line": "Kilnbat borrowed all of tomorrow’s heat to dry one very wet sock.",
+    "home": "The roof of the oldest kiln",
+    "loves": "Hot porridge, fresh clay and sleeping upside down",
+    "secret": "He has never worked out where the traveller’s other sock went."
+  },
+  "orryx": {
+    "line": "Orryx waits all night for the moment when iron can hold a name.",
+    "home": "The cold forge in the mountain",
+    "loves": "The hour before dawn and a well-balanced hammer",
+    "secret": "The first nameplate he made is nailed to the door of a henhouse."
+  },
+  "dewlap": {
+    "line": "It was dry in the Grove that week, except in Tovo’s bed.",
+    "home": "The broad leaves under the Rootway",
+    "loves": "Rain on broad leaves and visits after bedtime",
+    "secret": "She kept the same drop for weeks, just to see if the star would come back."
+  },
+  "burrby": {
+    "line": "One loose shoelace took Burrby through all six realms.",
+    "home": "The burr patch beside the Rootway",
+    "loves": "Sunny verges, knotted laces and the view from ankle height",
+    "secret": "There is still a grain of sand from Lumen behind one ear."
+  },
+  "loftling": {
+    "line": "Every visitor gets a good morning, even the ones who arrive after dark.",
+    "home": "The mossy eaves of the Rootway",
+    "loves": "Fresh moss, the first knock and a quiet sixth lesson",
+    "secret": "She can tell her chicks apart by the way each says the letter M."
+  },
+  "bramblet": {
+    "line": "Anyone who trips at the gate lands on the right side of the thorns.",
+    "home": "The blackberry gate",
+    "loves": "Blackberry juice, belly rubs and visitors in a hurry",
+    "secret": "The softest patch is just where the white fur makes a whorl."
+  },
+  "fiddlefern": {
+    "line": "There’s a tune tucked in the last curl of Fiddlefern’s back.",
+    "home": "The music room in the roots",
+    "loves": "Spring showers, wooden floors and a private concert",
+    "secret": "The last tune is a jig. It has seventeen verses."
+  },
+  "mulberryn": {
+    "line": "She always saves the best chair for whoever gets there last.",
+    "home": "The window over the Rootway",
+    "loves": "Window boxes, pie crusts and a long view",
+    "secret": "She sometimes goes round the house twice so somebody will save the seat for her."
+  },
+  "ringrove": {
+    "line": "In an old ring of his antlers, the stag found the print of a heel that never grew.",
+    "home": "The arch of roots over the mill path",
+    "loves": "Long summers, measuring days and children on tiptoe",
+    "secret": "Standing on tiptoe himself adds nearly a whole bird’s nest to his height."
+  },
+  "canopaw": {
+    "line": "Canopaw stood in the rain until both nests were dry.",
+    "home": "The fork in the big alder",
+    "loves": "Ripe pears, the middle branch and an afternoon nap",
+    "secret": "A tiny beak has pecked a heart-shaped hole in his left leaf."
+  },
+  "lenslet": {
+    "line": "Lenslet reads the writing under paving stones without turning them over.",
+    "home": "The bottom step of the Sun Stair",
+    "loves": "Old letters, puddles and crumbs under benches",
+    "secret": "The builder had wanted onion pie. Lenslet leaves a crumb there whenever he can."
+  },
+  "filament": {
+    "line": "Filament lays the lights low enough for an ant to find her way home.",
+    "home": "The cracks between the marble steps",
+    "loves": "Crumb cake and lights under doors",
+    "secret": "The tiny loops at the corners are swings for the children."
+  },
+  "sundial": {
+    "line": "Once, to help a friend catch the last boat, Sundial turned the clock back.",
+    "home": "The warm stone by the ferry clock",
+    "loves": "Warm stone, punctual boats and very long evenings",
+    "secret": "She takes Sundays off. The ferryman guesses."
+  },
+  "prismill": {
+    "line": "Prismill takes the sunrise down to anyone who can’t climb the tower.",
+    "home": "The highest lamp on the Sun Stair",
+    "loves": "Pink skies, high ledges and sleepy faces",
+    "secret": "Kilnbat gets a second sunrise on days when he sleeps through the first."
+  },
+  "sunspool": {
+    "line": "A message wound round Sunspool’s tail can be read by just one pair of eyes.",
+    "home": "The long window of the Sun Stair",
+    "loves": "Long windows, short letters and a seat in the front row",
+    "secret": "He can wind a kiss into a letter. It comes out warm."
+  },
+  "choriel": {
+    "line": "Choriel could sing two notes until somebody knocked from the other side.",
+    "home": "The singing gallery of the Sun Stair",
+    "loves": "Cool breezes, low notes and knocking on wood",
+    "secret": "She can hum a chord and eat a seed at the same time."
+  },
+  "talora": {
+    "line": "Talora lends her light to anyone afraid of their own shadow.",
+    "home": "The far slope of the singing dunes",
+    "loves": "Late sunshine, long strides and games of chase",
+    "secret": "She still waves to her shadow every evening before the light goes out."
+  },
+  "daybreak": {
+    "line": "Daybreak held a single note over the sea until a traveller found land.",
+    "home": "The white tower facing Tide",
+    "loves": "Shutters at dawn and the tuning of the harbour",
+    "secret": "She waits for Reedpip to start the morning now."
+  },
+  "sootveil": {
+    "line": "For an encore Sootveil dresses up as something you’ve already seen.",
+    "home": "Behind the velvet curtain",
+    "loves": "Velvet, encores and the view through a pinhole",
+    "secret": "She plays a very good dragonfly, though Sunspool says he never buzzes quite that much."
+  },
+  "silkin": {
+    "line": "Silkin delivers letters to two addresses at once.",
+    "home": "The letter slot in the Moon Court",
+    "loves": "Thin paper, two lamps and a quick reply",
+    "secret": "She sends herself a birthday card each year so both shadows get a turn at opening it."
+  },
+  "mimble": {
+    "line": "Whenever two voices say the same thing, Mimble slips away.",
+    "home": "A little burrow under the Moon Court",
+    "loves": "Soft earth, long pauses and blackberries",
+    "secret": "She is a wonderful singer as long as nobody joins in."
+  },
+  "quillow": {
+    "line": "Quillow can save a word while the ink is still running.",
+    "home": "The writing desk by the moon pool",
+    "loves": "New paper, still puddles and long shopping lists",
+    "secret": "His neatest handwriting comes out when he has the hiccups."
+  },
+  "hushkin": {
+    "line": "Hushkin arrives just as everyone else is going home.",
+    "home": "A hollow high in the wisteria",
+    "loves": "Close games, roof snow and long accounts of the day",
+    "secret": "She knows who won most nights. She likes the way you tell it."
+  },
+  "sablefin": {
+    "line": "Under Sablefin’s wings you can find a friend with your eyes shut.",
+    "home": "The deep end of the moon pool",
+    "loves": "Guessing games, still water and the space between claps",
+    "secret": "He learnt the sound of every child’s laugh on the very first night."
+  },
+  "veloura": {
+    "line": "Veloura knows who lost the silver button Revenor hopes to keep.",
+    "home": "The seamstress’s path in Veil",
+    "loves": "Big pockets, brushed velvet and the shine of silver",
+    "secret": "When she visits the vault, she takes a polishing cloth big enough for two buttons."
+  },
+  "moonstitch": {
+    "line": "Moonstitch can sew two shadows together for the length of a walk.",
+    "home": "The west bank of the moon pool",
+    "loves": "Loose loops, long walks and a moon just coming up",
+    "secret": "A few of her silver stitches can still be seen between the stars on clear nights."
+  },
+  "skifflet": {
+    "line": "Skifflet can hear a limp from the middle of the river.",
+    "home": "Under the old landing",
+    "loves": "Still water, slow passengers and a full boat",
+    "secret": "He practises the names of all the old stops in order every night."
+  },
+  "reedpip": {
+    "line": "Reedpip built a dam of straw round a puddle the size of a footprint.",
+    "home": "The last wet step below Haven",
+    "loves": "Rubber boots, straight reeds and important visitors",
+    "secret": "The little flag above the dam is a feather from Daybreak’s wing."
+  },
+  "brinebud": {
+    "line": "There’s one rule on Brinebud’s beach. Dry your feet before you run.",
+    "home": "The flat rocks by the narrows",
+    "loves": "Hot sand, clean towels and a chance to blow the whistle",
+    "secret": "The longest slide on the beach is still Brinebud’s."
+  },
+  "dabbin": {
+    "line": "Dabbin can skip a stone right through an open door.",
+    "home": "The little beach beyond the flood door",
+    "loves": "Flat stones and a crowd of two",
+    "secret": "The best skipping stone on the beach is the one she gave you."
+  },
+  "slipwake": {
+    "line": "Slipwake follows every boat to see if anyone fell off.",
+    "home": "The white water past the Reef Gate",
+    "loves": "New boats, old hats and sandwiches with the crusts on",
+    "secret": "The pup visits every week for a swimming lesson and half a sandwich."
+  },
+  "tollfin": {
+    "line": "He kept a ticket so long that the pier changed its name.",
+    "home": "The little booth in the sea grass",
+    "loves": "Sharp corners, familiar faces and new signs",
+    "secret": "He keeps the punched-out stars in a jar for the darkest nights."
+  },
+  "moorla": {
+    "line": "Moorla always moves over when a tired swimmer comes in.",
+    "home": "The sheltered side of the Reef Gate",
+    "loves": "Warm shallows, soft knots and a long nap in company",
+    "secret": "She leaves a loop free at the very end for Harbrook after the light goes out."
+  },
+  "deepchorus": {
+    "line": "The bell in this shell waits to hear a boat leave and a boat arrive.",
+    "home": "The end of the sounding pier",
+    "loves": "Old planks, tea by the sea and boats coming in pairs",
+    "secret": "Each leg taps a different note when the pier is empty."
+  },
+  "marn": {
+    "line": "Marn carried a whole box of tools across Kalyra. She left it well back from the door.",
+    "home": "A workshop under the High Wall",
+    "loves": "Waxed thread, worn heels and a good long walk",
+    "secret": "Tidewhisk’s blue bead fits snugly in the eye of her biggest needle."
   }
 }

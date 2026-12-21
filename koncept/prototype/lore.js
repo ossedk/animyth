@@ -90,5 +90,14 @@
       cards: ['rillik', 'pipple', 'revling', 'glintfin', 'bulo', 'murkit', 'plumm', 'nyxie', 'vexara', 'lunessa', 'olumo', 'halowl'] },
   ];
 
+  if (Animyth.wayHomeEnabled) {
+    const lore = globalThis.AnimythHomeText;
+    Animyth.crossings ??= {};
+    for (const [id,entry] of Object.entries(lore)) {
+      memories[id] = entry.memories;
+      Animyth.crossings[id] = {friend:entry.friend, text:entry.crossing ?? lore[entry.friend].crossing};
+    }
+    terms.footprint = {name:'Footprint', icon:'shield', example:['Ombi falls in front', 'Protect Mossum next turn'], text:'When your front falls in a clash, the friend left alone can take a protector next round. Play here, then choose Protect. Leaving the new card behind is also fine.'};
+  }
   Object.assign(Animyth, { memories, terms, starterDecks: starters });
 })();

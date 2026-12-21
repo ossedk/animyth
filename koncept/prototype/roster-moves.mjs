@@ -1,3 +1,5 @@
+import { homeFighters } from './way-home-moves.mjs';
+
 // Reach and leap are measured at the arena's close-up camera distance.
 export const coreFighters = ['ombi', 'tuffel', 'skifer', 'mossum'];
 
@@ -6,6 +8,7 @@ import { wave2 } from './roster-wave2.mjs';
 export const fighters = {
   // Wave 2 comes first so a hand-tuned entry below always wins.
   ...wave2,
+  ...homeFighters,
   // The first four were rebuilt from their card art and now move on the shared roster rig.
   ombi: { hue:0xff7436, reach:.39, leap:.39, profile:'dash', scale:1.02, pace:1.3, limb:.5 },
   tuffel: { hue:0x9bd6ff, reach:.30, leap:0, profile:'slam', scale:1.1, pace:.75 },

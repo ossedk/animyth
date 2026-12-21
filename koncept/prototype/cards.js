@@ -235,10 +235,40 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     }
   }
 
+  // Keep a collection or checkpoint on the rules it was saved with, even
+  // when the next visit has no invitation parameters (e.g. a PWA shortcut).
+  function returningHome() {
+    if (typeof window==='undefined' || typeof document==='undefined') return false;
+    try {
+      const store=globalThis.Animyth?.portal?.storage ?? globalThis.localStorage;
+      return JSON.parse(store.getItem('animyth.collection.v3'))?.wayHome?.step>0 ||
+        JSON.parse(store.getItem('animyth.solo.v1'))?.wayHome===true;
+    } catch { return false; }
+  }
+  const wayHomeEnabled = globalThis.location?.hostname === 'play.animyth.gg' || globalThis.AnimythWayHome === true ||
+    (typeof process !== 'undefined' && process.env?.ANIMYTH_WAY_HOME === '1') ||
+    (typeof location !== 'undefined' && new URLSearchParams(location.search).get('wayhome') === '1') || returningHome();
+  if (wayHomeEnabled && typeof require === 'function') {
+    require('./wayhome-cards.js');
+    require('./wayhome-text.js');
+    require('./wayhome-assets.js');
+  }
+  if (wayHomeEnabled) for (const [number, faction, name, rarity, cost, partner, archetype, weight, look, brief] of globalThis.AnimythHomeCards) {
+    const id = name.toLowerCase(), text = globalThis.AnimythHomeText[id];
+    if (cards[id] || !text?.ability || Object.keys(cards).length + 1 !== number) throw Error('Invalid legend ' + name);
+    const ability = { id: 'home_' + id, name: text.ability.name, brief };
+    abilityCost[ability.id] = [weight, 0];
+    const budget = budgetOf(cost, rarity, ability);
+    const power = Math.max(1, Math.round(budget * temper[faction] / powerWorth));
+    const life = Math.max(1, Math.round(budget - power * powerWorth));
+    cards[id] = { number, name, cost, faction, rarity, power, life, partner, archetype, look, ability, wave: 2, starter: false,
+      art: globalThis.AnimythHomeAssets?.[id]?.art ?? 'placeholder/' + id + '.svg', portrait: { x:.5, y:.38, zoom:1 } };
+  }
+
   // In the browser each painting's address carries its fingerprint (art-stamps.js), so a repainted card shows at once.
   if (globalThis.AnimythStamp) for (const card of Object.values(cards)) card.art = globalThis.AnimythStamp(card.art);
 
-  const playable = Object.keys(cards).filter(id => cards[id].wave === 1);
+  const playable = Object.keys(cards);
   const starters = playable.filter(id => cards[id].starter);
   const starterDeck = ['ombi', 'askefroe', 'cindrel', 'pipple', 'skifer', 'mossum', 'rillik', 'halowl', 'tuffel', 'bulo', 'agerly', 'kazrith'];
 
@@ -352,5 +382,5 @@ novaryn|Novaryn|6|L|floater|storm:2|Supernova|a radiant star-phoenix chick, a ro
     if (!bridges || !Object.hasOwn(bridgeAbilities, id)) return card;
     return { ...card, ability: bridgeAbilities[id], power: id === 'pyrrit' ? 2 : card.power };
   }
-  globalThis.Animyth = { ...globalThis.Animyth, cardBudget: budgetOf, gifts, giftSlots, calls, forge, outfits, leagues, placeRules, cards, bridgeCard, bridgeAbilities, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
+  globalThis.Animyth = { ...globalThis.Animyth, wayHomeEnabled, cardBudget: budgetOf, gifts, giftSlots, calls, forge, outfits, leagues, placeRules, cards, bridgeCard, bridgeAbilities, factions, rarities, finishes, editions, playable, starters, starterDeck, keepers, lanes, traits };
 })();

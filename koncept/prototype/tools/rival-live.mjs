@@ -14,6 +14,12 @@ const pass = () => ({ plays: [], wake: null });
 // Only the old embedded build has no protocol marker. Unknown versions never fall back to instant start.
 const protocolOf = body => body?.roomProtocol === undefined ? 1 : body.roomProtocol === 2 ? 2 : 0;
 const bridgeClient = body => body?.bridgeVersion === 1;
+export const wayHomeClient = body => body?.wayHomeVersion === 1 && bridgeClient(body) && globalThis.Animyth?.wayHomeEnabled === true;
+export const compatibleDeck = (deck, home) => deck.every(id => {
+  const card = globalThis.Animyth.cards[id];
+  return card?.wave === 1 || (home && card?.wave === 2);
+});
+const compatible = (state, body) => (!state.bridges || bridgeClient(body)) && (!state.wayHome || wayHomeClient(body));
 const updateRoomClient = () => [409, {error:'room-version'}];
 
 const hiddenCards = count => Array.from({ length: count }, () => ({ hidden: 1 }));
@@ -22,17 +28,22 @@ export function duelView(source, side) {
   mine.deckName = 'yourDeck'; theirs.deckName = 'Rival';
   theirs.hand = hiddenCards(theirs.hand.length); theirs.deck = hiddenCards(theirs.deck.length);
   delete theirs.peek;
+  delete theirs.deckPeek;
   delete theirs.discount;
   // Neither seat learns its future order. Send earned draws only after both plans lock.
   if (state.bridges) mine.deck = hiddenCards(mine.deck.length);
   return { ...state, sides: [mine, theirs], firstPriority: side === 0 ? state.firstPriority : 1 - state.firstPriority, outcome: state.outcome === null ? null : side === 0 ? state.outcome : 0 - state.outcome, history: [] };
 }
 
-export const cleanPlan = (plan, bridges) => {
+export const cleanPlan = (plan, bridges, wayHome = false) => {
   if (!plan || !Array.isArray(plan.plays) || plan.plays.length > 12) return null;
   const mine = { plays: [], wake: typeof plan.wake === 'string' ? plan.wake : null };
   for (const play of plan.plays) {
     const clean = { id: String(play?.id), lane: Number(play?.lane) };
+    if (play?.cover !== undefined) {
+      if (!wayHome || play.cover !== true || !Number.isInteger(play.lane)) return null;
+      clean.cover = true;
+    }
     if (play?.destination !== undefined) {
       if (!bridges || !Number.isInteger(play.destination)) return null;
       clean.destination = play.destination;
@@ -183,10 +194,10 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   // Per-match only. Never serialize a choice, an acknowledgement, or an emote preference in the database.
   const gatherings = new WeakMap();
   const cheersWindow = 90_000;
-  function invitation(player, body, allowMascot = false) {
+  function invitation(player, body, allowMascot = false, wayHome = false) {
     if (body?.celebrate !== true || player.hidden) return null;
     const id = allowMascot && body.mascot;
-    if (typeof id !== 'string' || !playable.includes(id)) return { mascot:null };
+    if (typeof id !== 'string' || !playable.includes(id) || !compatibleDeck([id],wayHome)) return { mascot:null };
     // A mascot may be any owned legend, including one outside the deck. Never consult the hand, or
     // echo an edition, bond, picture, name, rarity or finish provided with the invitation.
     const holding = JSON.parse(db.prepare('select cards from owned where player = ?').get(player.id)?.cards ?? '{}')[id];
@@ -251,6 +262,9 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     match.created, match.friendly ? 'private' : match.ai ? 'ai' : 'public');
   for (const row of db.prepare('select data from live where done = 0').all()) {
     const match = JSON.parse(row.data);
+    // A restart with the expansion switched off must not replay newer
+    // cards under older rules. Leave the persisted match intact.
+    if (match.state.wayHome && !globalThis.Animyth.wayHomeEnabled) continue;
     // Reconstruct from public rounds rather than persisting a tracking flag.
     // A previous takeover is ambiguous, so prefer missing a start to recounting it.
     if (match.state.history?.some(r => r.events?.some(e => e.type === 'play'
@@ -261,6 +275,10 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   }
   const rowOf = id => db.prepare('select * from players where id = ?').get(id);
   const deckOf = id => db.prepare('select * from decks where player = ?').get(id);
+  const validDeck = (id, wayHome) => {
+    const row = deckOf(id);
+    return !!row && compatibleDeck(JSON.parse(row.deck), wayHome);
+  };
 
   // ---- What one player may see ----
   // The match as the player at this seat sees it: they are always "you" (side 0). The rival's hand and deck are
@@ -271,15 +289,31 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     const owned = new Set();
     function eventForSeat(event) {
       const {type, lane} = event;
+      // Extend the explicit public projection only with engine-generated
+      // history. Card faces learned from private draws stay on the owner.
+      const extra = {};
+      if (match.state.wayHome) {
+        for (const key of ['eventId','phase','cause','source','from','to']) {
+          if (event[key] !== undefined) extra[key] = event[key];
+        }
+        if (event.changes) extra.changes = event.changes.map(({target,field,before,after,delta,source}) =>
+          ({ target, field, before, after, delta, ...(source && { source }) }));
+        if (event.effects) extra.effects = event.effects.map(eventForSeat).filter(Boolean);
+      }
       if (type==='hit') {
-        const hit = { type, lane };
+        const hit = { type, lane, ...extra };
         for (const key of ['ids','damage','lifeBefore','fallen','twin','guarded'])
           if (event[key]) hit[key] = pair(event[key]);
+        if (match.state.wayHome) {
+          if (event.rear) hit.rear = pair(event.rear);
+          hit.targets = hit.source = hit.ids;
+          if (flip && hit.changes) hit.changes = [...hit.changes.slice(0,2).reverse(), ...hit.changes.slice(2).reverse()];
+        }
         if (event.carry) hit.carry = pair(event.carry).map(c=>c && ({id:c.id,damage:c.damage,fallen:c.fallen}));
         return hit;
       }
       if (!['play','ability','wake','call'].includes(type)) return null;
-      const item = { type, lane, side:flip ? 1-event.side : event.side };
+      const item = { type, lane, side:flip ? 1-event.side : event.side, ...extra };
       for (const key of ['id','kind','target','amount','count','destination','fallen','protectedId'])
         if (event[key]!==undefined) item[key] = event[key];
       for (const key of ['ids','targets']) if (event[key]) item[key]=[...event[key]];
@@ -442,12 +476,12 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   }
   setInterval(sweep, 5000).unref();
 
-  function begin(a, b, friendly, ai = null, bridges = false) {
+  function begin(a, b, friendly, ai = null, bridges = false, wayHome = false) {
     const rows = [rowOf(a), ai ?? rowOf(b)], home = deckOf(a), id = randomBytes(12).toString('base64url');
     const decks = [home, ai ? {deck:JSON.stringify(ai.deck), build:JSON.stringify(ai.build), call:home.call ? ai.call : null} : deckOf(b)];
     const displays = decks.map((deck, side) => deck.display && !rows[side].hidden ? JSON.parse(deck.display) : {});
     const state = battle.createMatch(randomBytes(1)[0] % 2, {
-      bridges: bridges === true,
+      bridges: bridges === true, wayHome,
       deck: JSON.parse(decks[0].deck), foe: JSON.parse(decks[1].deck), random: bridges ? () => randomInt(2 ** 32) / 2 ** 32 : seeded(randomBytes(4).readUInt32LE(0)), keeper: 1,
       gifts: evenBuilds(JSON.parse(decks[0].build), JSON.parse(decks[1].build)), calls: [decks[0].call, decks[1].call], realms: [rows[0].realm, rows[1].realm], foeName: 'Rival',
     });
@@ -500,11 +534,11 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
   }
   // The ten-minute invitation is independent of matchmaking heartbeats. Consent, unlike membership,
   // lapses when a player leaves the screen. A late arrival still gets two minutes to review the deal.
-  function openRoom(host, mode, realm, roomProtocol) {
+  function openRoom(host, mode, realm, roomProtocol, wayHome = false) {
     const code = roomCode();
     if (!code) return null;
     const time = now();
-    const room = { code, players: [host], at: time, until: time + ROOM_MS, mode, realm, roomProtocol,
+    const room = { code, players: [host], at: time, until: time + ROOM_MS, mode, realm, roomProtocol, wayHome,
       ready: [false, false], last: [time, 0], revision: 1 };
     queue.delete(host); seat.delete(host);
     rooms.set(code, room); membership.set(host, code);
@@ -536,6 +570,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     if (visible) room.last[side] = time;
     else { room.ready[side] = false; room.last[side] = 0; }
     const note = { waiting: true, waited: time - room.at, room: room.code, mode: room.mode, realm: room.realm,
+      ...(room.wayHome && { wayHomeVersion: 1 }),
       roomProtocol: room.roomProtocol, celebrate: room.roomProtocol===2, versionMismatch: !room.players[1] && time < room.mismatchUntil,
       left: Math.max(0, room.until - time), paired: room.players.length === 2, host: side === 0, revision: room.revision,
       here: time - room.last[other] <= AWAY_MS, accepted: room.ready[side], friendReady: room.ready[other] };
@@ -555,10 +590,12 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     if (!mine || mine.room || mine.replay) return null;
     const time = now();
     if (mine.paused) return null;
-    const waiting = [...queue.entries()].filter(([id, entry]) => id !== player.id && !entry.paused && !entry.room && !entry.replay && time - entry.polled <= QUEUE_MS && !seat.has(id));
+    const waiting = [...queue.entries()].filter(([id, entry]) => id !== player.id && !entry.paused && !entry.room && !entry.replay &&
+      entry.wayHome === mine.wayHome && time - entry.polled <= QUEUE_MS && !seat.has(id));
     if (mine.friend) {
       const pair = waiting.find(([id, entry]) => id === mine.friend && entry.friend === player.id);
-      return pair ? gather(begin(pair[0], player.id, true, null, mine.bridges && pair[1].bridges),pair[1].invite,mine.invite) : null;
+      return pair && validDeck(pair[0], mine.wayHome)
+        ? gather(begin(pair[0], player.id, true, null, mine.bridges && pair[1].bridges, mine.wayHome),pair[1].invite,mine.invite) : null;
     }
     // At the deadline widen the skill band before considering a house rival.
     // A human arriving on the boundary can claim the waiting seat on that very join.
@@ -569,13 +606,13 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       const gap = Math.abs(entry.strength - mine.strength), diff = Math.abs(entry.rating - mine.rating);
       if (!due(mine) && !due(entry) && (gap>6 || diff>(time-Math.min(entry.at,mine.at)>15e3 ? 700 : 350))) continue;
       const cost = gap * 15 + diff;
-      if (cost < distance) { best = id; distance = cost; }
+      if (cost < distance && validDeck(id, mine.wayHome)) { best = id; distance = cost; }
     }
     // A compatible human always takes priority. Agree on the rules once, before dealing.
-    if (best) return begin(best, player.id, false, null, mine.bridges && queue.get(best).bridges);
+    if (best) return begin(best, player.id, false, null, mine.bridges && queue.get(best).bridges, mine.wayHome);
     if (!canStartAI || !due(mine)) return null;
-    const ai = pool.pick(player, mine.strength);
-    return ai ? begin(player.id, ai.id, false, ai, mine.bridges) : null;
+    const ai = pool.pick(player, mine.strength, mine.wayHome);
+    return ai ? begin(player.id, ai.id, false, ai, mine.bridges, mine.wayHome) : null;
   }
   function waitingForMatch(entry) {
     const waited = now() - entry.at;
@@ -668,7 +705,8 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       if (!allowed('replay:' + player.id, 12, 600e3)) return [429, { error: 'slow' }];
       if (membership.has(other) || membership.has(player.id)) return [404, { error: 'closed' }];
       const proto = protocolOf(body);
-      if (!proto || (last.coop?.roles && proto !== 2) || (last.state.bridges && (proto !== 2 || !bridgeClient(body)))) return updateRoomClient();
+      if (!proto || (last.coop?.roles && proto !== 2) || (last.state.bridges && proto !== 2) || !compatible(last.state,body)) return updateRoomClient();
+      if ((!last.coop || proto === 1) && ![a,b].every(id => validDeck(id,last.state.wayHome))) return updateRoomClient();
       const waiting = queue.get(other);
       if (waiting?.replay === last.id && now() - waiting.polled <= QUEUE_MS) {
         if (waiting.proto !== proto) return updateRoomClient();
@@ -686,24 +724,28 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
           return [200, roomNote(room, player.id)];
         }
         // A duel rematch never reuses a previous choice.
-        const made = gather(begin(a,b,true,null,last.state.bridges),waiting.invite,invitation(player,body));
+        const made = gather(begin(a,b,true,null,last.state.bridges,last.state.wayHome),waiting.invite,invitation(player,body));
         count('rematch');
         return tell(made,player,{view:true});
       }
-      queue.set(player.id, { at: now(), polled: now(), replay: last.id, proto, invite: invitation(player,body) });
+      queue.set(player.id, { at: now(), polled: now(), replay: last.id, proto, wayHome: last.state.wayHome, invite: invitation(player,body) });
       return [200, { waiting: true }];
     },
     // Wait for a live match: with a friend (their code), or with anyone near my strength.
     'POST /live/join': (body, request, player) => {
       const match = current(player);
-      if (match?.state.bridges && !match.done && !bridgeClient(body)) return updateRoomClient();
+      if (match && !match.done && !compatible(match.state,body)) return updateRoomClient();
       if (match && !match.done) return tell(match, player, { view: true });
       if (!deckOf(player.id)) return [400, { error: 'deck' }];
+      const wayHome = wayHomeClient(body);
+      if ((body?.wayHomeVersion !== undefined && !wayHome) || !validDeck(player.id,wayHome)) return updateRoomClient();
       if (!allowed('live:' + player.id, 30, 600e3)) return [429, { error: 'slow' }];
       let friend = null;
       if (body?.friend != null) {
         friend = db.prepare('select p.id from friends f join players p on p.id = f.friend where f.player = ? and p.code = ?').get(player.id, tidy(body.friend))?.id ?? null;
         if (!friend) return [404, { error: 'friend' }];
+        const other = queue.get(friend);
+        if (other?.friend === player.id && now() - other.polled <= QUEUE_MS && other.wayHome !== wayHome) return updateRoomClient();
       }
       if (match) seat.delete(player.id);
       closeRoom(player.id);
@@ -711,8 +753,8 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       const allowAI = !friend && body?.aiVersion === 1;
       const previous = queue.get(player.id), time = now();
       if (!friend && body?.visible === true) seen(player.id, time);
-      const retry = previous?.allowAI && allowAI && time - previous.polled <= QUEUE_MS;
-      queue.set(player.id, { at: retry ? previous.at : time, polled: time, friend, bridges: bridgeClient(body), allowAI, paused:allowAI && body?.visible===false, strength: deck.strength, rating: player.rating,
+      const retry = previous?.allowAI && previous.wayHome === wayHome && allowAI && time - previous.polled <= QUEUE_MS;
+      queue.set(player.id, { at: retry ? previous.at : time, polled: time, friend, bridges: bridgeClient(body), wayHome, allowAI, paused:allowAI && body?.visible===false, strength: deck.strength, rating: player.rating,
         invite: friend ? invitation(player,body) : null });
       const made = meet(player);
       return made ? tell(made, player, { view: true }) : waitingForMatch(queue.get(player.id));
@@ -721,7 +763,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     // and nothing about the room is written down. Trial rules require both friends on a capable build.
     'POST /live/room': (body, request, player) => {
       const match = current(player);
-      if (match?.state.bridges && !match.done && !bridgeClient(body)) return updateRoomClient();
+      if (match && !match.done && !compatible(match.state,body)) return updateRoomClient();
       if (match && !match.done) return tell(match, player, { view: true });
       if (!deckOf(player.id)) return [400, { error: 'deck' }];
       const mode = ['coop','trials'].includes(body?.mode) ? body.mode : 'duel', realm = mode === 'coop' ? String(body?.realm ?? '') : null;
@@ -729,21 +771,26 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       if (!allowed('room:' + player.id, 12, 600e3)) return [429, { error: 'slow' }];
       const proto = protocolOf(body);
       if (!proto || (mode === 'trials' && (proto !== 2 || !bridgeClient(body)))) return updateRoomClient();
+      const wayHome = mode === 'trials' && wayHomeClient(body);
+      if (mode === 'trials' && body?.wayHomeVersion !== undefined && !wayHome) return updateRoomClient();
+      if ((mode !== 'coop' || proto === 1) && !validDeck(player.id,wayHome)) return updateRoomClient();
       closeRoom(player.id);
-      const room = openRoom(player.id, mode, realm, proto);
+      const room = openRoom(player.id, mode, realm, proto, wayHome);
       if (!room) return [503, { error: 'full' }];
       return [200, roomNote(room, player.id)];
     },
     // Protocol 2 reserves a seat. Only a pair of existing unmarked clients can start on entry.
     'POST /live/enter': (body, request, player) => {
       const match = current(player);
-      if (match?.state.bridges && !match.done && !bridgeClient(body)) return updateRoomClient();
+      if (match && !match.done && !compatible(match.state,body)) return updateRoomClient();
       if (match && !match.done) return tell(match, player, { view: true });
       if (!deckOf(player.id)) return [400, { error: 'deck' }];
       if (!allowed('enter:' + player.id, 10, 600e3)) return [429, { error: 'slow' }];
       const code = tidy(body?.code), room = validRoom(code);
       if (!room || room.players[0] === player.id || room.players[1] && room.players[1] !== player.id) return [404, { error: closed.get(code)?.reason ?? 'room' }];
-      if (protocolOf(body) !== room.roomProtocol || (room.mode === 'trials' && !bridgeClient(body))) {
+      if (protocolOf(body) !== room.roomProtocol ||
+          (room.mode === 'trials' && (!bridgeClient(body) || room.wayHome !== wayHomeClient(body))) ||
+          ((room.mode !== 'coop' || room.roomProtocol === 1) && !validDeck(player.id,room.wayHome))) {
         room.mismatchUntil = now() + 15000;
         return updateRoomClient();
       }
@@ -751,6 +798,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
         const host = room.players[0];
         // Old clients cannot signal readiness. Require their original active host heartbeat.
         if (now() - room.last[0] > QUEUE_MS || !deckOf(host)) return [404, { error:'room' }];
+        if (!validDeck(host,false)) return updateRoomClient();
         closeRoom(player.id);
         const made = room.mode === 'coop' ? beginCoop(host, player.id, room.realm, null) : begin(host, player.id, true);
         endRoom(room);
@@ -766,18 +814,20 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       if (!allowed('room-ready:' + player.id, 30, 60e3)) return [429, { error: 'slow' }];
       const code = tidy(body?.code), room = validRoom(code);
       if (!room || membership.get(player.id) !== code || room.players.length !== 2) return [404, { error: closed.get(code)?.reason ?? 'room' }];
-      if (room.roomProtocol !== 2 || protocolOf(body) !== 2 || (room.mode === 'trials' && !bridgeClient(body))) return updateRoomClient();
+      if (room.roomProtocol !== 2 || protocolOf(body) !== 2 ||
+          (room.mode === 'trials' && (!bridgeClient(body) || room.wayHome !== wayHomeClient(body)))) return updateRoomClient();
       const side = room.players.indexOf(player.id), note = roomNote(room, player.id);
       if (body.revision !== room.revision || body.role !== note.role) return [200, { ...note, changed: true }];
       if (body.swap === true && room.roles) {
         room.roles.reverse(); room.revision += 1; room.ready.fill(false);
       } else room.ready[side] = body.accept === true;
       room.invites ??= [null,null];
-      room.invites[side] = room.ready[side] ? invitation(player,body,true) : null;
+      room.invites[side] = room.ready[side] ? invitation(player,body,true,room.wayHome) : null;
       if (!room.ready.every(Boolean)) return [200, roomNote(room, player.id)];
       const [a, b] = room.players;
       if (!deckOf(a) || !deckOf(b)) { endRoom(room, 'cancelled'); return [404, { error: 'cancelled' }]; }
-      const made = room.roles ? beginCoop(a, b, room.realm, room.roles, room.orders) : begin(a, b, true, null, room.mode === 'trials');
+      if (!room.roles && ![a,b].every(id => validDeck(id,room.wayHome))) { room.ready.fill(false); return updateRoomClient(); }
+      const made = room.roles ? beginCoop(a, b, room.realm, room.roles, room.orders) : begin(a, b, true, null, room.mode === 'trials', room.wayHome);
       if (room.replay) count('rematch');
       gather(made, ...room.invites);
       endRoom(room);
@@ -797,12 +847,13 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
         return [200,{match:match.id,celebration:celebration(match,side)}];
       }
       if (match && (!match.done || body?.match === match.id)) {
-        if (match.state.bridges && !bridgeClient(body)) return updateRoomClient();
+        if (!compatible(match.state,body)) return updateRoomClient();
         if (!match.done && body?.visible === true) seen(player.id, now(), match.friendly ? privateOnline : online);
         return tell(match, player, body);
       }
       const code = membership.get(player.id) ?? tidy(body?.room), room = validRoom(code);
-      if (room?.mode === 'trials' && room.players.includes(player.id) && !bridgeClient(body)) return updateRoomClient();
+      if (room?.mode === 'trials' && room.players.includes(player.id) &&
+          (!bridgeClient(body) || room.wayHome !== wayHomeClient(body))) return updateRoomClient();
       if (room?.players.includes(player.id)) {
         if (body?.visible === true) seen(player.id, now(), privateOnline);
         return [200, roomNote(room, player.id, body?.visible !== false)];
@@ -811,7 +862,7 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
       const mine = queue.get(player.id);
       // Whoever stopped asking for a while is no longer waiting.
       if (!mine || now() - mine.polled > QUEUE_MS) { queue.delete(player.id); return [200, { idle: true }]; }
-      if (mine.bridges && !bridgeClient(body)) return updateRoomClient();
+      if (!compatible(mine,body) || (!mine.replay && (!validDeck(player.id,mine.wayHome) || mine.wayHome !== wayHomeClient(body)))) return updateRoomClient();
       mine.polled = now();
       if (!mine.friend && !mine.room && !mine.replay && body?.visible === true) seen(player.id, mine.polled);
       // A background tab cannot reserve a public opponent while its player is away.
@@ -823,11 +874,11 @@ export function liveRoutes({ db, now, allowed, tidy, standing, settle: scoreMatc
     'POST /live/plan': (body, request, player) => {
       const match = current(player);
       if (!match || match.id !== body?.match) return [404, { error: 'match' }];
-      if (match.state.bridges && !bridgeClient(body)) return updateRoomClient();
+      if (!compatible(match.state,body)) return updateRoomClient();
       const side = match.players.indexOf(player.id);
       contact(match, side, now(), true); advance(match);
       if (match.done || body.round !== match.state.round || match.plans[side] || match.bot[side]) return [409, { error: 'late' }];
-      const plan = cleanPlan(body.plan, match.state.bridges);
+      const plan = cleanPlan(body.plan, match.state.bridges, match.state.wayHome);
       if (!plan) return [400, { error: 'plan' }];
       if (match.coop) { if (!coop.allowed(match.state, match.coop, side, plan)) return [400, { error: 'plan' }]; }
       else try { battle.resolveRound(match.state, both(side, plan), false); } catch { return [400, { error: 'plan' }]; }

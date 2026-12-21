@@ -61,6 +61,7 @@ function prompt(id) {
     'Style: match the attached reference cards exactly — a high-end stylised 3D-painted fantasy creature, appealing proportions with a large head and big expressive glowing eyes, rich material detail, dramatic cinematic lighting, shallow depth of field, saturated colour.',
     'Composition: one creature only, full body, three-quarter view facing the viewer, centred, filling about three quarters of the image height with its head in the upper third, standing on the ground, with a little clear space around the silhouette.',
     'Portrait 2:3. No text, no letters, no numbers, no card frame, no border, no logo, no watermark. It is a non-human fantasy creature or elemental being for a family game: never a realistic human, never a human-proportioned adult figure, no exposed skin; spirits, sprites, golems and knights are small creature-like beings.',
+    ...(card.wave === 2 ? ['Strict anatomical priority. Only borrow the rendering style and lighting from the reference images. Do not copy their shape or pose. The silhouette MUST be ' + card.look + '. Portrait illustration, full bleed edge to edge. No playing card graphics. No words, no lettering, no typography or graphic design of any kind.'] : []),
   ].join(' ');
 }
 
@@ -129,6 +130,15 @@ async function generate(id, model, references) {
 }
 
 function register(done) {
+  const additions = Object.entries(done).filter(([id]) => cards[id].wave === 2);
+  if (additions.length) {
+    const manifest = join(root, 'wayhome-assets.js');
+    const assets = JSON.parse(readFileSync(manifest, 'utf8').split(' = ')[1].trim().slice(0, -1));
+    for (const [id, art] of additions) assets[id] = { ...assets[id], art };
+    writeFileSync(manifest, 'globalThis.AnimythHomeAssets = ' + JSON.stringify(Object.fromEntries(Object.entries(assets).sort()), null, 2) + ';\n');
+    done = Object.fromEntries(Object.entries(done).filter(([id]) => cards[id].wave !== 2));
+    if (!Object.keys(done).length) return;
+  }
   const file = join(root, 'art-ready.js');
   const current = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8').match(/AnimythArt = (\{[\s\S]*\});/)?.[1] ?? '{}') : {};
   const merged = Object.fromEntries(Object.entries({ ...current, ...done }).sort());
@@ -164,7 +174,7 @@ if (flag('--dry-run')) {
   await Promise.all(Array.from({ length: width }, async () => {
     for (let id = queue.shift(); id; id = queue.shift()) {
       try {
-        done[id] = await generate(id, model, references);
+        done[id] = await generate(id, model, cards[id].wave === 2 && flag('--shape') ? references.slice(0,1) : references);
         register(done);
         console.log(`ok   ${id}`);
       } catch (error) {

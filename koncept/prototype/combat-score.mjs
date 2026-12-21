@@ -1,3 +1,5 @@
+import { homeLines } from './way-home-moves.mjs';
+
 // Blocking notes for the existing rigs. Each line is a deliberate combination
 // of gesture, contact, celebration, accent note (MIDI), interval and handedness.
 // The sign mirrors the movement. No random seed or change to battle timing.
@@ -167,7 +169,7 @@ const contact = {
   fork:[.53,1.06], fan:[1.02,1.2], corona:[.12,1.15], cut:[-.46,.91], comet:[-.75,1.22],
   spray:[.84,.93], drum:[.03,1], quake:[.17,1.25], bubbles:[.38,.88], petals:[-.36,.94]
 };
-export const score=Object.fromEntries(parts.trim().split('\n').map(line=>{
+export const score=Object.fromEntries(parts.trim().split('\n').concat(homeLines('score')).map(line=>{
   const [id,gesture,mark,joy,note,interval]=line.split(' ');
   const [step,lift,bank,drive,nod,peak,paw]=gestures[gesture];
   const [angle,span]=contact[mark], side=Math.sign(interval);

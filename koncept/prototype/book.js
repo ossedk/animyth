@@ -5,8 +5,8 @@
   const $ = id => document.getElementById(id);
   const realmOrder = Object.keys(factions);
   const cycle = realmOrder.filter(id => factions[id].beats);
-  const byNumber = realmOrder.flatMap(realm => Object.keys(cards).filter(id => cards[id].faction === realm)
-    .sort((a, b) => (cards[b].wave === 1) - (cards[a].wave === 1) || cards[a].cost - cards[b].cost));
+  const byNumber = realmOrder.flatMap(realm => playable.filter(id => cards[id].faction === realm && cards[id].wave === 1)
+    .sort((a, b) => cards[a].cost - cards[b].cost)).concat(playable.filter(id => cards[id].wave === 2));
   const numberOf = id => byNumber.indexOf(id) + 1;
   const pal = () => Animyth.intro?.companion?.() ?? 'ombi';
   const points = { common: 1, rare: 2, epic: 3, legendary: 4 };
@@ -137,7 +137,7 @@
   const album = { realm: 'all', owned: false, filters:false, rarity:'' };
   function albumIds() {
     const have = collection.read().cards;
-    const list = album.realm === 'all' ? byNumber.filter(id => cards[id].wave === 1) : byNumber.filter(id => cards[id].faction === album.realm);
+    const list = album.realm === 'all' ? byNumber : byNumber.filter(id => cards[id].faction === album.realm);
     return list.filter(id => (!album.owned || have[id]) && (!album.rarity || cards[id].rarity === album.rarity));
   }
   function albumBar() {
@@ -173,7 +173,7 @@
   // Extra rows in a legend's detail panel: bond, memories, lore.
   function detail(id) {
     const progress = collection.read(), level = collection.bondLevel(id,progress), next = collection.bondNext(id,progress), have = progress.bond[id] ?? 0;
-    const lines = memories[id] ?? [];
+    const lines = id === 'tovo' && !progress.wayHome?.companion ? memories[id].slice(0,2) : memories[id] ?? [];
     const book = progress.books[id], moment = book?.pinned ?? book?.recent[0] ?? book?.first;
     const crossing = Animyth.crossings[id];
     const warden = Animyth.campaign.wardens[cards[id].faction] === id;
@@ -194,6 +194,10 @@
       ${moment && book?.pinned ? `<p class="saved-moment">Our battle · ${Animyth.studio.describe(moment)}</p>` : ''}
       ${crossing ? `<details class="ch-road"><summary>Across the bridge · ${cards[crossing.friend].name}</summary>
         <p>${crossing.text}</p>${progress.cards[crossing.friend] ? `<button type="button" class="quiet" data-action="archive" data-card="${crossing.friend}">Visit ${cards[crossing.friend].name} ›</button>` : ''}</details>` : ''}
+      ${id === 'tovo' && progress.wayHome?.rescue ? `<p class="saved-moment">Our first rescue · ${cards[progress.wayHome.rescue].name} made it across.</p>` : ''}
+      ${id === 'tovo' && level>=2 ? `<figure class="home-keepsake"><img loading="lazy" src="assets/story/home-${progress.wayHome?.companion?'dawn':'thread'}.webp" alt=""><figcaption>${progress.wayHome?.companion?'Three red stitches. One empty cup.':'Tovo lets you tie the first red thread.'}</figcaption></figure>` : ''}
+      ${id === 'tovo' && !progress.wayHome?.companion && level>=2 ? '<p class="saved-moment">One memory waits for a mended boot.</p>' : ''}
+      ${cards[id].wave===2 ? Animyth.homeChapters.story(id) : ''}
       ${lines.length ? `<ol class="atlas-memories" aria-label="Memories">${memory}</ol>` : ''}
       <div class="legend-tools">
         <button type="button" class="quiet favorite" data-favorite="${id}" aria-pressed="${progress.favorite===id}">${progress.favorite===id?'★ Favourite':'☆ Favourite'}</button>
@@ -235,7 +239,7 @@
     for (const word of words) { if (c.measureText(`${row} ${word}`).width > W - 180) { c.fillText(row, W / 2, y); row = word; y += 40; } else row = row ? `${row} ${word}` : word; }
     if (row) c.fillText(row, W / 2, y);
     c.font = `700 26px ${title}`; c.fillStyle = '#b9a67f';
-    c.textAlign = 'left'; c.fillText(`№ ${String(numberOf(id)).padStart(3, '0')} / 150`, 64, H - 58);
+    c.textAlign = 'left'; c.fillText(`№ ${String(numberOf(id)).padStart(3, '0')} / ${byNumber.length}`, 64, H - 58);
     c.textAlign = 'right'; c.fillText('ANIMYTH', W - 64, H - 58);
     return canvas;
   }
@@ -255,7 +259,7 @@
       <h3>???</h3>
       <p class="atlas-faction">${icon(faction.mark)}${faction.name}</p>
       <p class="atlas-rarity">${gem(card.rarity)}${rarities[card.rarity].name}</p>
-      <p class="atlas-lore">${card.wave === 1 ? 'Still asleep in a card. Win battles to earn packs and wake it.' : 'This legend sleeps deeper. It wakes with a later wave of cards.'}</p>
+      <p class="atlas-lore">${card.wave === 1 ? 'Still asleep in a card. Win battles to earn packs and wake it.' : 'Find this legend in Story · The Way Home. Borrow a deck to practise before Haven.'}</p>
     </section>`;
   }
 
@@ -579,13 +583,15 @@
       return `<button type="button" class="borrow" data-borrow="${starter.id}"><img alt="" src="assets/${cards[starter.pal].art}"><span><strong>${starter.name}</strong>${starter.idea}<small>${have === 12 ? 'You have every card' : `You have ${have} of 12. The rest is filled from your legends.`}</small></span></button>`;
     }).join('')}`);
     if (action === 'share') {
-      const code = deckTools.encode(progress.deck), link = `${location.origin}${location.pathname}?deck=${code}`;
+      const code = deckTools.encode(progress.deck);
+      const expanded = progress.deck.some(id => cards[id].wave === 2);
+      const link = `${location.origin}${location.pathname}?${expanded ? 'wayhome=1&amp;' : ''}deck=${code}`;
       extra(`<p class="extra-title">Share this deck. Anyone can paste the code under "Use a code".</p>
         <output class="share-code">${code}</output>
         <div class="deck-actions"><button type="button" class="quiet" data-copy="${code}">Copy code</button><button type="button" class="quiet" data-copy="${link}">Copy link</button></div>`);
     }
     if (action === 'paste') {
-      extra(`<p class="extra-title">Paste a deck code or link.</p><input id="deckCode" class="share-input" placeholder="AM1-…" autocomplete="off" spellcheck="false">
+      extra(`<p class="extra-title">Paste a deck code or link.</p><input id="deckCode" class="share-input" placeholder="AM2-…" aria-label="Deck code or link" autocomplete="off" spellcheck="false">
         <div class="deck-actions"><button type="button" class="primary kalyra-primary" data-deck="import">Use this deck</button></div><p class="extra-note" id="deckCodeNote" role="status"></p>`);
       $('deckCode').focus();
     }
@@ -596,7 +602,7 @@
   // A shared deck is never blocked: cards the player lacks are named and the gaps are left to fill.
   function importCode(text) {
     const list = deckTools.decode(text), note = $('deckCodeNote');
-    if (!list) { if (note) note.textContent = 'That is not a deck code. It should start with AM1-.'; return false; }
+    if (!list) { if (note) note.textContent = 'Use an AM2- code or an older AM1- code.'; return false; }
     const have = collection.read().cards, mine = list.filter(id => have[id]), lacking = list.filter(id => !have[id]);
     setDeck(mine, `Deck loaded with ${mine.length} cards.`);
     extra(lacking.length ? `<p class="extra-title">Loaded ${mine.length} cards. You do not have these yet:</p>

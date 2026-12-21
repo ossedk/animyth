@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = join(dirname(fileURLToPath(import.meta.url)), '..');
+process.env.ANIMYTH_WAY_HOME ??= '1';
 globalThis.window = globalThis;
 createRequire(import.meta.url)(join(here, 'cards.js'));
 const { cards } = globalThis.Animyth;

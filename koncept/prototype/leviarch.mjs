@@ -31,16 +31,17 @@ export function bellWhale(model,materials,threshold){
       const hurt=action==='hit'?Math.sin(Math.PI*p):recoil;
       const sink=action==='fall'?p:0;
       const wave=t*2.8;
-      swimmer.position.y=.69+.047*Math.sin(wave)+.12*coil+.11*wake+.14*cheer-.22*sink;
-      swimmer.rotation.set(-.045*Math.cos(wave)-.13*coil+.095*crash-.14*hurt-.16*wake-.19*cheer,
+      swimmer.position.y=.69+.047*Math.sin(wave)+.12*coil+.24*wake+.14*cheer-.22*sink;
+      swimmer.rotation.set(-.045*Math.cos(wave)-.13*coil+.095*crash-.14*hurt-.115*wake-.19*cheer,
         .03*Math.sin(wave*.4)+.09*(coil-crash),.04*Math.sin(wave*.5)+.12*hurt+.09*cheer*Math.sin(10*p)+.74*sink);
       tail.forEach((bend,i)=>{
         const impulse=swing?beat(p,.32+i*.052,.22)-beat(p,.60+i*.047,.16):0;
-        bend(.093*Math.sin(wave-i*.61)+.15*impulse+.09*cheer*Math.sin(p*15-i*.6));
+        const heave=action==='wake'?beat(p,.4+i*.06,.23)-beat(p,.58+i*.06,.18):0;
+        bend(.093*Math.sin(wave-i*.61)+.145*heave+.15*impulse+.09*cheer*Math.sin(p*15-i*.6));
       });
-      const flap=.14*Math.sin(wave-.8)+.22*coil-.24*crash+.29*cheer*Math.sin(p*9);
+      const flap=.14*Math.sin(wave-.8)+.22*coil-.24*crash+.51*wake+.29*cheer*Math.sin(p*9);
       fins[0](flap);fins[1](-flap);
-      head(-.026*Math.sin(wave)-.07*coil+.065*crash-.06*cheer);
+      head(-.026*Math.sin(wave)-.07*coil+.065*crash-.06*cheer-.155*wake);
       for(const mat of materials.values())mat.emissiveIntensity=.018+.13*wake+.06*crash+(charged ? .03 : 0);
     }
   };

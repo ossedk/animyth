@@ -1,5 +1,6 @@
 (() => {
   const { cards, factions, lanes, traits, starterDeck, keepers, calls = {} } = Animyth;
+  if (Animyth.wayHomeEnabled && typeof require === 'function') require('./wayhome-effects.js');
   const energyByRound = [2, 3, 4, 5, 6, 7];
   const overtimeEnergy = [6, 7, 7];
   const callPatience = 0.6;
@@ -34,6 +35,7 @@
   function createMatch(matchIndex = 0, options = {}) {
     const { deck = starterDeck, keeper = matchIndex % keepers.length, random = Math.random, gentle = false, lesson = false, stage = {} } = options;
     const bridges = options.bridges === true && !lesson && !options.coop;
+    const wayHome = bridges && options.wayHome === true && Animyth.wayHomeEnabled === true;
     // A Warden is a card id, or { id, rule } when it bends one rule of the match.
     const boss = options.boss?.id ?? options.boss ?? null;
     const rule = options.boss?.rule ?? null;
@@ -50,8 +52,9 @@
       toss: Math.floor(random() * 2147483647),
       // Only a new solo journey opts in. Existing saves and server games keep their old rules.
       ...(options.tactics === true && { tactics: true }),
-      ...(options.relay === true && !lesson && { relay: true }),
+      ...(options.relay === true && !lesson && !wayHome && { relay: true }),
       ...(bridges && { bridges }),
+      ...(wayHome && { wayHome }),
       ...(options.tide && { tide: structuredClone(options.tide) }),
       outcome: null,
       gentle,
@@ -145,7 +148,8 @@
 
   function makeUnit(id, state) {
     const card = state.bridges ? Animyth.bridgeCard(id, true) : cards[id];
-    return { id, base: card.power, buff: 0, slow: 0, rod: 0, terrain: 0, edge: 0, aura: 0, life: card.life, maxLife: card.life, awake: false };
+    return { id, base: card.power, buff: 0, slow: 0, rod: 0, terrain: 0, edge: 0, aura: 0, life: card.life, maxLife: card.life, awake: false,
+      ...(state.wayHome === true && { entered: state.round }) };
   }
 
   const abilityOf = unit => cards[unit.id].ability;
@@ -199,11 +203,12 @@
     return Math.max(0, unit.base + unit.buff + (unit.terrain ?? 0) + (unit.edge ?? 0) + (unit.aura ?? 0) + (unit.gift ?? 0) - unit.slow - walls);
   }
 
-  function lanePower(state, sideIndex, lane) {
+  function lanePower(state, sideIndex, lane, transfers) {
     const enemies = state.sides[1 - sideIndex].board[lane];
     const side = state.sides[sideIndex], units = side.board[lane];
     // Final Push: in the last round a lane you hold counts 2 more.
-    return units.reduce((total, unit) => total + power(unit, enemies), 0) + (units.length && lastRound(state) && gifted(side, 'tiebreaker') ? 2 : 0);
+    const shared = state.wayHome === true ? (transfers ?? Animyth.wayHomeEffects.score(state, sideIndex))[lane] : 0;
+    return units.reduce((total, unit) => total + power(unit, enemies), shared) + (units.length && lastRound(state) && gifted(side, 'tiebreaker') ? 2 : 0);
   }
 
   function laneValue(state, lane, round = state.round) {
@@ -254,32 +259,65 @@
   }
 
   // The Call lands after the cards are shown and awakened, before the legends fight.
-  function callNow(state, sideIndex, lane, events) {
+  function callNow(state, sideIndex, lane, events, home) {
     const side = state.sides[sideIndex], units = side.board[lane], front = state.sides[1 - sideIndex].board[lane][0];
     const event = { type: 'call', kind: side.call, side: sideIndex, lane, ids: units.map(unit => unit.id) };
+    const effects = [];
+    home?.stage('call', effects);
+    const diff = home?.watch(front ? [...units,front] : units);
     side.called = true;
     switch (side.call) {
       case 'guard': for (const unit of units.slice(0, calls.guard.n ?? 2)) unit.guarded = true; event.ids = units.slice(0, calls.guard.n ?? 2).map(unit => unit.id); break;
       case 'twin': if (units[0]) { units[0].twin = true; units[0].slow -= calls.twin.n ?? 0; } event.ids = units.slice(0, 1).map(unit => unit.id); break;
-      case 'restore': for (const unit of units) { unit.maxLife += calls.restore.n ?? 0; } event.amount = units.reduce((total, unit) => total + heal(unit, unit.maxLife), 0); break;
+      case 'restore': for (const unit of units) { unit.maxLife += calls.restore.n ?? 0; } event.amount = units.reduce((total, unit) => total + heal(unit, unit.maxLife, home), 0); break;
       case 'gale': if (front) front.slow += calls.gale.n ?? 2; event.ids = front ? [front.id] : []; break;
       case 'crest': side.crest = lane; break;
+    }
+    if (home) {
+      event.changes = diff();
+      home.tag(event);
+      if (effects.length) {
+        event.effects = effects;
+        for (const effect of effects) effect.cause = event.eventId;
+      }
     }
     events.push(event);
   }
 
   const playsOf = plan => plan?.plays ?? (plan?.play ? [plan.play] : []);
 
-  // One volunteer can take the front for a veteran. Never on a server match,
-  // never between two cards still in hand. Spending it belongs to the draft
-  // until reveal, so removing that card or undoing cannot spend the real turn.
+  // The footprint belongs to the survivor, not the slot. A ferry, a
+  // returning shade or a second casualty must never offer a false rescue.
+  function footprints(state) {
+    const {events} = state.history.at(-1);
+    for (const [seat, side] of state.sides.entries()) {
+      const alone = (lane, friend) => friend && side.board[lane].length === 1 &&
+        side.board[lane][0].id === friend && side.board[lane][0].life > 0;
+      const traces = (side.traces ?? []).filter(t => t.extra && alone(t.lane, t.friend) &&
+        !events.some(e => e.type === 'play' && e.side === seat && e.lane === t.lane))
+        .map(({extra, ...trace}) => trace);
+      for (const hit of events) {
+        if (hit.type !== 'hit' || !hit.fallen[seat]) continue;
+        const lane = hit.lane, friend = hit.rear?.[seat], id = hit.ids[seat];
+        if (alone(lane, friend)) traces.push({ lane, id, friend, ...(id === 'marn' && {strong:true}),
+          ...(friend === 'mulberryn' && {extra:true}) });
+      }
+      side.traces = traces;
+    }
+  }
+
+  function canCover(state, sideIndex, lane) {
+    const side = state.sides[sideIndex], row = side?.board[lane];
+    if (state.outcome != null || row?.length !== 1 || row[0].planned || row[0].life <= 0) return false;
+    return state.wayHome === true
+      ? !!side.traces?.some(t => t.lane === lane && t.friend === row[0].id)
+      : sideIndex === 0 && state.relay === true;
+  }
+
   function place(state, sideIndex, { id, lane, cover }) {
     if (cover !== undefined) {
-      const row = state.sides[sideIndex].board[lane];
-      if (cover !== true || sideIndex !== 0 || state.relay !== true || row.length !== 1 || row[0].planned) {
-        throw new Error('Cannot take the front here.');
-      }
-      state.relay = false;
+      if (cover !== true || !canCover(state, sideIndex, lane)) throw new Error('Cannot take the front here.');
+      if (!state.wayHome) state.relay = false;
     }
     const side = state.sides[sideIndex];
     side.hand.splice(side.hand.indexOf(id), 1);
@@ -366,19 +404,22 @@
     return best;
   }
 
-  function heal(unit, amount) {
+  function heal(unit, amount, home) {
+    if (home && (unit.life <= 0 || amount <= 0)) return 0;
     const restored = Math.min(amount, unit.maxLife - unit.life);
     unit.life += restored;
+    if (amount > restored) home?.overheal(unit);
     return restored;
   }
 
   // Both abilities that draw during a reveal use this path. The identity of
   // the new card never belongs to the public log or a reveal animation.
-  function bonusDraw(state, event, events) {
+  function bonusDraw(state, event, events, home) {
     const side = state.sides[event.side];
     const drawn = draw(side);
     if (!drawn) return;
     events.push(event);
+    home?.extraDraw(event.side, event);
     if (!state.bridges || lastRound(state)) return;
     for (const lane of neighbours(event.lane)) {
       const bird = side.board[lane].find(unit => unit.posted && unit.life > 0);
@@ -391,16 +432,17 @@
     }
   }
 
-  function arrive(state, side, lane, unit, events) {
+  function arrive(state, side, lane, unit, events, home) {
     if (!state.bridges || unit.life <= 0) return;
     const host = state.sides[side].board[lane].find(u => u.life > 0 && abilityFor(state, u.id)?.id === 'haven');
     if (!host || events.some(e => e.side === side && e.kind === 'haven' && e.id === host.id)) return;
-    const amount = heal(unit, abilityFor(state, host.id).n);
+    const amount = heal(unit, abilityFor(state, host.id).n, home);
     // A healthy arrival still uses the first arrival for this round.
     events.push({ type: 'ability', kind: 'haven', side, id: host.id, lane, target: unit.id, amount });
   }
 
   function playAbility(state, sideIndex, play, events, reveal) {
+    const home = reveal?.home;
     const { id: played, destination } = play;
     const found = locate(state.sides[sideIndex], played);
     if (!found) return;
@@ -431,11 +473,18 @@
           events.push(event);
           break;
         }
+        const origins = home && [friend.board[lane].slice(), friend.board[destination].slice()];
         friend.board[lane][0] = to;
         friend.board[destination][0] = from;
-        events.push({ ...event, destination, targets: [from.id, to.id] });
-        arrive(state, sideIndex, lane, to, events);
-        arrive(state, sideIndex, destination, from, events);
+        const swap = { ...event, destination, targets: [from.id, to.id] };
+        events.push(swap);
+        if (home) {
+          home.moved(sideIndex, to, destination, lane, origins[1], swap);
+          home.moved(sideIndex, from, lane, destination, origins[0], swap);
+        } else {
+          arrive(state, sideIndex, lane, to, events);
+          arrive(state, sideIndex, destination, from, events);
+        }
         break;
       }
       case 'letter':
@@ -448,13 +497,13 @@
         } else events.push(event);
         break;
       case 'spark': {
-        const hit = neighbours(lane).some(index => {
+        const hit = neighbours(lane).find(index => {
           const target = enemy.board[index][0];
           return target?.life > 0 && reveal.hurt.has(target);
         });
-        if (hit) {
+        if (hit !== undefined) {
           unit.slow -= n;
-          events.push({ ...event, amount: n });
+          events.push({ ...event, amount: n, ...(home && { cause: home.hurtBy.get(enemy.board[hit][0]) }) });
         }
         break;
       }
@@ -467,7 +516,7 @@
         if (source) {
           const amount = Math.min(n, source.amount);
           unit.slow -= amount;
-          events.push({ ...event, target: source.id, amount });
+          events.push({ ...event, target: source.id, amount, ...(home && { cause: home.tag(source).eventId }) });
         }
         break;
       }
@@ -488,18 +537,22 @@
           events.push({ ...event, target: front.id });
           break;
         }
+        if (home && !(front.life > 0)) break;
+        const origin = home && enemy.board[lane].slice();
         const target = enemy.board[lane].shift();
         enemy.board[room].push(target);
-        events.push({ ...event, target: target.id, destination: room });
-        arrive(state, 1 - sideIndex, room, target, events);
+        const push = { ...event, target: target.id, destination: room };
+        events.push(push);
+        if (home) home.moved(1 - sideIndex, target, lane, room, origin, push);
+        else arrive(state, 1 - sideIndex, room, target, events);
         break;
       }
       case 'stjernekort':
-        bonusDraw(state, event, events);
+        bonusDraw(state, event, events, home);
         break;
       case 'heling': {
         if (!ally) break;
-        const amount = heal(ally, 2);
+        const amount = heal(ally, 2, home);
         if (amount > 0) events.push({ ...event, target: ally.id, amount });
         break;
       }
@@ -509,7 +562,7 @@
         events.push({ ...event, target: ally.id, amount: n });
         break;
       case 'bolster': {
-        if (!ally) break;
+        if (!ally || (home && !ally.life)) break;
         ally.life += n;
         ally.maxLife += n;
         events.push({ ...event, target: ally.id, amount: n });
@@ -549,9 +602,11 @@
           const target = enemy.board[index][0];
           return target?.life > 0 && target.slow > 0;
         });
-        const amount = Math.min(n + Number(combo), front.life);
-        front.life -= amount;
-        if (amount > 0) reveal?.hurt.add(front);
+        const amount = home ? home.damage(front, n + Number(combo), event) : Math.min(n + Number(combo), front.life);
+        if (!home) {
+          front.life -= amount;
+          if (amount > 0) reveal?.hurt.add(front);
+        }
         if (ability === 'drain' && !state.bridges) heal(unit, amount);
         events.push({ ...event, target: front.id, amount, fallen: front.life === 0 });
         break;
@@ -560,6 +615,7 @@
         // Tidal Crash: the wave breaks over the whole enemy side of this bridge, front and back.
         const targets = [...enemy.board[lane]];
         for (const target of targets) {
+          if (home) { home.damage(target, n, event); continue; }
           target.life = Math.max(0, target.life - n);
           reveal?.hurt.add(target);
         }
@@ -569,6 +625,7 @@
       case 'storm': {
         const targets = enemy.board.map(units => units[0]).filter(Boolean);
         for (const target of targets) {
+          if (home) { home.damage(target, n, event); continue; }
           target.life = Math.max(0, target.life - n);
           reveal?.hurt.add(target);
         }
@@ -578,28 +635,34 @@
       case 'emberdust': {
         const target = weakestNeighbour(state, sideIndex, lane);
         if (!target) break;
-        const amount = heal(target, 3);
+        const amount = heal(target, 3, home);
         if (amount > 0) events.push({ ...event, target: target.id, amount });
         break;
       }
     }
   }
 
-  function awaken(state, sideIndex, id, events) {
+  function awaken(state, sideIndex, id, events, home) {
     const side = state.sides[sideIndex];
     const { lane, unit } = locate(side, id);
     side.wakes -= 1;
-    unit.awake = true;
-    unit.buff += awakenBonus;
-    unit.life += awakenBonus;
-    unit.maxLife += awakenBonus;
-    if (gifted(side, 'wakeful')) { unit.life += 1; unit.maxLife += 1; }
-    // Caller: the first legend you awaken in a match wakes stronger.
-    if (gifted(side, 'caller') && !side.woke) unit.buff += 1;
+    const powerGain = awakenBonus + Number(gifted(side, 'caller') && !side.woke);
+    const lifeGain = awakenBonus + Number(gifted(side, 'wakeful'));
+    const grant = () => {
+      unit.awake = true;
+      unit.buff += powerGain;
+      unit.life += lifeGain;
+      unit.maxLife += lifeGain;
+      if (home) unit.wakePower = powerGain;
+    };
     side.woke = true;
-    events.push({ type: 'wake', side: sideIndex, id, lane });
+    const wake = { type: 'wake', side: sideIndex, id, lane };
+    events.push(wake);
+    if (home) home.wake(sideIndex, unit, lane, wake, grant);
+    else grant();
 
     const { id: effect, n = 0 } = abilityOf(unit) ?? {};
+    const record = home?.observe(id);
     const event = { type: 'ability', kind: effect, side: sideIndex, id, lane };
     const others = side.board.flat().filter(ally => ally !== unit);
     switch (effect) {
@@ -628,10 +691,10 @@
         events.push({ ...event, amount: n });
         break;
       case 'tempo':
-        bonusDraw(state, event, events);
+        bonusDraw(state, event, events, home);
         break;
       case 'bloom': {
-        const restored = others.reduce((total, ally) => total + heal(ally, n), 0);
+        const restored = others.reduce((total, ally) => total + heal(ally, n, home), 0);
         if (restored) events.push({ ...event, amount: restored });
         break;
       }
@@ -643,6 +706,7 @@
         events.push({ ...event, amount: n });
         break;
     }
+    record?.();
   }
 
   // Last Light: a legend that falls, however it falls, passes its power to the ally beside it.
@@ -671,10 +735,10 @@
     }
   }
 
-  function startRound(state) {
+  function startRound(state, home) {
     state.round += 1;
     const warden = wardenOf(state);
-    if (warden && state.rule === 'regrow') heal(warden, 2);
+    if (warden && state.rule === 'regrow') heal(warden, 2, home);
     if (warden && state.rule === 'tide') warden.buff += 1;
     if (state.shadowSpent === 'due') {
       // The Warden steps back out of the mist into the emptiest lane.
@@ -704,7 +768,7 @@
       side.energy = base + (side.bonusEnergy ?? 0) + Number(index === 1 && state.rule === 'noon') + Number(gifted(side, 'rally') && lastRound(state));
       if (gifted(side, 'mender')) {
         const hurt = side.board.flat().filter(unit => unit.life < unit.maxLife).sort((a, b) => (b.maxLife - b.life) - (a.maxLife - a.life))[0];
-        if (hurt) heal(hurt, 2);
+        if (hurt) heal(hurt, 2, home);
       }
       side.bonusEnergy = 0;
       draw(side);
@@ -718,14 +782,20 @@
             unit.rod += 1;
             unit.buff += 1;
           }
-          if (traitActive(state, lane) === 'spring') heal(unit, 2);
+          if (traitActive(state, lane) === 'spring') heal(unit, 2, home);
           // The Rootway: everything grows. A legend that lived through the round gains 1 Health.
           if (state.place === 'grove') { unit.maxLife += 1; unit.life += 1; unit.grown = (unit.grown ?? 0) + 1; }
         }
       }
       // The Reef Gate: each round the tide washes one lane, west to east, and the legends there swap front and back.
-      if (state.place === 'tide') { const washed = (state.round - 2) % maxLanes; side.board[washed].reverse(); state.washed = washed; }
+      if (state.place === 'tide') {
+        const washed = (state.round - 2) % maxLanes;
+        if (!home || home.canTurn(side.board[washed], washed)) side.board[washed].reverse();
+        state.washed = washed;
+      }
     }
+    if (state.wayHome) footprints(state);
+    home?.roundStart();
     refresh(state);
   }
 
@@ -749,15 +819,18 @@
     const order = priority(state);
     const phases = [];
     const roundEvents = [];
-    const record = (name, events) => {
+    const home = state.wayHome === true ? Animyth.wayHomeEffects.begin(next, state,
+      { neighbours, heal, bonusDraw, welcome: arrive, lastRound }) : null;
+    const record = (name, events, snapshot) => {
       refresh(next);
+      if (home) for (const event of events) home.tag(event);
       roundEvents.push(...events);
-      if (capture) phases.push({ name, state: structuredClone(next), events });
+      if (capture) phases.push({ name, state: snapshot ?? structuredClone(next), events });
     };
 
     const plays = [];
     // Keep reveal-only bookkeeping out of snapshots, server saves and replays.
-    const reveal = state.bridges ? { before: state, hurt: new WeakSet() } : null;
+    const reveal = state.bridges || home ? { before: state, hurt: home?.hurtBy ?? new WeakSet(), home } : null;
     for (const [index, plan] of plans.entries()) {
       for (const play of playsOf(plan)) {
         place(next, index, play);
@@ -771,24 +844,36 @@
       }
     }
     refresh(next);
+    home?.placements(plays);
     for (const side of order) {
       for (const play of playsOf(plans[side])) {
-        playAbility(next, side, play, plays, reveal);
+        if (home) home.reveal(side, play, () => playAbility(next, side, play, plays, reveal));
+        else playAbility(next, side, play, plays, reveal);
         refresh(next);
       }
     }
     legacy(next, plays);
     clearFallen(next);
+    home?.endReveal();
     record('reveal', plays);
 
     const wakes = [];
+    home?.stage('awaken', wakes);
     for (const side of order) {
-      if (plans[side].wake && locate(next.sides[side], plans[side].wake)) awaken(next, side, plans[side].wake, wakes);
+      if (plans[side].wake && locate(next.sides[side], plans[side].wake)) {
+        awaken(next, side, plans[side].wake, wakes, home);
+        if (home) {
+          legacy(next, wakes);
+          clearFallen(next);
+          refresh(next);
+        }
+      }
     }
+    home?.follow();
     record('awaken', wakes);
 
     const called = [];
-    for (const side of order) if (plans[side].call != null) callNow(next, side, plans[side].call, called);
+    for (const side of order) if (plans[side].call != null) callNow(next, side, plans[side].call, called, home);
     record('call', called);
 
     const hits = [];
@@ -800,45 +885,56 @@
       const hurt = (strength, target) => strength > 0
         ? Math.max(0, strength + ash - (abilityOf(target)?.id === 'bulwark' ? abilityOf(target).n : 0) - Number(next.place === 'bastion')) : 0;
       // Twin Strike: the legend strikes twice. Guard: a guarded legend cannot fall; it is left with 1 Health.
-      const damage = [hurt(power(b, friends), a) * (b.twin ? 2 : 1), hurt(power(a, enemies), b) * (a.twin ? 2 : 1)];
+      const hit = { type: 'hit', lane, ids: [a.id, b.id] };
+      const damage = home ? home.clash(hit, [friends, enemies], hurt)
+        : [hurt(power(b, friends), a) * (b.twin ? 2 : 1), hurt(power(a, enemies), b) * (a.twin ? 2 : 1)];
       const lifeBefore = [a.life, b.life];
       a.life = Math.max(a.guarded ? Math.min(1, a.life) : 0, a.life - damage[0]);
       b.life = Math.max(b.guarded ? Math.min(1, b.life) : 0, b.life - damage[1]);
       // What is left of a twin strike after the front legend falls carries on to the one behind it.
       const through = [a.twin && enemies[1] ? Math.max(0, damage[1] - lifeBefore[1]) : 0, b.twin && friends[1] ? Math.max(0, damage[0] - lifeBefore[0]) : 0];
-      const hit = { type: 'hit', lane, ids: [a.id, b.id], damage, lifeBefore, fallen: [a.life === 0, b.life === 0] };
+      Object.assign(hit, { damage, lifeBefore, fallen: [a.life === 0, b.life === 0] });
+      if (home) hit.changes = [a,b].map((target, i) => ({ target: target.id, field: 'life', before: lifeBefore[i],
+        after: target.life, delta: target.life-lifeBefore[i], source: hit.ids[1-i] }));
       // Keep the real result for presentation, including Guard and overkill.
       function carry(side, targets) {
         const [front, rear] = targets;
-        if (!rear || front.guarded || !through[side]) return;
+        if (!rear || front.guarded || !through[side] || (home && front.id === 'rivetusk')) return;
         const before = rear.life;
         rear.life = Math.max(rear.guarded ? 1 : 0, before - through[side]);
         (hit.carry ??= [null,null])[side] = { id:rear.id, damage:before-rear.life, fallen:rear.life===0 };
+        if (home) hit.changes.push({ target: rear.id, field: 'life', before, after: rear.life,
+          delta: rear.life-before, source: hit.ids[side] });
       }
       if (through[0]) carry(0, enemies);
       if (through[1]) carry(1, friends);
       if (a.twin || b.twin) hit.twin = [Boolean(a.twin), Boolean(b.twin)];
       if (a.guarded || b.guarded) hit.guarded = [Boolean(a.guarded), Boolean(b.guarded)];
+      if (home) hit.rear = [friends[1]?.id ?? null, enemies[1]?.id ?? null];
       hits.push(hit);
     }
     record('clash', hits);
 
     const legacies = [];
+    home?.afterClash(legacies);
     // Drain used to heal the newly played card while it was still at full
     // health. Carry only the actual damage dealt and never revive a casualty.
     if (state.bridges) for (const effect of plays) {
       if (effect.kind !== 'drain' || !effect.amount) continue;
       const { unit, lane } = locate(next.sides[effect.side], effect.id) ?? {};
       if (!unit || unit.life <= 0) continue;
-      const amount = heal(unit, effect.amount);
-      if (amount) legacies.push({ type: 'ability', kind: 'drainHeal', side: effect.side, id: effect.id, lane, amount });
+      const amount = heal(unit, effect.amount, home);
+      if (amount) legacies.push({ type: 'ability', kind: 'drainHeal', side: effect.side, id: effect.id, lane, amount,
+        ...(home && { cause: effect.eventId, changes: [{ target: unit.id, field: 'life', before: unit.life-amount, after: unit.life, delta: amount }] }) });
     }
     legacy(next, legacies);
     clearFallen(next);
     refresh(next);
     const scored = [0, 0];
+    const transfers = [];
+    if (home) for (const seat of order) transfers[seat] = home.score(seat);
     const results = lanes.map((_, lane) => {
-      const totals = [lanePower(next, 0, lane), lanePower(next, 1, lane)];
+      const totals = [lanePower(next, 0, lane, transfers[0]), lanePower(next, 1, lane, transfers[1])];
       const winner = Math.sign(totals[0] - totals[1]);
       const value = laneValue(next, lane);
       // Crowned: in the last round every lane you win is worth 1 more, and the middle lane 2 more.
@@ -849,13 +945,17 @@
       return { winner, totals, value: winner === 0 ? value : gain };
     });
     next.sides.forEach((side, index) => { side.points += scored[index]; });
-    record('score', legacies);
+    // Keep the board as scored for the recap, before ferries, draws and healing.
+    const scoring = home && capture ? structuredClone(next) : null;
+    home?.afterScore(results);
+    record('score', legacies, scoring);
     next.history.push({ round: state.round, events: roundEvents, scored, lanes: results });
 
     for (const side of next.sides) {
       for (const unit of side.board.flat()) { unit.slow = 0; delete unit.guarded; delete unit.twin; }
     }
     if (lastRound(state) || (state.overtime && scored[0] !== scored[1])) {
+      if (home) for (const side of next.sides) side.traces = [];
       next.outcome = Math.sign(next.sides[0].points - next.sides[1].points);
       if (state.overtime && !next.outcome) {
         // Use the totals at scoring time, before round-only bonuses vanish.
@@ -863,7 +963,8 @@
         next.powerTiebreak = true;
       }
     } else if (advance) {
-      startRound(next);
+      home?.stage('start', roundEvents);
+      startRound(next, home);
       // The fixed match toss makes restoring a turn idempotent. Inspect the
       // completed hand after normal draws, never a pending plan or the deck.
       if (state.bridges) for (const event of plays) {
@@ -925,6 +1026,14 @@
   };
   function playOrders(state, plays, play) {
     const orders = [[...plays, play]];
+    if (state.wayHome === true) {
+      // Try each insertion without reversing a bridge's front and back.
+      // At most six spaces are available, even in a discounted hand.
+      for (let i = plays.length - 1; i >= 0 && plays[i].lane !== play.lane; i--) {
+        orders.push([...plays.slice(0, i), play, ...plays.slice(i)]);
+      }
+      return orders;
+    }
     if (!state.bridges || !plays.length) return orders;
     const kind = abilityFor(state, play.id)?.id;
     for (let i=plays.length-1; i>=0; i--) {
@@ -956,9 +1065,13 @@
       // Simulated draws can change hand size, but do not reveal future cards.
       state = { ...state, history: [], sides: state.sides.map((side, i) => {
         if (i === sideIndex) return { ...side, deck: Array(side.deck.length).fill(true) };
-        const { hand, deck, discount, peek, ...publicSide } = side;
+        const { hand, deck, discount, peek, deckPeek, ...publicSide } = side;
         return { ...publicSide, hand: [], deck: [] };
       }) };
+      if (state.wayHome === true) {
+        // Lenslet cannot give a simulator advance knowledge of a hidden rule.
+        state.traits = state.traits.map(t => t?.round > state.round ? { round: t.round, id: null } : t);
+      }
     } else if (state.tactics) {
       // Only our hand is known. Discard history too, so simulations don't copy whole matches.
       state = { ...state, history: [], sides: state.sides.map((side, i) =>
@@ -977,6 +1090,7 @@
         for (let lane = 0; lane < maxLanes; lane += 1) {
           if (!canPlay(draft, sideIndex, id, lane)) continue;
           const options = [{ id, lane }];
+          if (state.wayHome === true && canCover(draft, sideIndex, lane)) options.push({ id, lane, cover: true });
           if (state.bridges && abilityFor(state, id)?.id === 'exchange') {
             for (const destination of destinations(draft, sideIndex, { id, lane })) options.push({ id, lane, destination });
           }
@@ -1076,7 +1190,7 @@
   }
 
   Animyth.battle = {
-    ability: abilityFor, cost, destinations,
+    ability: abilityFor, cost, destinations, canCover,
     openOvertime,
     highlight,
     createMatch, canPlay, canWake, canCall, lanePower, laneValue, roundStakes, power, locate, priority, resolveRound, preview, refresh, advantage, traitActive,

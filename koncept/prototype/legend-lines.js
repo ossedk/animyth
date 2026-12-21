@@ -149,7 +149,57 @@ Animyth.legendLines = {
   "zenithar": "Zenithar perched higher than anyone and went a thousand years without blinking.",
   "astralon": "Astralon carries a whole galaxy in its chest, and walks carefully.",
   "solarch": "When Solarch roars, it is noon everywhere at once.",
-  "novaryn": "Novaryn is the very first light, and it has never run out."
+  "novaryn": "Novaryn is the very first light, and it has never run out.",
+  "tovo": "The seventh boat brought a single wet boot. It walked three steps and sneezed.",
+  "clapper": "All winter the hour struck a little higher and a little out of breath.",
+  "wicket": "The Great Gate closes at sundown, all but a mouse’s width.",
+  "pennykin": "Pennykin has exact change for a ferry that stopped running years ago.",
+  "mortice": "Say “locked” near Mortice and watch him turn round.",
+  "plumbob": "One stone on the straightest road in Bastion leans towards the sea.",
+  "rivetusk": "Rivetusk holds a hull together with two tusks and a tune.",
+  "cairnox": "The empty boot was one small stone lighter than the other.",
+  "archonel": "Once the oldest bridge in Bastion lay down so a child could cross in dry shoes.",
+  "snuffin": "All night a soot sparrow kept one little bowl of water warm.",
+  "kettlekit": "When the cat’s tail whistles, the leather is soft enough to bend.",
+  "scuttlejaw": "Two lamps, a string between them, and a salamander with a very steady chin.",
+  "sparrax": "When the smallest forge goes cold, Sparrax turns up with the hottest coal.",
+  "flintail": "Everybody thought there were two forges on the hill. There was one very quick fox.",
+  "searloom": "Her finest work lies inside a boot where nobody will ever see it.",
+  "kilnbat": "Kilnbat borrowed all of tomorrow’s heat to dry one very wet sock.",
+  "orryx": "Orryx waits all night for the moment when iron can hold a name.",
+  "dewlap": "It was dry in the Grove that week, except in Tovo’s bed.",
+  "burrby": "One loose shoelace took Burrby through all six realms.",
+  "loftling": "Every visitor gets a good morning, even the ones who arrive after dark.",
+  "bramblet": "Anyone who trips at the gate lands on the right side of the thorns.",
+  "fiddlefern": "There’s a tune tucked in the last curl of Fiddlefern’s back.",
+  "mulberryn": "She always saves the best chair for whoever gets there last.",
+  "ringrove": "In an old ring of his antlers, the stag found the print of a heel that never grew.",
+  "canopaw": "Canopaw stood in the rain until both nests were dry.",
+  "lenslet": "Lenslet reads the writing under paving stones without turning them over.",
+  "filament": "Filament lays the lights low enough for an ant to find her way home.",
+  "sundial": "Once, to help a friend catch the last boat, Sundial turned the clock back.",
+  "prismill": "Prismill takes the sunrise down to anyone who can’t climb the tower.",
+  "sunspool": "A message wound round Sunspool’s tail can be read by just one pair of eyes.",
+  "choriel": "Choriel could sing two notes until somebody knocked from the other side.",
+  "talora": "Talora lends her light to anyone afraid of their own shadow.",
+  "daybreak": "Daybreak held a single note over the sea until a traveller found land.",
+  "sootveil": "For an encore Sootveil dresses up as something you’ve already seen.",
+  "silkin": "Silkin delivers letters to two addresses at once.",
+  "mimble": "Whenever two voices say the same thing, Mimble slips away.",
+  "quillow": "Quillow can save a word while the ink is still running.",
+  "hushkin": "Hushkin arrives just as everyone else is going home.",
+  "sablefin": "Under Sablefin’s wings you can find a friend with your eyes shut.",
+  "veloura": "Veloura knows who lost the silver button Revenor hopes to keep.",
+  "moonstitch": "Moonstitch can sew two shadows together for the length of a walk.",
+  "skifflet": "Skifflet can hear a limp from the middle of the river.",
+  "reedpip": "Reedpip built a dam of straw round a puddle the size of a footprint.",
+  "brinebud": "There’s one rule on Brinebud’s beach. Dry your feet before you run.",
+  "dabbin": "Dabbin can skip a stone right through an open door.",
+  "slipwake": "Slipwake follows every boat to see if anyone fell off.",
+  "tollfin": "He kept a ticket so long that the pier changed its name.",
+  "moorla": "Moorla always moves over when a tired swimmer comes in.",
+  "deepchorus": "The bell in this shell waits to hear a boat leave and a boat arrive.",
+  "marn": "Marn carried a whole box of tools across Kalyra. She left it well back from the door."
 };
 Animyth.crossings = {
   "cindervale": {
@@ -199,5 +249,205 @@ Animyth.crossings = {
   "scoriax": {
     "friend": "skimmit",
     "text": "The spark crosses the sea in a ring of ripples. Someone is saving it a place."
+  },
+  "tovo": {
+    "friend": "marn",
+    "text": "A claw lifts the tongue of a boot. A little mole takes off her thimble to fit through the door."
+  },
+  "marn": {
+    "friend": "tovo",
+    "text": "A claw lifts the tongue of a boot. A little mole takes off her thimble to fit through the door."
+  },
+  "clapper": {
+    "friend": "hushkin",
+    "text": "A tired goat lies down on the belfry stairs. An owl leans in and hoots the last stroke of midnight."
+  },
+  "hushkin": {
+    "friend": "clapper",
+    "text": "A tired goat lies down on the belfry stairs. An owl leans in and hoots the last stroke of midnight."
+  },
+  "wicket": {
+    "friend": "mulberryn",
+    "text": "Wicket measures the gap at the gate again. A dormouse with a chair is quite a bit wider than a dormouse."
+  },
+  "mulberryn": {
+    "friend": "wicket",
+    "text": "Wicket measures the gap at the gate again. A dormouse with a chair is quite a bit wider than a dormouse."
+  },
+  "pennykin": {
+    "friend": "skifflet",
+    "text": "One old coin rattles in the fare box. The otter rows all the way back to play it again."
+  },
+  "skifflet": {
+    "friend": "pennykin",
+    "text": "One old coin rattles in the fare box. The otter rows all the way back to play it again."
+  },
+  "mortice": {
+    "friend": "dabbin",
+    "text": "A tortoise turns the key in a door with no wall. A pebble skips through before it can swing shut."
+  },
+  "dabbin": {
+    "friend": "mortice",
+    "text": "A tortoise turns the key in a door with no wall. A pebble skips through before it can swing shut."
+  },
+  "plumbob": {
+    "friend": "lenslet",
+    "text": "A crane lowers her head. Under the crooked stone a blackbird finds directions to the sea."
+  },
+  "lenslet": {
+    "friend": "plumbob",
+    "text": "A crane lowers her head. Under the crooked stone a blackbird finds directions to the sea."
+  },
+  "rivetusk": {
+    "friend": "searloom",
+    "text": "The walrus sets down his hammer. A silkworm shows him how to mend a seam from inside."
+  },
+  "searloom": {
+    "friend": "rivetusk",
+    "text": "The walrus sets down his hammer. A silkworm shows him how to mend a seam from inside."
+  },
+  "cairnox": {
+    "friend": "brinebud",
+    "text": "An ox weighs a crab in a boot. A starfish finds just the right stone to make the scales balance."
+  },
+  "brinebud": {
+    "friend": "cairnox",
+    "text": "An ox weighs a crab in a boot. A starfish finds just the right stone to make the scales balance."
+  },
+  "archonel": {
+    "friend": "moonstitch",
+    "text": "Moonstitch sews a child’s shadow to an elephant’s. A little hand closes round the end of a trunk."
+  },
+  "moonstitch": {
+    "friend": "archonel",
+    "text": "Moonstitch sews a child’s shadow to an elephant’s. A little hand closes round the end of a trunk."
+  },
+  "snuffin": {
+    "friend": "dewlap",
+    "text": "A sparrow keeps the bowl warm. A leaf frog brings the morning wash, one drop at a time."
+  },
+  "dewlap": {
+    "friend": "snuffin",
+    "text": "A sparrow keeps the bowl warm. A leaf frog brings the morning wash, one drop at a time."
+  },
+  "kettlekit": {
+    "friend": "deepchorus",
+    "text": "A cat whistles over the vats in Ember. A shell in Tide knows the kettle has come to the boil."
+  },
+  "deepchorus": {
+    "friend": "kettlekit",
+    "text": "A cat whistles over the vats in Ember. A shell in Tide knows the kettle has come to the boil."
+  },
+  "scuttlejaw": {
+    "friend": "filament",
+    "text": "A salamander lights two lamps with one smile. The glow-worm’s thread between them is still cool."
+  },
+  "filament": {
+    "friend": "scuttlejaw",
+    "text": "A salamander lights two lamps with one smile. The glow-worm’s thread between them is still cool."
+  },
+  "sparrax": {
+    "friend": "silkin",
+    "text": "A red panda breaks a coal in two. A passing shadow takes half to the far end of Ember."
+  },
+  "silkin": {
+    "friend": "sparrax",
+    "text": "A red panda breaks a coal in two. A passing shadow takes half to the far end of Ember."
+  },
+  "flintail": {
+    "friend": "loftling",
+    "text": "A fox collects his second breakfast. Five little swallows are waiting above the door."
+  },
+  "loftling": {
+    "friend": "flintail",
+    "text": "A fox collects his second breakfast. Five little swallows are waiting above the door."
+  },
+  "kilnbat": {
+    "friend": "prismill",
+    "text": "A moth carries the first sunrise down from the tower. A bat holds out an empty bowl."
+  },
+  "prismill": {
+    "friend": "kilnbat",
+    "text": "A moth carries the first sunrise down from the tower. A bat holds out an empty bowl."
+  },
+  "orryx": {
+    "friend": "quillow",
+    "text": "A hedgehog reads a name aloud until dawn. A ram feels the iron grow cool enough to keep it."
+  },
+  "quillow": {
+    "friend": "orryx",
+    "text": "A hedgehog reads a name aloud until dawn. A ram feels the iron grow cool enough to keep it."
+  },
+  "burrby": {
+    "friend": "tollfin",
+    "text": "A ticket collector bends down to the end of a lace. Four little feet would like a ride home."
+  },
+  "tollfin": {
+    "friend": "burrby",
+    "text": "A ticket collector bends down to the end of a lace. Four little feet would like a ride home."
+  },
+  "bramblet": {
+    "friend": "mimble",
+    "text": "A mole trips over a root. A thorny little boar turns over in time to catch her."
+  },
+  "mimble": {
+    "friend": "bramblet",
+    "text": "A mole trips over a root. A thorny little boar turns over in time to catch her."
+  },
+  "fiddlefern": {
+    "friend": "choriel",
+    "text": "A fern taps the third note through a door. A bird sends all three back together."
+  },
+  "choriel": {
+    "friend": "fiddlefern",
+    "text": "A fern taps the third note through a door. A bird sends all three back together."
+  },
+  "ringrove": {
+    "friend": "veloura",
+    "text": "A stag lowers his antlers to the light. A rabbit fits a tiny heel into the wood."
+  },
+  "veloura": {
+    "friend": "ringrove",
+    "text": "A stag lowers his antlers to the light. A rabbit fits a tiny heel into the wood."
+  },
+  "canopaw": {
+    "friend": "moorla",
+    "text": "A bear in a flooded alder needs a place to lean. A manatee slips a loop of rope round his middle."
+  },
+  "moorla": {
+    "friend": "canopaw",
+    "text": "A bear in a flooded alder needs a place to lean. A manatee slips a loop of rope round his middle."
+  },
+  "sundial": {
+    "friend": "slipwake",
+    "text": "A lizard shifts one foot. A seal gets one more minute to search the foam."
+  },
+  "slipwake": {
+    "friend": "sundial",
+    "text": "A lizard shifts one foot. A seal gets one more minute to search the foam."
+  },
+  "sunspool": {
+    "friend": "sootveil",
+    "text": "A dragonfly lets a thread of light slip between the curtains. A moth reads three words and steps out."
+  },
+  "sootveil": {
+    "friend": "sunspool",
+    "text": "A dragonfly lets a thread of light slip between the curtains. A moth reads three words and steps out."
+  },
+  "talora": {
+    "friend": "sablefin",
+    "text": "An ink fin draws a line in the sand. A lynx and her shadow put one paw on it together."
+  },
+  "sablefin": {
+    "friend": "talora",
+    "text": "An ink fin draws a line in the sand. A lynx and her shadow put one paw on it together."
+  },
+  "daybreak": {
+    "friend": "reedpip",
+    "text": "A heron stops for breath. A moorhen at a puddle keeps the note going until she can sing again."
+  },
+  "reedpip": {
+    "friend": "daybreak",
+    "text": "A heron stops for breath. A moorhen at a puddle keeps the note going until she can sing again."
   }
 };

@@ -38,7 +38,7 @@
   window.Animyth.stage = { arena: loadArena, globe: loadGlobe, mobile, revealWorld };
   if (!mobile) window.addEventListener('animyth:world-ready', loadArena, { once: true });
   window.addEventListener('animyth:boot', () => {
-    if (window.Animyth.echo?.landing) { revealWorld(); return; }
+    if (window.Animyth.echo?.landing || window.Animyth.homeChapters?.invited()) { revealWorld(); return; }
     if (document.body.matches('.intro-open, :not(.opening)')) revealWorld();
     if (document.body.classList.contains('first-battle')) return;
     // A first-time visitor sees the story at once; the globe starts loading a beat later so it does not compete with the first picture.

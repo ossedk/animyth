@@ -267,6 +267,7 @@
     }
     return {
       ...cleanKeepsakes(value,owned,moments),
+      ...(Animyth.wayHome && {wayHome:Animyth.wayHome.clean(value?.wayHome)}),
       moments,
       cards: owned,
       favorite: Object.hasOwn(owned,value?.favorite) ? value.favorite : null,
@@ -359,6 +360,14 @@
 
     return {
       read,
+      homeAction(action) {
+        const data = read(), game = Animyth.wayHome;
+        if (!game) return data;
+        const wayHome = game.progress(data.wayHome, action);
+        const pulls = game.earned(wayHome).filter(id => !data.cards[id]).map(id => ({id,finish:'standard'}));
+        const {owned, fresh} = grant(data, pulls);
+        return save({...data,wayHome,cards:owned,fresh});
+      },
       marksPerPack,
       packSize,
       odds,
@@ -516,7 +525,7 @@
         if (!progress.packs) return null;
         let { sinceEpic, sinceLegendary } = progress;
         const taken = [];
-        const valid = Array.isArray(decided) && decided.length === packSize && decided.every(pull => playable.includes(pull?.id) && finishes[pull.finish]);
+        const valid = Array.isArray(decided) && decided.length === packSize && decided.every(pull => playable.includes(pull?.id) && cards[pull.id].wave === 1 && finishes[pull.finish]);
         const pulls = valid ? decided.map(({ id, finish }) => ({ id, finish, edition: null })) : Array.from({ length: packSize }, (_, slot) => {
           let rarity = pick(slot === packSize - 1 ? odds.chance : odds.slot, random());
           if (slot === packSize - 1) {
@@ -525,7 +534,7 @@
             sinceLegendary = rarity === 'legendary' ? 0 : sinceLegendary + 1;
             sinceEpic = rarity === 'rare' ? sinceEpic + 1 : 0;
           }
-          const all = playable.filter(id => cards[id].rarity === rarity);
+          const all = playable.filter(id => cards[id].wave === 1 && cards[id].rarity === rarity);
           // Duplicate protection: a card not yet owned comes first, then the one with the fewest copies.
           const have = id => (progress.cards[id]?.copies ?? 0) + taken.filter(other => other === id).length;
           const least = Math.min(...all.map(have));
@@ -559,7 +568,7 @@
       },
       // A legend handed over as a prize.
       gift(pulls) {
-        const progress = read(), { owned, results, fresh } = grant(progress, pulls.filter(pull => playable.includes(pull?.id) && finishes[pull.finish]).map(pull => ({ ...pull, edition: null })));
+        const progress = read(), { owned, results, fresh } = grant(progress, pulls.filter(pull => playable.includes(pull?.id) && cards[pull.id].wave === 1 && finishes[pull.finish]).map(pull => ({ ...pull, edition: null })));
         save({ ...progress, cards: owned, fresh });
         return results;
       },

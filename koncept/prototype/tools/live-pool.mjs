@@ -25,6 +25,11 @@ export function deckRotation(time, limit) {
 export function livePool({db, now, score, strength, seeded, config = process.env.RIVAL_AI_LIMIT}) {
   const max = config == null ? 100 : /^\d+$/.test(config) ? Math.min(Number(config),100) : 0;
   const {roster,plan,thinkMs} = createOpponents({...globalThis.Animyth, seeded});
+  // Both formats share seat capacity and standings. A classic game still
+  // deals the original roster for this profile, even on an expanded host.
+  const A = globalThis.Animyth;
+  const classic = A.wayHomeEnabled ? createOpponents({ ...A, seeded,
+    playable: A.playable.filter(id => A.cards[id].wave === 1) }).roster : null;
   const byId = new Map(roster.map((p,index)=>[p.id, {...p,index,strength:strength(p.deck)}]));
   db.exec(`create table if not exists live (id text primary key, a text not null, b text not null, data text not null, done integer not null default 0, started integer not null);
     create index if not exists live_open on live (done,a,b);
@@ -63,7 +68,7 @@ export function livePool({db, now, score, strength, seeded, config = process.env
   }
   function paired() { measured = -Infinity; }
   const rotation = () => deckRotation(now(), limit());
-  function pick(player, deckStrength) {
+  function pick(player, deckStrength, wayHome = false) {
     const n = limit();
     if (!n) return null;
     const active = rotation();
@@ -72,8 +77,10 @@ export function livePool({db, now, score, strength, seeded, config = process.env
     const previous = recent.all(player.id).map(s=>s.b);
     const points = new Map(standings.all().map(r=>[r.id,r.points]));
     const options = [];
-    for (const p of byId.values()) {
-      if (p.index >= n || busy.has(p.id)) continue;
+    for (const profile of byId.values()) {
+      if (profile.index >= n || busy.has(profile.id)) continue;
+      const base = classic && !wayHome && classic[profile.index];
+      const p = base ? { ...base, index: profile.index, strength: strength(base.deck) } : profile;
       const rank = points.get(p.id) ?? p.points;
       const repeat = previous.indexOf(p.id);
       // Prefer a peer, vary the opening and avoid an immediate repeat where alternatives exist.

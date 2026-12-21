@@ -1,7 +1,9 @@
 // The campaign: one path of seven steps through each of the six realms. Each battle opens one more rule, a rival
 // returns in every realm, and the realm's Warden waits at the end. Waking a Warden heals the realm on the globe.
 (() => {
-  const { cards, factions, playable } = Animyth;
+  const { cards, factions } = Animyth;
+  // Kes and saved campaign opponents keep their original, ordered pool.
+  const playable = Animyth.playable.filter(id => cards[id].wave === 1);
   const KEY = 'animyth.campaign.v1';
   const store = {
     get() { try { return JSON.parse((globalThis.Animyth?.portal?.storage ?? globalThis.localStorage).getItem(KEY)) ?? {}; } catch { return {}; } },

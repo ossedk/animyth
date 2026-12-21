@@ -11,6 +11,9 @@ test('a share code brings back the same deck', () => {
   // A code from before the full set opened (one character per card, starter cards only) still works.
   assert.deepEqual(deckTools.decode('AM1-' + starterDeck.map(id => Animyth.starters.indexOf(id).toString(36)).join('')), starterDeck);
   assert.deepEqual(deckTools.decode(code), starterDeck);
+  const short = starterDeck.slice(0, 3);
+  const url = 'http://localhost/?wayhome=1&deck=' + deckTools.encode(short) + '&trial=4#cards';
+  assert.deepEqual(deckTools.decode(url), short);
   assert.equal(deckTools.decode('nonsense'), null);
 });
 

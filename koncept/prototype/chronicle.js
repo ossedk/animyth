@@ -461,9 +461,10 @@
     const expanded = focus.split('-')[0] || sections.at(-1);
     const harbour = A.tide?.haven?.() ?? '', activities = A.echo?.shelf?.() ?? '';
     const portraits = {ember:'forgepup',grove:'oldbough',bastion:'aegisaur',lumen:'prismew',veil:'lunessa',tide:'bulo'};
-    const haven = harbour || activities ? `<section class="ch-activities" aria-labelledby="ch-haven-title">
+    const road = A.homeChapters?.shelf() ?? '';
+    const haven = harbour || activities || road ? `<section class="ch-activities" aria-labelledby="ch-haven-title">
       <h3 id="ch-haven-title">${crest('light')}${t('storyHaven')}</h3>
-      ${harbour}${activities}
+      ${road}${harbour}${activities}
     </section>` : '';
     const chapters = `<section class="ch-chapters" aria-labelledby="ch-chapters-title">
       <h3 id="ch-chapters-title">${t('storyChapters')}</h3>
@@ -493,6 +494,7 @@
     d.addEventListener('keydown',e => e.stopPropagation());
     d.addEventListener('click',e => {
       if (e.target.closest('[data-close]')) { dispose(d); return; }
+      if (e.target.closest('[data-way-home]')) { dispose(d); A.homeChapters.open(); return; }
       if (e.target.closest('[data-sign]')) {
         // A pre-Chronicle save may have finished Tide without choosing a sign.
         dispose(d);

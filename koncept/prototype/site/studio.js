@@ -148,6 +148,7 @@
         <footer><span role="status"></span>${demo?'<a class="needs-play" href="https://animyth.gg/play">Play Animyth</a>':'<button data-apply>Save look</button>'}</footer>
       </section></div>`;
     const q=s=>dialog.querySelector(s);
+    if(demo)q('.needs-play').href=document.querySelector('.bar .needs-play')?.href ?? 'https://animyth.gg/play';
     let canvas=q('canvas');
     const panel=q('.ks-scroll'),pet=q('.ks-animal'),status=q('[role=status]');
     const allowed=demo?Object.keys(outfits):A.awakener.outfits();

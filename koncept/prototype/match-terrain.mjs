@@ -5,6 +5,7 @@ import { air, installRavineMist, installRuinSky } from './ravine-fog.mjs';
 import { fitTextures, handheld } from './device.mjs';
 import { buildSurveyMasonry } from './ruin-masonry.mjs';
 import { fixedShadows } from './terrain-shadows.mjs';
+import { terrainDetail } from './arena-lod.mjs';
 import { mergeGeometries } from '../showcase/vendor/three/addons/utils/BufferGeometryUtils.js';
 
 // Deck endpoints are surveyed against the approved 1672 × 941 overview.
@@ -118,18 +119,29 @@ export async function loadTripoTerrain() {
       return source.loadAsync(name);
     }
   }
-  // The far ruins are scenery behind the board: they are fetched after the board itself and set in place when they arrive.
-  const rampart = loader.loadAsync('assets/askekammeret-rampart-tripo.glb?v=4').then(model => fitTextures(model.scene), () => null);
+  // Start mobile indices during decoding, alongside the other downloads,
+  // bridge-height survey and renderer setup. The first draw can use them.
+  const ready=[];
+  const structure=async(file,role)=>{
+    const model=await required(loader,file);
+    if(handheld)ready.push(terrainDetail(model.scene,role,150));
+    return model;
+  };
+  // The far ruins are scenery behind the board, set in place as they arrive.
+  const rampart = loader.loadAsync('assets/askekammeret-rampart-tripo.glb?v=4').then(async model => {
+    if(handheld)await terrainDetail(model.scene,'scenery',850);
+    return fitTextures(model.scene);
+  }, () => null);
   const [bridge, gate, world, skyline, stoneDetail, masonry] = await Promise.all([
-    required(loader, 'assets/askebroen-tripo.glb?v=4'),
-    required(loader, 'assets/askekammeret-gate-tripo.glb?v=4'),
-    required(loader, 'assets/world-tripo.glb?v=2'),
+    structure('assets/askebroen-tripo.glb?v=4','bridge'),
+    structure('assets/askekammeret-gate-tripo.glb?v=4','gate'),
+    structure('assets/world-tripo.glb?v=2','scenery'),
     textures.loadAsync('assets/askekammeret-skyline.webp').catch(() => null),
     required(textures, 'assets/askekammeret-basalt.webp'),
     required(textures, 'assets/askekammeret-murvaerk.webp'),
   ]);
   for (const model of [bridge,gate,world]) if (model) fitTextures(model.scene);
-  return { bridge:bridge.scene, gate:gate.scene, world:world.scene, rampart, skyline, stoneDetail, masonry };
+  return { ready:Promise.all(ready),bridge:bridge.scene, gate:gate.scene, world:world.scene, rampart, skyline, stoneDetail, masonry };
 }
 
 function weatheredStone(material,detail,coarse) {
@@ -266,6 +278,7 @@ function installBridges(scene,asset,stoneDetail,dress = (model,lane) => tintMode
       const z = T.MathUtils.lerp(far[1]+.17,near[1]-.17,i/sampleCount);
       return T.MathUtils.clamp(measure(z),elevation-.24,elevation+.20);
     });
+    terrainDetail(bridge,'bridge');
     scene.add(bridge);
     foundations.push(bridge);
     return heights;
@@ -323,14 +336,21 @@ function loadStructures(id) {
   if (!structures[id]) return null;
   if (!fetched.has(id)) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    fetched.set(id,Promise.all(Object.entries(structures[id]).map(async ([name,file]) => [name,await (file.includes('.glb') ? loader.loadAsync(file).then(model => fitTextures(model.scene)) : new T.TextureLoader().loadAsync(file)).catch(() => null)]))
+    const load=async([name,file])=>{
+      if(!file.includes('.glb'))return [name,await new T.TextureLoader().loadAsync(file).catch(()=>null)];
+      const root=await loader.loadAsync(file).then(model=>fitTextures(model.scene)).catch(()=>null);
+      if(root && handheld)await terrainDetail(root,({bridge:'bridge',gate:'gate',lantern:'lamp'})[name]??'scenery',850);
+      return [name,root];
+    };
+    fetched.set(id,Promise.all(Object.entries(structures[id]).map(load))
       .then(Object.fromEntries,() => { fetched.delete(id); return null; }));
   }
   return fetched.get(id);
 }
 
 // Sets a model down whole (its own proportions), a given height tall, standing on a point.
-function standWhole(parent,model,height,position,turn = 0) {
+function standWhole(parent,model,height,position,turn = 0,role='scenery') {
+  terrainDetail(model,role);
   const holder = new T.Group(), bounds = new T.Box3().setFromObject(model), size = bounds.getSize(v(0,0,0)), middle = bounds.getCenter(v(0,0,0));
   const scale = height/size.y;
   model.position.set(-middle.x,-bounds.min.y,-middle.z);
@@ -793,6 +813,9 @@ function bakeStatic(scene) {
     const material = object.material, geometry = object.geometry;
     if (Array.isArray(material) || !material.isMeshStandardMaterial || material.transparent || material.alphaTest > 0) return;
     if (!geometry?.attributes.position || !geometry.attributes.normal || geometry.morphAttributes.position || geometry.attributes.color) return;
+    // An index reduction can bring a large quantised Tripo mesh below the
+    // 30k threshold. Welding would write world space into its packed positions.
+    if (geometry.userData.mobileDetail) return;
     if ((geometry.index ? geometry.index.count : geometry.attributes.position.count) > 30000) return;
     if (object.children.length || object.renderOrder || object.onBeforeRender !== T.Object3D.prototype.onBeforeRender) return;
     for (let up = object; up; up = up.parent) if (up.userData.live || !up.visible) return;
@@ -975,10 +998,12 @@ export function buildMatchTerrain(scene, glow, source, onDeckChange) {
   for (const [size,position,rotation] of ruins) {
     mountRuin(scenery,source.world.clone(true),size,position,rotation);
   }
+  terrainDetail(scenery,'scenery');
   tintModel(source.gate,0xa9bacd,detail);
   source.gate.rotation.y = -Math.PI/2;
   const gatePosition = v(3.64,-.19,-8.74);
   const emberGate = mountRuin(fixed,source.gate,v(7.46,5.08,3.79),gatePosition);
+  terrainDetail(emberGate,'gate');
   emberGate.userData.live = true; emberOnly.push(emberGate);
   source.masonry.colorSpace = T.SRGBColorSpace;
   buildSurveyMasonry(scenery,rock,source.masonry);
@@ -987,9 +1012,9 @@ export function buildMatchTerrain(scene, glow, source, onDeckChange) {
     const span = new T.Box3().setFromObject(wall).getSize(new T.Vector3());
     if (span.z>span.x) wall.rotation.y = -Math.PI/2;
     tintModel(wall,0xb0a99b,detail);
-    mountRuin(scenery,wall.clone(true),v(12.1,5.6,3.4),v(-5.4,-3.3,-22.2),-.24);
-    mountRuin(scenery,wall.clone(true),v(10.9,5.1,3.7),v(15.1,-2.22,-14.5),.76);
-    mountRuin(scenery,wall,v(15.1,6.45,3.8),v(-19.1,-3.69,-28.1),.34);
+    terrainDetail(mountRuin(scenery,wall.clone(true),v(12.1,5.6,3.4),v(-5.4,-3.3,-22.2),-.24),'scenery');
+    terrainDetail(mountRuin(scenery,wall.clone(true),v(10.9,5.1,3.7),v(15.1,-2.22,-14.5),.76),'scenery');
+    terrainDetail(mountRuin(scenery,wall,v(15.1,6.45,3.8),v(-19.1,-3.69,-28.1),.34),'scenery');
     if (scenery.visible) invalidateShadows();
   });
   const portal = archPortal(scene,glow,gatePosition), veil = portal.veil;
@@ -1135,8 +1160,8 @@ export function buildMatchTerrain(scene, glow, source, onDeckChange) {
     group.userData.live = true;
     const { glow:light,big,bridge:shade = .62 } = dressing[id] ?? dressing.grove;
     const set = installBridges(fixed,dressLiving(models.bridge,shade),detail,model => model);
-    standWhole(group,dressLiving(models.gate,.9,false),5.7,v(gatePosition.x,-.62,gatePosition.z-.35),Math.PI/2);
-    for (const [i,{at}] of torches.entries()) standWhole(group,dressLiving(i ? models.lantern.clone(true) : models.lantern,1,false),1.55,at,i*2.1+.4);
+    standWhole(group,dressLiving(models.gate,.9,false),5.7,v(gatePosition.x,-.62,gatePosition.z-.35),Math.PI/2,'gate');
+    for (const [i,{at}] of torches.entries()) standWhole(group,dressLiving(i ? models.lantern.clone(true) : models.lantern,1,false),1.55,at,i*2.1+.4,'lamp');
     // Around the bridges: great trees where the ruins stood, root tangles where the walls were, glowing mushrooms along the banks.
     if (models.tall) for (const [i,[x,y,z,height,turn]] of [[-17,-6.4,-23,17,.4],[16,-6.2,-25,16,2.3],[-10.6,-.9,-3.4,8.6,1.2],[10.4,-1.2,-4.6,9.4,3.5]].entries())
       standWhole(group,dressLiving(i ? models.tall.clone(true) : models.tall,.92,false),height*big[0],v(x,y,z),turn);
@@ -1155,6 +1180,36 @@ export function buildMatchTerrain(scene, glow, source, onDeckChange) {
     scene.add(group);
     return raised[id] = { group,foundations:set.foundations,profiles:set.profiles,ground:models.ground };
   }
+  // A small height grid measured from each fitted Tripo bridge. The camera
+  // can check the rails without raycasting the full meshes on every frame.
+  const sightMaps=new WeakMap();
+  function survey(models) {
+    if(sightMaps.has(models))return sightMaps.get(models);
+    const roof=new Float32Array(160*144).fill(-10);
+    const point=v();
+    for(const bridge of models)bridge.traverse(node=>{
+      const attr=node.geometry?.attributes.position;
+      if(!attr)return;
+      for(let i=0;i<attr.count;i++){
+        point.fromBufferAttribute(attr,i).applyMatrix4(node.matrixWorld);
+        if(point.y<-.4)continue;
+        const cell=Math.floor((point.z+9)*8)*160+Math.floor((point.x+10)*8);
+        if(roof[cell]<point.y)roof[cell]=point.y;
+      }
+    });
+    for(const {at} of torches){
+      for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++){
+        const cell=(Math.floor((at.z+9)*8)+z)*160+Math.floor((at.x+10)*8)+x;
+        roof[cell]=Math.max(roof[cell],at.y+1.38);
+      }
+    }
+    sightMaps.set(models,roof);
+    return roof;
+  }
+  let roof=survey(foundations);
+  function sightHeight(x,z) {
+    return x<-10 || x>=10 || z<-9 || z>=9 ? -10 : roof[Math.floor((z+9)*8)*160+Math.floor((x+10)*8)];
+  }
   function settle() {
     invalidateShadows();
     const own = raised[current];
@@ -1165,6 +1220,7 @@ export function buildMatchTerrain(scene, glow, source, onDeckChange) {
       for (const bridge of foundations) bridge.visible = group.visible;
     }
     deck = own?.profiles ?? emberDeck;
+    roof = survey(own?.foundations ?? foundations);
     rails.refit();
     onDeckChange?.();
     rock.userData.growth.growth.value = own?.ground ? 1 : 0;
@@ -1215,10 +1271,13 @@ export function buildMatchTerrain(scene, glow, source, onDeckChange) {
     stoneDetail:detail,
     guide:rails.guide,
     placementFrame,
+    sightHeight,
+    get survey(){return roof;},
     heightAt,
     welded,
     setPlace,
     get place() { return current; },
+    get ready() { return !structures[current] || Boolean(raised[current]); },
     update(time,reduce,chapter=0,close=0,low=false) {
       // Draw the eye towards the combatants. The realm grows brighter as stakes rise.
       const look=places[current] ?? places.ember;

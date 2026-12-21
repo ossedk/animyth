@@ -49,7 +49,14 @@
       detail:'Look in Profile → Wardrobe to turn figures with a 3D badge. Tap Card guide below to try matching a mark. At ten battles you can share your mark, greeting, link and realm in PvP. Sharing is off until you choose it.' },
   ];
 
-  const art=step=>step.key==='bond'?'assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-dragonscale.webp':'assets/teach/'+step.key+'.webp';
+  if (Animyth.wayHomeEnabled) steps.push({
+    key:'footprint',icon:'shield',tab:'Footprints',title:'Who takes the hit?',
+    text:'If your front falls in a clash and a friend survives behind, a paw marks the bridge. Play there next round. Tap Protect to stand in front, or leave your new card behind.',
+    chips:[['shield','Both sides can see the paw'],['check','Your choice stays secret'],['replay','Tap again to undo']],
+    ribbon:()=>'<strong>Try a rescue</strong><div class="rules-row"><small>Story · The Way Home · Borrow a deck</small></div>',
+    detail:'There are still only two spaces. If the friend leaves or both fall, no footprint remains. Mulberryn can keep an unused print for an extra round. Overtime starts with clear bridges. Classic and co-op battles use their original rules.'
+  });
+  const art=step=>step.key==='footprint'?'assets/tovo.webp':step.key==='bond'?'assets/awakener/ready/tan-curly-chestnut-grove-mossum-o-dragonscale.webp':'assets/teach/'+step.key+'.webp';
   let at = 0;
   const tabs = $('rulesTabs'), body = $('rulesBody'), dots = $('rulesDots'), next = $('rulesNext');
   tabs.innerHTML = steps.map((step, index) => `<button type="button" role="tab" id="rulesTab${index}" data-step="${index}"><b>${index + 1}</b>${icon(step.icon)}<span>${step.tab}</span></button>`).join('');

@@ -31,6 +31,8 @@ export const HOME = [0, 2], SHARED = 1;
 const pass = () => ({ plays: [], wake: null });
 
 export function coopRules({ battle, cards, playable, factions, tune = {} }) {
+  // Co-op has a shared middle bridge and keeps its original rules and pool.
+  playable = playable.filter(id => cards[id].wave === 1);
   const ENERGY = tune.energy ?? WARDEN_ENERGY, DRAWS = tune.draws ?? WARDEN_DRAWS, OPENING = tune.opening ?? WARDEN_OPENING;
   const bosses = Object.values(WARDENS).map(warden => warden.boss);
   const cheapFirst = (a, b) => cards[a].cost - cards[b].cost;
@@ -50,7 +52,7 @@ export function coopRules({ battle, cards, playable, factions, tune = {} }) {
       if (!host.includes(id)) return id;
       const fits = other => !taken.has(other) && !bosses.includes(other) && (rank[cards[other].rarity] ?? 0) <= (rank[cards[id].rarity] ?? 0);
       const near = list => list.filter(fits).sort((a, b) => Math.abs(cards[a].cost - cards[id].cost) - Math.abs(cards[b].cost - cards[id].cost) || (a < b ? -1 : 1))[0];
-      const mine = near(owned.filter(other => cards[other])), other = mine ?? near(playable.filter(pick => cards[pick].faction === cards[id].faction)) ?? near(playable);
+      const mine = near(owned.filter(other => playable.includes(other))), other = mine ?? near(playable.filter(pick => cards[pick].faction === cards[id].faction)) ?? near(playable);
       if (!other) return id;
       taken.add(other); lent.push({ from: id, to: other, own: Boolean(mine) });
       return other;
@@ -60,6 +62,7 @@ export function coopRules({ battle, cards, playable, factions, tune = {} }) {
 
   // A new co-op match. `decks` are the host's and the guest's, `random` a seeded generator.
   function create({ decks, owned = [], realm, random, index = 0, roles = null }) {
+    if (decks.some(deck => deck.some(id => !playable.includes(id)))) throw new Error('Unsupported co-op deck');
     const warden = WARDENS[realm];
     if (!warden) throw new Error('No such Warden.');
     if (roles && (roles.length !== 2 || roles[0] === roles[1] ||

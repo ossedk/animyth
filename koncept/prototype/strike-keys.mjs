@@ -1,3 +1,5 @@
+import { homeLines } from './way-home-moves.mjs';
+
 // Four local key poses per legend, layered over its limb rig. Times are hundredths
 // of one swing: first beat, windup, contact (59), release. Poses are pitch,
 // yaw, bank in degrees. Negative pitch raises the chin. Contact stays on axis.
@@ -159,7 +161,7 @@ astralon 24 46 83   -2,-9,4 -9,-21,6 3,0,-2 5,13,-6 | deep star pulse with silve
 solarch 21 44 80   5,-8,2 -10,17,-7 7,-1,2 3,-13,5 | regal sun lion roar with golden burst
 novaryn 15 41 85   -5,9,12 -12,-18,-17 6,0,3 -6,15,14 | tiny star peep growing into a radiant chord
 `;
-export const strikes=Object.fromEntries(takes.trim().split(/\n+/).map(line=>{
+export const strikes=Object.fromEntries(takes.trim().split(/\n+/).concat(homeLines('keys')).map(line=>{
   const [pose,foley]=line.split(' | ');
   const [id,first,coil,out,...angles]=pose.split(/\s+/);
   const rest=[0,0,0];

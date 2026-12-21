@@ -48,7 +48,7 @@ export function isolatedArena(rollback = false) {
     await new Promise(done => probe.close(done));
     const cwd = join(dir, edition);
     child = fork(join(cwd, 'tools/rival-server.mjs'), [], {
-      cwd, env: { RIVAL_PORT: String(port), RIVAL_DB: database, RIVAL_MAIL: 'off', RIVAL_SITE: 'http://127.0.0.1' },
+      cwd, env: { ANIMYTH_WAY_HOME: '0', RIVAL_PORT: String(port), RIVAL_DB: database, RIVAL_MAIL: 'off', RIVAL_SITE: 'http://127.0.0.1' },
       stdio: ['ignore', 'pipe', 'inherit', 'ipc'], execArgv: ['--disable-warning=ExperimentalWarning', '--import', join(dir, 'meter.mjs')],
     });
     let metrics = {};

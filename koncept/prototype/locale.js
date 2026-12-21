@@ -6,6 +6,11 @@
   const placeholders = /\{(\w+)\}/g;
 
   function t(key, args = {}) {
+    if (globalThis.Animyth?.wayHomeEnabled && /^life(Name|Line)_/.test(key)) {
+      const [field,id] = key.split('_');
+      const value = globalThis.AnimythHomeText?.[id]?.[field];
+      if (value) return value;
+    }
     const message = packs[active]?.messages[key] ?? packs[fallback]?.messages[key];
     return message?.replace(placeholders, (placeholder, name) => args[name] ?? placeholder) ?? key;
   }
@@ -65,6 +70,11 @@
     drain: ['On Play', 'Deal {n} damage to the front enemy here. If you survive the clash, heal by the damage dealt.', 'Hit {n} · heal after clash'],
   };
   function variant(id, bridges) {
+    const card = globalThis.Animyth?.cards?.[id];
+    if (card?.wave === 2) {
+      const ability = globalThis.AnimythHomeText[id].ability;
+      return {...ability, brief:card.ability.brief, icon:timingIcons[ability.timing] ?? 'spark'};
+    }
     if (bridges !== true) return null;
     const ability = globalThis.Animyth?.bridgeCard?.(id, true)?.ability;
     const copy = bridgeCopy[ability?.id];
@@ -86,6 +96,7 @@
   function generated(id) {
     const card = globalThis.Animyth?.cards[id];
     if (!card) return { lore: '' };
+    if (card.wave === 2) return {lore:globalThis.AnimythHomeText[id].line};
     const look = card.look ? card.look.charAt(0).toUpperCase() + card.look.slice(1) + '.' : '';
     const [timing, text] = abilityTexts[card.ability?.id] ?? [];
     return {

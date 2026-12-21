@@ -4,12 +4,34 @@
   const html = document.documentElement, body = document.body;
   html.classList.remove('no-js');
   // `root` leads up to the game's folder (its pictures and models); `top` is the top of this website; the game itself has its own address.
-  const root = document.currentScript.dataset.root, top = root.slice(3) || './', play = 'https://animyth.gg/play', assets = root + 'assets/', version = new URL(document.currentScript.src).searchParams.get('v') ?? '1';
+  const root = document.currentScript.dataset.root, top = root.slice(3) || './', play = document.querySelector('.bar .needs-play')?.href ?? 'https://animyth.gg/play', assets = root + 'assets/', version = new URL(document.currentScript.src).searchParams.get('v') ?? '1';
   if (new URLSearchParams(location.search).get('from') === 'portal') body.classList.add('portal');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const $ = (pick, from = document) => from.querySelector(pick), $$ = (pick, from = document) => [...from.querySelectorAll(pick)];
   const store = { get(key) { try { return sessionStorage.getItem(key); } catch { return null; } }, set(key, value) { try { sessionStorage.setItem(key, value); } catch {} } };
   const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
+
+  // The loan game resolves these choices at build time. Keep the two examples
+  // independent so a visitor can compare results without resetting either one.
+  for (const tactic of $$('.tactic')) {
+    const choices = $$('[data-choice]', tactic);
+    const counter = $('[data-add-cindrel]', tactic);
+    function show() {
+      const selected = $('[data-choice][aria-pressed="true"]', tactic).dataset.choice;
+      const added = counter?.getAttribute('aria-pressed') ?? 'false';
+      for (const panel of $$('[data-outcome]', tactic)) {
+        panel.hidden = panel.dataset.outcome !== selected || panel.dataset.counter !== added;
+      }
+    }
+    for (const button of choices) button.addEventListener('click', () => {
+      for (const choice of choices) choice.setAttribute('aria-pressed', String(choice === button));
+      show();
+    });
+    counter?.addEventListener('click', () => {
+      counter.setAttribute('aria-pressed', String(counter.getAttribute('aria-pressed') !== 'true'));
+      show();
+    });
+  }
 
   // ---- The bar, and things that rise into view ----
   const bar = $('.bar');
@@ -45,7 +67,7 @@
       const clip = new Audio(`${assets}audio/${name}.mp3`); clip.volume = volume; clip.play().catch(() => {}); return clip;
     },
     // A legend's cry: its realm's call at a pitch of its own. Legends that share a call are spread evenly from low to
-    // high, so no two of the 150 ever sound the same.
+    // high, so two legends in the same realm have different voices.
     pitches: null,
     async cry(id, realm, large, volume = .9) {
       if (!this.on) return null;
@@ -687,20 +709,41 @@ void main() {
   const shelves = $$('.shelf');
   if (shelves.length) {
     const tiles = $$('.codex-grid .tile'), count = $('.count'), none = $('.none'), find = $('.find input');
-    const chosen = { realm: new URLSearchParams(location.search).get('realm') ?? '', rarity: '', name: '' };
+    const params = new URLSearchParams(location.search), homeOnly = $('[data-wayhome-only]');
+    const realmTabs = $$('.tabs button[data-realm]');
+    const chosen = {
+      realm: realmTabs.find(tab => tab.dataset.realm === params.get('realm'))?.dataset.realm ?? '',
+      rarity: '', name: '', home: !!homeOnly && params.get('wayhome') === '1',
+    };
     const apply = () => {
       let shown = 0;
-      for (const tile of tiles) { const ok = (!chosen.realm || tile.dataset.realm === chosen.realm) && (!chosen.rarity || tile.dataset.rarity === chosen.rarity) && (!chosen.name || tile.dataset.name.includes(chosen.name)); tile.hidden = !ok; shown += ok; }
+      for (const tile of tiles) {
+        const ok = (!chosen.home || tile.dataset.wayhome === '1') &&
+          (!chosen.realm || tile.dataset.realm === chosen.realm) &&
+          (!chosen.rarity || tile.dataset.rarity === chosen.rarity) &&
+          (!chosen.name || tile.dataset.name.includes(chosen.name));
+        tile.hidden = !ok;
+        shown += ok;
+      }
       for (const shelf of shelves) shelf.hidden = !$$('.tile', shelf).some(tile => !tile.hidden);
       none.hidden = shown > 0; count.textContent = shown === tiles.length ? `${shown} legends in all` : `${shown} of ${tiles.length} legends`;
-      $$('[data-realm]', $('.tabs')).forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.realm === chosen.realm)));
+      homeOnly?.setAttribute('aria-pressed', String(chosen.home));
+      realmTabs.forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.realm === chosen.realm)));
       $$('.tabs.rar button').forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.rarity === chosen.rarity)));
       const realmTab = $(`.tabs button[data-realm="${chosen.realm}"]`);
       setHue(chosen.realm ? getComputedStyle(realmTab).getPropertyValue('--hue') : '#e7b96f');
       sound.air(chosen.realm ? `realm-${chosen.realm}` : 'music-menu', chosen.realm ? .45 : .25);
     };
     $$('.tabs button').forEach(tab => tab.addEventListener('click', () => {
-      if ('realm' in tab.dataset) { chosen.realm = tab.dataset.realm; history.replaceState(null, '', chosen.realm ? `?realm=${chosen.realm}` : location.pathname); } else chosen.rarity = tab.dataset.rarity;
+      if (tab === homeOnly) chosen.home = !chosen.home;
+      else if ('realm' in tab.dataset) chosen.realm = tab.dataset.realm;
+      else chosen.rarity = tab.dataset.rarity;
+      const url = new URL(location.href);
+      if (chosen.realm) url.searchParams.set('realm', chosen.realm);
+      else url.searchParams.delete('realm');
+      if (chosen.home) url.searchParams.set('wayhome', '1');
+      else url.searchParams.delete('wayhome');
+      history.replaceState(null, '', url);
       sound.one('card-land', .4); apply();
     }));
     find.addEventListener('input', () => { chosen.name = find.value.trim().toLowerCase(); apply(); });
@@ -721,6 +764,12 @@ void main() {
     let asked = false;
     const begin = () => {
       if (asked) return; asked = true; wakeButton.hidden = true; wait.hidden = false; sound.one('pack-charge', .5);
+      // The standalone stage shares the game's model loader. The site build
+      // marks only the current legend, after checking the registry and file.
+      if (stage.hasAttribute('data-home-model')) {
+        (globalThis.Animyth ??= {}).wayHomeEnabled = true;
+        (globalThis.AnimythHomeAssets ??= {})[stage.dataset.id] = { model: true };
+      }
       const script = document.createElement('script'); script.src = `${top}stage.bundle.js?v=${version}.2`;
       script.onload = () => window.KalyraStage.mount({ canvas: $('canvas', stage), id: stage.dataset.id, root, hue: getComputedStyle(body).getPropertyValue('--hue').trim(), calm })
         .then(show => { wait.hidden = true; moves.hidden = false; stage.classList.add('ready'); sound.one('awaken', .7);
@@ -734,12 +783,12 @@ void main() {
               return;
             }
             if(!sound.on)return;
-            const clip=new Audio(`${assets}audio/strikes/${stage.dataset.id}.mp3?v=1`);
-            clip.volume=.85;
+            const clip=stage.hasAttribute('data-no-strike-clip') ? null : new Audio(`${assets}audio/strikes/${stage.dataset.id}.mp3?v=1`);
+            if(clip)clip.volume=.85;
             if(show.breathes)sound.one(`cry-${pageRealm}-large`,.52);
             strike=setTimeout(()=>{
               if(!sound.on||document.hidden||!stage.matches('.ready'))return;
-              if(clip.readyState>=2)clip.play().catch(()=>{});
+              if(clip?.readyState>=2)clip.play().catch(()=>{});
               else sound.one(show.breathes?'clash-heavy':'clash-light',.65);
             },show.blow*1000);
           }); })
@@ -866,10 +915,12 @@ void main() {
     Promise.all([ask('/public/decks'), legends]).then(([answer, cards]) => {
       if (!answer.decks?.length) return quiet(deckList, 'No recent decks to show yet. Look again soon.');
       deckList.innerHTML = answer.decks.map(deck => {
-        const link = `${play}?deck=${deck.cards.map(encodeURIComponent).join('.')}${deck.call ? `&call=${encodeURIComponent(deck.call)}` : ''}`;
+        const link = new URL(play);
+        link.searchParams.set('deck', deck.cards.join('.'));
+        if (deck.call) link.searchParams.set('call', deck.call);
         return `<article class="deck rise seen"><div class="deck-top"><b>${esc(deck.leagueName ?? '')} league deck</b><span>${deck.wins ?? 0} wins in ${deck.matches ?? 0} matches${deck.call && calls[deck.call] ? ` · ${esc(calls[deck.call])}` : ''}</span></div>
           <div class="deck-cards">${deck.cards.map(id => `<a href="${top}legends/${encodeURIComponent(id)}/" title="${esc(cards[id]?.name ?? id)}" style="--rarity:${tones[cards[id]?.rarity] ?? '#fff3'}"><img src="${assets}thumbs/${encodeURIComponent(id)}.webp${cards[id]?.t ? `?v=${cards[id].t}` : ''}" alt="${esc(cards[id]?.name ?? id)}" loading="lazy" decoding="async"></a>`).join('')}</div>
-          <a class="play needs-play" href="${link}">Play this deck</a></article>`;
+          <a class="play needs-play" href="${esc(link.href)}">Play this deck</a></article>`;
       }).join('');
     }).catch(() => quiet(deckList, 'The top decks are resting right now. Try again a little later.'));
   }

@@ -696,6 +696,7 @@
   window.addEventListener('animyth:boot', async () => {
     if (A.echo?.landing) { A.echo.enter(); return; }
     if (!document.body.classList.contains('opening')) return;
+    if (A.homeChapters?.invited()) { A.homeChapters.open(null,true); return; }
     if (A.portal?.active && A.ui.pending()) { A.ui.resume(); return; }
     if (A.collection.read().firstJourney) {
       store.set(PAL,A.collection.read().starterPal);

@@ -41,6 +41,8 @@
   // Bound both headers and body. A timeout does not mean a write is safe to repeat.
   const timed = new Set(['/account', '/collection', '/deck', '/me', '/hide', '/board', '/public-name', '/round']);
   async function ask(path, body = {}, account = store.get(KEY)) {
+    if (A.wayHomeEnabled && ['/collection','/deck','/match','/friend/match','/round','/public/decks'].includes(path))
+      body = { ...body, bridgeVersion: 1, wayHomeVersion: 1 };
     const controller = path.startsWith('/live/') || timed.has(path) ? new AbortController() : null;
     const timer = controller && setTimeout(() => controller.abort(), 8000);
     try {
@@ -70,7 +72,12 @@
     return { deck, copies, artifact, sigil:hero.sigil, build: A.awakener.build(), call: A.awakener.call(), realm: hero.realm, name: hero.name, portrait: look, hidden };
   }
   // The server keeps its own copy of the collection, so a deck can only hold legends the player really has.
-  const sync = () => ask('/collection', { cards: Object.fromEntries(Object.entries(A.collection.read().cards).map(([id, entry]) => [id, { copies: entry.copies, finish: entry.finish }])) });
+  const sync = () => {
+    const { cards, wayHome } = A.collection.read();
+    return ask('/collection', { ...(A.wayHomeEnabled && { wayHome:A.wayHome.sync(wayHome) }),
+      cards: Object.fromEntries(Object.entries(cards).filter(([id])=>!A.wayHomeEnabled || A.cards[id].wave===1)
+        .map(([id, entry]) => [id, { copies: entry.copies, finish: entry.finish }])) });
+  };
   // What the server says about me is remembered here: the league opens outfits, and a chapter's outfit comes home.
   function remember(me) {
     store.set(ME, { league: Math.max(me.league, store.get(ME)?.league ?? 0), outfits: me.outfits ?? [], chapter: me.chapter ?? 1, calls: me.calls ?? [], callProgress: me.callProgress ?? null,
@@ -277,7 +284,8 @@
     if (answer.me?.hidden && account && store.get(KEY)?.id===account.id) store.set(KEY,{...store.get(KEY),hidden:true});
     return answer;
   }
-  const notYet = error => error.status === 409 ? `Some legends in your deck have not reached the arena yet (${(error.answer?.missing ?? []).slice(0, 3).map(id => A.cards[id]?.name ?? id).join(', ')}). A few arrive each day. Choose a deck without them for now.` : null;
+  const notYet = error => error.answer?.error === 'room-version' ? 'This deck needs a compatible version of The Way Home on both sides.'
+    : error.status === 409 ? `Some legends in your deck have not reached the arena yet (${(error.answer?.missing ?? []).slice(0, 3).map(id => A.cards[id]?.name ?? id).join(', ')}). A few arrive each day. Choose a deck without them for now.` : null;
   async function show() {
     if (!ready()) return;
     panel().innerHTML = shell('<p class="rival-wait" role="status"><i class="arena-spin" aria-hidden="true"></i>Opening the arena…</p>');

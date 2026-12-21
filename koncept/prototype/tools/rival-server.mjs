@@ -14,18 +14,23 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { liveRoutes, deckVersion, cleanPlan, duelView } from './rival-live.mjs';
+import { liveRoutes, deckVersion, cleanPlan, duelView, compatibleDeck, wayHomeClient } from './rival-live.mjs';
 import { livePool } from './live-pool.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.env.ANIMYTH_WAY_HOME ??= '1';
 require('../cards.js');
+if (globalThis.Animyth.wayHomeEnabled) require('../wayhome.js');
 require('../battle.js');
 // The pack odds are the game's own published ones: collection.js is loaded once, with nowhere to save, to read them.
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };
 require('../collection.js');
+if (globalThis.Animyth.wayHomeEnabled) require('../wayhome-chapters.js');
 const { cards, battle, gifts, calls, keepers, factions, outfits, playable, starters, finishes, editions, forge, collection } = globalThis.Animyth;
 const { odds, packSize } = collection;
+const { wayHome } = globalThis.Animyth;
+const packCards = playable.filter(id => cards[id].wave === 1);
 
 const PORT = Number(process.env.RIVAL_PORT ?? 8767);
 const database = process.env.RIVAL_DB ?? join(here, '..', 'rival.sqlite');
@@ -187,6 +192,7 @@ function expireDeckCache() {
 // Later additions to the first tables.
 for (const sql of ['alter table decks add column display text', 'alter table matches add column display text', 'alter table matches add column bridge text',
   'alter table owned add column packs integer not null default 0', 'alter table owned add column counted integer not null default 0', 'alter table owned add column claimed_at integer not null default 0',
+  'alter table owned add column home_progress text',
   'alter table players add column chapter_no integer not null default 0', 'alter table players add column chapter_matches integer not null default 0',
   'alter table players add column code text', 'alter table players add column login text', 'alter table matches add column friendly integer not null default 0', 'alter table players add column public_name integer not null default 0']) { try { db.exec(sql); } catch {} }
 db.exec(`
@@ -242,7 +248,7 @@ function pickFor(id, rows) {
     if (row?.chosen) continue;
     if (!row) {
       const league = Math.max(...rows.filter(piece => piece.chapter === number).map(piece => piece.league)), tier = pickTier(league), mine = ownedOf(id).cards;
-      const all = playable.filter(card => cards[card].rarity === tier), fresh = all.filter(card => !mine[card]), pool = [...(fresh.length >= 3 ? fresh : all)], options = [];
+      const all = packCards.filter(card => cards[card].rarity === tier), fresh = all.filter(card => !mine[card]), pool = [...(fresh.length >= 3 ? fresh : all)], options = [];
       while (options.length < 3) options.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
       db.prepare("insert into prizes (player, kind, chapter, week, league, options, made) values (?, 'pick', ?, '', ?, ?, ?)").run(id, number, league, JSON.stringify(options), now());
       row = { options: JSON.stringify(options) };
@@ -260,14 +266,56 @@ function ownedOf(id) {
   return row ? { ...row, cards: JSON.parse(row.cards) } : { player: id, cards: {}, since_epic: 0, since_legendary: 0, imported: 0, day: null, day_added: 0, day_packs: 0, packs: 0, counted: 0, claimed_at: 0 };
 }
 function saveOwned(mine) {
-  db.prepare(`insert into owned (player, cards, since_epic, since_legendary, imported, day, day_added, day_packs, packs, counted, claimed_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  db.prepare(`insert into owned (player, cards, since_epic, since_legendary, imported, day, day_added, day_packs, packs, counted, claimed_at, home_progress) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     on conflict(player) do update set cards = excluded.cards, since_epic = excluded.since_epic, since_legendary = excluded.since_legendary, imported = excluded.imported, day = excluded.day, day_added = excluded.day_added, day_packs = excluded.day_packs,
-      packs = excluded.packs, counted = excluded.counted, claimed_at = excluded.claimed_at`)
-    .run(mine.player, JSON.stringify(mine.cards), mine.since_epic, mine.since_legendary, mine.imported, mine.day, mine.day_added, mine.day_packs, mine.packs, mine.counted, mine.claimed_at);
+      packs = excluded.packs, counted = excluded.counted, claimed_at = excluded.claimed_at, home_progress = excluded.home_progress`)
+    .run(mine.player, JSON.stringify(mine.cards), mine.since_epic, mine.since_legendary, mine.imported, mine.day, mine.day_added, mine.day_packs, mine.packs, mine.counted, mine.claimed_at, mine.home_progress??null);
 }
 const today = mine => { if (mine.day !== dayOf()) { mine.day = dayOf(); mine.day_added = 0; mine.day_packs = 0; } return mine; };
 // The thirty starter legends belong to everyone.
 const owns = (mine, id) => starters.includes(id) || Boolean(mine.cards[id]);
+// Tovo joins on opening the story. Replay each subsequent crossing once,
+// in order, and keep only the verified progress alongside the cards.
+function importHome(player,mine,raw) {
+  const requested=wayHome.clean(raw);
+  if (!requested.step) return;
+  const done=wayHome.clean(JSON.parse(mine.home_progress??'null'));
+  const grant=()=>{
+    for (const id of wayHome.earned(done)) mine.cards[id]??={copies:1,finish:'standard'};
+  };
+  const check=(crossing,slot=crossing)=>globalThis.Animyth.homeChapters.verify(crossing,
+    requested.proofs?.[slot],id=>owns(mine,id),id=>!calls[id].chapter || callsOf(player).calls.includes(id));
+  if (!done.step) done.step=1;
+  grant();
+  for (let realm=0;realm<6;realm++) {
+    const sameChoices=()=>done.picks[realm].every((id,k)=>requested.picks[realm][k]===id);
+    for (let j=0;j<3;j++) {
+      const crossing=3*realm+j;
+      if (done.step===crossing+1 && requested.step>done.step && check(crossing)) {
+        done.step++;
+        grant();
+      }
+      const choice=requested.picks[realm][j];
+      if (done.step>crossing+1 && done.picks[realm].length===j && choice && sameChoices()) {
+        done.picks[realm].push(choice);
+        grant();
+      }
+    }
+    if (done.picks[realm].length!==3 || !sameChoices()) continue;
+    for (const badge of [0,1]) {
+      const bit=1<<badge;
+      if ((requested.badges[realm]&bit) && !(done.badges[realm]&bit) && check(3*realm+badge,18+2*realm+badge)) {
+        done.badges[realm]|=bit;
+        grant();
+      }
+    }
+  }
+  if (done.step===19 && !done.companion && requested.companion) {
+    done.companion=requested.companion;
+    grant();
+  }
+  mine.home_progress=JSON.stringify(done);
+}
 function give(mine, pulls) {
   for (const { id, finish } of pulls) {
     const before = mine.cards[id];
@@ -286,7 +334,7 @@ export function rollPack(mine, random = Math.random) {
       mine.since_legendary = rarity === 'legendary' ? 0 : mine.since_legendary + 1;
       mine.since_epic = rarity === 'rare' ? mine.since_epic + 1 : 0;
     }
-    const all = playable.filter(id => cards[id].rarity === rarity), have = id => (mine.cards[id]?.copies ?? 0) + taken.filter(other => other === id).length;
+    const all = packCards.filter(id => cards[id].rarity === rarity), have = id => (mine.cards[id]?.copies ?? 0) + taken.filter(other => other === id).length;
     const least = Math.min(...all.map(have)), pool = all.filter(id => have(id) === least), roll = random();
     let edge = 0;
     const finish = odds.finish.find(([, share]) => roll < (edge += share))?.[0] ?? 'standard', id = pool[Math.floor(random() * pool.length)];
@@ -336,10 +384,11 @@ function allowed(key, limit, windowMs) {
   return true;
 }
 
-function findRival(player, mine) {
+function findRival(player, mine, home) {
   // Same collection band first; the strength number may be up to 350 apart, or 700 while there are few players.
   const near = reach => db.prepare(`select d.*, p.rating, p.rd, p.points, p.name0, p.name1, p.look, p.realm, p.hidden from decks d join players p on p.id = d.player
-    where d.player != ? and abs(d.strength - ?) <= 6 and abs(p.rating - ?) <= ? order by abs(p.rating - ?) limit 8`).all(player.id, mine.strength, player.rating, reach, player.rating);
+    where d.player != ? and abs(d.strength - ?) <= 6 and abs(p.rating - ?) <= ? order by abs(p.rating - ?) limit 8`).all(player.id, mine.strength, player.rating, reach, player.rating)
+    .filter(row => compatibleDeck(JSON.parse(row.deck), home));
   let rows = near(350);
   if (!rows.length) rows = near(700);
   // Not the same rival twice in a row.
@@ -349,7 +398,10 @@ function findRival(player, mine) {
 }
 
 const dealRandom = () => randomInt(2 ** 32) / 2 ** 32;
-function start(player, mine, found, friendly, bridges) {
+function start(player, mine, found, friendly, body) {
+  const bridges = body?.bridgeVersion === 1, home = wayHomeClient(body);
+  if ((body?.wayHomeVersion !== undefined && !home) || !compatibleDeck(JSON.parse(mine.deck), home) ||
+      (found && !compatibleDeck(JSON.parse(found.deck), home))) return [409, { error: 'room-version' }];
   const league = leagueOf(player.points);
   // No fitting deck: a training rival, and it is always told as one.
   const keeper = keepers[Math.min(keepers.length - 1, league)];
@@ -361,7 +413,7 @@ function start(player, mine, found, friendly, bridges) {
     ? { training: false, friendly, name: found.hidden ? null : [found.name0, found.name1], look: found.hidden ? null : found.look, artifact: display.artifact, sigil: display.sigil, realm: found.realm, faction: leadFaction(foe), ...standing(found.points) }
     : { training: true, keeper: keeper.name, faction: leadFaction(foe), ...standing(league * 300) };
   const state = battle.createMatch(player.matches, {
-    deck: JSON.parse(mine.deck), foe, random: dealRandom, bridges, gifts: [myBuild, foeBuild], calls: [mine.call, foeCall],
+    deck: JSON.parse(mine.deck), foe, random: dealRandom, bridges, wayHome: home, gifts: [myBuild, foeBuild], calls: [mine.call, foeCall],
     realms: [player.realm, found?.realm ?? null], foeName: 'Rival',
   });
   const id = randomBytes(12).toString('base64url');
@@ -531,6 +583,7 @@ const routes = {
   'POST /deck': (body, request, player) => {
     const deck = cleanDeck(body), look = cleanLook(body);
     if (!deck || !look) return [400, { error: 'deck' }];
+    if (!compatibleDeck(deck.deck,wayHomeClient(body))) return [409, { error: 'room-version' }];
     // Only legends the server knows this player owns. The game answers by sending what it has, within the day's limit.
     const mine = ownedOf(player.id), missing = deck.deck.filter(id => !owns(mine, id));
     if (missing.length) return [409, { error: 'cards', missing }];
@@ -557,7 +610,7 @@ const routes = {
     const mine = db.prepare('select * from decks where player = ?').get(player.id);
     if (!mine) return [400, { error: 'deck' }];
     if (!allowed('match:' + player.id, 12, 600e3)) return [429, { error: 'slow' }];
-    return start(player, mine, findRival(player, mine), false, body?.bridgeVersion === 1);
+    return start(player, mine, findRival(player, mine, wayHomeClient(body)), false, body);
   },
   // A friendly match against a friend's stored deck. It changes no points, no league and no weekly count.
   'POST /friend/match': (body, request, player) => {
@@ -566,7 +619,7 @@ const routes = {
     if (!allowed('match:' + player.id, 12, 600e3)) return [429, { error: 'slow' }];
     const found = db.prepare(`select d.*, p.rating, p.rd, p.points, p.name0, p.name1, p.look, p.realm, p.hidden from friends f join players p on p.id = f.friend join decks d on d.player = p.id
       where f.player = ? and p.code = ?`).get(player.id, tidy(body?.code));
-    return found ? start(player, mine, found, true, body?.bridgeVersion === 1) : [404, { error: 'friend' }];
+    return found ? start(player, mine, found, true, body) : [404, { error: 'friend' }];
   },
   // One round: the player's plan in, the rival's plan out. The server's own copy of the match is the one that counts.
   'POST /round': (body, request, player) => {
@@ -574,7 +627,7 @@ const routes = {
     if (!row) return [404, { error: 'match' }];
     const state = JSON.parse(row.state), bridge = row.bridge && JSON.parse(row.bridge);
     if (bridge) {
-      if (body.bridgeVersion !== 1) return [409, { error: 'room-version' }];
+      if (body.bridgeVersion !== 1 || (state.wayHome && !wayHomeClient(body))) return [409, { error: 'room-version' }];
       // Lost answer on a phone? Return exactly the locked turn (including the
       // original plan), never play a second turn or reroll an overtime hand.
       if (bridge.turn === body.round && bridge.answer)
@@ -582,7 +635,7 @@ const routes = {
       if (body.round !== state.round) return [409, { error: 'round' }];
     }
     if (row.done) return [404, { error: 'match' }];
-    const mine = cleanPlan(body.plan, state.bridges);
+    const mine = cleanPlan(body.plan, state.bridges, state.wayHome);
     if (!mine) return [400, { error: 'plan' }];
     let bot, next;
     try { bot = battle.choosePlan(state, 1); next = battle.resolveRound(state, [mine, bot], false); } catch { return [400, { error: 'plan' }]; }
@@ -634,7 +687,7 @@ const routes = {
     const mine = today(ownedOf(player.id)), sent = body?.cards;
     if (!sent || typeof sent !== 'object' || Array.isArray(sent)) return [400, { error: 'cards' }];
     let room = mine.imported ? limits.cardsADay - mine.day_added : Infinity, held = 0;
-    for (const id of playable) {
+    for (const id of packCards) {
       const entry = sent[id]; if (!entry) continue;
       const copies = Math.min(99, Math.max(0, Math.floor(Number(entry.copies) || 0))), finish = finishes[entry.finish] ? entry.finish : 'standard';
       const before = mine.cards[id], extra = copies - (before?.copies ?? 0);
@@ -646,6 +699,7 @@ const routes = {
       mine.cards[id] = { copies: (before?.copies ?? 0) + take, finish: mine.imported ? before?.finish ?? 'standard' : finish };
       if (mine.imported) { room -= take; mine.day_added += take; }
     }
+    if (wayHome && wayHomeClient(body) && body.wayHome) importHome(player,mine,body.wayHome);
     mine.imported = 1;
     saveOwned(mine);
     return [200, { owned: Object.keys(mine.cards).length, held }];
@@ -826,13 +880,15 @@ const routes = {
   'POST /public/decks': body => {
     const league = leagueArg(body?.league, true);
     if (league === undefined) return [400, { error: 'league' }];
-    return [200, cached('decks:' + league, () => {
+    const home = wayHomeClient(body);
+    return [200, cached('decks:' + (home ? 'home:' : '') + league, () => {
       const [low, high] = league === null ? [0, 1e9] : pointsIn(league);
       const rows = db.prepare('select d.deck, d.call, p.points, p.id from decks d join players p on p.id = d.player where p.matches > 0 and p.seen > ? and p.points between ? and ? order by p.points desc, p.wins desc limit 300').all(now() - ACTIVE, low, high);
       // The same twelve legends are one deck, whoever plays them; its wins and matches are those of everyone who does.
       const decks = new Map();
       for (const row of rows) {
         const cardsOf = JSON.parse(row.deck), key = deckVersion(cardsOf), have = decks.get(key);
+        if (!compatibleDeck(cardsOf, home)) continue;
         const { wins, matches } = recordOf(row.id, key);
         if (have) { have.wins += wins; have.matches += matches; continue; }
         if (decks.size >= 12) continue;
@@ -878,7 +934,8 @@ const diagnosticScripts = new Set([
   'intro.js','journey.js','legend-lines.js','live.js','living-portraits.js','locale-en.js',
   'locale.js','lore.js','placement.js','portal.js','replay.js','rival.js',
   'rules.js','save.js','showcase.js','sound.js','stage.js','studio.js',
-  'tide.js','trail.js','unbox.js',
+  'tide.js','trail.js','unbox.js','wayhome.js','wayhome-effects.js','wayhome-cards.js','wayhome-text.js',
+  'wayhome-assets.js','wayhome-combos.js','wayhome-chapters.js',
 ]);
 const errorClass = /^(?:Type|Syntax|Range|Reference|URI|Eval)?Error$/;
 function fault(kind, steps) {

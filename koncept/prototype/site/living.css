@@ -679,3 +679,66 @@ footer nav a { color: var(--soft); text-decoration: none; } footer nav a:hover {
   .wave-links a {min-width:0;padding:10px 5px;font-size:clamp(12px,3.2vw,15px);white-space:normal}
 }
 @media(max-width:365px){.wave-links {grid-template-columns:1fr}}
+
+/* The Way Home. The left number always belongs to the player. */
+.tactics { margin-top: clamp(68px, 9vw, 130px); }
+.tactics .head { margin-bottom: clamp(20px, 3vw, 38px); }
+.tactic-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(18px, 2.4vw, 32px); }
+.tactic {
+  --accent: #ffce8a; --wash: #603423;
+  display: flex; flex-direction: column; align-items: center; padding: clamp(18px, 2.8vw, 38px);
+  text-align: center; font-size: clamp(17px, 1.45vw, 20px); line-height: 1.35;
+  border: 1px solid #e6bb7966; border-radius: 22px;
+  background: radial-gradient(ellipse 96% 55% at 50% 0, var(--wash), transparent), linear-gradient(#1b1b25, #0d1118);
+  box-shadow: inset 0 0 0 5px #070d1280, 0 8px 26px #0005;
+}
+.tactic#footprint { --accent: #a6ecdc; --wash: #154949; }
+.tactic .eyebrow { color: var(--accent); font-size: 12px; letter-spacing: .16em; }
+.tactic h3 { font-size: clamp(24px, 2.5vw, 34px); margin: 10px 0; color: #fff3da; }
+.tactic > p:not(.eyebrow) { max-width: 39ch; }
+.tactic-choices { display: grid; width: 100%; gap: 5px; grid-template-columns: 1fr 1fr; margin: 20px 0 16px; }
+.tactic button { cursor: pointer; min-height: 46px; border: 1px solid #fff4; border-radius: 12px; background: #07090d80; font: 700 17px/1.1 var(--text); padding: 6px; -webkit-tap-highlight-color: transparent; }
+.tactic button:hover { border-color: var(--accent); }
+.tactic button[aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: #121317; }
+.tactic [aria-live] { width: 100%; }
+.tactic-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tactic-slot { display: grid; justify-items: center; align-content: start; gap: 5px; }
+.tactic-slot small, .tactic-score span { font: 700 12px/1.3 var(--title); letter-spacing: .1em; color: var(--accent); }
+.tactic-slot > div { position: relative; width: min(112px, 92%); margin: 3px auto; }
+.tactic-slot img { width: 100%; height: auto; border-radius: 12%; border: 1px solid #e6bb7980; box-shadow: 0 5px 14px #0007; }
+.tactic-slot em { position: absolute; top: -4px; left: -5px; display: grid; place-items: center; height: 28px; width: 28px; background: linear-gradient(#ffebbb,#e6b874); border: 1.5px solid #ffefc9; border-radius: 100%; color: #251807; font: 800 17px/1 var(--title); box-shadow: 0 3px 7px #000a; }
+.tactic-slot i { position: absolute; right: -5px; bottom: -3px; width: 48%; transform: rotate(7deg); }
+.tactic-slot i img { border-color: #ffbd72; }
+.tactic-slot b { font-size: 1em; line-height: 1.1; }
+.tactic-slot > span, .tactic-key { color: var(--soft); font-size: .88em; line-height: 1.15; }
+.tactic-slot strong { color: var(--accent); font: 700 18px/1 var(--title); }
+.tactic-key { margin: 10px 0 14px; }
+.tactic-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0 18px; border-block: 1px solid #e5cc9440; padding: 10px 0; margin-bottom: 12px; background: linear-gradient(90deg, transparent, #07090d66, transparent); }
+.tactic-score b { font: 800 32px/1.1 var(--title); color: #fff2cc; }
+.tactic-score span:first-child { text-align: right; }
+.tactic-score span:nth-of-type(2) { text-align: left; }
+.tactic-score small { grid-column: 1/-1; font-size: 15px; color: var(--soft); }
+.tactic-why { font-size: .95em; margin: 0 auto 18px; max-width: 44ch; }
+.tactic [data-add-cindrel] { padding-inline: 16px; margin: -4px 0 18px; }
+.tactic [data-add-cindrel]::before { content: '+'; margin-right: .4em; }
+.tactic [data-add-cindrel][aria-pressed=true]::before { content: '✓'; }
+.tactic .play { min-height: 48px; margin-top: auto; white-space: normal; }
+.no-js .tactic button { display: none; }
+@media (min-width: 881px) and (max-width: 998px) {
+  .tactic > p:not(.eyebrow) { min-height: 3lh; }
+}
+@media (max-width: 880px) {
+  .tactic-pair { grid-template-columns: minmax(0, 580px); justify-content: center; }
+}
+@media (max-width: 450px) {
+  .tactic { padding: 16px 12px; }
+  .tactic-choices { margin: 12px 0; }
+  .tactic-key { margin: 7px 0 10px; }
+  .tactic-score { padding: 7px 0; margin-bottom: 10px; }
+  .tactic-why { margin-bottom: 12px; }
+  .tactic [data-add-cindrel] { margin-bottom: 12px; }
+  .tactic-board { gap: 5px; }
+  .tactic-slot small { font-size: 10px; letter-spacing: .06em; }
+  .tactic-slot b, .tactic button { font-size: 16px; }
+  .tactic-slot > span { font-size: 14px; }
+}

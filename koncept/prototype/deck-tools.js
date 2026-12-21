@@ -34,7 +34,8 @@
   const TAG = 'AM2-', OLD = 'AM1-';
   const encode = list => TAG + list.map(id => playable.indexOf(id).toString(36).padStart(2, '0')).join('').toUpperCase();
   function decode(text) {
-    const code = String(text ?? '').trim().toUpperCase().replace(/^.*[?&]DECK=/, '').replace(/[^A-Z0-9-]/g, '');
+    const raw = String(text ?? '').trim().toUpperCase();
+    const code = (raw.match(/[?&]DECK=([^&#]*)/)?.[1] ?? raw).replace(/[^A-Z0-9-]/g, '');
     if (!code.startsWith(TAG) && !code.startsWith(OLD)) return null;
     const body = code.slice(TAG.length);
     const ids = (code.startsWith(OLD) ? [...body].map(letter => starters[parseInt(letter, 36)])

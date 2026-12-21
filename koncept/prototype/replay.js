@@ -16,7 +16,7 @@
   }));
   function unit(u) {
     check(known(cards, u.id) && number(u.life, 1, 500) && u.life <= u.maxLife);
-    return { id: u.id, ...compact(u, ['base','buff','slow','rod','life','maxLife','awake','boss','bold','grown','shade','posted']) };
+    return { id: u.id, ...compact(u, ['base','buff','slow','rod','life','maxLife','awake','boss','bold','grown','shade','posted','entered','wakePower','spent','charged','drop']) };
   }
   function board(rows) {
     check(rows.length === 3);
@@ -44,7 +44,7 @@
     check(s.boss == null || known(cards, s.boss));
     check(!s.openLanes || s.openLanes.every(lane => lanes.includes(lane)));
     return {
-      ...compact(s, ['round','rounds','firstPriority','washed','lesson','relay','bridges']),
+      ...compact(s, ['round','rounds','firstPriority','washed','lesson','relay','bridges','wayHome']),
       boss: s.boss ?? null, rule: s.rule ?? null, place: s.place ?? null,
       openLanes: s.openLanes ? [...s.openLanes] : null,
       traits: s.traits.map(({id,round}) => {
@@ -53,6 +53,15 @@
       }),
       sides: s.sides.map((player, i) => {
         const view = side(player);
+        if (s.wayHome) {
+          check(A.wayHomeEnabled && s.bridges === true && !s.relay);
+          const traces = player.traces ?? [];
+          check(Array.isArray(traces) && traces.length <= 3 && new Set(traces.map(t=>t.lane)).size === traces.length);
+          view.traces = traces.map(({lane,id,friend,strong,extra})=>{
+            check(lanes.includes(lane) && known(cards,id) && view.board[lane].length===1 && view.board[lane][0].id===friend);
+            return {lane,id,friend,...(strong && id==='marn' && {strong:true}),...(extra && friend==='mulberryn' && {extra:true})};
+          });
+        }
         // Only a revealed play's price matters. Never record the ID of an
         // unplayed discount, a glimpse or any other information about a hand.
         if (s.bridges) {
