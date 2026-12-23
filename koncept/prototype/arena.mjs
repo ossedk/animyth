@@ -18,6 +18,9 @@ const boardReady = new Promise(done => { boardUp = done; });
 setTimeout(() => boardUp(),15000);
 import './live-card.mjs';
 import { entryProfiles } from './card-entrances.mjs';
+import { createVfx } from './combat-vfx.mjs';
+import { createSignatureStage } from './signature-stage.mjs';
+import { signatures, moveName as signatureName, materialOf } from './signature-moves.mjs';
 import { placementFields } from './placement-fields.mjs';
 import { approachAnchor, bankColor, buildMatchTerrain, places, cutStone, glowSprite, haloTexture, laneCenters, loadTripoTerrain, mesh, seat, shadowTexture, v } from './match-terrain.mjs';
 
@@ -219,7 +222,7 @@ function currentDuel() {
 // Only some legends have named attacks. Fall back to the combatants as a pair.
 function clashLabel(ids) {
   const actors = ids.filter(hasRig);
-  const names = actors.map(id => move(id,'strike'));
+  const names = actors.map(id => move(id,'strike') || signatureName(id));
   if (names.every(Boolean)) return names.join(' · ');
   return actors.map(id => cards[id]?.name).filter(Boolean).join(' vs ');
 }
@@ -422,6 +425,7 @@ function release(piece) {
 function progress(effect) {
   visuals.push({ start: time, transient:!!latest?.phase, ...effect });
 }
+const vfx = createVfx({ scene, camera, progress, heightAt:(x,z) => terrain.heightAt(x,z), still:() => reduce.matches, lite:() => lite });
 
 function ripple(position, hue, size = 1.4, until = .75) {
   const uniforms = { hue:{value:new T.Color(hue)}, opacity:{value:.67}, age:{value:0} };
@@ -504,6 +508,7 @@ function homeward(piece, from, hue) {
     burst(to,hue,.8,.3); } });
 }
 function flash(point, hue, size, seconds, intensity=1) {
+  const glare=intensity;
   if(currentDuel())intensity*=.34;
   const object = glowSprite(glow,hue,size,.83);
   object.position.copy(point);
@@ -515,7 +520,7 @@ function flash(point, hue, size, seconds, intensity=1) {
   progress({ duration: seconds, render(p) {
     object.scale.setScalar(size * (.36 + .64 * p));
     object.material.opacity = .74 * intensity * (1 - p) ** 2;
-    source.intensity = 14 * intensity * (1 - p) ** 2;
+    source.intensity = (currentDuel() ? 20 : 14) * glare * (1 - p) ** 2;
   }, clear() { object.removeFromParent(); source.intensity = 0; object.material.dispose(); } });
 }
 
@@ -759,53 +764,22 @@ function motes(point, hue, count, seconds, { spread = .6, rise = 1, gravity = 3,
 
 // Soft drifting puffs for shadow and steam.
 function wisps(point, hue, count, seconds, reach = .7) {
-  if (reduce.matches || lite) return;
-  const puffs = Array.from({ length: count }, (_,i) => {
-    const sprite = glowSprite(glow,hue,.5,.0);
-    const turn = i/count*Math.PI*2+Math.random();
-    scene.add(sprite);
-    return { sprite, drift: v(Math.cos(turn)*reach,.35+Math.random()*.5,Math.sin(turn)*reach), size: .45+Math.random()*.4 };
-  });
-  progress({ duration: seconds, render(p) {
-    const ease = 1-(1-p)**2;
-    for (const { sprite, drift, size } of puffs) {
-      sprite.position.copy(point).addScaledVector(drift,ease);
-      sprite.scale.setScalar(size*(.5+ease));
-      sprite.material.opacity = .5*Math.sin(Math.min(1,p*5)*Math.PI/2)*(1-p);
-    }
-  }, clear() { for (const { sprite } of puffs) { sprite.removeFromParent(); sprite.material.dispose(); } } });
+  // Dark colours cover what is behind them like smoke, light ones glow through it like steam.
+  const shade = new T.Color(hue), dark = shade.r+shade.g+shade.b < .9;
+  vfx.plume(point,{ cool:shade.clone().multiplyScalar(.35), body:shade, hot:shade.clone().lerp(white,.35), ink:dark ? .78 : .30 },
+    { count:count*2+2, reach:reach*1.5, rise:.75, life:seconds*.95, size:.62, gravity:-.25, drag:2.6, grow:[.5,1.6], rag:1.05, soft:.5, gain:dark ? .8 : .5, order:4 });
 }
 
 // A column of light standing on the stone.
 function pillar(ground, hue, seconds) {
-  if (reduce.matches) return;
-  const beam = glowSprite(glow,hue,1,.0);
-  const core = glowSprite(glow,0xffffff,1,.0);
-  for (const sprite of [beam,core]) scene.add(sprite);
-  progress({ duration: seconds, render(p) {
-    const rise = 1-(1-Math.min(1,p*3.2))**3, fade = (1-p)**1.4;
-    beam.scale.set(1.1-.5*p,5.6*rise,1); core.scale.set(.34-.2*p,5.2*rise,1);
-    beam.position.copy(ground).add(v(0,2.5*rise,0)); core.position.copy(beam.position);
-    beam.material.opacity = (currentDuel() ? .21:.62)*fade; core.material.opacity = (currentDuel() ? .17:.8)*fade;
-  }, clear() { for (const sprite of [beam,core]) { sprite.removeFromParent(); sprite.material.dispose(); } } });
+  const close = Boolean(currentDuel());
+  vfx.column(ground,hue,{ tall:close ? 2.5 : 4.4, wide:close ? .85 : 1.15, seconds, gain:close ? .62 : .95 });
 }
 
-// What a blow leaves on the stone for a while.
 const scorchGeometry = new T.PlaneGeometry(1,1);
+// What a blow leaves on the stone for a while.
 function scorch(ground, hue, size) {
-  const dark = new T.Mesh(scorchGeometry,new T.MeshBasicMaterial({ map:shade, transparent:true, depthWrite:false, opacity:0, polygonOffset:true, polygonOffsetFactor:-2 }));
-  const heat = new T.Mesh(scorchGeometry,new T.MeshBasicMaterial({ map:glow, color:hue, transparent:true, depthWrite:false, opacity:0, blending:T.AdditiveBlending, toneMapped:false, polygonOffset:true, polygonOffsetFactor:-3 }));
-  for (const object of [dark,heat]) {
-    object.rotation.x = -Math.PI/2;
-    object.rotation.z = Math.random()*6.28;
-    object.position.set(ground.x,terrain.heightAt(ground.x,ground.z)+.03,ground.z);
-    scene.add(object);
-  }
-  dark.scale.setScalar(size*1.5); heat.scale.setScalar(size*1.1);
-  progress({ duration: 1.15, render(p) {
-    dark.material.opacity = .62*Math.min(1,p*40)*(1-smooth((p-.6)/.4));
-    heat.material.opacity = .5*(1-clamp(p/.3))**2;
-  }, clear() { for (const object of [dark,heat]) { object.removeFromParent(); object.material.dispose(); } } });
+  vfx.brand(ground,hue,{ size:size*.95, seconds:1.5 });
 }
 
 
@@ -835,25 +809,10 @@ const ringTexture = (() => {
   return texture;
 })();
 function slash(point, hue, size, roll, seconds = .26, sweep = .8) {
-  if (reduce.matches) return;
-  const arc = glowSprite(slashTexture,hue,size,1), core = glowSprite(slashTexture,0xffffff,size*.84,1);
-  for (const sprite of [arc,core]) { sprite.position.copy(point); sprite.renderOrder = 7; scene.add(sprite); }
-  progress({ duration: seconds, render(p) {
-    const open = 1-(1-p)**3;
-    arc.scale.setScalar(size*(.55+.62*open)); core.scale.setScalar(size*.84*(.55+.55*open));
-    arc.material.rotation = core.material.rotation = roll+sweep*(open-.5);
-    arc.material.opacity = (1-p)**1.5; core.material.opacity = (currentDuel() ? .42:1)*(1-p)**3;
-  }, clear() { for (const sprite of [arc,core]) { sprite.removeFromParent(); sprite.material.dispose(); } } });
+  vfx.blade(point,hue,{ size:size*1.12, roll, seconds:seconds*1.25, side:sweep < 0 ? -1 : 1, turn:Math.min(1.4,Math.abs(sweep)), span:2.15+.3*Math.min(1.6,Math.abs(sweep)), gain:currentDuel() ? 1.1 : 1.3 });
 }
 function shockRing(point, hue, size, seconds = .34) {
-  if (reduce.matches) return;
-  const ring = glowSprite(ringTexture,hue,size,1), core = glowSprite(ringTexture,0xffffff,size,1);
-  for (const sprite of [ring,core]) { sprite.position.copy(point); sprite.renderOrder = 7; scene.add(sprite); }
-  progress({ duration: seconds, render(p) {
-    const open = 1-(1-p)**3;
-    ring.scale.setScalar(size*(.2+.8*open)); core.scale.setScalar(size*(.14+.7*open));
-    ring.material.opacity = (currentDuel() ? .58:1)*(1-p)**1.4; core.material.opacity = (currentDuel() ? .24:.8)*(1-p)**3;
-  }, clear() { for (const sprite of [ring,core]) { sprite.removeFromParent(); sprite.material.dispose(); } } });
+  vfx.shock(point,hue,{ size, seconds:seconds*1.15, gain:currentDuel() ? .85 : 1.15 });
 }
 // Light drawn in from all sides before something is thrown.
 function gather(point, hue, seconds, reach = .9) {
@@ -893,6 +852,9 @@ function projectile(from, to, hue, seconds, { arc = .5, bend = 0, wobble = 0, si
   scene.add(head,core,trail);
   if (stone) scene.add(stone);
   const begins = time+delay, at = v();
+  // The tail burns or streams behind it; the points above only add its glitter.
+  if (size >= .3) vfx.wake(u => { const e = u*u*(1.6-.6*u), swell = Math.sin(e*Math.PI); return from.clone().lerp(to,e).add(v(0,swell*arc,0)).addScaledVector(across,swell*bend+Math.sin(e*Math.PI*3)*wobble*(1-e)); },
+    seconds,rock ? 'bastion' : hue,{ count:26, delay, size:size*.95, life:.32, gain:.9 });
   let flying = false;
   progress({ start: begins, duration: seconds, render(p) {
     if (time < begins) return;
@@ -931,6 +893,10 @@ function breath(from, to, hue, echo, seconds) {
   energyRibbon(from,to,hue,.05,.08,seconds+.2,-.14);
   energyRibbon(from,to,0xffffff,.08,.035,seconds+.15);
   burst(from,hue,1.1,seconds+.2);
+  const reach = to.clone().sub(from), many = few(34);
+  vfx.fume(Array.from({ length:many }, (_,i) => ({ from:from.clone(), delay:i/many*seconds*.8, life:.34+Math.random()*.16, size:.42+Math.random()*.34,
+    speed:reach.clone().multiplyScalar(3.1+Math.random()*.9).add(v((Math.random()-.5)*1.3,(Math.random()-.4)*1.1,(Math.random()-.5)*1.3)) })),
+    { cool:new T.Color(hue).multiplyScalar(.3), body:hue, hot:new T.Color(echo).lerp(white,.45), ink:.2 },{ gravity:-.6, drag:1.2, grow:[.35,1.5], stretch:.05 });
   progress({ duration: seconds+.25, render(p) {
     const front = Math.min(1,p*(seconds+.25)/seconds);
     grains.forEach((grain,i) => {
@@ -1277,14 +1243,14 @@ function fissures(ground, hue, count, reach, seconds = 1.8) {
       return point;
     });
   });
-  const outer = band(ribbonGeometry(paths,.3,true),hue), inner = band(ribbonGeometry(paths,.07,true),new T.Color(hue).lerp(white,.55));
-  for (const object of [outer,inner]) { object.renderOrder = 2; object.material.polygonOffset = true; object.material.polygonOffsetFactor = -4; }
-  const total = outer.geometry.index.count;
+  const seam = new T.Mesh(ribbonGeometry(paths,.34,true),vfx.seamInk(hue));
+  seam.frustumCulled = false; seam.renderOrder = 2; seam.material.polygonOffset = true; seam.material.polygonOffsetFactor = -4;
+  scene.add(seam);
+  const total = seam.geometry.index.count;
   progress({ duration: seconds, render(p) {
-    const shown = Math.ceil(clamp(p*seconds/.2)*total/6)*6, heat = 1-smooth((p-.2)/.8);
-    outer.geometry.setDrawRange(0,shown); inner.geometry.setDrawRange(0,shown);
-    outer.material.opacity = heat*(.86+.14*Math.sin(p*45)); inner.material.opacity = heat**2.5;
-  }, clear() { for (const object of [outer,inner]) { object.removeFromParent(); object.geometry.dispose(); object.material.dispose(); } } });
+    seam.geometry.setDrawRange(0,Math.ceil(clamp(p*seconds/.2)*total/6)*6);
+    seam.material.uniforms.age.value = p;
+  }, clear() { seam.removeFromParent(); seam.geometry.dispose(); seam.material.dispose(); } });
 }
 // Light or water that falls over a patch of the board: rain, snow, embers, seeds, stars.
 function rain(center, hue, count, seconds, { radius = 1, height = 3, speed = 1, length = .32 } = {}) {
@@ -1473,7 +1439,11 @@ const crenelGeometry = new T.CylinderGeometry(.25,.19,.2,8);
 crenelGeometry.translate(0,1.06,0);
 const merlonGeometry = new T.BoxGeometry(.1,.13,.1);
 const towerCount = () => lite ? 4 : 6;
-const towerSpots = (ground,radius) => Array.from({ length: towerCount() }, (_,i) => ringPoint(ground,radius,i/towerCount()*6.28+.52));
+// In a close-up the castle rises round the far side only, so no tower and no stone it throws crosses a fighter.
+const towerSpots = (ground,radius) => {
+  const far = Math.atan2(ground.z-camera.position.z,ground.x-camera.position.x), count = towerCount();
+  return Array.from({ length: count }, (_,i) => ringPoint(ground,radius,currentDuel() ? far+(i/(count-1)-.5)*3.5 : i/count*6.28+.52));
+};
 const towerTops = (ground,radius) => towerSpots(ground,radius).map(spot => v(spot.x,terrain.heightAt(spot.x,spot.z)+1.3,spot.z));
 function ramparts(ground, hue, radius, seconds) {
   if (reduce.matches) return;
@@ -1842,6 +1812,7 @@ function loose(piece, enemy, style, seconds) {
 
 // Each element answers a blow in its own material.
 function elementImpact(faction, point, ground, weight, hue) {
+  vfx.plume(point,faction,{ hue, count:12+Math.round(weight*8), reach:.9+weight*.5, size:.42+weight*.16, life:.6 });
   switch (faction) {
     case 'ember':
       motes(point,0xffb347,18+Math.round(weight*16),1.5,{ spread:.5, rise:1.1, gravity:-.9, size:.085 });
@@ -1850,7 +1821,6 @@ function elementImpact(faction, point, ground, weight, hue) {
     case 'tide':
       motes(point,0xbfefff,22+Math.round(weight*14),.8,{ spread:1.1, rise:2.3, gravity:7.5, size:.09 });
       ripple(ground,0xc8f4ff,1.5+weight*.6,.7);
-      wisps(point,0x8fdcff,3,.6,.5);
       break;
     case 'grove':
       leafBurst(point,.8+weight*.5);
@@ -1858,14 +1828,13 @@ function elementImpact(faction, point, ground, weight, hue) {
       break;
     case 'bastion':
       scatterStone(ground);
-      wisps(point.clone().setY(ground.y+.25),0x9db4c8,4,.75,.9);
+      vfx.skirt(ground,'bastion',{ count:12, reach:1.2+weight*.5 });
       break;
     case 'lumen':
       streaks(point,0xfff2c2,9,2.0+weight,.42,.5);
       pillar(ground,hue,.45);
       break;
     case 'veil':
-      wisps(point,0x7a4fd6,6,1.0,.85);
       motes(point,0xd7b8ff,12,1.1,{ spread:.7, rise:.5, gravity:-.4, size:.075 });
       break;
   }
@@ -1874,30 +1843,8 @@ function elementImpact(faction, point, ground, weight, hue) {
 // Cool vapour rolls out to either side of the impact. A single batch also
 // gives shadowfire a dark core on phones without requiring another render pass.
 function vapour(point, dark) {
-  const count=lite?14:22, size=dark ? .88:.82;
-  const attr=new T.BufferAttribute(new Float32Array(count*3),3);
-  const geometry=new T.BufferGeometry().setAttribute('position',attr);
-  const material=sparksMaterial.clone();
-  material.blending=T.NormalBlending;
-  material.color.setHex(dark ? 0x170e2f : 0xe7fbff);
-  material.toneMapped=false;
-  const plume=new T.Points(geometry,material);
-  plume.frustumCulled=false;
-  plume.renderOrder=3;
-  const right=v().setFromMatrixColumn(camera.matrixWorld,0);
-  const towards=v().setFromMatrixColumn(camera.matrixWorld,2);
-  scene.add(plume);
-  progress({duration:dark ? .72:.85,render(p){
-    for(let i=0;i<count;i++){
-      const side=i%2 ? -1:1, phase=i*2.39996, rise=.73+.38*Math.cos(phase);
-      const drift=side*(.13+(.56+.24*Math.sin(phase))*(1-(1-p)**3))+.08*Math.sin(phase+p*8);
-      const forward=.12+.14*Math.cos(phase);
-      attr.setXYZ(i,point.x+right.x*drift+towards.x*forward,point.y+rise*p+.09*Math.cos(phase+p*5),point.z+right.z*drift+towards.z*forward);
-    }
-    attr.needsUpdate=true;
-    material.size=size*(.35+smooth(p*2.5))*(1-.37*p);
-    material.opacity=(dark ? .67:.30)*Math.sin(Math.PI*Math.sqrt(p));
-  },clear(){plume.removeFromParent();geometry.dispose();material.dispose();}});
+  vfx.plume(point,dark ? { cool:0x0b0618, body:0x2a1752, hot:0xb06cff, ink:.85 } : { cool:0x9fb6bd, body:0xdff2f4, hot:0xffffff, ink:.42 },
+    { count:20, reach:1.1, rise:1.15, life:dark ? .72 : .85, size:.52, gravity:-.5, drag:2.4, grow:[.4,1.5], rag:1.1, soft:.5, gain:dark ? .9 : .42 });
 }
 
 // Contact materials replace the generic shower, never change the combat rules.
@@ -2068,6 +2015,30 @@ function overviewStature() {
   return 1 + boost * (1-shot);
 }
 
+// For a few frames the struck body is lit in the attacker's colour, so the eye finds who was hit even in a crowded clash.
+const struckColor = new T.Color();
+function struckLight(piece) {
+  const rig = piece.rig, age = piece.hit ? time-piece.hit.start : Infinity;
+  const glow = reduce.matches || age < 0 || age > .30 ? 0 : Math.exp(-age*11)*(piece.hit.soft ? .06 : .13+.15*(piece.hit.power ?? .5));
+  if (!glow && !rig.struck) return;
+  if (!rig.skins) { const found = new Map(); rig.root.traverse(part => { for (const skin of [part.material].flat()) if (skin?.emissive && !found.has(skin)) found.set(skin,{ hue:skin.emissive.clone() }); }); rig.skins = found; }
+  struckColor.set(piece.hit?.hue ?? 0xffffff).lerp(white,.25*Math.exp(-age*30));
+  for (const [skin,own] of rig.skins) {
+    // Not every pose sets its own glow again, so what was added last time is taken off first.
+    if (skin.emissiveIntensity === own.lit) skin.emissiveIntensity = own.plain;
+    skin.emissive.copy(own.hue); own.lit = undefined;
+    if (glow) { own.plain = skin.emissiveIntensity; skin.emissive.lerp(struckColor,.9); own.lit = skin.emissiveIntensity += glow; }
+  }
+  rig.struck = glow > 0;
+}
+// The paws, or the head of a body that strikes with it, draw light behind them through the fast part of the blow.
+const kickedDust = { cool:0x2b2622, body:0x85776a, hot:0xb8a898, ink:.42 };
+function limbTrails(piece, motion, style) {
+  const joints = piece.rig.anatomy, paws = piece.rig.strikingPaws ?? joints?.paws ?? [];
+  const tips = (style.heavy || !paws.length ? [joints?.head] : paws.slice(0,lite ? 1 : 2)).filter(Boolean);
+  for (const joint of tips) vfx.streamer(() => piece.motion === motion && motion.striking ? joint.getWorldPosition(v()) : null,cards[piece.id].faction,
+    { hue:style.hue, wide:style.heavy ? .20 : .115, seconds:1.1, keep:.15 });
+}
 function applyRig(piece, point, mode, at, size = 1, direction = baseDirection(piece), leap = 0, lean = 0, bank = 0) {
   const rig = piece.rig;
   if (!rig) return;
@@ -2151,6 +2122,7 @@ function applyRig(piece, point, mode, at, size = 1, direction = baseDirection(pi
   const style = fightStyle(piece.id);
   rig.pose({ calm:reduce.matches, t: reduce.matches ? 0 : time-clockStart, action: mode, progress: at, recoil, charged: Boolean(piece.unit.awake), facing: piece.side ? -1 : 1, look: piece.look, tilt,
     style: style.kind+(style.combo ? '+' : ''), hand: style.side, power: piece.hit?.power ?? .4 });
+  struckLight(piece);
   piece.contact.position.copy(rig.root.position);
   piece.contact.position.y=terrain.heightAt(piece.current.x,piece.current.z)+.031;
   piece.contact.scale.setScalar(size * stature);
@@ -2223,13 +2195,14 @@ const attackMoves = {
 };
 
 // Signature blows of the six Wardens: one more layer on top of the body's own attack, in the realm's element.
+const footing = piece => v(piece.current.x,terrain.heightAt(piece.current.x,piece.current.z)+.02,piece.current.z);
 const grand = {
-  kazrith(from,to,hue) { pillar(to.home,0xff7a2a,1); streaks(worldPoint(to),0xffb347,few(30),2.6,.6,.6); scorch(to.home,hue,1.6); motes(worldPoint(to),0xffd27a,few(40),1.2,{ rise:1.7, spread:.8 }); },
-  cindervale(from,to,hue) { leafBurst(worldPoint(to),1.8,true); motes(worldPoint(to),0xffe08a,few(34),1.4,{ rise:1.2, gravity:1.4, spread:.9 }); ripple(to.home,0x9be37a,2,.7); trace(worldPoint(from),worldPoint(to),0xffe08a); },
-  aegisaur(from,to,hue) { raiseStone(to.home,from.side,.74); fissures(to.home,0xffc56a,5,1.04,.94); ripple(to.home,hue,1.74,.56); },
+  kazrith(from,to,hue) { pillar(footing(to),0xff7a2a,1); streaks(worldPoint(to),0xffb347,few(30),2.6,.6,.6); scorch(footing(to),hue,1.6); motes(worldPoint(to),0xffd27a,few(40),1.2,{ rise:1.7, spread:.8 }); },
+  cindervale(from,to,hue) { leafBurst(worldPoint(to),1.8,true); motes(worldPoint(to),0xffe08a,few(34),1.4,{ rise:1.2, gravity:1.4, spread:.9 }); ripple(footing(to),0x9be37a,2,.7); trace(worldPoint(from),worldPoint(to),0xffe08a); },
+  aegisaur(from,to,hue) { raiseStone(footing(to),from.side,.74); fissures(footing(to),0xffc56a,5,1.04,.94); ripple(footing(to),hue,1.74,.56); },
   prismane(from,to) { const heart = worldPoint(to); for (const [index,tint] of [0xff6b6b,0xffd166,0x7ae582,0x6fd6ff,0xb9a0ff].entries()) trace(heart.clone().add(v((index-2)*.5,2.4,-.3)),heart,tint); flash(heart,0xffffff,2.2,.5); streaks(heart,0xfff3c4,few(28),2.4,.5,.2); },
-  lunessa(from,to) { const heart = worldPoint(to); wisps(heart,0xb9a0ff,few(26),1.2,1.5); burst(heart,0xe6dcff,2,.55); ripple(to.home,0x6b4fd6,2.2,.8); pillar(to.home,0xb9a0ff,.9); },
-  bulo(from,to) { for (const size of [1.4,2.1,2.9]) ripple(to.home,0x6fd6ff,size,.5+size*.12); motes(worldPoint(to),0xc9f1ff,few(44),1.1,{ rise:2.2, gravity:5, spread:1, size:.08 }); burst(worldPoint(to),0x9fe6ff,1.9,.45); },
+  lunessa(from,to) { const heart = worldPoint(to); wisps(heart,0xb9a0ff,few(26),1.2,1.5); burst(heart,0xe6dcff,2,.55); ripple(footing(to),0x6b4fd6,2.2,.8); pillar(footing(to),0xb9a0ff,.9); },
+  bulo(from,to) { for (const size of [1.4,2.1,2.9]) ripple(footing(to),0x6fd6ff,size,.5+size*.12); motes(worldPoint(to),0xc9f1ff,few(44),1.1,{ rise:2.2, gravity:5, spread:1, size:.08 }); burst(worldPoint(to),0x9fe6ff,1.9,.45); },
 };
 // Signature moves of the epic and legendary cards: every one has a wind-up and an impact of its own, written from who the
 // creature is. `c` holds both fighters, where they stand (`at`, `to`), their stones (`home`, `ground`), the way the blow
@@ -2493,7 +2466,7 @@ const finishers = {
   citadrel: {
     wind(c) { ramparts(c.ground,B2,1.25,c.lead+1.7); dropStone(c.ground,c.lead,1.3,B2); fissures(c.home,B2,6,1.1,1.6); },
     hit(c) { scatterStone(c.ground); fissures(c.ground,B2,12,1.9,3); shockRing(c.to,B1,3,.42); wisps(lift(c.ground,.3),0x9db4c8,8,1.2,1.3); jolt(.3,.25);
-      towerTops(c.ground,1.25).forEach((top,i) => { projectile(top,c.to,B2,.24,{ arc:.5, size:.3, rock:true, delay:i*.05, tail:10 });
+      towerTops(c.ground,1.25).forEach((top,i) => { projectile(top,lift(c.to,-.16),B2,.24,{ arc:.16, size:.3, rock:true, delay:i*.05, tail:10 });
         after(.24+i*.05,() => { burst(c.to,B2,.9,.25); sparks(c.to,B2,few(10),1,.4); jolt(.08,.06); }); }); },
   },
   // ── Lumen ──
@@ -2553,10 +2526,21 @@ const finishers = {
         rain(c.ground,L1,30,1.3,{ radius:1.7, height:3.2 }); }); },
   },
 };
+// Two fighters who both charge meet between their stones. Aim at where the enemy will stand when the blow lands,
+// and once it has landed, at where it does stand.
 function finisherScene(piece, enemy, hue, lead) {
   const dir = v(enemy.home.x-piece.home.x,0,enemy.home.z-piece.home.z).normalize();
-  return { me: piece, foe: enemy, hue, lead, at: worldPoint(piece), to: worldPoint(enemy), home: piece.home.clone(), ground: enemy.home.clone(), dir, across: v(dir.z,0,-dir.x) };
+  const charging = lead > 0 && enemy.motion?.type === 'attack' && enemy.rig && !fightStyle(enemy.id).ranged;
+  const ground = charging ? enemy.home.clone().lerp(piece.home,fightStyle(piece.id).ranged ? .52 : .27) : lead > 0 ? enemy.home.clone() : enemy.current.clone();
+  ground.y = terrain.heightAt(ground.x,ground.z)+.02;
+  return { me: piece, foe: enemy, hue, lead, at: worldPoint(piece), to: ground.clone().add(v(0,.67,0)), home: piece.home.clone(), ground, dir, across: v(dir.z,0,-dir.x) };
 }
+const signatureStage = createSignatureStage({ scene, camera, vfx, progress, heightAt:(x,z) => terrain.heightAt(x,z), lite:() => lite,
+  tools:{ motes, streaks, leafBurst, fissures, ripple, shards, bolt, beam, circling, scatterStone, starTexture } });
+// The same scene, for a fighter whose attack is written in signature-moves.mjs.
+const realmMaterial = { ember:'spark', tide:'water', grove:'wood', bastion:'stone', veil:'paper', lumen:'glass' };
+const signatureScene = (piece,motion,style,lead) => ({ ...finisherScene(piece,motion.target,unitColor(piece.id),lead), echo:style.echo, faction:cards[piece.id].faction,
+  side:style.side || 1, scale:T.MathUtils.clamp(.62+.38*(piece.rig?.bulk ?? 1),.85,1.45), portion:motion.lead ? 1 : .6 });
 // Sweep a pair of trails through world space. No new lights or texture uploads.
 function echoStrike(piece,enemy,second) {
   if (reduce.matches || rush>1) return;
@@ -2678,10 +2662,19 @@ function attack(piece,motion,p) {
     const bank=phrase ? phrase.bank*(anticipation-.5*follow) : 0;
     applyRig(piece,point,'attack',beat,size,orientation,leap+arc,lean,bank);
   }
+  // Under reduced motion the signature moves stay away and the blow lands as it always did.
+  const fullFX = !reduce.matches && rush===1 && !motion.brief;
+  motion.striking = !ranged && p > from+.02 && p < hitAt+.07;
+  // The ground answers the push-off and the landing of the feet.
+  trigger(motion,'push-off',fullFX && !ranged && motion.close && Boolean(piece.rig) && p>=from+.03,()=>
+    vfx.skirt(piece.home,kickedDust,{ count:style.heavy ? 14 : 9, reach:style.heavy ? 1.3 : .9, size:style.heavy ? .62 : .46, life:.7, gain:.42, soft:.75, rag:.6 }));
   trigger(motion,'gather',motion.close && Boolean(piece.rig) && p>=.03,()=>noise('charge',id));
   trigger(motion,'swing',p>=(motion.warp && !ranged ? motion.warp.from-.03 : .24),()=>{
     if (piece.rig) noise('swing',id);
+    // The one that leads the exchange calls out as it goes in, each in its own voice.
+    if (piece.rig && motion.lead && fullFX) window.Animyth.soundscape?.cry?.(id,{ volume:.34, pan:(piece.lane-1)*.34+(piece.side ? .14 : -.14) });
     if (id !== 'tuffel' && id !== 'skifer' && !motion.close) trace(worldPoint(piece),worldPoint(enemy),hue);
+    if (fullFX && !ranged && motion.close && piece.rig) limbTrails(piece,motion,style);
     if (ranged) gather(worldPoint(piece).add(v(0,.2,0)),style.hue,motion.beats ? motion.beats.windUp*.5*authored : (.5-.24)*motion.seconds);
   });
   trigger(motion,'loose',ranged&&p>=.5,()=>{
@@ -2701,14 +2694,14 @@ function attack(piece,motion,p) {
   trigger(motion,'echo-hit',twin && p>=firstContact,()=>{
     const amount=impactAmounts(motion.hit,enemy.side).first;
     if (amount) { woundHud(enemy,amount); damageNumber(enemy,amount,false); }
-    enemy.hit={ start:time,fallen:false,from:piece.home.clone(),soft:true };
+    enemy.hit={ start:time,fallen:false,hue,from:piece.home.clone(),soft:true };
     slash(contactPoint(piece,enemy,style),0xffca51,1.08,-.7,.22,.48);
     noise('impact',id);
 
   });
   trigger(motion,'touch',!twin&&style.combo&&motion.close&&!motion.brief&&p>=.41,()=>{
     // The first touch of a two-beat attack: a flick, a flinch, no harm done yet.
-    enemy.hit = { start: time, fallen: false, from: piece.home.clone(), soft: true };
+    enemy.hit = { start: time, fallen: false, hue, from: piece.home.clone(), soft: true };
     slash(contactPoint(piece,enemy,style),style.echo,.9*style.grade,style.roll-1.2,.18,.5);
 
     noise('swing',id);
@@ -2734,16 +2727,25 @@ function attack(piece,motion,p) {
     if (style.staged) { strikeEffect(piece,enemy); return; }
     // Preserve authored finishers. Smaller legends leave a single elemental
     // trail instead, following their stance rather than a screen-space swipe.
-    if (!motion.close || finishers[id] || grand[id] || !piece.rig) return;
+    if (!motion.close || finishers[id] || grand[id] || signatures[id] || !piece.rig) return;
     const target=contactPoint(piece,enemy,style), hand=strikeOrigin(piece,target,style);
     const anchor=piece.home.clone().add(v(0,.35,0));
     if (ranged) energyRibbon(anchor,hand,style.echo,style.arc,.035,style.wind,style.sweep);
     else energyRibbon(anchor,target,style.hue,style.arc,.047*style.grade,style.wind,style.sweep);
   });
-  // Under reduced motion the signature moves stay away and the blow lands as it always did.
-  const fullFX = !reduce.matches && rush===1 && !motion.brief;
-  const finisher = fullFX && motion.lead ? finishers[id] : null, legend = cards[id].rarity === 'legendary';
-  trigger(motion,'grand',p>=.30&&fullFX&&motion.lead&&Boolean(finisher || grand[id]&&piece.rig),()=>{
+  // When both strike at once only one hand-staged finisher plays, unless the other side brings a lighter signature.
+  const leads = motion.lead || !finishers[enemy.id];
+  const finisher = fullFX && leads ? finishers[id] : null, signed = fullFX && piece.rig ? signatures[id] : null, legend = cards[id].rarity === 'legendary';
+  const timeLeft = () => {
+    const span = piece.rig ? motion.seconds ?? (motion.close ? 1.5 : 1.14) : .73;
+    return T.MathUtils.clamp(((motion.warp ? motion.warp.b : hitAt)-clamp((time-motion.start)/span))*span,.2,1.3);
+  };
+  trigger(motion,'own-attack',Boolean(signed)&&p>=.05,()=>{
+    motion.signature = signatureStage.wind(id,signatureScene(piece,motion,style,timeLeft()));
+    if (motion.lead) ripple(piece.home,hue,1.4,.5);
+    window.Animyth.soundscape?.material?.(materialOf(id),'launch',{ lane:piece.lane, side:piece.side, weight:motion.lead ? .7 : .4, seed:seedOf(id) });
+  });
+  trigger(motion,'grand',p>=.30&&fullFX&&leads&&Boolean(finisher || grand[id]&&piece.rig),()=>{
     // Build the signature around the contact beat.
     if(motion.finale)slowMo(.22,.62);
     if (!finisher || grand[id]) pillar(piece.home,hue,.9);
@@ -2751,16 +2753,14 @@ function attack(piece,motion,p) {
     if (!finisher) return;
     // Epic and legendary cards wind up in their own way; a legendary also takes the light and the camera for a breath.
     if (legend && !reduce.matches) { stage.dataset.awakening = ''; dimUntil = realNow()+1.05; jolt(.1,.5); ripple(piece.home,0xffffff,1.3,.45); }
-    const span = piece.rig ? motion.seconds ?? (motion.close ? 1.5 : 1.14) : .73;
-    const lead = T.MathUtils.clamp(((motion.warp ? motion.warp.b : hitAt)-clamp((time-motion.start)/span))*span,.2,1.3);
-    finisher.wind(finisherScene(piece,enemy,hue,lead));
+    finisher.wind(finisherScene(piece,enemy,hue,timeLeft()));
   });
   trigger(motion,'contact',p>=hitAt,()=>contacts.push(()=>{
     const dealt = motion.hit.damage[enemy.side];
     const amounts=impactAmounts(motion.hit,enemy.side);
     const weight = clamp((dealt+(motion.hit.fallen[enemy.side] ? 2 : 0))/5);
     const falls = motion.hit.fallen[enemy.side];
-    enemy.hit = { start:time,fallen:falls,from:piece.home.clone(),power:clamp(dealt/4),landing:enemy.current.clone() };
+    enemy.hit = { start:time,fallen:falls,hue,from:piece.home.clone(),power:clamp(dealt/4),landing:enemy.current.clone() };
     const contact=contactPoint(piece,enemy,style);
     if (grand[id] && piece.rig && fullFX && motion.lead) { grand[id](piece,enemy,hue); jolt(.45,.5); }
     if (finisher) {
@@ -2780,14 +2780,18 @@ function attack(piece,motion,p) {
         motes(point,bankColor[piece.side],few(12),.76,{ spread:.85, rise:1.55, gravity:2, size:.07 });
       }
     }
+    // The whole picture holds its breath on the blow, longer for a heavier one.
+    if (fullFX && motion.close && !motion.finale) slowMo(.045+.055*weight+(falls ? .05 : 0),.10);
     jolt(falls ? .23 : .09 + Math.min(dealt,5)*.021, falls ? .23 : .11);
     impact(piece,enemy,dealt,falls,contact,motion);
     lastStandLight(enemy,motion.hit);
-    if (piece.rig && fullFX) {
+    if (signed) signatureStage.land(id,motion.signature,contact,signatureScene(piece,motion,style,0),weight);
+    else if (piece.rig && fullFX) {
       if(phrase && motion.close) accentMark(piece,enemy,style,phrase,weight,contact);
       else strikeMark(piece,enemy,style,weight,contact);
     }
     window.Animyth.soundscape?.impactLayer?.(clamp((dealt+(falls ? 2 : 0))/5));
+    if (piece.rig && !reduce.matches) window.Animyth.soundscape?.material?.(signed ? materialOf(id) : realmMaterial[cards[id].faction],'contact',{ lane:piece.lane, side:piece.side, weight, seed:seedOf(id) });
     if (move.lift > 2.5) { jolt(.35); scatterStone(enemy.home); }
     const voiced=piece.rig && combatScore[id] && rush===1 && !motion.brief &&
       window.Animyth.soundscape?.signature?.(combatScore[id],piece.lane,weight,false,piece.side);
@@ -2904,6 +2908,7 @@ function wound(piece, hue, size, faction, fallen = false, dealt = 0) {
 // taken that legend off the board by the time the reveal is shown, so the arena keeps it standing until the blow that
 // felled it has landed: a strike must be seen to hit someone.
 const harmful = new Set(['strike','drain','crash','storm','arc','home_scuttlejaw','home_flintail','home_dabbin','home_kilnbat']);
+const aimedAtFoe = new Set(['chill','frostbite','maske','boelge','ambush']);
 function depart(key, piece) {
   // Night Court: her first fall leaves a moon on the stone, so it is plain that something is not over.
   if (cards[piece.id]?.ability?.id === 'moonshade' && piece.unit && !piece.unit.shade && !piece.unit.boss && latest?.view.outcome === null) leaveMoonMark(key,piece.home,latest.view.round);
@@ -3147,6 +3152,19 @@ function answerPose(piece,reply) {
 
 // The same signed changes used for the recap drive the direction and value
 // of the new abilities. A hidden draw has no public target card to inspect.
+// Two legends may know the same kind of ability, but each does it with its own thing.
+function ownCast(event, me, targets, seconds) {
+  if (!me?.rig || !hasRig(event.id)) return;
+  const id = event.id, style = fightStyle(id), others = targets.filter(target => target && target !== me).slice(0,lite ? 2 : 4);
+  const hear = (moment,weight) => window.Animyth.soundscape?.material?.(materialOf(id),moment,{ lane:me.lane, side:me.side, weight, seed:seedOf(id) });
+  hear('launch',.4);
+  if (!others.length) { signatureStage.call(id,worldPoint(me),unitColor(id)); return; }
+  for (const target of others) {
+    const scene = { ...finisherScene(me,target,unitColor(id),0), lead:seconds, echo:style.echo, faction:cards[id].faction, side:style.side || 1, scale:Math.min(2.2,1.4*overviewStature()), portion:.55 };
+    const arrive = signatureStage.send(id,scene), phase = latest?.phase;
+    after(seconds,() => { if (phase === latest?.phase && !reduce.matches) { arrive(); if (target === others[0]) hear('contact',.25); } });
+  }
+}
 function homeAbility(event,me) {
   const phase=latest.phase, hue=unitColor(event.id);
   const foe=['home_scuttlejaw','home_flintail','home_dabbin','home_kilnbat','home_mortice','home_brinebud'].includes(event.kind);
@@ -3156,6 +3174,7 @@ function homeAbility(event,me) {
   const targets=event.target ? [event.target] : event.targets ?? [];
   const distinct=new Set([...targets,...changes.map(c=>c.target)]);
   if(me)ripple(me.home,hue,.87,.55);
+  const reached=[];
   for(const id of distinct){
     const deltas=changes.filter(c=>c.target===id);
     const item=deltas.find(c=>['life','slow','buff','scorePower','base','attack','incomingPower'].includes(c.field));
@@ -3167,6 +3186,7 @@ function homeAbility(event,me) {
     const harm=item?.field==='life' && amount<0;
     const tint=harm?HURT:item?.field==='life'?MEND:hue;
     const end=worldPoint(target);
+    reached.push(target);
     if(me!==target){
       const incoming=event.id==='clapper'||event.id==='tovo';
       energyRibbon(incoming?end:at,incoming?at:end,tint,.35,.075,.39);
@@ -3185,6 +3205,7 @@ function homeAbility(event,me) {
       }
     });
   }
+  ownCast(event,me,reached,.32);
 }
 
 function abilityShow(event, wait = 0, source = null) {
@@ -3212,6 +3233,9 @@ function abilityShow(event, wait = 0, source = null) {
     const at = worldPoint(me), ground = me.home;
     // The caster's own tell, the same for every ability: the stone under it lights in its colour.
     ripple(ground,hue,.95*size,.55);
+    const meant = ['storm','hush'].includes(event.kind) ? fronts : event.kind === 'crash' ? [] : [event.target,...(event.targets ?? [])].filter(Boolean)
+      .flatMap(id => (harmful.has(event.kind) || aimedAtFoe.has(event.kind) ? [pieces.get((1-event.side)+'-'+id)] : [pieces.get(event.side+'-'+id)]));
+    ownCast(event,me,[...new Set(meant)],.46);
     if (grand) { sigil('rune',ground,hue,3.3,1.9,{ spin:.9 }); pillar(ground,hue,1); jolt(.28,.3); }
     switch (event.kind) {
       case 'exchange': {
@@ -3612,6 +3636,8 @@ function updatePiece(piece) {
       piece.hit.released = true;
       const hue = unitColor(piece.id), heart = worldPoint(piece);
       burst(heart,hue,1.5,.42);
+      vfx.plume(heart,cards[piece.id].faction,{ hue, count:16, reach:.7, rise:1.5, life:1.0, size:.46, gravity:-.7, gain:.8 });
+      vfx.shock(piece.home,cards[piece.id].faction,{ hue, size:1.2, seconds:.6, flat:true });
       motes(heart,hue,34,1.25,{ spread:.55, rise:1.5, gravity:-.5 });
       motes(heart,0xffffff,12,.9,{ spread:.3, rise:2.1, gravity:-.8, size:.07 });
       if (piece.stance) homeward(piece,heart,hue);
@@ -3624,6 +3650,7 @@ function updatePiece(piece) {
       piece.cheered = true;
       const hue = fightStyle(piece.id).hue;
       ripple(piece.home,hue,1.4,.6);
+      vfx.column(piece.home,cards[piece.id].faction,{ hue, tall:2.1, wide:.9, seconds:.8, gain:.5 });
       motes(worldPoint(piece),fightStyle(piece.id).echo,26,1.1,{ spread:.7, rise:1.8, gravity:2.2, size:.09 });
       streaks(worldPoint(piece),hue,few(10),1.4,.4,.6);
       if(combatScore[piece.id] && rush===1) window.Animyth.soundscape?.signature?.(combatScore[piece.id],piece.lane,.4,true);
@@ -4436,7 +4463,7 @@ function viewCamera() {
   const combatWidth = Math.max(narrow ? 5.85-2.25*push : 6.75-2.3*push, projectedSpan+(narrow ? 2.3 : 3.0),
     (1-push)*(laneSpan*2+(narrow ? 1.5 : 1.9)));
   // Wide enough for both of them on a wide screen, tall enough for both on an upright one.
-  const duelWidth = duelTarget ? (duel.view.wide ? overview : Math.max(tune('dw',upright ? 3.29 : 4.12),tune('dh',upright ? 2.82 : 3.74-.55*wideScreen)*aspect)*(.64+.36*bulk)*(1+.4*(1-walkedIn))*(1-.10*gladness-.05*approach)*(1+carry*(both ? 1.19:.64))) : 0;
+  const duelWidth = duelTarget ? (duel.view.wide ? overview : Math.max(tune('dw',upright ? 3.29 : 4.12),tune('dh',upright ? 2.82 : 3.74-.55*wideScreen)*aspect)*(.64+.36*bulk)*(1+.4*(1-walkedIn))*(1-.10*gladness-tune('dpush',.17)/bulk*approach)*(1+carry*(both ? 1.19:.64))) : 0;
   const cut = duelTarget ? duelWidth : close ? combatWidth : (narrow ? 6.70 : 8.00);
   // Tall Wardens need room above their ears on wide screens. Fade the correction out for
   // close-ups and as the Warden leaves, keeping the plates projected by the same camera.
@@ -4770,6 +4797,7 @@ async function initializeArena() {
     try {
       // Every effect is shown once far under the board and its shaders built now, so none is built in the middle of a fight.
       const deep = v(0,-60,0), deeper = v(1.5,-60,0);
+      vfx.warm(deep); signatureStage.warm(deep);
       ripple(deep,0xffffff,1,.1); flash(deep,0xffffff,1,.1); sparks(deep,0xffffff,4,1,.1); burst(deep,0xffffff,1,.1); streaks(deep,0xffffff,4,1,.1);
       motes(deep,0xffffff,4,.1); pillar(deep,0xffffff,.1); energyRibbon(deep,deeper,0xffffff,.2,.04,.1); slash(deep,0xffffff,1,0,.1); shockRing(deep,0xffffff,1,.1);
       gather(deep,0xffffff,.1); projectile(deep,deeper,0xffffff,.1,{ rock:true }); spikes(deep,'grove',.1); scatterStone(deep); leafBurst(deep,.5); trace(deep,deeper,0xffffff);

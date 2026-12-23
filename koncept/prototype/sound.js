@@ -7,7 +7,7 @@
   let sound = true;
   const quietSources = new Set();
   let noiseBuffer;
-  let musicBus, score;
+  let musicBus, score, room;
   const musicLevel = 0.42;
 
   function start() {
@@ -23,6 +23,20 @@
       limiter.attack.value = 0.004;
       limiter.release.value = 0.18;
       output.connect(limiter).connect(context.destination);
+      // The arena's own stone room, made here: short early slaps from the walls and a dark tail. Only blows are sent to it.
+      if (context.createConvolver) {
+        const length = Math.floor(context.sampleRate*1.15), walls = context.createBuffer(2,length,context.sampleRate);
+        for (let ear = 0; ear < 2; ear += 1) {
+          const line = walls.getChannelData(ear);
+          let soft = 0;
+          for (let i = 0; i < length; i += 1) { const k = i/length; soft += (Math.random()*2-1-soft)*(.62-.5*k); line[i] = soft*(1-k)**3.4*(i < context.sampleRate*.011 ? 0 : 1); }
+          [.017,.029,.043,.061].forEach((at,i) => { line[Math.floor((at+ear*.004)*context.sampleRate)] += (.7-i*.13)*(i%2 ? -1 : 1); });
+        }
+        const echo = context.createConvolver(), wet = context.createGain();
+        echo.buffer = walls; wet.gain.value = .34;
+        room = context.createGain();
+        room.connect(echo).connect(wet).connect(output);
+      }
       musicBus = context.createGain();
       musicBus.gain.value = musicLevel;
       // Lower music and ambience together under dialogue. Keep game cues and the
@@ -72,7 +86,7 @@
     }
   }
 
-  function sample(cues, { pan = 0, volume = 1, after = 0, rate } = {}) {
+  function sample(cues, { pan = 0, volume = 1, after = 0, rate, wet = false } = {}) {
     if (!context || !sound) return false;
     const buffers = cues.map(cue => samples.get(cue)).find(Boolean);
     if (!buffers) return false;
@@ -85,6 +99,7 @@
     gain.gain.value = volume;
     stereo.pan.value = pan;
     source.connect(gain).connect(stereo).connect(output);
+    if (wet && room) stereo.connect(room);
     source.start(context.currentTime + after);
     return true;
   }
@@ -280,7 +295,7 @@
     music.bus.gain.setTargetAtTime(level, context.currentTime + seconds, 0.4);
   }
 
-  function tone({ wave = 'sine', pitch, end = pitch, after = 0, duration = 0.3, volume = 0.1, pan = 0, attack = Math.min(0.04, duration * 0.16) }) {
+  function tone({ wave = 'sine', pitch, end = pitch, after = 0, duration = 0.3, volume = 0.1, pan = 0, attack = Math.min(0.04, duration * 0.16), wet = false }) {
     if (!context || !sound) return;
     const oscillator = context.createOscillator();
     const envelope = context.createGain();
@@ -294,11 +309,12 @@
     envelope.gain.exponentialRampToValueAtTime(0.001, time + duration);
     stereo.pan.value = pan;
     oscillator.connect(envelope).connect(stereo).connect(output);
+    if (wet && room) stereo.connect(room);
     oscillator.start(time);
     oscillator.stop(time + duration + 0.02);
   }
 
-  function grit({ pitch, end, after = 0, duration, volume, pan = 0 }) {
+  function grit({ pitch, end, after = 0, duration, volume, pan = 0, wet = false }) {
     const source = context.createBufferSource();
     const filter = context.createBiquadFilter();
     const envelope = context.createGain();
@@ -314,6 +330,7 @@
     envelope.gain.exponentialRampToValueAtTime(0.001, time + duration);
     stereo.pan.value = pan;
     source.connect(filter).connect(envelope).connect(stereo).connect(output);
+    if (wet && room) stereo.connect(room);
     source.start(time, Math.random() * 0.51, duration);
   }
 
@@ -555,10 +572,35 @@
     if (!context || !sound) return;
     const vary = 0.92 + Math.random() * 0.16;
     duck(0.5 + weight * 0.5);
-    grit({ pitch: 5200 * vary, end: 1800, duration: 0.045, volume: 0.22 + weight * 0.12 });
-    tone({ wave: 'triangle', pitch: 210 * vary, end: 70, duration: 0.16 + weight * 0.08, volume: 0.2 + weight * 0.14, attack: 0.004 });
-    tone({ pitch: 74 * vary, end: 30, duration: 0.3 + weight * 0.3, volume: 0.16 + weight * 0.34, attack: 0.006 });
-    grit({ pitch: 520 * vary, end: 110, after: 0.04, duration: 0.3 + weight * 0.25, volume: 0.07 + weight * 0.08 });
+    grit({ pitch: 5200 * vary, end: 1800, duration: 0.045, volume: 0.22 + weight * 0.12, wet: true });
+    tone({ wave: 'triangle', pitch: 210 * vary, end: 70, duration: 0.16 + weight * 0.08, volume: 0.2 + weight * 0.14, attack: 0.004, wet: true });
+    tone({ pitch: 74 * vary, end: 30, duration: 0.3 + weight * 0.3, volume: 0.16 + weight * 0.34, attack: 0.006, wet: true });
+    grit({ pitch: 520 * vary, end: 110, after: 0.04, duration: 0.3 + weight * 0.25, volume: 0.07 + weight * 0.08, wet: true });
+  }
+
+  // What the attack is made of, under the recorded strike: a thrown key rings, a slab cracks, a drop splashes. `seed` gives
+  // every legend its own pitch and rhythm, so two that fight with the same stuff still do not sound the same.
+  const ring = { metal:[1,2.76,5.4], glass:[1,2.32,4.25], wood:[1,1.62], stone:[1,1.38] };
+  function material(kind, moment, { lane = 1, side = 0, weight = .5, seed = 0 } = {}) {
+    if (!context || !sound || !kind) return;
+    const pan = Math.max(-1,Math.min(1,(lane-1)*.34+(side ? .12 : -.12))), own = (seed>>>0)%1000/1000, step = 2**((Math.floor(own*9)-4)/12), late = .02+own*.035;
+    const loud = (.55+weight*.45)*(moment === 'launch' ? 2.1 : 2.8);
+    if (moment === 'launch') {
+      const [from,to] = { metal:[1700,4300], glass:[2600,6200], wood:[420,1150], stone:[190,520], paper:[900,2600], water:[520,1500], spark:[700,3600] }[kind] ?? [600,1800];
+      grit({ pitch:from*step, end:to*step, duration:.26+own*.14, volume:.050*loud, pan, wet:true });
+      if (kind === 'metal' || kind === 'glass') tone({ pitch:920*step, end:1180*step, duration:.22, volume:.014*loud, pan, attack:.05, wet:true });
+      if (kind === 'water') tone({ pitch:260*step, end:620*step, duration:.16, volume:.026*loud, pan, wet:true });
+      return;
+    }
+    switch (kind) {
+      case 'metal': ring.metal.forEach((part,i) => tone({ pitch:540*step*part, end:534*step*part, duration:.62-i*.15, volume:.052*loud/(i+1), pan, attack:.002, wet:true })); grit({ pitch:6200, end:2600, duration:.05, volume:.08*loud, pan, wet:true }); break;
+      case 'glass': ring.glass.forEach((part,i) => tone({ pitch:1180*step*part, end:1172*step*part, after:i*late, duration:.50-i*.10, volume:.034*loud/(i+1), pan, attack:.002, wet:true })); [0,1,2].forEach(i => grit({ pitch:7400-i*900, end:5200, after:.03+i*late, duration:.05, volume:.034*loud, pan, wet:true })); break;
+      case 'wood': ring.wood.forEach((part,i) => tone({ wave:'triangle', pitch:330*step*part, end:236*step*part, duration:.12, volume:.095*loud/(i+1), pan, attack:.002, wet:true })); grit({ pitch:1500*step, end:480, duration:.07, volume:.09*loud, pan, wet:true }); tone({ wave:'triangle', pitch:410*step, end:300*step, after:.07+late, duration:.09, volume:.032*loud, pan, attack:.002, wet:true }); break;
+      case 'stone': grit({ pitch:980*step, end:170, duration:.17, volume:.15*loud, pan, wet:true }); ring.stone.forEach(part => tone({ wave:'triangle', pitch:128*step*part, end:62*step, duration:.17, volume:.07*loud, pan, attack:.003, wet:true })); [0,1,2].forEach(i => grit({ pitch:(1500-i*320)*step, end:520, after:.11+i*(.05+late), duration:.045, volume:(.055-i*.013)*loud, pan, wet:true })); break;
+      case 'water': grit({ pitch:1400*step, end:420, duration:.30, volume:.11*loud, pan, wet:true }); [0,1,2].forEach(i => tone({ pitch:(380+i*170)*step, end:(720+i*230)*step, after:.05+i*(.045+late), duration:.075, volume:.034*loud, pan, wet:true })); break;
+      case 'paper': grit({ pitch:3100*step, end:1200, duration:.13, volume:.075*loud, pan, wet:true }); grit({ pitch:2200*step, end:700, after:.08+late, duration:.24, volume:.036*loud, pan, wet:true }); break;
+      default: grit({ pitch:2400*step, end:260, duration:.36, volume:.12*loud, pan, wet:true }); [0,1,2,3].forEach(i => grit({ pitch:(3900-i*520)*step, end:2400, after:.10+i*(.038+late), duration:.022, volume:.055*loud, pan, wet:true })); tone({ pitch:96*step, end:44, duration:.34, volume:.09*loud, pan, attack:.01, wet:true });
+    }
   }
 
   // A short, tuned response over the recorded impact. One motif follows a
@@ -572,7 +614,7 @@
     if(previousCue===cue && context.currentTime-lastAccent<.055)return;
     previousCue=cue;lastAccent=context.currentTime;
     const pan=((lane??1)-1)*.34, root=s.pitch, reply=root*s.ratio;
-    if(!cheer && sample(['strike/'+s.id],{pan,volume:.86,rate:1}))return true;
+    if(!cheer && sample(['strike/'+s.id],{pan,volume:.86,rate:1,wet:true}))return true;
     const gain=cheer ? .061 : .043+weight*.024;
     const hard=['drum','quake','fork'].includes(s.mark);
     const wave=hard?'triangle':'sine';
@@ -927,5 +969,5 @@
         after, attack:.006, duration:short?.12:fx==='bell'?1.9:.64});
     });
   }
-  Animyth.soundscape = { chapterVoice, storyCue, on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, packCue, placement, intensity, scene: setScene, cry, ambience, cue, supported: Boolean(Audio), laneScore, tally, roundCue, finalRound, prepareLiveClock, stopLiveClock };
+  Animyth.soundscape = { chapterVoice, storyCue, on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, material, packCue, placement, intensity, scene: setScene, cry, ambience, cue, supported: Boolean(Audio), laneScore, tally, roundCue, finalRound, prepareLiveClock, stopLiveClock };
 })();

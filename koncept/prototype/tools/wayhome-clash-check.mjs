@@ -85,6 +85,8 @@ try{
           const ignore=new Set(duel.pieces.flatMap(p=>[p.rig.root,p.contact])),solids=[];
           scene.traverseVisible(mesh=>{
             if(!mesh.isMesh||mesh.material?.transparent)return;
+            // What an attack throws is meant to touch the body it hits. Scenery and staging must still keep clear.
+            if(mesh.name==='signature-thing')return;
             for(let obj=mesh;obj;obj=obj.parent)if(ignore.has(obj))return;
             solids.push(mesh);
           });
