@@ -1,4 +1,5 @@
 import * as T from '../showcase/vendor/three/build/three.module.min.js';
+import { embody } from './legend-body.mjs';
 import { GLTFLoader } from '../showcase/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../showcase/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from '../showcase/vendor/three/addons/utils/SkeletonUtils.js';
@@ -406,12 +407,14 @@ export function buildLegendModel(id, options) {
   const rig=makeRig(id,options), keys=strikes[id];
   if(!keys)return rig;
   // Independent transforms keep board placement and each rig's animation intact.
-  const root=new T.Group(), performanceRoot=new T.Group();
-  root.add(performanceRoot);performanceRoot.add(rig.root);
-  return {...rig,root,pose(state){
+  const root=new T.Group(), performanceRoot=new T.Group(), body=embody(id,rig,fighters[id]);
+  root.add(body.root);body.root.add(performanceRoot);performanceRoot.add(rig.root);
+  return {...rig,root,dissolve:body.dissolve,pose(state){
     if(state.action==='attack' && !state.calm)setStrike(performanceRoot.rotation,keys,state.progress??0);
     else performanceRoot.rotation.set(0,0,0);
-    rig.pose(state);
+    body.release();
+    rig.pose(body.prepare(state));
+    body.apply();
   }};
 }
 
@@ -721,6 +724,7 @@ function boneRig(id, model, heat, materials) {
       head.localToWorld(at.fromArray(muzzles[id])); toward.setFromMatrixPosition(head.matrixWorld);
       toward.subVectors(at, toward).normalize(); return at;
     } : null,
+    parts: { spine, neck, tail, legs, wings, mantle },
     // How far the muzzle reaches ahead of where the creature stands, so an attacker stops before it runs its target through.
     nose: (now.max.z - now.min.z) * .5 * size,
     about: { forward: fwd.toArray().map(n => +n.toFixed(2)), legs: legs.map(leg => (leg.front ? 'F' : 'H')+(leg.side < 0 ? 'L' : 'R')+leg.chain.length+':'+leg.length.toFixed(2)), spine: spine.length, neck: neck.length, tail: tail.length, loose: loose.length, size: +size.toFixed(3) },

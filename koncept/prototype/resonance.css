@@ -65,3 +65,28 @@ html body.battle-live #lanes .board-unit.is-planned .forecast-flag {right:0;tran
     font:600 14px/1.2 var(--display);letter-spacing:normal;text-transform:none;pointer-events:none;
   }
 }
+
+/* The match's best duel, seen again: an offer on the result card, and a theatre of its own. */
+#resultReel { margin: 0 clamp(14px,3vw,24px) 12px; }
+.reel-offer { box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px 8px 8px; border: 1px solid #c09a5e; border-radius: 12px; cursor: pointer; text-align: left; text-transform: none; letter-spacing: 0; color: #ffe9bd; background: radial-gradient(ellipse at 12% 50%,#6b351b99,transparent 62%),linear-gradient(#1c222b,#0b1018); box-shadow: inset 0 0 0 2px #0e1016,inset 0 0 0 3px #97764757,0 3px 10px #0005; }
+.reel-offer:is(:hover,:focus-visible) { border-color: #ffe6a9; filter: brightness(1.14); }
+.reel-offer:focus-visible { outline: 3px solid #adfff4; outline-offset: 2px; }
+.reel-faces { display: flex; flex: none; }
+.reel-faces img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; object-position: 50% 30%; border: 2px solid #ffbd50; background: #0b1018; }
+.reel-faces img + img { margin-left: -12px; border-color: #85d6ff; }
+.reel-words { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.reel-words small, .reel-view header small { color: #cfae7a; font: 700 12px/1.1 var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.reel-words b { font: 700 17px/1.12 var(--title,var(--display)); text-wrap: balance; }
+.reel-play { display: inline-flex; align-items: center; gap: 6px; flex: none; color: #ffd98f; font: 700 15px/1 var(--display); }
+dialog.reel-view[open] { position: fixed; inset: 0; display: block; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: #05080e; transform: none; }
+.reel-scene { position: absolute; inset: 0; }
+.reel-scene #arenaStage { display: block !important; position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; max-height: none !important; margin: 0 !important; visibility: visible !important; opacity: 1 !important; transform: none !important; pointer-events: none; }
+.reel-scene #arenaCanvas { display: block !important; position: absolute; inset: 0; width: 100%; height: 100%; visibility: visible !important; opacity: 1 !important; }
+.reel-scene :is(#lanes,#placementTrails,#cinemaLabel) { display: none !important; }
+.reel-view header, .reel-view footer { position: absolute; z-index: 2; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
+.reel-view header { top: 0; flex-direction: column; align-items: center; gap: 5px; padding: max(16px,env(safe-area-inset-top)) 18px 44px; background: linear-gradient(#05080ee0,transparent); text-align: center; }
+.reel-view header b { color: #ffe9bd; font: 700 clamp(20px,2.4vw,32px)/1.12 var(--title,var(--display)); text-wrap: balance; text-shadow: 0 2px 6px #000; }
+.reel-view footer { bottom: 0; flex-wrap: wrap; gap: 10px; padding: 44px 18px max(20px,env(safe-area-inset-bottom)); background: linear-gradient(transparent,#05080ee0); }
+.reel-view footer button { pointer-events: auto; min-height: 48px; }
+.reel-note { position: absolute; z-index: 2; bottom: calc(max(20px,env(safe-area-inset-bottom)) + 62px); left: 0; right: 0; margin: 0; text-align: center; color: #ffe9bd; font: 600 16px/1.2 var(--display); pointer-events: none; }
+@media (max-width: 480px) { .reel-play span { display: none; } .reel-words b { font-size: 16px; } }

@@ -1626,6 +1626,9 @@
       note.textContent='Your first memory! Pick a mark now or find it later in Legends → Memories.';
       $('resultBond').prepend(note);
     }
+    // The first prize and the first choice stay alone on their card.
+    $('resultReel').hidden = true;
+    if (!firstPrize && !firstChoice && !exercise) Animyth.highlight?.offer($('resultReel'));
     details.hidden = $('resultToday').hidden && $('resultBond').hidden;
     if (firstPrize) {
       $('rematch').firstElementChild.textContent = 'Open my first pack';
@@ -1916,6 +1919,7 @@
       rivalRun.reveal?.(state, bot);
     } else bot = battle.chooseBot(state, plan);
     soundscape.intensity(state.round, Math.abs(state.sides[0].points-state.sides[1].points), Boolean(plan.call != null || plan.wake));
+    soundscape.standing?.({ lead:state.sides[0].points-state.sides[1].points, round:state.round, rounds:state.rounds ?? battle.energyByRound.length });
     const next = battle.resolveRound(state, [plan, bot]);
     if (activeSolo && Animyth.funnel?.sharing) {
       playtestSolo('round');
@@ -2090,6 +2094,7 @@
     }
     document.removeEventListener('keydown', enterSkips);
     state = next.state;
+    soundscape.standing?.(state.outcome !== null ? {} : { lead:state.sides[0].points-state.sides[1].points, round:state.round, rounds:state.rounds ?? battle.energyByRound.length });
     const feedback = noteDraws(state, myHand);
     const reactionLine = Animyth.chronicle.react(step,state,round);
     resolving = false;

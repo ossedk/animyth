@@ -7,7 +7,7 @@
   let sound = true;
   const quietSources = new Set();
   let noiseBuffer;
-  let musicBus, score, room;
+  let musicBus, score, room, tint, master;
   const musicLevel = 0.42;
 
   function start() {
@@ -23,6 +23,7 @@
       limiter.attack.value = 0.004;
       limiter.release.value = 0.18;
       output.connect(limiter).connect(context.destination);
+      master = limiter;
       // The arena's own stone room, made here: short early slaps from the walls and a dark tail. Only blows are sent to it.
       if (context.createConvolver) {
         const length = Math.floor(context.sampleRate*1.15), walls = context.createBuffer(2,length,context.sampleRate);
@@ -43,7 +44,12 @@
       // portal mute on the shared master, independent of the current chapter.
       score = context.createGain();
       score.connect(output);
-      musicBus.connect(score);
+      // Behind, the theme darkens; ahead, it opens up (see standing).
+      tint = context.createBiquadFilter();
+      tint.type = 'highshelf';
+      tint.frequency.value = 1500;
+      tint.gain.value = 0;
+      musicBus.connect(tint).connect(score);
       loadSamples();
       startMusic();
 
@@ -158,6 +164,7 @@
     const source = context.createBufferSource();
     const fade = context.createGain();
     const end = when + buffer.duration;
+    state.loops = [...(state.loops ?? []),when].slice(-2);
     source.buffer = buffer;
     source.connect(fade).connect(state.gain);
     fade.gain.setValueAtTime(first ? 1 : 0, when);
@@ -226,6 +233,7 @@
 
   function setScene(name) {
     scene = name;
+    standing({ lead:0, round:1 });
     playScene();
     if (handheld && !tracks.has(name)) { tracks.clear(); void loadTrack(name); }
   }
@@ -282,6 +290,62 @@
     music.bus.gain.setTargetAtTime((0.035 + level * 0.03) * (lifted ? 1.35 : 1), context.currentTime, 1.5);
   }
 
+  // The music knows how the match stands. The battle theme goes at 112.07 beats a minute with its first beat 73 ms in, so
+  // drums can be laid on top of it, exactly on the beat: none in the opening rounds, a slow pulse from the middle of the
+  // match, every beat in the next to last round and twice as tight in the last. Behind, they are deep and the theme is dark;
+  // ahead, there is a bright shaker between the beats.
+  const beat = 60/112.07, firstBeat = .073;
+  const table = { lead:0, round:1, rounds:6, pulse:0 };
+  let drummer = null, drummed = 0;
+  function standing({ lead = 0, round = 1, rounds = 6 } = {}) {
+    const left = rounds-round;
+    Object.assign(table,{ lead, round, rounds, pulse: scene !== 'battle' || round < 3 ? 0 : left <= 0 ? 3 : left === 1 ? 2 : 1 });
+    if (!context || !tint) return;
+    const far = Math.min(1,Math.abs(lead)/3);
+    tint.gain.setTargetAtTime(scene !== 'battle' || !lead ? 0 : lead < 0 ? -4-5*far : 1.5+1.5*far, context.currentTime, .9);
+    if (table.pulse && !drummer) { drummed = context.currentTime; drummer = setInterval(drum,220); }
+    else if (!table.pulse && drummer) { clearInterval(drummer); drummer = null; }
+  }
+  function strike(at, { pitch, end, seconds, volume, air = 0 }) {
+    const envelope = context.createGain();
+    envelope.gain.setValueAtTime(.0001,at);
+    envelope.gain.linearRampToValueAtTime(volume,at+.004);
+    envelope.gain.exponentialRampToValueAtTime(.0001,at+seconds);
+    envelope.connect(musicBus);
+    let source;
+    if (air) {
+      const filter = context.createBiquadFilter();
+      filter.type = 'bandpass'; filter.frequency.value = pitch; filter.Q.value = air;
+      source = context.createBufferSource(); source.buffer = noiseBuffer;
+      source.connect(filter).connect(envelope); source.start(at,Math.random(),seconds);
+    } else {
+      source = context.createOscillator();
+      source.frequency.setValueAtTime(pitch,at);
+      source.frequency.exponentialRampToValueAtTime(end,at+seconds*.6);
+      source.connect(envelope); source.start(at); source.stop(at+seconds+.02);
+    }
+    source.onended = () => envelope.disconnect();
+  }
+  function drum() {
+    if (!sound || !context || context.state !== 'running' || playing?.name !== 'battle' || !playing.loops) return;
+    const now = context.currentTime, until = now+.55, half = beat/2;
+    if (drummed < now) drummed = now;
+    // While one pass of the theme fades into the next, the newer one leads once it is the louder.
+    const loop = playing.loops.findLast((when,index) => index === 0 || when+1.25 <= now) ?? playing.loops[0], start = loop+firstBeat;
+    const { lead, pulse } = table, low = lead < 0 ? 62 : 82;
+    for (let n = Math.max(0,Math.ceil((drummed-start)/half)); start+n*half < until; n++) {
+      const at = start+n*half, inBar = n%8, on = n%2 === 0;
+      if (at < now) continue;
+      const deep = inBar === 0 || pulse === 3 && inBar === 3;
+      if (deep || pulse >= 2 && inBar === 4) strike(at,{ pitch:low*1.7, end:low*.6, seconds:.34, volume:inBar === 0 ? .62 : .46 });
+      else if (pulse >= 2 && on) strike(at,{ pitch:low*2.5, end:low*1.3, seconds:.16, volume:.26 });
+      else if (pulse === 3) strike(at,{ pitch:low*3.1, end:low*1.8, seconds:.10, volume:.17 });
+      if (lead > 0 && !on) strike(at,{ pitch:6800, seconds:.07, volume:.10+.03*pulse, air:1.1 });
+      if (lead < 0 && inBar === 1) strike(at,{ pitch:low*1.5, end:low*.55, seconds:.28, volume:.34 });
+    }
+    drummed = until;
+  }
+
   // Blows can follow each other closely. A second dip starts from the level the music really has, not from the first dip,
   // or each exchange would leave the theme a little quieter.
   let dip = null;
@@ -295,8 +359,38 @@
     gain.setTargetAtTime(level, at + seconds, 0.4);
     dip = { gain, level, until: at + seconds + 1.4 };
   }
-  // Silence before the blow that settles a match.
-  const hold = seconds => duck(seconds, .06);
+  // What is heard, for a clip of a duel. Nothing when the sound is off.
+  function tap() {
+    if (!context || !sound || !context.createMediaStreamDestination) return null;
+    const ear = context.createMediaStreamDestination();
+    master.connect(ear);
+    return { stream:ear.stream, close() { try { master.disconnect(ear); } catch {} } };
+  }
+  // Silence before a great blow. The music is not faded back in: it returns with the blow itself (see impactLayer).
+  let held = 0;
+  // The wind over the ravine stops with it, or there would be no silence at all.
+  const hold = seconds => {
+    duck(seconds, .06);
+    if (!context || !score) return;
+    const at = context.currentTime;
+    held = at+seconds+.6;
+    score.gain.setTargetAtTime(.10,at,.035);
+    score.gain.setTargetAtTime(1,at+seconds,.12);
+  };
+  function release() {
+    if (!held || !dip || !context) return false;
+    const open = context.currentTime < held;
+    score.gain.cancelScheduledValues(context.currentTime);
+    score.gain.setTargetAtTime(1,context.currentTime,.02);
+    held = 0;
+    if (!open) return false;
+    const { gain, level } = dip, at = context.currentTime;
+    gain.cancelScheduledValues(at);
+    gain.setTargetAtTime(level*1.3,at,.025);
+    gain.setTargetAtTime(level,at+.45,.35);
+    dip.until = at+1.5;
+    return true;
+  }
   function tension(seconds = 1) {
     if (!context || !sound) return;
     const length = Math.max(.4, Math.min(3, seconds));
@@ -581,7 +675,7 @@
   function impactLayer(weight = .5) {
     if (!context || !sound) return;
     const vary = 0.92 + Math.random() * 0.16;
-    duck(0.5 + weight * 0.5);
+    if (!release()) duck(0.5 + weight * 0.5);
     grit({ pitch: 5200 * vary, end: 1800, duration: 0.045, volume: 0.22 + weight * 0.12, wet: true });
     tone({ wave: 'triangle', pitch: 210 * vary, end: 70, duration: 0.16 + weight * 0.08, volume: 0.2 + weight * 0.14, attack: 0.004, wet: true });
     tone({ pitch: 74 * vary, end: 30, duration: 0.3 + weight * 0.3, volume: 0.16 + weight * 0.34, attack: 0.006, wet: true });
@@ -611,6 +705,69 @@
       case 'paper': grit({ pitch:3100*step, end:1200, duration:.13, volume:.075*loud, pan, wet:true }); grit({ pitch:2200*step, end:700, after:.08+late, duration:.24, volume:.036*loud, pan, wet:true }); break;
       default: grit({ pitch:2400*step, end:260, duration:.36, volume:.12*loud, pan, wet:true }); [0,1,2,3].forEach(i => grit({ pitch:(3900-i*520)*step, end:2400, after:.10+i*(.038+late), duration:.022, volume:.055*loud, pan, wet:true })); tone({ pitch:96*step, end:44, duration:.34, volume:.09*loud, pan, attack:.01, wet:true });
     }
+  }
+
+  // A foot, a hoof, a tail or a wing against the ground of this realm. `body` is what the legend is made of, `place` what it
+  // walks on. Quiet by design: it is felt under the music, and two legends walking at once never become a clatter.
+  const floors = {
+    ember:{ pitch:620, end:150, grain:.05 }, tide:{ pitch:1250, end:380, grain:.09, wet:true }, grove:{ pitch:360, end:120, grain:.10 },
+    lumen:{ pitch:1500, end:700, grain:.04, bell:1318 }, veil:{ pitch:480, end:170, grain:.14 }, bastion:{ pitch:880, end:210, grain:.05 },
+  };
+  let lastStep = 0;
+  function step({ gait = 'trot', body = 'stone', place = 'bastion', weight = .5, lane = 1, side = 0, seed = 0, foot = 0 } = {}) {
+    if (!context || !sound || context.currentTime-lastStep < .05) return;
+    lastStep = context.currentTime;
+    const pan = Math.max(-1,Math.min(1,(lane-1)*.34+(side ? .16 : -.16))), own = 2**((((seed>>>0)%7)-3)/12)*(foot%2 ? .94 : 1.03);
+    const floor = floors[place] ?? floors.bastion, loud = .07+.10*weight;
+    if (gait === 'float' || gait === 'flutter' || gait === 'swim') {
+      // Nothing touches the ground: a wingbeat, a breath or a stroke through water.
+      grit({ pitch:(gait === 'flutter' ? 1500 : gait === 'swim' ? 620 : 380)*own, end:gait === 'flutter' ? 500 : 900, duration:gait === 'flutter' ? .10 : .26, volume:loud*(gait === 'float' ? 2.4 : 1.9), pan });
+      if (gait === 'swim') tone({ pitch:300*own, end:520*own, duration:.10, volume:loud*.4, pan });
+      return;
+    }
+    if (gait === 'slither' || gait === 'roll') {
+      grit({ pitch:floor.pitch*.8*own, end:floor.end*1.4, duration:gait === 'roll' ? .30 : .24, volume:loud*(gait === 'roll' ? 1.3 : 2.1), pan });
+      if (gait === 'roll') tone({ wave:'triangle', pitch:92*own, end:70, duration:.22, volume:loud*.6, pan });
+      return;
+    }
+    const soft = gait === 'prowl' || gait === 'waddle' ? .55 : gait === 'hop' ? .9 : 1;
+    grit({ pitch:floor.pitch*own, end:floor.end, duration:floor.grain+.05*weight, volume:loud*1.25*soft, pan });
+    tone({ pitch:(150-85*weight)*own, end:46, duration:.08+.12*weight, volume:loud*(.7+1.1*weight)*soft, pan, attack:.003, wet:weight > .7 });
+    if (floor.wet) tone({ pitch:520*own, end:880*own, after:.03, duration:.06, volume:loud*.22, pan });
+    if (floor.bell) tone({ pitch:floor.bell*own, end:floor.bell*own*.995, duration:.22, volume:loud*.10, pan, attack:.002 });
+    if (body === 'metal') tone({ pitch:1480*own, end:1430*own, after:.008, duration:.13, volume:loud*.24, pan, attack:.002 });
+    else if (body === 'glass') tone({ pitch:2300*own, end:2280*own, duration:.12, volume:loud*.17, pan, attack:.002 });
+    else if (body === 'wood') tone({ wave:'triangle', pitch:360*own, end:230*own, duration:.06, volume:loud*.5, pan, attack:.002 });
+    else if (body === 'paper') grit({ pitch:3400*own, end:1500, duration:.05, volume:loud*.4, pan });
+    if (gait === 'crab' || gait === 'march' && weight < .6) grit({ pitch:2600*own, end:1300, after:.055, duration:.025, volume:loud*.5, pan });
+  }
+
+  // Three moments with a sound of their own. One heart left: the world goes quiet round a single heartbeat, and a thin
+  // note that will not let go. With a guard, the note is a warm one.
+  const panOf = lane => ((lane ?? 1)-1)*.34;
+  function lastHeart({ lane, guard = false } = {}) {
+    if (!context || !sound) return;
+    const pan = panOf(lane), note = guard ? 587.33 : 466.16;
+    duck(.75,.3);
+    [0,.17,.62,.79].forEach((after,i) => tone({ pitch:i%2 ? 58 : 68, end:36, after:.10+after, duration:.17, volume:i < 2 ? .30 : .20, pan, attack:.005 }));
+    tone({ pitch:note, end:note*1.004, after:.08, duration:1.0, volume:.034, attack:.22, pan, wet:true });
+    tone({ pitch:note*(guard ? 1.5 : 1.0595), end:note*1.5, after:.42, duration:.7, volume:.024, attack:.18, pan, wet:true });
+  }
+  // Weapons locked: two forces grinding against each other, rising until one gives.
+  function lock({ lane, seconds = .3 } = {}) {
+    if (!context || !sound) return;
+    const pan = panOf(lane), length = Math.max(.2,Math.min(.9,seconds));
+    grit({ pitch:900, end:2900, duration:length, volume:.12, pan, wet:true });
+    tone({ wave:'sawtooth', pitch:84, end:131, duration:length, volume:.055, pan:pan-.18, attack:length*.5, wet:true });
+    tone({ wave:'sawtooth', pitch:89, end:140, duration:length, volume:.055, pan:pan+.18, attack:length*.5, wet:true });
+    for (let n = 0; n*.075 < length; n++) grit({ pitch:3600+n*260, end:2200, after:n*.075, duration:.028, volume:.05+.008*n, pan:pan+(n%2 ? .12 : -.12) });
+  }
+  function unlock({ lane } = {}) {
+    if (!context || !sound) return;
+    const pan = panOf(lane);
+    [1,1.5,2.76].forEach((part,i) => tone({ pitch:620*part, end:600*part, duration:.5-i*.1, volume:.05/(i+1), pan, attack:.002, wet:true }));
+    grit({ pitch:4600, end:900, duration:.16, volume:.15, pan, wet:true });
+    tone({ pitch:120, end:48, duration:.2, volume:.18, pan, attack:.004, wet:true });
   }
 
   // A short, tuned response over the recorded impact. One motif follows a
@@ -772,7 +929,7 @@
 
   // pacing & drama: the count of a round, the call of each new round and the last round's swell.
   // Each can be replaced by a recorded file named after it in assets/audio/manifest.json.
-  function laneScore(kind, pan = 0) {
+  function laneScore(kind, pan = 0, side = 0) {
     if (!context || !sound) return;
     if (sample(['score-' + kind, kind === 'taken' ? 'score-win' : null].filter(Boolean), { pan, volume: 0.85 })) return;
     if (kind === 'win') {
@@ -795,12 +952,19 @@
         grit({ pitch: 1500, end: 700, after, duration: 0.07, volume: 0.07, pan });
       });
     } else if (kind === 'taken') {
-      // A lane changes hands: a whoosh that rises into a bright fifth over a low boom.
-      grit({ pitch: 600, end: 4200, duration: 0.34, volume: 0.12, pan });
-      tone({ wave: 'triangle', pitch: 293.66, end: 587.33, duration: 0.3, volume: 0.08, pan });
-      [587.33, 880, 1174.66].forEach((pitch, index) =>
-        tone({ pitch, end: pitch * 1.006, after: 0.22 + index * 0.03, duration: 0.6, volume: 0.06 - index * 0.012, pan: pan + (index - 1) * 0.2 }));
-      tone({ pitch: 82.41, end: 41.2, after: 0.2, duration: 0.5, volume: 0.22, pan, attack: 0.006 });
+      // A bridge changes owner: the stone gives way, a chain runs out, and a horn-like fifth raises the new colour.
+      // Yours climbs into the light; theirs goes the other way, down into a dark fourth.
+      grit({ pitch: 240, end: 90, duration: 0.42, volume: 0.17, pan, wet: true });
+      for (let link = 0; link < 6; link += 1) grit({ pitch: 2300 - link * 120, end: 1500, after: 0.03 + link * 0.036, duration: 0.026, volume: 0.055, pan });
+      tone({ pitch: 82.41, end: 41.2, after: 0.24, duration: 0.55, volume: 0.24, pan, attack: 0.006, wet: true });
+      if (side) {
+        [[440, 392], [293.66, 293.66], [220, 220]].forEach(([from, to], index) =>
+          tone({ wave: 'triangle', pitch: from, end: to, after: 0.22 + index * 0.09, duration: 0.6, volume: 0.075 - index * 0.012, pan: pan + (index - 1) * 0.2, attack: 0.03, wet: true }));
+      } else {
+        grit({ pitch: 600, end: 4200, duration: 0.34, volume: 0.09, pan });
+        [587.33, 880, 1174.66].forEach((pitch, index) =>
+          tone({ wave: index ? 'sine' : 'triangle', pitch, end: pitch * 1.006, after: 0.22 + index * 0.06, duration: 0.7, volume: 0.075 - index * 0.014, pan: pan + (index - 1) * 0.2, attack: 0.02, wet: true }));
+      }
     }
   }
 
@@ -979,5 +1143,5 @@
         after, attack:.006, duration:short?.12:fx==='bell'?1.9:.64});
     });
   }
-  Animyth.soundscape = { chapterVoice, storyCue, on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, hold, tension, material, packCue, placement, intensity, scene: setScene, cry, ambience, cue, supported: Boolean(Audio), laneScore, tally, roundCue, finalRound, prepareLiveClock, stopLiveClock };
+  Animyth.soundscape = { chapterVoice, storyCue, on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, tap, step, lastHeart, lock, unlock, standing, hold, tension, material, packCue, placement, intensity, scene: setScene, cry, ambience, cue, supported: Boolean(Audio), laneScore, tally, roundCue, finalRound, prepareLiveClock, stopLiveClock };
 })();

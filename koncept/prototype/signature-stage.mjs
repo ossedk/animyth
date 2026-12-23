@@ -167,6 +167,36 @@ export function createSignatureStage({ scene, camera, vfx, progress, heightAt, l
     }, clear() { things.removeFromParent(); things.dispose(); } });
   }
 
+  // The thing it fights with, called up for the awakening: round its feet, up its body, over its head or out of the stone.
+  function awaken(id, { ground, heart, hue, great, side, tall, way, turns, wide, late }) {
+    const move = ownOf(id);
+    if (!move) return;
+    const { thing } = move, many = Math.min(lite() ? 5 : 9,Math.max(way === 'rise' ? 3 : 4,move.count)+(great ? 2 : 0));
+    const things = relic(thing,many), big = Math.min(.46,move.size*(move.count === 1 ? .52 : .82))*(great ? 1.3 : 1), seconds = great ? 1.5 : 1.15, bearing = bearingOf[thing] ?? 'tumble';
+    const reach = wide*(great ? 1.25 : 1), base = heightAt(ground.x,ground.z);
+    things.name = 'awakening-thing';
+    scene.add(things);
+    progress({ duration:seconds, render(p) {
+      const open = 1-(1-p)**2.6, gone = 1-ease((p-.68)/.32);
+      for (let i = 0; i < many; i++) {
+        const q = ease((p-i*late)/.20), a = i/many*Math.PI*2+turns*Math.PI*2*open;
+        let r = reach, y = tall*.45;
+        if (way === 'climb') { r = reach*(1-.55*p); y = tall*(.05+1.25*Math.min(1,p*1.3)*(i+1)/many+.15*p); }
+        else if (way === 'crown') { r = reach*.55; y = tall*(1.12+.05*Math.sin(p*9+i)); }
+        else if (way === 'burst') { r = reach*(.25+1.5*open); y = tall*(.45+.5*Math.sin(Math.min(1,p*1.2)*Math.PI)); }
+        else if (way === 'rise') { r = reach; y = tall*(-.25+.75*ease(p/.34)); }
+        else if (way === 'orbit') y = tall*(.5+.38*Math.sin(a+i));
+        spot.set(ground.x+Math.cos(a)*r,Math.max(base+big*.35,base+y),ground.z+Math.sin(a)*r);
+        if (bearing === 'point') { going.set(Math.cos(a)*(way === 'burst' ? 1 : .25),way === 'burst' ? .5 : 1,Math.sin(a)*(way === 'burst' ? 1 : .25)).normalize(); spin.setFromUnitVectors(up,going); }
+        else if (bearing === 'wheel') spin.copy(camera.quaternion).multiply(roll.setFromAxisAngle(axisZ,i+p*5*side));
+        else spin.setFromAxisAngle(up,Math.atan2(camera.position.x-spot.x,camera.position.z-spot.z)).multiply(roll.setFromAxisAngle(axisZ,Math.sin(p*8+i*1.7)*.3));
+        things.setMatrixAt(i,matrix.compose(spot,spin,size.setScalar(Math.max(.0001,big*q*gone*(1+.35*Math.sin(Math.PI*Math.min(1,p*3)))))));
+      }
+      things.instanceMatrix.needsUpdate = true;
+    }, clear() { things.removeFromParent(); things.dispose(); } });
+    motes(heart,hue,great ? 34 : 16,seconds,{ spread:.6, rise:1.7, gravity:.3, size:.08 });
+  }
+
   function aftermath(kind, point, c, weight) {
     const { ground, hue } = c, n = count => Math.ceil(count*(lite() ? .5 : 1)*(c.portion < 1 ? .6 : 1));
     switch (kind) {
@@ -198,6 +228,6 @@ export function createSignatureStage({ scene, camera, vfx, progress, heightAt, l
     return () => { act?.land(); aftermath(ownOf(id).after,new T.Vector3(c.foe.current.x,c.ground.y+.62*c.scale,c.foe.current.z),{ ...c, ground:c.foe.home },.15); };
   }
   function call(id, point, hue) { const { thing, count, size:big } = ownOf(id); drift(thing,point,Math.min(7,Math.max(3,count)),{ rise:.95, reach:.72, seconds:1.25, big:Math.min(.34,.16+big*.22) }); vfx.shock(point,hue,{ size:.8, seconds:.4, gain:.6 }); }
-  return { wind, send, call, land(id, act, point, c, weight) { act?.land(); stroke(signatures[id].stroke,point,c,weight); aftermath(signatures[id].after,point,c,weight); },
+  return { awaken, wind, send, call, land(id, act, point, c, weight) { act?.land(); stroke(signatures[id].stroke,point,c,weight); aftermath(signatures[id].after,point,c,weight); },
     warm(deep) { vfx.streamer(() => deep,'ember',{ seconds:.1 }); for (const kind of ['acorn','lantern','bubble']) { const thing = relic(kind,1); thing.position.copy(deep); scene.add(thing); progress({ duration:.1, render() {}, clear() { thing.removeFromParent(); thing.dispose(); } }); } } };
 }

@@ -62,15 +62,19 @@ export function strikeOrder(hit,lean = 1) {
 // The blow of one fighter: how long it gathers, how long the strike itself travels, how long it takes to come back.
 export const travelOf = (ranged,mass) => ranged ? .23+.055*mass : .13+.12*mass;
 
-export function composeDuel(hit,fighters,{ story = 'exchange', stakes = 'normal', lean = 1 } = {}) {
-  const pace = tempo[stakes], order = strikeOrder(hit,lean);
+// `greeting` is what the two have between them: 'rival' when they meet again in the same match (a faster walk, a glare, and
+// a shorter way to the first blow), 'story' for a pair with a tale of its own, which gets a moment before the fight.
+export function composeDuel(hit,fighters,{ story = 'exchange', stakes = 'normal', lean = 1, greeting = null } = {}) {
+  const base = tempo[stakes], pace = greeting === 'rival' ? { ...base, walk:base.walk*.74, wind:base.wind*.80, press:base.press*1.3 } : base;
+  const greet = greeting === 'rival' ? .30 : greeting === 'story' ? 1.0 : 0;
+  const order = strikeOrder(hit,lean);
   const starts = [], beats = [], contacts = [], falls = [];
   const lead = fighters[order[0]] ?? fighters[0];
   const locked = story === 'lock' && order.length > 0;
-  let first = pace.walk+pace.wind+pace.mass*lead.mass, lock = null;
+  let first = pace.walk+greet+pace.wind+pace.mass*lead.mass, lock = null;
   if (locked) {
     // They rush together, press, and break apart into the first blow.
-    lock = { at:pace.walk+.16, until:pace.walk+.16+pace.press };
+    lock = { at:pace.walk+greet+.16, until:pace.walk+greet+.16+pace.press };
     first = lock.until+.16+Math.max(.10,.4*pace.wind-.12)+travelOf(lead.ranged,lead.mass);
   }
   let gap = Math.max(.24,pace.gap*(story === 'overpower' ? .66 : locked ? .84 : 1));
@@ -81,7 +85,7 @@ export function composeDuel(hit,fighters,{ story = 'exchange', stakes = 'normal'
     const { ranged, mass } = fighters[side], travel = travelOf(ranged,mass);
     const contact = turn ? first+gap : first;
     // The second fighter gathers while the first is still drawing back.
-    const room = turn ? Math.max(gap-.10,travel+.16) : first-(lock ? lock.until+.10 : pace.walk*.86);
+    const room = turn ? Math.max(gap-.10,travel+.16) : first-(lock ? lock.until+.10 : pace.walk*.86+greet);
     const windUp = Math.max(.12,Math.min(room-travel,turn ? .46+.2*mass : 9));
     const closes = turn === order.length-1;
     const after = closes ? (hit.fallen[1-side] && !hit.fallen[side] ? .44 : Math.min(.62,pace.tail)) : Math.max(.36,Math.min(.52,gap-.04));
@@ -108,7 +112,7 @@ export function composeDuel(hit,fighters,{ story = 'exchange', stakes = 'normal'
   const winner = doomed.length === 1 && !hit.fallen[1-doomed[0]] ? 1-doomed[0] : undefined;
   const cheer = winner === undefined || contacts[winner] === undefined ? null
     : { side:winner, at:contacts[winner]+beats[winner].after+.02, until:end-.02, mood:moodOf(hit,winner) };
-  return { story, stakes, order, starts, beats, contacts, falls, lock, kneel, cheer, walk:pace.walk, first, last, length:end };
+  return { story, stakes, order, starts, beats, contacts, falls, lock, kneel, cheer, walk:pace.walk, greet:greet ? { at:pace.walk, until:pace.walk+greet } : null, first, last, length:end };
 }
 
 // The one left standing answers for what it cost: proud, relieved, or barely on its feet.
