@@ -2,8 +2,8 @@
 // shown for a second before the fight begins. Every one is taken from the legends' own memories and crossings, and is told
 // without a word of new text. Nothing here changes a number.
 //
-// The list waits for a yes. Until then it can be seen with ?encounters=1 and nowhere else.
-export const approved = false;
+// The list was approved on 23 December 2026, so every player can meet them.
+export const approved = true;
 
 // k.a and k.b are the two in the order they are written here, whichever side they stand on. Times are real seconds.
 // k.prop throws, rolls or hangs a real object; `from` and `to` are 'a', 'b' or 'mid', `arc` how high it goes.

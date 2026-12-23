@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encounters,encounterOf} from './encounters.mjs';
+import {approved,encounters,encounterOf} from './encounters.mjs';
 import {lives} from './legend-life.mjs';
 import {composeDuel,stakeOrder,stories} from './duel-drama.mjs';
 
 test('twelve pairs, each known legends, each told once and found from either side',()=>{
+  assert.equal(approved,true);
   assert.equal(encounters.length,12);
   assert.equal(new Set(encounters.flatMap(entry=>entry.pair)).size,24);
   for(const entry of encounters){
