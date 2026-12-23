@@ -39,14 +39,17 @@
       const mineTurn = ++turn;
       note(''); for (const name of ['again','save','done']) part(name).hidden = true;
       part('skip').hidden = false; part('skip').focus({ preventScroll:true });
-      run = A.arena.replayBest({ film:!clip && filmable(), title });
+      const filming = !clip && filmable();
+      run = A.arena.replayBest({ film:filming, title });
       if (!run) { close(); return; }
       const film = run.ready;
       await run.done;
       if (closed || mineTurn !== turn) return;
       part('skip').hidden = true; part('again').hidden = part('done').hidden = false; part('done').focus({ preventScroll:true });
       clip ??= view.dataset.cut ? null : await film;
-      if (!closed && mineTurn === turn) part('save').hidden = !clip;
+      if (closed || mineTurn !== turn) return;
+      part('save').hidden = !clip;
+      if (filming && !clip && !view.dataset.cut) note(t('reelNoClip'));
     };
     const close = () => {
       if (closed) return;

@@ -5228,8 +5228,11 @@ function record(title) {
   const scale = Math.min(1,(handheld ? 720 : 1280)/Math.max(canvas.width,canvas.height)*(canvas.height > canvas.width ? 1.4 : 1));
   film.width = Math.round(canvas.width*scale/2)*2; film.height = Math.round(canvas.height*scale/2)*2;
   const small = Math.min(film.width,film.height), sound = window.Animyth.soundscape?.tap?.();
-  let recorder = null, settle; const parts = [], ready = new Promise(resolve => { settle = resolve; });
-  return { ready,
+  let recorder = null, settle, rolling, since = 0; const parts = [], ready = new Promise(resolve => { settle = resolve; });
+  // A recorder needs a moment before it films. Stopped before that, it leaves an empty file.
+  const started = new Promise(resolve => { rolling = resolve; });
+  const fail = () => { rolling(); settle(null); };
+  return { ready, started,
     draw() {
       if (!recorder) return;
       pen.drawImage(canvas,0,0,film.width,film.height);
@@ -5246,12 +5249,18 @@ function record(title) {
         for (const track of sound?.stream.getAudioTracks() ?? []) stream.addTrack(track);
         recorder = new MediaRecorder(stream,{ mimeType:type, videoBitsPerSecond:handheld ? 5e6 : 9e6 });
         recorder.ondataavailable = event => { if (event.data.size) parts.push(event.data); };
+        recorder.onstart = () => { since = performance.now(); rolling(); };
         recorder.onstop = () => { for (const track of stream.getTracks()) track.stop(); sound?.close(); settle(parts.length ? new Blob(parts,{ type:type.split(';')[0] }) : null); };
-        recorder.onerror = () => { sound?.close(); settle(null); };
+        recorder.onerror = () => { sound?.close(); fail(); };
         recorder.start(400);
-      } catch { recorder = null; sound?.close(); settle(null); }
+      } catch { recorder = null; sound?.close(); fail(); }
     },
-    end(played) { if (recorder?.state === 'recording' && played) recorder.stop(); else { sound?.close(); settle(null); } } };
+    end(played) {
+      // Too little was filmed to be worth keeping, or the replay never began: there is no clip.
+      if (!played || !since || performance.now()-since < 1500) fail();
+      else setTimeout(fail,5000);
+      if (recorder?.state === 'recording') recorder.stop(); else { sound?.close(); fail(); }
+    } };
 }
 
 // Which pairs have already met in which lane this match. A second meeting where nobody falls is told short.
@@ -5692,7 +5701,13 @@ window.Animyth.arena = {
     scars.restore(best.scars);
     sync(shown.view,null);
     const stop = () => { if (over) return; over = true; clearTimeout(opening); clearInterval(watch); reel = null; take?.end(begun); finish(); };
-    const opening = setTimeout(() => { if (over) return; take?.start(); begun = true; sync(shown.view,phase); },260);
+    // The duel waits for the camera to roll, but never long enough to be felt as a fault.
+    const opening = setTimeout(async () => {
+      if (over) return;
+      if (take) { take.start(); await Promise.race([take.started,new Promise(resolve => setTimeout(resolve,1200))]); }
+      if (over) return;
+      begun = true; sync(shown.view,phase);
+    },260);
     const watch = setInterval(() => { if (begun && (!cinematic?.duels.length || now() >= cinematic.until+.05)) stop(); },60);
     return { done, stop, ready:take?.ready ?? Promise.resolve(null) };
   },

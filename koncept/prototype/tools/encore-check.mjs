@@ -46,6 +46,8 @@ assert.ok(marks.at(-1).length>0,'heavy blows leave marks');assert.ok(marks.at(-1
 for(let i=1;i<marks.length;i++)assert.ok(marks[i].length>=Math.min(marks[i-1].length,8),'marks stay for the whole match');
 await page.waitForSelector('#resultDialog[open]');await page.waitForSelector('#watchBest');await page.waitForTimeout(700);
 await page.locator('#watchBest').scrollIntoViewIfNeeded();await photo('offer');
+// A pressed machine: the recorder is slow to begin. The duel waits for it, so the clip is still whole.
+await page.evaluate(()=>{const start=MediaRecorder.prototype.start;MediaRecorder.prototype.start=function(...a){MediaRecorder.prototype.start=start;setTimeout(()=>start.apply(this,a),700)}});
 await page.click('#watchBest');await page.waitForSelector('.reel-view[open]');
 for(let n=0;n<7;n++){await page.waitForTimeout(500);await photo('reel-'+n)}
 await page.waitForSelector('[data-reel=done]:not([hidden])',{timeout:15000});

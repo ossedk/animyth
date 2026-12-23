@@ -92,6 +92,7 @@ AnimythLocale.register('en', {
     reelAgain: 'Again',
     reelSave: 'Save clip',
     reelSaved: 'Your clip is saved.',
+    reelNoClip: 'The clip could not be made. Watch again to try once more.',
     reelDone: 'Done',
     leadTurn: 'You took the lead',
     leadFrom: 'Down {deficit} · Now {a}–{b}',
