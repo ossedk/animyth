@@ -49,6 +49,11 @@
       detail:'Look in Profile → Wardrobe to turn figures with a 3D badge. Tap Card guide below to try matching a mark. At ten battles you can share your mark, greeting, link and realm in PvP. Sharing is off until you choose it.' },
   ];
 
+  if (Animyth.wayHomeEnabled) {
+    const collect = steps.find(step => step.key === 'collect');
+    collect.text += ' Packs hold the first 150 legends. The 50 from The Way Home are won in that story.';
+    collect.fine = ['packRules','packHome'];
+  }
   if (Animyth.wayHomeEnabled) steps.push({
     key:'footprint',icon:'shield',tab:'Footprints',title:'Who takes the hit?',
     text:'If your front falls in a clash and a friend survives behind, a paw marks the bridge. Play there next round. Tap Protect to stand in front, or leave your new card behind.',
@@ -82,7 +87,7 @@
         ${step.practice ? `<button type="button" class="quiet" data-bridge-guide>${icon('book')} ${step.practice} ${icon('arrow')}</button>` : ''}
       </div>
       <div class="rules-ribbon">${step.ribbon()}</div>
-      <details class="rules-fine"><summary>Every detail of this rule</summary><p>${step.detail??t(step.fine)}</p></details>`;
+      <details class="rules-fine"><summary>Every detail of this rule</summary><p>${step.detail??[step.fine].flat().map(key=>t(key)).join(' ')}</p></details>`;
     if (steps[at + 1]) upcoming.src = art(steps[at + 1]);
     next.textContent = at === steps.length - 1 ? 'Got it' : 'Next';
     tabs.children[at].scrollIntoView({ block: 'nearest', inline: 'center' });

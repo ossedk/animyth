@@ -185,6 +185,7 @@ AnimythLocale.register('en', {
     packProgress: '{marks} / {goal} marks toward the next pack',
     packRulesTitle: 'Build your Legends collection.',
     packRules: 'New trainers open six starter packs and keep all 30 cards. Your first match and every win earn a Legend Pack; a draw or loss earns 1 of the 3 marks a pack costs. A pack holds five cards, the best one last. A rarer card does something more unusual, not more for its cost: every card is priced so that its stats and ability add up to the same value. Finish (Foil, Gold, Premium) changes only how a card looks. Packs are earned by playing and cannot be bought.',
+    packHome: 'The 50 legends of The Way Home never come in a pack. Finish the campaign at Haven, then cross the bridges in Story · The Way Home to win them and keep them. Before Haven you can practise there with a borrowed deck.',
     allPacksEarned: 'You’ve earned every pack in this set.',
     setComplete: 'All Legends in this set collected.',
     readyPackCount: 'Packs ready to open · {count}',
