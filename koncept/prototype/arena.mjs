@@ -10,8 +10,10 @@ import { handheld } from './device.mjs';
 import { actorDetail } from './arena-lod.mjs';
 import { score as combatScore, celebration } from './combat-score.mjs';
 import { fighters } from './roster-moves.mjs';
-import { readAnatomy, contactPoint, strikeOrigin, duelRow, reactionOf, bodyMass, strikeBeat, impactAmounts, recoilAt, revealTimeline, duelView } from './clash-detail.mjs';
+import { readAnatomy, contactPoint, strikeOrigin, duelRow, reactionOf, bodyMass, impactAmounts, recoilAt, revealTimeline, duelView } from './clash-detail.mjs';
 import { decidingBridge, heldAtOne } from './duel-finale.mjs';
+import { legendLight } from './legend-light.mjs';
+import { composeDuel, storyOf, stakesOf, shotOf, runningOrder, tableOf } from './duel-drama.mjs';
 let warming = null, boardUp;
 // Creatures wait for the board: on a slow connection the first picture must not share the line with them.
 const boardReady = new Promise(done => { boardUp = done; });
@@ -181,12 +183,12 @@ function featured(phase) {
 function duration(phase) {
   if (reduce.matches) return 80;
   // The deciding shot is the only one with extra time.
-  return baseDuration(phase)/speed+(phase.decision?.strike ? 500 : 0);
+  return baseDuration(phase)/speed+(phase.decision ? 500 : 0);
 }
 
 function baseDuration(phase) {
   const duels = pairedClashes(phase);
-  if (duels.length) return (overviewBeat(phase)+duels.reduce((sum,hit) => sum+duelPlan(hit,phase.decision).length,0) + .55*authored)*1000;
+  if (duels.length) return (overviewBeat(phase)+duels.reduce((sum,hit) => sum+duelPlan(hit,phase).length,0) + .55*authored)*1000;
   if (phase.name === 'reveal') return Math.max(phaseFallback.reveal,abilitySchedule(phase).end*1000);
   return (featured(phase) ? phaseHero : phaseFallback)[phase.name];
 }
@@ -198,15 +200,10 @@ const overviewBeat = phase => phase.events.some(hit=>!stagedPair(hit)) ? .79 : 0
 
 function pairedClashes(phase) {
   if (phase.name !== 'clash') return [];
-  function priority(hit) {
-    if (phase.decision?.strike && hit.lane === phase.decision.lane) return 4;
-    if (hit.twin || hit.guarded) return -1;
-    const signature = signaturePairs.indexOf(signaturePair(hit));
-    if (signature >= 0) return signature;
-    return hit.lane===preferredLane ? 2 : 3;
-  }
-  return phase.events.filter(hit => stagedPair(hit) && hit.damage.some(Boolean))
-    .sort((a,b)=>priority(a)-priority(b));
+  const hits = phase.events.filter(hit => stagedPair(hit) && hit.damage.some(Boolean));
+  // The bridge you are looking at and the pairs with a history go first among equals. What matters most comes last.
+  const eager = hit => signaturePair(hit) ? 0 : hit.lane===preferredLane ? 1 : 2;
+  return runningOrder(hits.sort((a,b) => eager(a)-eager(b)),hit => weigh(hit,phase));
 }
 
 // Film the outer bridges from the channel. From the bank, the camera can
@@ -219,21 +216,28 @@ function currentDuel() {
   return cinematic.duels.findLast(item => time>=item.start);
 }
 
-// Only some legends have named attacks. Fall back to the combatants as a pair.
-function clashLabel(ids) {
-  const actors = ids.filter(hasRig);
-  const names = actors.map(id => move(id,'strike') || signatureName(id));
-  if (names.every(Boolean)) return names.join(' · ');
-  return actors.map(id => cards[id]?.name).filter(Boolean).join(' vs ');
-}
-
+// Each attack stands on its own fighter's side of the plate, with the name of the one who does it.
 function announceClash(hit) {
   const key = 'clash-'+(signaturePair(hit) ?? hit.ids).join('-')+'-'+hit.lane;
   if (stage.dataset.shot === key) return;
   stage.dataset.shot = key;
-  const bridge = (Animyth.placeRules[terrain.place]?.lanes ?? window.AnimythLocale.lanes)[hit.lane];
-  const moveName = hit.twin ? 'Twin Strike' : clashLabel(hit.ids);
-  phaseLabel(hit.twin && bridge ? moveName+' · '+bridge : moveName);
+  delete stage.dataset.named;
+  const plate = document.getElementById('cinemaLabel');
+  const halves = hit.ids.map((id,side) => {
+    const half = document.createElement('span'), who = document.createElement('b'), blow = document.createElement('i');
+    half.className = 'blow'; half.dataset.side = side;
+    who.textContent = cards[id].name;
+    blow.textContent = !hit.damage[1-side] ? '' : hit.twin?.[side] ? 'Twin Strike' : move(id,'strike') || signatureName(id) || '';
+    half.append(who,' ',blow);
+    return half;
+  });
+  // Seen from the far side of the east bridge the two change places on the screen, and so do their names.
+  if (width/height >= .85 && bridgeSide(hit.lane) < 0) halves.reverse();
+  const between = document.createElement('span');
+  between.className = 'between'; between.textContent = ' · ';
+  plate.replaceChildren(halves[0],between,halves[1]);
+  plate.removeAttribute('data-turn');
+  stage.classList.add('cinematic');
 }
 
 function frontFighter(side,lane) {
@@ -296,7 +300,8 @@ stage.addEventListener('pointermove',event=>{
 stage.addEventListener('lostpointercapture',()=>{ drag = null; });
 
 function phaseLabel(message) {
-  document.getElementById('cinemaLabel').textContent = message;
+  const plate = document.getElementById('cinemaLabel');
+  plate.textContent = message; plate.removeAttribute('data-turn');
   stage.classList.toggle('cinematic',Boolean(message));
 }
 
@@ -473,6 +478,7 @@ function scatterStone(position) {
     const angle = i*2.39;
     const speed = .68 + Math.random()*.83;
     const object = mesh(scene,material,debrisGeometry,position.x,.08,position.z,false);
+    object.name = 'debris';
     object.scale.setScalar(.38+Math.random()*.62);
     return {object,x:Math.cos(angle)*speed,z:Math.sin(angle)*speed,apex:.24+Math.random()*.53};
   });
@@ -508,7 +514,8 @@ function homeward(piece, from, hue) {
     burst(to,hue,.8,.3); } });
 }
 function flash(point, hue, size, seconds, intensity=1) {
-  const glare=intensity;
+  intensity*=glare;
+  const strength=intensity;
   if(currentDuel())intensity*=.34;
   const object = glowSprite(glow,hue,size,.83);
   object.position.copy(point);
@@ -520,7 +527,7 @@ function flash(point, hue, size, seconds, intensity=1) {
   progress({ duration: seconds, render(p) {
     object.scale.setScalar(size * (.36 + .64 * p));
     object.material.opacity = .74 * intensity * (1 - p) ** 2;
-    source.intensity = (currentDuel() ? 20 : 14) * glare * (1 - p) ** 2;
+    source.intensity = (currentDuel() ? 20 : 14) * strength * (1 - p) ** 2;
   }, clear() { object.removeFromParent(); source.intensity = 0; object.material.dispose(); } });
 }
 
@@ -694,7 +701,7 @@ const starTexture = (() => {
 
 // The bright, hard-edged heart of an impact: a white core inside a coloured star that snaps open and is gone.
 function burst(point, hue, size, seconds) {
-  const close=Boolean(currentDuel());
+  const close=Boolean(currentDuel()), soft=glare;
   if(close)size*=.68;
   const star = glowSprite(starTexture,hue,size,1);
   const core = glowSprite(starTexture,0xffffff,size*.5,1);
@@ -705,8 +712,8 @@ function burst(point, hue, size, seconds) {
     const open = 1-(1-p)**4;
     star.scale.setScalar(size*(.22+.78*open));
     core.scale.setScalar(size*.5*(.3+.7*open)*(1-p*.5));
-    star.material.opacity = (1-p)**1.6;
-    core.material.opacity = (close ? .42:1)*(1-p)**3;
+    star.material.opacity = soft*(1-p)**1.6;
+    core.material.opacity = soft*(close ? .42:1)*(1-p)**3;
   }, clear() { for (const sprite of [star,core]) { sprite.removeFromParent(); sprite.material.dispose(); } } });
   return star;
 }
@@ -809,10 +816,10 @@ const ringTexture = (() => {
   return texture;
 })();
 function slash(point, hue, size, roll, seconds = .26, sweep = .8) {
-  vfx.blade(point,hue,{ size:size*1.12, roll, seconds:seconds*1.25, side:sweep < 0 ? -1 : 1, turn:Math.min(1.4,Math.abs(sweep)), span:2.15+.3*Math.min(1.6,Math.abs(sweep)), gain:currentDuel() ? 1.1 : 1.3 });
+  vfx.blade(point,hue,{ size:size*1.12, roll, seconds:seconds*1.25, side:sweep < 0 ? -1 : 1, turn:Math.min(1.4,Math.abs(sweep)), span:2.15+.3*Math.min(1.6,Math.abs(sweep)), gain:(currentDuel() ? 1.1 : 1.3)*glare });
 }
 function shockRing(point, hue, size, seconds = .34) {
-  vfx.shock(point,hue,{ size, seconds:seconds*1.15, gain:currentDuel() ? .85 : 1.15 });
+  vfx.shock(point,hue,{ size, seconds:seconds*1.15, gain:(currentDuel() ? .85 : 1.15)*glare });
 }
 // Light drawn in from all sides before something is thrown.
 function gather(point, hue, seconds, reach = .9) {
@@ -847,6 +854,7 @@ function projectile(from, to, hue, seconds, { arc = .5, bend = 0, wobble = 0, si
   const trail = new T.Points(geometry,material);
   trail.frustumCulled = false;
   const stone = rock ? new T.Mesh(debrisGeometry,shardMaterial) : null;
+  if (stone) stone.name = 'debris';
   if (stone) { stone.visible=false; stone.scale.setScalar(size*3.2); stone.castShadow = false; }
   head.renderOrder = core.renderOrder = 7;
   scene.add(head,core,trail);
@@ -1529,24 +1537,31 @@ function duelWarp(id,beats) {
   return { a, b, from, hitAt, at:x => x < a ? x/a*from : x < b ? from+(x-a)/(b-a)*(hitAt-from) : hitAt+(x-b)/(1-b)*(1-hitAt) };
 }
 const stepIn = .48*authored, stepBack = .4*authored;
-// Two independent preparation beats end at one contact time. Ranged actors
-// release earlier, and a sole attacker crosses the full distance.
-function duelPlan(hit,decision) {
-  const order=[0,1].filter(side=>hit.damage[1-side]>0);
-  const featured=decision?.strike && hit.lane===decision.lane;
-  const walk=hit.brief ? .30*authored:stepIn;
-  const starts=[], beats=[];
-  let end=walk;
-  for (const side of order) {
-    const style=fightStyle(hit.ids[side]);
-    const beat=strikeBeat(style,style.mass,hit.brief,featured);
-    beat.seconds=(beat.windUp+beat.travel+beat.after)*authored;
-    beats[side]=beat;
-    starts[side]=walk;
-    end=Math.max(end,walk+beat.seconds);
-  }
-  const outcome=hit.fallen.some(Boolean) ? (featured?1.05:.75) : .24;
-  return {order,starts,beats,together:order.length===2,walk,close:end,length:end+outcome*authored,brief:!!hit.brief};
+// Which course the duel takes, how long it may last and where it is seen from (duel-drama.mjs) is settled once per
+// pair and kept, so the length the page waits for and the duel on the screen are the same.
+const told = new WeakMap();
+let lastStory = null, lastShot = null, tellings = 0;
+const weigh = (hit,phase) => phase?.tell?.stakes ?? stakesOf(hit,hit.ids.map(id => cards[id].rarity),phase);
+function duelPlan(hit,phase) {
+  if (told.has(hit)) return told.get(hit);
+  const stakes = weigh(hit,phase), story = phase?.tell?.story ?? storyOf(hit,lastStory);
+  const looks = hit.ids.map(fightStyle);
+  const raw = composeDuel(hit,looks,{ story, stakes, lean:seedOf(hit.ids.join()) < .5 ? -1 : 1 });
+  // The camera follows the blow that decides the exchange: the last one.
+  const star = raw.order.at(-1) ?? 0;
+  const shot = phase?.tell?.shot ?? shotOf(looks[star].kind,lastShot,tellings++);
+  lastStory = story; lastShot = shot;
+  const clockwise = at => at === undefined ? undefined : at*authored;
+  const span = part => part && { ...part, at:part.at*authored, until:part.until*authored };
+  const plan = { ...raw, shot, star, brief:Boolean(hit.brief), walk:clockwise(raw.walk), length:clockwise(raw.length), first:clockwise(raw.first), last:clockwise(raw.last),
+    starts:Array.from(raw.starts,clockwise), contacts:Array.from(raw.contacts,clockwise), falls:Array.from(raw.falls,clockwise),
+    beats:Array.from(raw.beats,beat => beat && { ...beat, seconds:(beat.windUp+beat.travel+beat.after)*authored }),
+    lock:span(raw.lock), kneel:span(raw.kneel), cheer:span(raw.cheer) };
+  // The duels that matter open on the one with the most to lose.
+  if (stakes === 'big' || stakes === 'deciding') plan.hero = hit.fallen[0] !== hit.fallen[1] ? Number(hit.fallen[1])
+    : Number((cards[hit.ids[1]].cost ?? 0) > (cards[hit.ids[0]].cost ?? 0));
+  told.set(hit,plan);
+  return plan;
 }
 // Life is shown where the child is already looking: hearts over each fighter's head. A blow breaks them one by one,
 // and the number of the blow hangs in the air long enough to be read.
@@ -1607,6 +1622,9 @@ function drawLife(board,full,left,crack = 0) {
   board.map.needsUpdate = true;
 }
 let duelHud = null;
+// Added light swallows a pale body. A duel with one in it is lit with less of it, so the figure stays the brightest thing.
+let glare = 1;
+const glareOf = id => { const light = legendLight[id] ?? 0; return 1-.5*smooth((light-.30)/.28); };
 function showDuelHud(duel) {
   hideDuelHud();
   if (!duel || duel.pieces.length !== 2 || reduce.matches) return;
@@ -1633,7 +1651,9 @@ function updateDuelHud() {
   const seen = smooth((age-walk*.5)/(walk*.5))*smooth(leaving/((duelHud.duel.plan.brief ? .18 : .3)*authored));
   for (const board of duelHud.boards) {
     const piece = board.piece;
-    const beat = clamp((realNow()-board.pulse)/.42), pop = 1+.17*Math.sin(beat*Math.PI)*(1-beat);
+    const beat = clamp((realNow()-board.pulse)/.42), clinging = kneeling(piece);
+    // The last heart beats hard while its owner is down on one knee.
+    const pop = 1+Math.max(.17*Math.sin(beat*Math.PI)*(1-beat),.15*clinging*Math.abs(Math.sin(time*7.5)));
     const gone = piece.hit?.fallen ? smooth((time-piece.hit.start-.5)/.4) : 0;
     // Keep counters with each fighter's stance. They must not swap sides or
     // cover the opponent's face when a large attacker crosses the screen.
@@ -1994,13 +2014,23 @@ function portalYaw(lane, side) {
   return (lane === 2 ? -.43 : .56) + (side ? -.19 : .06);
 }
 
+// Between duels your own legends stand half turned to the enemy: the face is still seen, and so is what they are there for.
+const restTurn = 1.42;
+// How far down a legend is: on one knee with its last heart, or swaying on a blow it will not survive.
+function kneeling(piece) {
+  if (reduce.matches) return 0;
+  const { kneel, doom } = piece;
+  const down = kneel ? smooth((time-kneel.at)/(.14*authored))*(1-smooth((time-kneel.until+.22*authored)/(.24*authored))) : 0;
+  return Math.max(down,doom ? .6*smooth((time-doom.since-.1)/.3) : 0,piece.sag ?? 0);
+}
 function baseDirection(piece) {
   if (piece.row===0) {
     const other = frontFighter(1-piece.side,piece.lane);
     if (other) {
       const clash = currentDuel()?.hit.lane===piece.lane;
-      if (!clash && piece.side===0 && piece.id!=='mossum' && stage.dataset.callLane!==String(piece.lane)) return piece.lane===2 ? -.91 : 1.04;
-      if (clash || piece.side===0) return Math.atan2(other.home.x-piece.home.x,other.home.z-piece.home.z);
+      const ready = piece.readyAt && time>=piece.readyAt;
+      if (!clash && !ready && piece.side===0 && piece.id!=='mossum' && stage.dataset.callLane!==String(piece.lane)) return piece.lane===2 ? -restTurn : restTurn;
+      if (clash || ready || piece.side===0) return Math.atan2(other.home.x-piece.home.x,other.home.z-piece.home.z);
     }
   }
   const bias = piece.lane === 0 ? .50 : piece.lane === 2 ? -.51 : .36;
@@ -2019,7 +2049,7 @@ function overviewStature() {
 const struckColor = new T.Color();
 function struckLight(piece) {
   const rig = piece.rig, age = piece.hit ? time-piece.hit.start : Infinity;
-  const glow = reduce.matches || age < 0 || age > .30 ? 0 : Math.exp(-age*11)*(piece.hit.soft ? .06 : .13+.15*(piece.hit.power ?? .5));
+  const glow = reduce.matches || age < 0 || age > .30 ? 0 : glare*Math.exp(-age*11)*(piece.hit.soft ? .06 : .13+.15*(piece.hit.power ?? .5));
   if (!glow && !rig.struck) return;
   if (!rig.skins) { const found = new Map(); rig.root.traverse(part => { for (const skin of [part.material].flat()) if (skin?.emissive && !found.has(skin)) found.set(skin,{ hue:skin.emissive.clone() }); }); rig.skins = found; }
   struckColor.set(piece.hit?.hue ?? 0xffffff).lerp(white,.25*Math.exp(-age*30));
@@ -2069,6 +2099,17 @@ function applyRig(piece, point, mode, at, size = 1, direction = baseDirection(pi
     sy *= 1+.014*breathe; sx *= 1-.007*breathe; sz *= 1-.007*breathe;
     bank += shift*.018;
     if (piece.row === 0 && frontFighter(1-piece.side,piece.lane)) lean += .045+.012*breathe;
+  }
+  const down = kneeling(piece);
+  if (down) {
+    const pant = Math.sin(time*8.5);
+    sy *= 1-(.15+.02*pant)*down; sx *= 1+.05*down; sz *= 1+.05*down;
+    lean += (.23+.03*pant)*down;
+  }
+  if (mode === 'idle' && piece.readyAt && time >= piece.readyAt && !piece.stance?.done && !reduce.matches) {
+    // Next in line: low, forward and restless.
+    const set = smooth((time-piece.readyAt)/.35);
+    lean += .10*set; sy *= 1-(.045+.02*Math.abs(Math.sin(time*6.2)))*set;
   }
   if (piece.hit && !reduce.matches) {
     const age=time-piece.hit.start;
@@ -2654,7 +2695,8 @@ function attack(piece,motion,p) {
       : normalBeat;
     const rise = ranged ? .22*smooth(p/.42)*(1-smooth((p-.5)/.12)) : 0;
     const leap = reduce.matches ? 0 : rise + (ranged ? 0 : Math.sin(clamp((p-.43)/.24)*Math.PI)*Math.max(fighters[id].leap,move.lift ? .16 : 0)*(move.lift ?? 1));
-    const turnOver = smooth(launch);
+    // Out of the spin and square to the enemy a moment before the blow lands.
+    const turnOver = smooth(launch/.74);
     piece.spin = reduce.matches || !move.spin || ranged ? 0 : Math.PI*2*turnOver*(style.staged ? (piece.side ? -1 : 1) : style.side);
     const lean = reduce.matches ? 0 : ranged ? -.16*smooth(p/.40)*(1-smooth((p-.47)/.06))+.2*Math.sin(clamp((p-.47)/.2)*Math.PI)
       : (move.pitch ?? 0)*flight - .10*pull*(1-launch) + (move.tumble ? Math.PI*2*turnOver : 0);
@@ -2747,7 +2789,6 @@ function attack(piece,motion,p) {
   });
   trigger(motion,'grand',p>=.30&&fullFX&&leads&&Boolean(finisher || grand[id]&&piece.rig),()=>{
     // Build the signature around the contact beat.
-    if(motion.finale)slowMo(.22,.62);
     if (!finisher || grand[id]) pillar(piece.home,hue,.9);
     ripple(piece.home,hue,finisher && legend ? 1.9 : 1.5,.6);
     if (!finisher) return;
@@ -2760,7 +2801,11 @@ function attack(piece,motion,p) {
     const amounts=impactAmounts(motion.hit,enemy.side);
     const weight = clamp((dealt+(motion.hit.fallen[enemy.side] ? 2 : 0))/5);
     const falls = motion.hit.fallen[enemy.side];
-    enemy.hit = { start:time,fallen:falls,hue,from:piece.home.clone(),power:clamp(dealt/4),landing:enemy.current.clone() };
+    // One that is beaten may still have its answer to give, or a breath to stand in, before it goes down.
+    const duel = cinematic?.duels.find(item => item.hit === motion.hit);
+    const fallAt = falls && duel ? duel.start+duel.plan.falls[enemy.side] : time, later = fallAt > time+.02;
+    enemy.hit = { start:time,fallen:falls && !later,hue,from:piece.home.clone(),power:clamp(dealt/4),landing:enemy.current.clone(),thrown:duel?.plan.story === 'overpower' };
+    if (later) enemy.doom = { at:fallAt, since:time, hue, from:piece.home.clone(), power:clamp(dealt/4), hit:motion.hit };
     const contact=contactPoint(piece,enemy,style);
     if (grand[id] && piece.rig && fullFX && motion.lead) { grand[id](piece,enemy,hue); jolt(.45,.5); }
     if (finisher) {
@@ -2772,7 +2817,7 @@ function attack(piece,motion,p) {
       // The winner's colour continues into the count. Keep the centre of
       // the frame clear for the striking limb and the victim's recoil.
       if (!reduce.matches && rush === 1) {
-        slowMo(.65,.24);
+        slowMo(.42,.26);
         jolt(.12,.55);
         const point = enemy.current.clone();
         point.y = terrain.heightAt(point.x,point.z);
@@ -2781,7 +2826,7 @@ function attack(piece,motion,p) {
       }
     }
     // The whole picture holds its breath on the blow, longer for a heavier one.
-    if (fullFX && motion.close && !motion.finale) slowMo(.045+.055*weight+(falls ? .05 : 0),.10);
+    if (fullFX && motion.close && !motion.finale) slowMo(.035+.045*weight+(falls && !later ? .05 : 0),.10);
     jolt(falls ? .23 : .09 + Math.min(dealt,5)*.021, falls ? .23 : .11);
     impact(piece,enemy,dealt,falls,contact,motion);
     lastStandLight(enemy,motion.hit);
@@ -2796,9 +2841,12 @@ function attack(piece,motion,p) {
     const voiced=piece.rig && combatScore[id] && rush===1 && !motion.brief &&
       window.Animyth.soundscape?.signature?.(combatScore[id],piece.lane,weight,false,piece.side);
     if (piece.rig && !voiced) noise(twin || style.heavy || style.kind === 'erupt' ? 'slam' : 'impact',id);
-    if (enemy.rig && falls) noise('fall',enemy.id);
-    if (motion.hit.fallen[enemy.side] && !motion.hit.fallen[piece.side]) piece.cheer = time+(motion.beats ? .55*authored : (1-hitAt)*(motion.seconds ?? 1.5)+.12);
-    impactUi(motion.hit,enemy.side);
+    if (falls && !later) { if (enemy.rig) noise('fall',enemy.id); neighboursFeel(enemy); }
+    if (duel?.plan.cheer?.side === piece.side) {
+      const { at, until, mood } = duel.plan.cheer;
+      piece.cheer = duel.start+at; piece.cheerFor = T.MathUtils.clamp(until-at,.5,1.15); piece.mood = mood;
+    } else if (!duel && falls && !motion.hit.fallen[piece.side]) { piece.cheer = time+(1-hitAt)*(motion.seconds ?? 1.5)+.12; piece.cheerFor = 1; piece.mood = 'triumph'; }
+    impactUi(motion.hit,enemy.side,later);
     if (motion.close) {
       const last=amounts.last;
       if (last>0) { woundHud(enemy,last); damageNumber(enemy,last,falls || last>=3); }
@@ -3588,6 +3636,81 @@ function awake(piece,motion,p) {
   });
 }
 
+// The bridge is not empty: friends flinch when one of theirs goes down, and the other side lifts its head.
+function neighboursFeel(fallen) {
+  if (reduce.matches) return;
+  const standing = frontFighter(1-fallen.side,fallen.lane), won = standing && !standing.hit?.fallen && !standing.doom;
+  for (const piece of pieces.values()) {
+    if (piece === fallen || piece === standing || piece.stance || piece.hit?.fallen || Math.abs(piece.lane-fallen.lane) > 1) continue;
+    if (piece.side !== fallen.side && !won) continue;
+    piece.feel = { glad:piece.side !== fallen.side, start:time+.06+.22*seedOf(piece.id) };
+  }
+}
+// Two locked fighters lean into each other in the middle of the bridge until one of them gives.
+function pressing(piece) {
+  const duel = piece.stance && currentDuel(), lock = duel?.plan.lock;
+  if (!lock || !duel.pieces.includes(piece) || duel.pieces.length !== 2) return null;
+  const age = time-duel.start, rush = smooth((age-lock.at)/(.15*authored)), part = smooth((age-lock.until+.05*authored)/(.14*authored));
+  const k = rush*(1-part);
+  if (!(k > 0)) return null;
+  const enemy = duel.pieces[1-duel.pieces.indexOf(piece)], style = fightStyle(piece.id);
+  const separation = Math.max(.01,piece.home.distanceTo(enemy.home));
+  const long = Math.max(0,(piece.rig?.nose ?? .5)-.5)*.8+Math.max(0,(enemy.rig?.nose ?? .5)-.5)*.5;
+  const reach = style.ranged ? .10 : Math.max(0,1-(style.gap+(fighters[piece.id]?.scale ?? 1)*.12+long)/separation)*.5;
+  // The line sways: first one gains a hand's breadth, then the other.
+  const sway = Math.sin((age-lock.at)*9)*.035*(piece.side ? -1 : 1);
+  return { k, enemy, at:.55*k+.012*Math.sin(time*46)*k, reach:(reach+sway)*k, lean:(style.ranged ? -.05 : .15)*k };
+}
+function pressPose(piece,press) {
+  const point = piece.home.clone().lerp(press.enemy.home,press.reach);
+  point.y = terrain.heightAt(point.x,point.z)+.02;
+  applyRig(piece,point,'attack',Math.max(0,press.at),1,baseDirection(piece),0,press.lean,.02*Math.sin(time*39)*press.k);
+}
+function duelCue(duel,key,at,action) {
+  if ((duel.cues ??= new Set()).has(key) || time < duel.start+at) return;
+  duel.cues.add(key);
+  if (rush === 1 && !reduce.matches && !document.hidden) action();
+}
+// What belongs to the pair rather than to one of them: the lock, whose turn it is, and the held breath before the last blow.
+function directDuel(duel) {
+  if (!duel || duel.pieces.length !== 2) return;
+  const { plan, pieces:[a,b] } = duel, sound = window.Animyth.soundscape;
+  if (time-duel.start > plan.walk*.5) stage.dataset.named = '';
+  const turn = plan.order.filter(side => time >= duel.start+plan.starts[side]).at(-1);
+  if (turn !== undefined) document.getElementById('cinemaLabel').dataset.turn = turn;
+  if (plan.lock) {
+    const styles = [fightStyle(a.id),fightStyle(b.id)];
+    const meet = () => worldPoint(a).lerp(worldPoint(b),.5);
+    duelCue(duel,'meet',plan.lock.at+.14*authored,() => {
+      const spot = meet();
+      burst(spot,styles[0].hue,1.05,.24); shockRing(spot,styles[1].hue,1.2,.32);
+      for (const piece of [a,b]) {
+        const style = fightStyle(piece.id);
+        if (style.ranged) beam(worldPoint(piece),spot,style.hue,.13,(plan.lock.until-plan.lock.at)*.9);
+        sound?.material?.(materialOf(piece.id) ?? realmMaterial[cards[piece.id].faction],'contact',{ lane:piece.lane, side:piece.side, weight:.35, seed:seedOf(piece.id) });
+      }
+      slowMo(.05,.12); jolt(.16,.16);
+    });
+    const beats = Math.max(1,Math.floor((plan.lock.until-plan.lock.at-.2*authored)/.13));
+    for (let n = 0; n < beats; n++) duelCue(duel,'press-'+n,plan.lock.at+.24*authored+n*.13,() => {
+      const spot = meet(), style = styles[n%2];
+      sparks(spot,style.hue,few(9),.62,.3); streaks(spot,style.echo,4,.55,.18,.5);
+      flash(spot,style.hue,.7,.16,.5); jolt(.05,0);
+    });
+    duelCue(duel,'part',plan.lock.until-.02,() => {
+      const spot = meet(), lead = styles[plan.order[0] ?? 0];
+      shockRing(spot,lead.hue,1.55,.36); streaks(spot,lead.echo,few(12),1.2,.28);
+      const ground = spot.clone(); ground.y = terrain.heightAt(spot.x,spot.z)+.03;
+      vfx.skirt(ground,kickedDust,{ count:12, reach:1.2, size:.5, life:.7, gain:.4, soft:.75, rag:.6 });
+      jolt(.2,.12);
+    });
+  }
+  if (plan.stakes === 'deciding') {
+    duelCue(duel,'tension',plan.walk,() => sound?.tension?.((plan.last-plan.walk)/authored));
+    // The world stops for a breath before the blow that settles the match.
+    duelCue(duel,'breath',plan.last-.20*authored,() => { sound?.hold?.(.34); slowMo(.20,.3); });
+  }
+}
 function updatePiece(piece) {
   piece.home.lerp(piece.wanted, reduce.matches ? 1 : .22);
   piece.stride = 0;
@@ -3613,9 +3736,20 @@ function updatePiece(piece) {
     piece.motion=piece.hit=piece.answer=piece.cheer=null;
     piece.look=0;
   }
+  if (piece.doom && time >= piece.doom.at && (!piece.motion || piece.motion.type !== 'attack' || piece.motion.events.has('contact'))) {
+    const { at, hue, from, power, hit } = piece.doom;
+    piece.doom = null; piece.motion = null;
+    piece.hit = { start:at, fallen:true, hue, from, power, landing:(piece.rig?.root.position ?? piece.home).clone() };
+    impactUi(hit,piece.side);
+    if (piece.rig) noise('fall',piece.id);
+    neighboursFeel(piece);
+  }
   const { seal, contact, rig, motion } = piece;
   if(rig && piece.answer && !motion && !piece.hit?.fallen && answerPose(piece,piece.answer))return;
   const active=motion && time>=motion.start;
+  piece.sag = 0;
+  const press = rig && !active && !piece.hit?.fallen ? pressing(piece) : null;
+  if (press) { pressPose(piece,press); return; }
   const ageHit=piece.hit ? time-piece.hit.start : Infinity;
   const reaction=ageHit<1 ? recoilAt(ageHit,fightStyle(piece.id).mass,piece.hit.power??.5,piece.hit.soft) : null;
   if(rig && active && !reduce.matches && reaction && ageHit<reaction.hold && motion.events.has('contact')){
@@ -3625,11 +3759,17 @@ function updatePiece(piece) {
   if(active && piece.hit?.fallen && motion.events.has('contact'))piece.motion=null;
   if (rig && (!active || !piece.motion)) {
     const seen = reaction?.p ?? 0;
-    const down = piece.hit?.fallen ? smooth((ageHit-(reaction?.hold??0))/(piece.stance ? 1.05 : .47)) : 0;
+    const down = piece.hit?.fallen ? smooth((ageHit-(reaction?.hold??0))/(piece.stance ? .98 : .47)) : 0;
     // Whoever has just felled its opponent gets a moment to be pleased about it.
-    const glad = piece.cheer && !piece.hit?.fallen && !reduce.matches ? (time-piece.cheer)/1.0 : -1;
-    const cheering = glad > 0 && glad < 1 && !(seen > 0 && seen < 1);
-    const action = piece.hit?.fallen ? 'fall' : seen > 0 && seen < 1 ? 'hit' : cheering ? 'cheer' : 'idle';
+    const glad = piece.cheer && !piece.hit?.fallen && !reduce.matches ? (time-piece.cheer)/(piece.cheerFor ?? 1) : -1;
+    const answering = glad > 0 && glad < 1 && !(seen > 0 && seen < 1);
+    // Proud from the first moment, relieved after a long breath, or bent double before the head comes up.
+    const late = piece.mood === 'spent' ? .46 : piece.mood === 'relief' ? .2 : 0;
+    if (answering && late) piece.sag = piece.mood === 'spent' ? 1-smooth((glad-late+.12)/.26) : .45*Math.sin(Math.PI*clamp(glad/.42));
+    const cheering = answering && glad >= late, joy = (glad-late)/(1-late), hop = piece.mood === 'spent' ? .4 : piece.mood === 'relief' ? .7 : 1;
+    const feel = piece.feel && !piece.hit && !piece.stance && time >= piece.feel.start ? piece.feel : null, felt = feel ? (time-feel.start)/.95 : 0;
+    if (felt >= 1) piece.feel = null;
+    const action = piece.hit?.fallen ? 'fall' : seen > 0 && seen < 1 ? 'hit' : cheering ? 'cheer' : feel && felt < 1 ? (feel.glad ? 'cheer' : 'hit') : 'idle';
     // A defeated legend folds back into light instead of lying on the stone.
     const fade = action === 'fall' && !reduce.matches ? smooth((down-.45)/.55) : 0;
     if (fade > 0 && !piece.hit.released) {
@@ -3644,8 +3784,16 @@ function updatePiece(piece) {
     }
     // When the match is over the legends answer it: the winners cheer to the camera, the others bow and rest.
     const pose = action === 'idle' ? endingPose(piece) : null;
-    const ground=action==='fall' && piece.hit.landing ? piece.hit.landing.clone().lerp(piece.home,smooth(down)*.46) : piece.home;
-    applyRig(piece,ground,pose?.action ?? action,pose ? pose.at : action === 'fall' ? down : cheering ? glad : seen,1-fade,pose?.direction,fade*.5+piece.stride*.11+(cheering ? Math.abs(Math.sin(glad*Math.PI*2))*.34*(1-glad*.45) : 0)+(pose?.leap ?? 0),pose?.lean ?? 0);
+    let ground=action==='fall' && piece.hit.landing ? piece.hit.landing.clone().lerp(piece.home,smooth(down)*.46) : piece.home, flung = 0;
+    if (action === 'fall' && piece.hit.thrown && piece.hit.from) {
+      // Overpowered: off its feet and away, not down where it stood.
+      const far = 1-(1-clamp(down*1.35))**2;
+      ground = piece.hit.landing.clone().addScaledVector(piece.hit.landing.clone().sub(piece.hit.from).setY(0).normalize(),.95*far);
+      ground.y = terrain.heightAt(ground.x,ground.z)+.018;
+      flung = .52*Math.sin(Math.PI*clamp(down*1.35));
+    }
+    const glee = cheering ? Math.abs(Math.sin(joy*Math.PI*2))*.34*(1-joy*.45)*hop : feel?.glad && felt < 1 ? Math.abs(Math.sin(felt*Math.PI*2))*.17 : 0;
+    applyRig(piece,ground,pose?.action ?? action,pose ? pose.at : action === 'fall' ? down : cheering ? joy : feel && felt < 1 ? felt : seen,1-fade,pose?.direction,fade*.5+piece.stride*.11+glee+flung+(pose?.leap ?? 0),(pose?.lean ?? 0)-(feel && !feel.glad && felt < 1 ? .13*Math.sin(Math.PI*felt) : 0));
     if (cheering && !piece.cheered) {
       piece.cheered = true;
       const hue = fightStyle(piece.id).hue;
@@ -3741,6 +3889,7 @@ function processPhase(phase,score) {
   let featuredLane = null;
   let duels = [];
   phaseLabel('');
+  for (const piece of pieces.values()) { piece.doom = piece.kneel = piece.feel = null; piece.readyAt = 0; piece.sag = 0; }
   if(reduce.matches){
     cinematic=null;
     delete stage.dataset.shot;
@@ -3844,8 +3993,8 @@ function processPhase(phase,score) {
     let opens = time+overviewBeat(phase);
     hurried = 0;
     markMeetings(phase);
-    duels = pairedClashes(phase).map(hit => {
-      const plan = duelPlan(hit,phase.decision), duel = { hit, plan, side:bridgeSide(hit.lane), start:opens, length:plan.length,
+    duels = pairedClashes(phase).map((hit,index) => {
+      const plan = duelPlan(hit,phase), duel = { hit, plan, side:bridgeSide(hit.lane), start:opens, length:plan.length,
         pieces:hit.ids.map((id,side)=>pieces.get(side+'-'+id)).filter(Boolean) };
       opens += plan.length;
       if (duel.pieces.length === 2) {
@@ -3864,8 +4013,14 @@ function processPhase(phase,score) {
             piece.rig.bulk ??= T.MathUtils.clamp(Math.max(size.x,size.y,size.z)/(1.25*Math.max(1,magnification)),1,2.2) || 1;
           }
           const mark = middle.clone().addScaledVector(along,(side ? 1 : -1)*apart);
-          piece.stance = { mark, start:duel.start, walk:plan.walk ?? stepIn, out:duel.start+plan.length-.15*authored, back:plan.back ?? stepBack };
+          // After the first duel the camera cuts straight to the next pair, and finds them already on their way out.
+          const early = index ? .24*authored : 0;
+          piece.readyAt = index ? duel.start-1.3*authored : duel.start;
+          piece.stance = { mark, start:duel.start-early, walk:plan.walk+early, out:duel.start+plan.length-.15*authored, back:stepBack };
+          piece.cheer = null; piece.cheered = false;
+          if (plan.kneel?.side === side) piece.kneel = { at:duel.start+plan.kneel.at, until:duel.start+plan.kneel.until };
         });
+        duel.glare = Math.min(...duel.pieces.map(piece => glareOf(piece.id)));
         duel.middle.y = terrain.heightAt(middle.x,middle.z);
       }
       return duel;
@@ -3873,13 +4028,9 @@ function processPhase(phase,score) {
     const heroes = duels[0]?.hit;
     if (heroes) {
       featuredLane = heroes.lane;
-      if (duels[0].start<=time) phaseLabel(clashLabel(heroes.ids));
     }
     for (const hit of phase.events) {
       const fighters = hit.ids.map((id,side) => pieces.get(side + '-' + id));
-      const lead=hit.fallen[0]!==hit.fallen[1] ? Number(hit.fallen[0])
-        : hit.damage[0]!==hit.damage[1] ? Number(hit.damage[0]>hit.damage[1])
-        : cards[hit.ids[1]].cost>cards[hit.ids[0]].cost ? 1 : 0;
       // A stalled connection never gets a close-up of an empty seat or a
       // placeholder attack. Resolve this lane from above, with damage visible.
       if (!stagedPair(hit)) {
@@ -3905,8 +4056,7 @@ function processPhase(phase,score) {
       const duel=duels.find(item=>item.hit===hit);
       // An ability may prevent the last point of damage, leaving no attack
       // callback on that side. Cue the actual public event independently.
-      const beat=duel?.plan.beats.find(Boolean);
-      const delay=beat ? duel.start-time+duel.plan.walk+(beat.windUp+beat.travel)*authored : 0;
+      const delay=duel?.plan.order.length ? duel.start-time+duel.plan.last : 0;
       for(const effect of hit.effects??[])abilityShow(effect,delay+.04);
       for (const [side,piece] of fighters.entries()) {
         const enemy = fighters[1-side];
@@ -3914,7 +4064,7 @@ function processPhase(phase,score) {
         if (!hit.damage[1-side]) {
           // A complete block has no attack beat. Show the shield when this
           // pair meets, without faking a hit or delaying the next lane.
-          after(duel ? duel.start-time+duel.plan.walk : .04,()=>{
+          after(duel ? duel.start-time+(duel.plan.order.length ? duel.plan.first-.06 : duel.plan.walk) : .04,()=>{
             if (latest?.phase!==phase || rush!==1 || reduce.matches || (duel && currentDuel()!==duel)) return;
             sigil('shield',worldPoint(enemy),0xffdd94,.86,.48,{flat:false,spin:0});
           });
@@ -3926,11 +4076,11 @@ function processPhase(phase,score) {
         piece.motion.seconds = duel.plan.beats[side].seconds;
         piece.motion.warp=duelWarp(piece.id,duel.plan.beats[side]);
         piece.motion.beats=duel.plan.beats[side];
-        piece.motion.together=duel.plan.together;
-        piece.motion.lead=!piece.motion.together || side===lead;
+        // One blow at a time: each fighter has the bridge, the light and its whole signature to itself.
+        piece.motion.together=false;
+        piece.motion.lead=true;
         piece.motion.styleSide=fightStyle(piece.id).side;
         piece.motion.brief=duel.plan.brief;
-        piece.cheer = null; piece.cheered = false;
         piece.motion.finale = Boolean(phase.decision?.strike && phase.decision.lane === hit.lane && phase.decision.side === side);
       }
     }
@@ -4355,6 +4505,11 @@ function knockBack(piece) {
 }
 
 
+// How each of the four places differs from the plain view of a duel: [turn, height, distance, width of the frame].
+const duelShots = {
+  low:[.05,.81,.96,1], follow:[.10,1,1,.95], wide:[.17,1.04,1.05,1.12], shoulder:[-.30,.92,.95,.97],
+};
+let filmed = null, dusk = 0;
 function viewCamera() {
   const aspect = width/height;
   const narrow = width < 900 || aspect < .85;
@@ -4371,7 +4526,11 @@ function viewCamera() {
   const cameraNow = realNow(), frames = T.MathUtils.clamp((cameraNow-lastCamera)*60,.25,12);
   lastCamera = cameraNow;
   const perFrame = reduce.matches ? 1 : duel ? .145 : narrow ? .13 : .092;
-  const response = 1-Math.pow(1-perFrame,frames);
+  // From one duel to the next the camera cuts. Travelling there would show an empty bridge first.
+  const cutting = Boolean(duel && filmed && duel !== filmed && cinematic?.duels.includes(filmed));
+  filmed = duel;
+  if (cutting) trauma *= .3;
+  const response = cutting ? 1 : 1-Math.pow(1-perFrame,frames);
   // The match is over: the camera leans in on the board and drifts slowly round it. The last round opens with a sweep.
   const endAge = ending ? realNow()-ending.real : 0;
   const endK = ending && !reduce.matches && !observed && !duel ? smooth(endAge/1.8) : 0;
@@ -4381,7 +4540,7 @@ function viewCamera() {
   // When one of them is left standing, the camera goes to it for its moment.
   const gladOne = duelists.find(piece => piece.cheer && !piece.hit?.fallen && time >= piece.cheer-.2) ?? null;
   // Leave the falling legend and its last hit in the narrow portrait frame.
-  const gladness = gladOne ? smooth((time-gladOne.cheer+.2)/.5)*(aspect < .85 ? .4 : 1) : 0;
+  const gladness = gladOne ? smooth((time-gladOne.cheer+.2)/.5)*(aspect < .85 ? .65 : 1) : 0;
   // The duel is watched from one place: behind and beside your own legend, looking down the bridge at its opponent.
   const duelTarget = duelists.length === 2 && duel.middle ? duel.middle.clone() : null;
   // A single continuous camera move. Follow the midpoint of the fighters
@@ -4395,8 +4554,9 @@ function viewCamera() {
     }
     const a=duelists[0].current,b=duelists[1].current;
     if(a&&b){
-      duelTarget.x+=((a.x+b.x)*.5-duelTarget.x)*approach*.66;
-      duelTarget.z+=((a.z+b.z)*.5-duelTarget.z)*approach*.66;
+      const trail=duel.plan.shot==='follow' ? .92 : .66;
+      duelTarget.x+=((a.x+b.x)*.5-duelTarget.x)*approach*trail;
+      duelTarget.z+=((a.z+b.z)*.5-duelTarget.z)*approach*trail;
     }
   }
   // A real carry gets the reserve into the frame for the second arc.
@@ -4405,7 +4565,11 @@ function viewCamera() {
   const carry=duelTarget && duel.surplus ? smooth((carryAge-.045)/.33)*(1-smooth((carryAge-.82)/.45)) : 0;
   const both=duel?.surplus?.targets.length===2;
   if(carry && !both)duelTarget.lerp(duel.surplus.targets[0].home,.34*carry).setY(duel.middle.y);
-  if (duelTarget && gladOne) duelTarget.lerp(gladOne.current,.75*gladness*(1-carry)).setY(duel.middle.y);
+  if (duelTarget && gladOne) duelTarget.lerp(gladOne.current,.92*gladness*(1-carry)).setY(duel.middle.y);
+  // The ones that matter open on a face: the legend with the most to lose, before the two of them share the frame.
+  const hero = duelTarget && duel.plan.hero !== undefined && rush === 1 ? duelists[duel.plan.hero] : null;
+  const opening = hero ? 1-smooth((age-.24*authored)/(.34*authored)) : 0;
+  if (opening) duelTarget.lerp(hero.current,.8*opening).setY(duel.middle.y);
   const walkedIn = duelTarget ? smooth((time-duel.start)/((duel.plan.walk ?? stepIn)*1.15)) : 1;
   const focusX = duelTarget?.x ?? (observed || focusNow ? laneCenters[lane]*(narrow ? .99 : .94) : 0);
   focus += (focusX-focus)*response;
@@ -4418,7 +4582,12 @@ function viewCamera() {
   // Clear the bridge rails and the front rank on the neighbouring bridge.
   const rise = terrain.place === 'tide' ? 5.95 : upright ? 5.12 : terrain.place === 'veil' ? 5.1 : 3.85;
   let duelRise = tune('drise',rise)*(.75+.25*bulk), duelReach = tune('dreach',upright ? 7.7 : 7.6)*(.75+.25*bulk);
+  const [turned,lifted,back,framed] = duelTarget ? duelShots[duel.plan.shot] ?? duelShots.follow : duelShots.follow;
+  // On the outer bridges the railing stands close to the camera, so the low view must clear it.
+  const raised = duelTarget && Math.abs(duel.middle.x) > .5 ? Math.max(.9,lifted) : lifted;
   if(duelTarget){
+    // On an upright phone the board is seen steeply from behind, so the camera has less room to come round.
+    duelYaw+=turned*(upright ? .45 : 1); duelRise*=upright ? 1+(raised-1)*.5 : raised; duelReach*=back;
     if(duel.survey!==terrain.survey || duel.aspect!==aspect){
       const other=[];
       for(const piece of pieces.values()) {
@@ -4463,7 +4632,7 @@ function viewCamera() {
   const combatWidth = Math.max(narrow ? 5.85-2.25*push : 6.75-2.3*push, projectedSpan+(narrow ? 2.3 : 3.0),
     (1-push)*(laneSpan*2+(narrow ? 1.5 : 1.9)));
   // Wide enough for both of them on a wide screen, tall enough for both on an upright one.
-  const duelWidth = duelTarget ? (duel.view.wide ? overview : Math.max(tune('dw',upright ? 3.29 : 4.12),tune('dh',upright ? 2.82 : 3.74-.55*wideScreen)*aspect)*(.64+.36*bulk)*(1+.4*(1-walkedIn))*(1-.10*gladness-tune('dpush',.17)/bulk*approach)*(1+carry*(both ? 1.19:.64))) : 0;
+  const duelWidth = duelTarget ? (duel.view.wide ? overview : Math.max(tune('dw',upright ? 3.29 : 4.12),tune('dh',upright ? 2.82 : 3.74-.55*wideScreen)*aspect)*(.64+.36*bulk)*framed*(1-.30*opening)*(1+.4*(1-walkedIn)*(1-opening))*(1-.32*gladness-tune('dpush',.17)/bulk*approach)*(1+carry*(both ? 1.19:.64))) : 0;
   const cut = duelTarget ? duelWidth : close ? combatWidth : (narrow ? 6.70 : 8.00);
   // Tall Wardens need room above their ears on wide screens. Fade the correction out for
   // close-ups and as the Warden leaves, keeping the plates projected by the same camera.
@@ -4523,7 +4692,11 @@ function viewCamera() {
     shotFill.intensity += warmth*(win ? 1.7 : loss ? .8 : 1.1);
   }
   const dim = reef ? .29 : !duel ? 0 : pale ? .20 : .09;
-  renderer.toneMappingExposure = (1.28-dim*shot+warmth*(ending?.outcome === 1 ? .14 : ending?.outcome === -1 ? -.05 : .06))*(places[terrain.place]?.expose ?? 1);
+  // The last round is fought in failing light, unless it is already settled.
+  const table = latest?.phase?.table, late = table?.final && !table.settled && latest.phase.name === 'clash' ? 1 : 0;
+  dusk += (late-dusk)*Math.min(1,response);
+  portraitRim.intensity *= 1+.35*dusk;
+  renderer.toneMappingExposure = (1.28-.12*dusk-dim*shot+warmth*(ending?.outcome === 1 ? .14 : ending?.outcome === -1 ? -.05 : .06))*(places[terrain.place]?.expose ?? 1);
 }
 
 function animate(timestamp) {
@@ -4571,6 +4744,7 @@ function drawBoard(timestamp) {
   pace(timestamp);
   lastFrame = timestamp;
   time = now();
+  glare = currentDuel()?.glare ?? 1;
   if (dimUntil && realNow() > dimUntil) { dimUntil = 0; delete stage.dataset.awakening; }
   viewCamera();
   updateDuelHud();
@@ -4593,6 +4767,7 @@ function drawBoard(timestamp) {
   }
   for (const contact of contacts)contact();
   contacts.length=0;
+  directDuel(duel);
   for (const {rig,floor} of ghosts.values()) {
     rig.detail?.(false);
     rig.root.visible = floor.visible = lane === undefined;
@@ -4615,8 +4790,10 @@ function drawBoard(timestamp) {
   const active = activeCall;
   const planned = stage.dataset.callLane;
   // A placement has its own gold outline. Reserve the full bridge rails for Calls.
-  const route = active?.lane ?? (planned !== undefined && !dropFields.active ? Number(planned) : undefined);
-  terrain.guide(route,callHues[active?.kind ?? stage.dataset.callKind] ?? 0xffc76f,reduce.matches?0:time*3.1);
+  // The bridge that settles the match glows while it is fought over.
+  const settling = duel?.plan.stakes === 'deciding' ? duel.hit.lane : undefined;
+  const route = active?.lane ?? settling ?? (planned !== undefined && !dropFields.active ? Number(planned) : undefined);
+  terrain.guide(route,settling !== undefined && !active ? 0xffc76f : callHues[active?.kind ?? stage.dataset.callKind] ?? 0xffc76f,reduce.matches?0:time*3.1,settling !== undefined && !active ? .26+.06*Math.sin(time*4) : 1);
   terrain.update(time-clockStart,reduce.matches,round,shot,lite);
   projectOverlay(lane);
   renderer.info.reset();
@@ -5244,6 +5421,7 @@ window.Animyth.arena = {
   },
   hurry,
   decidingBridge,
+  tableOf,
   scoreMoment,
   roundCall,
   finale,
@@ -5282,7 +5460,7 @@ window.Animyth.arena = {
   },
   duration: phase => renderer && !recovery ? duration(phase) : phaseFallback[phase.name],
   // Developer aid: stand two legends on a lane and play their duel, to look at one pairing without playing up to it.
-  async rehearse(a,b,{ lane = 1, damage = [2,2], fallen = [false,false], neighbours = [], reserves = [] } = {}) {
+  async rehearse(a,b,{ lane = 1, damage = [2,2], fallen = [false,false], neighbours = [], reserves = [], lifeBefore, tell, decision, table } = {}) {
     await this.prepare([a,b,...neighbours.flat(2),...reserves.flat()]);
     const sides = [a,b].map((fighter,side) => ({
       board:[0,1,2].map(index => (index === lane ? [fighter,...(reserves[side]??[])] : neighbours[side]?.[index] ?? [])
@@ -5291,9 +5469,9 @@ window.Animyth.arena = {
     const view = { round:1, rounds:4, outcome:null, sides };
     sync(view);
     await new Promise(done => setTimeout(done,700));
-    const phase = { name:'clash', events:[{ lane, ids:[a,b], damage, fallen }] };
+    const phase = { name:'clash', events:[{ lane, ids:[a,b], damage, fallen, ...(lifeBefore ? { lifeBefore } : {}) }], tell, decision, table };
     sync(view,phase);
-    return { seconds: duration(phase)/1000, plan: duelPlan(phase.events[0]), styles: [a,b].map(id => fightStyle(id).kind) };
+    return { seconds: duration(phase)/1000, plan: duelPlan(phase.events[0],phase), styles: [a,b].map(id => fightStyle(id).kind) };
   },
   style: id => fightStyle(id),
   // Developer aid: one legend alone, seen from the side, through every beat of an action. Rows are actions.

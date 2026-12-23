@@ -1978,7 +1978,6 @@
     // At this point Live has adopted the server's outcome, including a fresh
     // overtime deal. Direction stays on the local phase, outside saved history.
     const decision = Animyth.arena?.decidingBridge?.(round, next.state);
-    if (decision) next.phases.find(phase => phase.name === 'clash').decision = decision;
     const focusCommit = document.activeElement === $('commit');
     resolving = true;
     // Hidden rivals can only start loading now. Our hand has already had a head start.
@@ -1991,6 +1990,14 @@
       const before = state.history.at(-1)?.lanes[index]?.winner ?? 0;
       return Boolean(before && lane.winner && before !== lane.winner);
     });
+    // What the round means, for the arena to pace its duels by. It stays on the local phase and changes no rule.
+    const clash = next.phases.find(phase => phase.name === 'clash');
+    if (clash) {
+      const { worth, ceiling } = battle.roundStakes(state);
+      if (decision) clash.decision = decision;
+      clash.table = Animyth.arena?.tableOf?.({ round:state.round, rounds:state.rounds ?? battle.energyByRound.length,
+        lead:state.sides[0].points-state.sides[1].points, reach:ceiling, worth, taken });
+    }
     const ofPhase = name => next.phases.find(phase => phase.name === name)?.events ?? [];
     const palSpeaks = step && !state.lesson && round.round % 2 === 1 && round.scored[0] !== round.scored[1];
     const before = state.sides.map(side=>side.points);

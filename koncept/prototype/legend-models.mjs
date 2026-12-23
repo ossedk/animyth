@@ -54,7 +54,9 @@ for (const id of ['calderon', 'yggrum', 'astralon']) fullRigs[id] = { ...fullRig
 for (const id of ['coalossus', 'mirrow', 'colossum']) fullRigs[id] = { ...fullRigs.askefroe };
 const fullLegends = new Map();
 // Legends whose models were made again (new card art, December 2026): their files carry a new version stamp.
-const renewed = new Set(['rillik', 'plumm', 'brontik', 'skifer', 'agerly', 'cindervale', 'glintfin']);
+const renewed = new Set(['rillik', 'plumm', 'brontik', 'skifer', 'agerly', 'cindervale', 'glintfin',
+  // The face on the back of the head was painted over (tools/plain-back.mjs).
+  'gearling', 'budlow', 'veilet', 'umbrette']);
 // Legends that stand on a real skeleton (shoulders, elbows, wrists, hips, knees, hocks, a spine, a neck, a tail),
 // rigged by the model service and moved here by hand-keyed motion instead of recorded clips.
 const wantFull = (() => {

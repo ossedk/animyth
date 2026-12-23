@@ -189,6 +189,8 @@ export function createVfx({ scene, camera, progress, heightAt, still, lite }) {
   const colour = hue => new T.Color(hue);
   // A palette from an element, leaning towards the fighter's own colour. A bare number makes one from that colour alone.
   function palette(source, hue) {
+    // A colour written as text ('#ff9a4d') is that colour, not the name of an element.
+    if (typeof source === 'string' && !Object.hasOwn(elements,source)) source = colour(source).getHex();
     if (typeof source === 'number') {
       const body = colour(source);
       // Red and orange burn through yellow to white, never through pink.

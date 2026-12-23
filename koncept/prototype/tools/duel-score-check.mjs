@@ -115,7 +115,7 @@ try {
   for(const [a,b,lane] of cases){
     const summary=await p.evaluate(async([a,b,lane,phone])=>{
       window.heard=[];
-      const told=await Animyth.arena.film(a,b,{frames:phone?6:12,cols:phone?2:4,lane,damage:[2,3],fallen:[false,true],crop:.84});
+      const told=await Animyth.arena.film(a,b,{frames:phone?24:28,cols:4,lane,damage:[2,3],fallen:[false,true],crop:.84});
       const img=document.getElementById('filmSheet');await img.decode();
       return {styles:told.styles,heard:window.heard};
     },[a,b,lane,touch]);

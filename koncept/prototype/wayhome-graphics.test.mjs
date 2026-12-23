@@ -3,7 +3,8 @@ import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {Euler,Vector3} from '../showcase/vendor/three/build/three.module.min.js';
-import {reactionOf,bodyMass,strikeBeat,recoilAt,impactAmounts,revealTimeline,revealLinks,duelView} from './clash-detail.mjs';
+import {composeDuel} from './duel-drama.mjs';
+import {reactionOf,bodyMass,recoilAt,impactAmounts,revealTimeline,revealLinks,duelView} from './clash-detail.mjs';
 
 globalThis.AnimythWayHome=true;
 await import('./cards.js');
@@ -72,25 +73,22 @@ test('all 50 additions and the 150 originals have one authored attack and celebr
   }
 });
 
-test('all 40,000 ordered pairs have an element response and meet on the same beat',()=>{
+test('all 40,000 ordered pairs have an element response and a blow each, one after the other',()=>{
   const reactions=new Set();
   const result={};
   for(const id of Object.keys(cards)){
     const actor=fighters[id],style={ranged:['cast','breath','volley','erupt'].includes(actor.profile),
       heavy:['ram','roll','slam'].includes(actor.profile)};
     const mass=bodyMass(actor,style);
-    result[id]=[[true,false],[false,false],[false,true]].map(([quick,last])=>{
-      const {windUp,travel,after}=strikeBeat(style,mass,quick,last);
-      assert.ok(windUp>0 && travel>0 && after>0,id);
-      return windUp+travel;
-    });
+    result[id]={mass,ranged:style.ranged};
   }
   for(const [a,attacker] of Object.entries(cards))for(const [b,defender] of Object.entries(cards)){
     const l=attacker.faction,r=defender.faction;
     const reaction=reactionOf(l,r);
     if(l!==r)assert.ok(reaction);else assert.equal(reaction,undefined);
     reactions.add(l+'/'+r);
-    assert.ok(result[a].every((beat,i)=>Math.abs(beat-result[b][i])<1e-7));
+    const {contacts,falls}=composeDuel({damage:[2,4],lifeBefore:[6,3],fallen:[false,true]},[result[a],result[b]]);
+    assert.ok(contacts[1]>0 && contacts[0]-contacts[1]>=.24 && falls[1]===contacts[0]);
   }
   assert.equal(reactions.size,36);
   assert.ok(recoilAt(.17,0,.8).skid>recoilAt(.17,1,.8).skid);

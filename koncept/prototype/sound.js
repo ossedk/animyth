@@ -282,17 +282,27 @@
     music.bus.gain.setTargetAtTime((0.035 + level * 0.03) * (lifted ? 1.35 : 1), context.currentTime, 1.5);
   }
 
-  function duck(seconds = 1.2) {
+  // Blows can follow each other closely. A second dip starts from the level the music really has, not from the first dip,
+  // or each exchange would leave the theme a little quieter.
+  let dip = null;
+  function duck(seconds = 1.2, depth = playing ? .4 : .35) {
     if (!music || !context) return;
-    if (playing) {
-      const now = musicBus.gain.value;
-      musicBus.gain.setTargetAtTime(now * 0.4, context.currentTime, 0.05);
-      musicBus.gain.setTargetAtTime(now, context.currentTime + seconds, 0.4);
-      return;
-    }
-    const level = music.bus.gain.value;
-    music.bus.gain.setTargetAtTime(level * 0.35, context.currentTime, 0.05);
-    music.bus.gain.setTargetAtTime(level, context.currentTime + seconds, 0.4);
+    const gain = (playing ? musicBus : music.bus).gain, at = context.currentTime;
+    const open = dip && dip.gain === gain && at < dip.until;
+    const level = open ? dip.level : gain.value;
+    if (open) gain.cancelScheduledValues(at);
+    gain.setTargetAtTime(level * depth, at, 0.05);
+    gain.setTargetAtTime(level, at + seconds, 0.4);
+    dip = { gain, level, until: at + seconds + 1.4 };
+  }
+  // Silence before the blow that settles a match.
+  const hold = seconds => duck(seconds, .06);
+  function tension(seconds = 1) {
+    if (!context || !sound) return;
+    const length = Math.max(.4, Math.min(3, seconds));
+    grit({ pitch: 170, end: 1500, duration: length, volume: 0.045, wet: true });
+    tone({ pitch: 55, end: 82, duration: length, volume: 0.09, attack: length * .7, wet: true });
+    for (let beat = 0; beat * .42 < length - .2; beat += 1) tone({ pitch: 62, end: 38, after: beat * .42, duration: .2, volume: .13 + beat * .02, attack: .006 });
   }
 
   function tone({ wave = 'sine', pitch, end = pitch, after = 0, duration = 0.3, volume = 0.1, pan = 0, attack = Math.min(0.04, duration * 0.16), wet = false }) {
@@ -969,5 +979,5 @@
         after, attack:.006, duration:short?.12:fx==='bell'?1.9:.64});
     });
   }
-  Animyth.soundscape = { chapterVoice, storyCue, on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, material, packCue, placement, intensity, scene: setScene, cry, ambience, cue, supported: Boolean(Audio), laneScore, tally, roundCue, finalRound, prepareLiveClock, stopLiveClock };
+  Animyth.soundscape = { chapterVoice, storyCue, on: () => sound, hush, start, play, wake, muteToggle, finish, duelCue, signature, prepareStrike, impactLayer, hold, tension, material, packCue, placement, intensity, scene: setScene, cry, ambience, cue, supported: Boolean(Audio), laneScore, tally, roundCue, finalRound, prepareLiveClock, stopLiveClock };
 })();

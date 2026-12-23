@@ -76,17 +76,18 @@ try{
       }
       const problem=new Set(),contacts={},times=[],triangles=[];
       let frames=0,probes=0,view;
-      const stats=await arena.film(...ids,{lane,frames:9,cols:3,from:.55,to:1.93,neighbours,reserves,
+      const stats=await arena.film(...ids,{lane,frames:15,cols:5,from:.55,to:3.35,neighbours,reserves,
         damage:[2,3],fallen:[false,true],onDraw:ms=>times.push(ms),
         onFrame({camera,scene,duel,sightRay,at}){
-          if(!duel)return;
+          // The blows land one after the other: watch until just after the last of them.
+          if(!duel||at>duel.plan.last+.24)return;
           frames++;view=duel.view;
           triangles.push(arena.stats().triangles);
           const ignore=new Set(duel.pieces.flatMap(p=>[p.rig.root,p.contact])),solids=[];
           scene.traverseVisible(mesh=>{
             if(!mesh.isMesh||mesh.material?.transparent)return;
             // What an attack throws is meant to touch the body it hits. Scenery and staging must still keep clear.
-            if(mesh.name==='signature-thing')return;
+            if(mesh.name==='signature-thing'||mesh.name==='debris')return;
             for(let obj=mesh;obj;obj=obj.parent)if(ignore.has(obj))return;
             solids.push(mesh);
           });
@@ -124,7 +125,8 @@ try{
       const img=document.getElementById('filmSheet');
       const jpg=save?img.src:null;
       img.remove();
-      if(frames!==9||!contacts[ids[0]]||contacts[ids[0]]!==contacts[ids[1]])problem.add('missing or delayed contact');
+      // Both must strike, and the one that falls must have struck first.
+      if(frames<4||!contacts[ids[0]]||!contacts[ids[1]]||contacts[ids[1]]>contacts[ids[0]])problem.add('missing or delayed contact');
       return {probes,view,contacts,triangles,times,problem:[...problem],styles:stats.styles,jpg};
     },{place,lane,ids,reaction,save:!!out});
     const {jpg,triangles,times,...detail}=report;

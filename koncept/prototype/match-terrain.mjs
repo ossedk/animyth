@@ -901,16 +901,16 @@ function guidedBridges(scene,heightAt) {
     geo.setIndex(faces); geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     const mat=new T.ShaderMaterial({
-      uniforms:{ tint:{value:new T.Color()}, phase:{value:0} },
+      uniforms:{ tint:{value:new T.Color()}, phase:{value:0}, strength:{value:1} },
       transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
       vertexShader:`varying vec2 rail;
         void main(){rail=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader:`varying vec2 rail; uniform vec3 tint; uniform float phase;
+      fragmentShader:`varying vec2 rail; uniform vec3 tint; uniform float phase,strength;
         void main(){
           float x=abs(rail.x),core=1.-smoothstep(.1,.32,x);
           float traveling=pow(max(0.,cos(rail.y*9.-phase)),6.);
           float edge=smoothstep(0.,.07,min(rail.y,1.-rail.y));
-          gl_FragColor=vec4(mix(tint,vec3(1.),core*(.44+.48*traveling)),edge*(1.-smoothstep(0.,1.,x))*(.69+.26*core+.28*traveling));
+          gl_FragColor=vec4(mix(tint,vec3(1.),strength*core*(.44+.48*traveling)),strength*edge*(1.-smoothstep(0.,1.,x))*(.69+.26*core+.28*traveling));
           #include <colorspace_fragment>
         }`
     });
@@ -928,12 +928,13 @@ function guidedBridges(scene,heightAt) {
       rail.geometry.computeBoundingSphere();
     }
   }
-  function guide(lane,hue,phase) {
+  function guide(lane,hue,phase,strength=1) {
     rails.forEach((rail,i)=>{
       rail.visible=lane===i;
       if(rail.visible){
         rail.material.uniforms.tint.value.set(hue);
         rail.material.uniforms.phase.value=phase;
+        rail.material.uniforms.strength.value=strength;
       }
     });
   }

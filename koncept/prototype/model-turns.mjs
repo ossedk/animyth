@@ -1,10 +1,12 @@
-// Every creature file is meant to face +Z. These three were sculpted facing sideways (checked in rig-gallery.html
+// Every creature file is meant to face +Z. These five were sculpted facing sideways (checked in rig-gallery.html
 // from the front, both sides and above, December 2026), so they are turned once when they load, before any rig,
 // box or placement reads them. The turn sits on a group between the file's scene and its contents.
 export const modelTurns = {
   ondeel: -Math.PI / 2,  // faced +X
   stellit: -Math.PI / 2, // faced +X
   skimmit: Math.PI / 2,  // faced -X
+  revling: Math.PI / 2,  // faced -X
+  solette: Math.PI / 2,  // faced -X
 };
 
 export function faceForward(id, scene, Group) {

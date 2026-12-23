@@ -93,13 +93,6 @@ export function bodyMass(fighter={},style={}) {
   return bound(.36+(scale-1)*1.6+(1-pace)*.68+(style.heavy ? .20:0)-(fighter.hover??0),0,1);
 }
 
-export function strikeBeat(style,mass,brief,decisive) {
-  const impact=brief ? .35:decisive ? .56:.45;
-  const travel=style.ranged ? .23+.055*mass : .13+.12*mass;
-  const after=brief ? .46:decisive ? .89:.75;
-  return {windUp:impact-travel,travel,after};
-}
-
 // Clamp to life actually lost, including overkill and a saved last heart.
 // Only the engine knows whether a second target took any excess damage.
 export function impactAmounts(hit,side) {

@@ -60,7 +60,7 @@ try {
     },{kind,lane});
     const label=await p.locator('#cinemaLabel').textContent();
     assert(!/undefined|^\s*·|·\s*$/.test(label), 'Incomplete duel caption: '+label);
-    if(i===4) assert.equal(label,'Wispin vs Duskit');
+    if(i===4) assert(label.startsWith('Wispin ')&&label.includes(' · Duskit'),label);
     await p.waitForTimeout(550);
     await snap('clash-'+realm);
     const stats=await p.evaluate(async()=>{

@@ -359,6 +359,7 @@ function build(root) {
   const creatures = [];
   // The six new portraits also have new miniature and full-size models.
   const refreshedModels = new Set(['rillik','plumm','brontik','skifer','agerly','cindervale']);
+  const repaintedModels = new Set(['gearling','budlow','veilet','umbrette']); // no face on the back (tools/plain-back.mjs)
   function clearFigures() {
     for (const entry of creatures) {
       entry.tag.remove();
@@ -402,7 +403,7 @@ function build(root) {
         creatures.push(entry);
         const refreshed = refreshedModels.has(id);
         const modelUrl = handheld ? `${folder}${id}.glb?v=${refreshed ? 2 : 1}`
-          : `assets/${id}-tripo.glb?v=${refreshed ? 'roster-11' : id === 'kazrith' ? 'roster-10' : 'roster-9'}`;
+          : `assets/${id}-tripo.glb?v=${refreshed || repaintedModels.has(id) ? 'roster-11' : id === 'kazrith' ? 'roster-10' : 'roster-9'}`;
         loader.loadAsync(window.Animyth?.portal?.asset?.(modelUrl) ?? modelUrl).then(({ scene: model }) => {
           if (life.signal.aborted || !realm.populated || generation !== realm.generation) { disposeModel(model); return; }
           faceForward(id, model, T.Group);

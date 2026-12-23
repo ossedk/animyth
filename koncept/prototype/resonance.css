@@ -6,6 +6,18 @@ body.battle-live #arenaStage[data-shot^="clash-"] #cinemaLabel {
   color:#fff1cf;background:linear-gradient(180deg,#192635ed,#080e18fa);box-shadow:0 3px 14px #0009,inset 0 0 0 3px #110f0d,inset 0 0 0 4px #dca35b66;
   font:700 clamp(14px,1.58vw,26px)/1.17 var(--title);text-shadow:0 2px 3px #000
 }
+/* In a duel each attack stands on its own fighter's side. The one whose blow is coming is lit. */
+body.battle-live #arenaStage[data-shot^="clash-"] #cinemaLabel:has(.blow) {
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(8px,1.1vw,18px);transition:opacity .16s
+}
+body.battle-live #arenaStage[data-shot^="clash-"]:not([data-named]) #cinemaLabel:has(.blow) {opacity:0}
+#cinemaLabel .blow {display:block;text-align:right;transition:opacity .18s,color .18s}
+#cinemaLabel .between ~ .blow {text-align:left}
+#cinemaLabel .blow b,#cinemaLabel .blow i {display:block;font-style:normal}
+#cinemaLabel .blow b {font-size:.68em;letter-spacing:.06em;color:#e9b873;font-weight:700}
+#cinemaLabel .blow i:empty {display:none}
+#cinemaLabel .between {color:#e8ba74}
+#cinemaLabel[data-turn="0"] .blow[data-side="1"],#cinemaLabel[data-turn="1"] .blow[data-side="0"] {opacity:.52}
 body.battle-live #arenaStage .lane-hud:has(.call-mark) .lane-divider {filter:drop-shadow(0 0 6px #ffae29)}
 body.battle-live #turnSummary[data-guiding] #actionTitle {color:#ffd27c}
 body.battle-live #turnSummary[data-guiding] #prompt {color:#fff2ce}
