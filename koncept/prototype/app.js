@@ -660,7 +660,10 @@
     announce(message);
     if (!event.detail) tools.querySelector(focus)?.focus({preventScroll:true});
   });
-  const roundTitle = (round,count) => round>6 ? `Overtime ${round-6}/3` : t('round',{round,count:Math.min(count,6)});
+  // A crossing puzzle starts from an authored position. Its internal round
+  // sets the Energy and abilities, not how many turns the player has taken.
+  const roundTitle = (round,count) => rivalRun?.home?.goal ? 'One turn' :
+    round>6 ? `Overtime ${round-6}/3` : t('round',{round,count:Math.min(count,6)});
 
 
   function renderTurn(view, phase) {
@@ -773,6 +776,10 @@
       title = state.wayHome ? 'Footprint' : swap.cover ? lanes[swap.lane] : t('takeFrontOnce');
       crest = 'shield';
       prompt = relayText(swap);
+    }
+    if (rivalRun?.home?.index===0 && hasPlanned && !selected && !resolving && !ended && !swap?.cover) {
+      title = '';
+      prompt = swap ? 'Tap Protect Mossum on the middle bridge.' : 'Mossum needs a guard in the middle.';
     }
     if (!selected && !resolving && !ended && !guiding && !callPick && wake && battle.ability(view,wake)?.id==='tempo') {
       prompt = state.round===state.rounds ? 'Last round · No next hand.' : !mine.deck.length ? 'Deck empty · No extra card.' : 'Survive the reveal to draw 1 for next round.';
@@ -964,7 +971,7 @@
         const owner = lane.winner === 1 ? t('you') : lane.winner === -1 ? t('keeper') : t('ties');
         return `${lanes[index]} ${lane.totals.join('–')} (${owner})`;
       }).join(' · ');
-      return `<section class="history-round"><h3>${record.round>6 ? roundTitle(record.round,state.rounds)+' · '+roundSummary(record) : t('roundLog', { round: record.round, score: roundSummary(record) })}</h3><p>${results}</p>
+      return `<section class="history-round"><h3>${record.round>6 || rivalRun?.home?.goal ? roundTitle(record.round,state.rounds)+' · '+roundSummary(record) : t('roundLog', { round: record.round, score: roundSummary(record) })}</h3><p>${results}</p>
         ${record.events.map(event => `<p>${eventText(event)}</p>`).join('')}</section>`;
     }).join('');
   }
@@ -1011,7 +1018,10 @@
     const player = view.sides[0];
     const bot = view.sides[1];
     const count = view.rounds ?? battle.energyByRound.length;
-    $rounds.innerHTML = `<strong>${roundTitle(view.round,count)}</strong><span class="round-worth">${t('laneWorth', { value: battle.roundStakes(view).worth })}</span><div class="round-marks" aria-hidden="true">${Array.from({ length:view.overtime ? 3 : count }, (_, i) => i+(view.overtime ? 6 : 0)).map(index =>
+    const home = rivalRun?.home;
+    $rounds.innerHTML = home?.goal
+      ? `<strong>${home.practice ? 'Practice' : 'Crossing '+(home.index%3+1)+'/3'}</strong><span class="round-worth">One turn</span>`
+      : `<strong>${roundTitle(view.round,count)}</strong><span class="round-worth">${t('laneWorth', { value: battle.roundStakes(view).worth })}</span><div class="round-marks" aria-hidden="true">${Array.from({ length:view.overtime ? 3 : count }, (_, i) => i+(view.overtime ? 6 : 0)).map(index =>
       `<i class="${index + 1 < view.round ? 'past' : index + 1 === view.round ? 'current' : ''}"></i>`).join('')}</div>`;
     $('playerScore').textContent = player.points;
     $('botScore').textContent = bot.points;
@@ -1386,7 +1396,7 @@
     $('archiveDialog').close();
     $('resultDialog').close();
     clearPlan();
-    announce(t('newMatch',{count:state.rounds ?? battle.energyByRound.length}));
+    announce(rivalRun?.home?.goal ? 'One turn. '+rivalRun.home.goal : t('newMatch',{count:state.rounds ?? battle.energyByRound.length}));
     window.scrollTo({ top: 0, behavior: 'instant' });
     $('hand').querySelector('button')?.focus({ preventScroll: true });
   }
@@ -1436,15 +1446,15 @@
 
   function renderRecap() {
     const recap = matchRecap(), box = $('resultRecap');
-    if (rivalRun?.home && rivalRun.home.index%3!==2) {
+    if (rivalRun?.home?.goal) {
       const record = state.history.at(-1), home=rivalRun.home;
       const link = bridgeChain(record);
       const guard = record.events.find(e=>e.side===0 && e.protectedId);
       const play = record.events.find(e=>e.side===0 && e.type==='ability');
-      const detail = home.success ? guard ? nameOf(guard.id)+' took the hit. '+nameOf(guard.protectedId)+' stayed safe.'
-        : play ? eventText(play) : home.hint : home.hint;
-      box.innerHTML = link || `<p class="spark-memory">${detail}</p>`;
-      box.hidden=false;
+      const detail = guard ? nameOf(guard.id)+' took the hit. '+nameOf(guard.protectedId)+' stayed safe.'
+        : play ? eventText(play) : home.hint;
+      box.innerHTML = link || (home.success ? `<p class="spark-memory">${detail}</p>` : '');
+      box.hidden=!box.childElementCount;
       return;
     }
     const parts = [];
@@ -1522,16 +1532,21 @@
     const firstChoice = Boolean(!rivalRun && collection.read().firstGift &&
       (state.lesson || (step?.realm==='ember' && step.index===1 && state.outcome!==1)));
     $('resultDialog').toggleAttribute('data-first-choice',firstChoice);
-    Animyth.arena?.finale?.(state.outcome);
-    if (state.outcome === 1) Animyth.portal?.cheer();
+    const home = rivalRun?.home;
+    const exercise = Boolean(home?.goal);
+    // A tied score can complete a rescue, and winning on points alone
+    // doesn't solve it. Keep the actual score for the board and match log.
+    const outcome = exercise ? (home.success ? 1 : 0) : state.outcome;
+    Animyth.arena?.finale?.(outcome);
+    if (outcome === 1) Animyth.portal?.cheer();
     const [you, opponent] = state.sides;
     // A loss is named by how it went: a close one is "So close!", never a bare "Defeat".
     const result = state.outcome === -1 ? t(opponent.points - you.points <= 3 ? 'resultClose' : 'resultLoss') : t(resultNames[state.outcome]);
     $('resultDialog').style.setProperty('--realm-light', factions[state.place]?.color ?? '#e9c27c');
-    const exercise = rivalRun?.home && rivalRun.home.index%3!==2;
-    $('resultHeading').textContent = exercise ? (rivalRun.home.success?'Crossing complete':'Try another move') : result;
-    $('resultDialog').dataset.outcome = state.outcome === 1 ? 'win' : state.outcome === 0 ? 'draw' : 'loss';
-    $('resultScore').textContent = rivalRun ? `You ${you.points} · ${rivalRun.rival.title} ${opponent.points}` : t('finalScore', { you: you.points, bot: opponent.points, keeper: step ? $('botName').textContent : opponent.deckName });
+    $('resultHeading').textContent = exercise ? (home.success?'Crossing complete':'Not quite') : result;
+    $('resultDialog').dataset.outcome = outcome === 1 ? 'win' : outcome === 0 ? 'draw' : 'loss';
+    $('resultDialog').toggleAttribute('data-crossing',Boolean(home));
+    $('resultScore').textContent = exercise ? home.goal : rivalRun ? `You ${you.points} · ${rivalRun.rival.title} ${opponent.points}` : t('finalScore', { you: you.points, bot: opponent.points, keeper: step ? $('botName').textContent : opponent.deckName });
     if (state.powerTiebreak) {
       const last = state.history.at(-1);
       const power = [0,1].map(side=>last.lanes.reduce((sum,lane)=>sum+lane.totals[side],0));
@@ -1594,7 +1609,7 @@
     $('resultBond').hidden = !bonded.length;
     const rewards=['','Choose a keepsake','Choose a greeting','New designs','Pin a memory'];
     $('resultBond').innerHTML = bonded.map(({ id, level }) => `<button type="button" data-keepsake="${id}"><span style="${factionStyle(cards[id])}"><img alt="" src="assets/${cards[id].art}">${icon('heart')} ${cards[id].name} · ${rewards[level]} ›</span></button>`).join('');
-    $('rematch').firstElementChild.textContent = rivalRun?.home ? 'The Way Home' : rivalRun ? 'Back to the rivals' : healed ? `See ${factions[healed].name} heal` : unlock ? 'Build your deck' : cleared ? 'Next step' : step ? 'Try again' : t('replay');
+    $('rematch').firstElementChild.textContent = rivalRun ? 'Back to the rivals' : healed ? `See ${factions[healed].name} heal` : unlock ? 'Build your deck' : cleared ? 'Next step' : step ? 'Try again' : t('replay');
     const harbour = $('resultHarbour');
     harbour.innerHTML = Animyth.tide.result(step,state);
     harbour.hidden = !harbour.childElementCount;
@@ -1602,7 +1617,7 @@
     echo.replaceChildren();
     if (lastTape) Animyth.echo?.result(echo,lastTape);
     echo.hidden = !echo.childElementCount;
-    const firstPrize = Boolean(collection.read().firstJourney);
+    const firstPrize = !home && Boolean(collection.read().firstJourney);
     const details = $('resultDialog').querySelector('.result-details');
     details.open = firstPrize;
     if(firstPrize && bonded.length){
@@ -1636,15 +1651,17 @@
     }
     const friendly = rivalRun?.live && Animyth.live?.session()?.friendly;
     if (friendly) $('rematch').firstElementChild.textContent = 'Play again';
-    $('resultHome').hidden = firstPrize || Boolean(rivalRun && !friendly);
+    if (home) $('rematch').firstElementChild.textContent = !home.success ? (exercise ? 'Try again' : 'Rematch') : home.invite ? 'Try another' : 'The Way Home';
+    $('resultHome').textContent = home ? (home.practice ? 'Back to trials' : 'Back to map') : 'Kalyra';
+    $('resultHome').hidden = home ? home.success : firstPrize || Boolean(rivalRun && !friendly);
     $('rematch').dataset.unlock = unlock ? 'builder' : '';
     // The board's own button says the same as the result card, so 'Try again' never reads 'Next match'.
     $('rematch').dataset.label = $('commit').textContent = $('rematch').firstElementChild.textContent;
-    soundscape.finish(state.outcome);
+    soundscape.finish(outcome);
     // The result lands on the board first, then the summary opens.
     const banner = document.createElement('div');
     banner.className = 'result-banner';
-    banner.dataset.outcome = exercise ? (rivalRun.home.success ? 1 : 0) : state.outcome;
+    banner.dataset.outcome = outcome;
     banner.innerHTML = `<strong>${t({ 1: 'bannerWin', 0: 'bannerDraw', '-1': 'bannerLoss' }[state.outcome])}</strong>`;
     if (exercise) banner.firstElementChild.textContent = $('resultHeading').textContent;
     document.body.append(banner);
@@ -1661,7 +1678,6 @@
       }
       if (rivalRun?.home) {
         $('resultPath').textContent = rivalRun.home.report;
-        $('rematch').firstElementChild.textContent = rivalRun.home.invite ? 'Try another' : 'The Way Home';
       }
       const actions = dialog.querySelector('.result-actions');
       if (firstChoice) {
@@ -1684,7 +1700,7 @@
         Animyth.chronicle.show(step,present,{outcome:state.outcome});
       } else present();
     }, reduceMotion.matches ? 300 : 1900);
-    announce(t('announcedScore', { result, you: you.points, bot: opponent.points }));
+    announce(exercise ? $('resultHeading').textContent+'. '+home.report : t('announcedScore', { result, you: you.points, bot: opponent.points }));
   }
 
   function dismissOpening() {
@@ -2194,6 +2210,7 @@
   $('placeRule').addEventListener('click', e => { if (e.target.closest('[data-bulo]')) showBulo(); });
   $('tidePlan').addEventListener('click',()=>Animyth.book.show('deck'));
   $('resultHome').addEventListener('click', () => {
+    if (rivalRun?.home) { leaveCrossing(); return; }
     if (Animyth.portal?.party) { Animyth.portal.exitParty(); return; }
     if (rivalRun) { Animyth.rivalRun = rivalRun = null; }
     $('resultDialog').close();
@@ -2205,20 +2222,37 @@
     if (trait) { trait.open = false; return; }
     if (selected || callPick) { selected=null;callPick=false;render(); }
   });
-  $('restart').addEventListener('click', () => reset());
+  function restartMatch() {
+    if (resolving || presentingResult) return;
+    if (rivalRun?.home) Animyth.rivalRun = rivalRun.restart();
+    reset();
+  }
+  $('restart').addEventListener('click', restartMatch);
   $('giveUp').addEventListener('click', () => {
     if (resolving || state.outcome !== null) return;
-    $('giveUpText').textContent = t('giveUpText', { you: state.sides[0].points, bot: state.sides[1].points });
+    $('giveUpText').textContent = rivalRun?.home?.goal ? 'Try the same one-turn challenge again. Your progress is safe.'
+      : t('giveUpText', { you: state.sides[0].points, bot: state.sides[1].points });
     $('giveUpDialog').showModal();
   });
-  $('giveUpConfirm').addEventListener('click', () => { $('giveUpDialog').close(); playtestSolo('leave'); reset(); });
+  $('giveUpConfirm').addEventListener('click', () => { $('giveUpDialog').close(); playtestSolo('leave'); restartMatch(); });
+  function leaveCrossing() {
+    const {index,invite,success,revisit,practice} = rivalRun.home;
+    $('resultDialog').close();
+    if (invite) {
+      Animyth.rivalRun = rivalRun = null;
+      Animyth.homeChapters.open(null,true,success ? (index===4?0:4) : index);
+      return;
+    }
+    Animyth.rivalRun = null;
+    reset(true, {countStart:false});
+    Animyth.world?.open?.();
+    Animyth.homeChapters.open(revisit,false,practice && index===4 ? 4 : null);
+  }
   // After a result: any story step first, then the next battle, or the globe when a realm has just healed.
   function onward() {
-    if (rivalRun?.home?.invite) {
-      $('resultDialog').close();
-      const current = rivalRun.home.index;
-      Animyth.rivalRun = rivalRun = null;
-      Animyth.homeChapters.open(null,true,current===4?0:4);
+    if (rivalRun?.home) {
+      if (rivalRun.home.success) leaveCrossing();
+      else restartMatch();
       return;
     }
     if ($('resultDialog').hasAttribute('data-first-choice')) {
@@ -2227,19 +2261,11 @@
     if (collection.read().firstJourney && collection.read().matches) {
       $('resultDialog').close(); Animyth.ui.firstPrize(); return;
     }
-    const healed = !rivalRun?.home && campaign.fresh();
+    const healed = campaign.fresh();
     const unlock = $('rematch').dataset.unlock === 'builder';
     $('rematch').dataset.unlock = '';
     if ($('resultDialog').open) $('resultDialog').close();
     if (rivalRun?.live && Animyth.live?.session()?.friendly) { Animyth.live.replay(); return; }
-    if (rivalRun?.home) {
-      const revisit = rivalRun.home.revisit;
-      Animyth.rivalRun = null;
-      reset(true, {countStart:false});
-      Animyth.world?.open?.();
-      Animyth.homeChapters.open(revisit);
-      return;
-    }
     if (rivalRun) { Animyth.rivalRun = null; reset(true, {countStart:false}); Animyth.world?.open?.(); Animyth.rival?.open?.(); return; }
     if (healed) { Animyth.world?.open?.(); return; }
     throughStory(() => {

@@ -55,11 +55,14 @@ test('A complete path, 18 crossings, 18 choices, 12 return challenges and exactl
         }
       }
       assert.equal(C.read().wayHome.step,i+2,'stage '+i);
+      assert.equal(R.films().length,realm,'film waits for choice '+(i+1));
       const card=H.options(realm)[i%3];
       C.homeAction({type:'choose',index:realm,card});
       C.homeAction({type:'choose',index:realm,card});
       assert.equal(C.read().cards[card].copies,1);
       if (i%3===2) {
+        assert.equal(R.films().length,realm+1);
+        assert.equal(R.films().at(-1).title,R.chapters[realm].title);
         finish(i-2);finish(i-1);finish(i-1);
         assert.equal(C.read().wayHome.badges[realm],3);
         assert.equal(H.earned(C.read().wayHome).length,1+8*(realm+1));
@@ -68,16 +71,30 @@ test('A complete path, 18 crossings, 18 choices, 12 return challenges and exactl
   } finally {Math.random=rng;}
   assert.equal(C.read().wayHome.rescue,'mossum');
   assert.equal(C.read().cards.marn,undefined);
+  assert.equal(R.films().length,6);
   C.homeAction({type:'finish',card:'clapper'});
   C.homeAction({type:'finish',card:'wicket'});
   const data=C.read();
   assert.equal(data.wayHome.companion,'clapper');
+  assert.deepEqual(R.films().map(f=>f.id),[...H.realms,'haven'].map(id=>'home-'+id));
+  assert.equal(R.films().at(-1).title,'A little room');
+  assert.deepEqual(C.read(),data);
   assert.equal(data.wayHome.proofs.filter(Boolean).length,30);
   assert.deepEqual(H.clean(H.sync(data.wayHome)),data.wayHome);
   assert.deepEqual(Object.keys(data.cards).sort(),playable.slice(150).sort());
   assert.ok(Object.values(data.cards).every(a=>a.copies===1));
   assert.equal(data.matches,0);
   assert.equal(data.packs,0);
+});
+test('A saved route shows films only after the third choice and the final mend',t=>{
+  const prior=H.clean({step:19,companion:'clapper',picks:H.groups.map((_,i)=>H.options(i).slice(0,3))});
+  assert.equal(R.films(prior).length,7);
+  assert.equal(R.films({...prior,companion:null}).length,6);
+  assert.equal(R.films(H.clean({step:19,companion:'clapper'})).length,0);
+  assert.equal(R.films(H.clean({...prior,step:3})).length,0);
+  assert.equal(R.films(H.clean({...prior,step:4})).length,1);
+  t.mock.method(Animyth.campaign,'ended',()=>false);
+  assert.equal(R.films(prior).length,0);
 });
 test('Practice does not write any rewards, Bond, chapter progress or rank',()=>{
   saved.clear();
@@ -182,4 +199,79 @@ test('A six-round crossing restores the exact next hand and board without storin
   const resumed=R.resume(2),plan=B.choosePlan(state,0);
   resumed.adopt(B.resolveRound(state,[plan,(await resumed.round()).bot],false).state,plan);
   assert.equal(saved.has(key),false);
+});
+
+async function playTurn(run,plan=B.choosePlan(run.state,0)){
+  const next=B.resolveRound(run.state,[plan,(await run.round()).bot],false).state;
+  run.adopt(next,plan);
+  return next;
+}
+function startBastionBattle(){
+  start();
+  for(let n=0;n<2;n++){ finish(n); C.homeAction({type:'choose',index:0,card:H.options(0)[n]}); }
+}
+test('Bastion retries the failed 2–2 but a protected 0–0 earns the first choice exactly once',async()=>{
+  start();
+  const before=C.read();
+  let run=R.create(0);
+  const first=structuredClone(run.state);
+  for (const move of [{id:'skifer',lane:0},{id:'skifer',lane:2},{id:'tovo',lane:1,cover:true}]) {
+    const next=await playTurn(run,{plays:[move]});
+    assert.equal(next.outcome,0);
+    R.settle(run.home,next);
+    assert.equal(run.home.success,!!move.cover);
+    assert.equal(run.home.proof.rounds.length,1);
+    if (!move.cover) {
+      assert.deepEqual(C.read(),before);
+      run=run.restart();
+      assert.deepEqual(run.state,first);
+      assert.equal(run.home.success,undefined);
+      assert.equal(run.home.proof,undefined);
+    } else {
+      const earned=C.read();
+      assert.equal(earned.wayHome.step,2);
+      assert.equal(earned.wayHome.proofs[0].rounds.length,1);
+      assert.ok(R.verify(0,earned.wayHome.proofs[0],()=>true,()=>true));
+      R.settle(run.home,next);
+      assert.deepEqual(C.read(),earned);
+    }
+  }
+});
+test('A 16–16 crossing rematch starts at round one with an empty proof and no reward',async t=>{
+  startBastionBattle();
+  const before=C.read();
+  t.mock.method(Math,'random',()=>47/4294967296);
+  const run=R.create(2);
+  for(let n=0;n<6;n++) await playTurn(run);
+  assert.deepEqual(run.state.sides.map(s=>s.points),[16,16]);
+  assert.equal(run.state.outcome,0);
+  R.settle(run.home,run.state);
+  assert.equal(run.home.success,false);
+  const fresh=run.restart();
+  assert.equal(fresh.state.round,1);
+  assert.equal(fresh.state.outcome,null);
+  assert.deepEqual(fresh.state.history,[]);
+  assert.deepEqual(fresh.state.sides.map(s=>s.points),[0,0]);
+  assert.equal(fresh.home.proof,undefined);
+  assert.equal(R.resume(2),null);
+  assert.deepEqual(C.read(),before);
+});
+test('Restart replaces a resumed crossing at round three without losing the combination deck',async()=>{
+  startBastionBattle();
+  const run=R.create(2,false,false,1);
+  await playTurn(run);
+  await playTurn(run);
+  const resumed=R.resume(2);
+  assert.equal(resumed.state.round,3);
+  const practice=R.create(0,false,true);
+  practice.home.invite=true;
+  assert.equal(practice.restart().home.invite,true);
+  assert.deepEqual(R.resume(2).state,resumed.state);
+  const fresh=resumed.restart();
+  assert.equal(R.resume(2),null);
+  assert.equal(fresh.state.round,1);
+  assert.equal(fresh.home.hint,R.loans[1].tip);
+  await playTurn(fresh);
+  assert.deepEqual(R.resume(2).state,fresh.state);
+  assert.equal(JSON.parse(saved.get('animyth.crossing.v1')).rounds.length,1);
 });

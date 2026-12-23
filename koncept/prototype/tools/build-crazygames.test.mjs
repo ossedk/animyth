@@ -19,6 +19,15 @@ test('portal keeps the SDK, scripts, artwork and first battle with both roster s
   const local = join(tmp, 'prototype');
   const files = readdirSync(local, { recursive: true }).filter(file => statSync(join(local, file)).isFile());
   assert.ok(files.length <= 1300);
+  assert.ok(!files.some(path => path.startsWith('assets/intro/film/')));
+  assert.ok(files.includes('assets/film/third-tap/poster.webp'));
+  for (const chapter of ['bastion', 'ember', 'grove', 'lumen', 'veil', 'tide', 'haven']) {
+    for (const prefix of ['', 'home-']) {
+      const base = 'assets/film/chapters/' + prefix + chapter;
+      for (const suffix of ['-tile.jpg', '.vtt']) assert.ok(files.includes(base + suffix), base + suffix);
+      assert.ok(!files.includes(base + '.mp4'));
+    }
+  }
   assert.ok(files.reduce((n, file) => n + statSync(join(local, file)).size, 0) <= 220000000);
   assert.ok(files.every(file => !/(^|\/)(?:\.env|generated|cache|.*\.sqlite|.*\.test\.)/.test(file)), 'private or development data in package');
   const html = read(join(local, 'index.html'));

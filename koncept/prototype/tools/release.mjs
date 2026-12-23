@@ -30,7 +30,7 @@ function visit(dir) {
     if (f.name.startsWith('.')) continue;
     const path = dir + '/' + f.name;
     if (f.isDirectory()) {
-      if (!/^(?:assets\/(?:generated|root-road|share|film|gameplay|audio\/tales|awakener\/cache))$/.test(path)) visit(path);
+      if (!/^(?:assets\/(?:generated|share|film|gameplay|audio\/tales|awakener\/cache))$/.test(path)) visit(path);
       continue;
     }
     if (!f.isFile() || !/\.(?:png|webp|svg|jpe?g|woff2?|mp3|wav|glb|json|ogg|m4a|ttf)$/i.test(path)) continue;
@@ -45,8 +45,6 @@ function visit(dir) {
 }
 try {
   let html = readFileSync('index.html','utf8');
-  // Experiments on the main domain are never entry points in this edition.
-  html = html.replace(/^.*(?:root-road-launch\.js|root-road-link\.css).*\n/gm,'');
   for (const [,file] of html.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)) copy(file);
   for (const [,file] of html.matchAll(/<link rel="preload" as="script" data-game-script href="([^"?]+)/g)) copy(file);
   html = html.replace(/<script defer src="([^"]+)"[^>]*><\/script>/g,(_,src) => {

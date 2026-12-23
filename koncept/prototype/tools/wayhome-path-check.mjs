@@ -45,9 +45,18 @@ async function play(width,height) {
     await write('chain');
     await click('#rematch');
     await go('trial-0');
-    await move('skifer',1);
+    await move('skifer',0);
+    await click('#commit');
+    await page.waitForSelector('#resultDialog[open]',{timeout:32000});
+    assert.equal(await page.locator('#resultHome').textContent(),'Back to trials');
+    await click('#resultHome');
+    await go('trial-0');
+    // Both sides score zero. Tovo protected Mossum, so the trial is solved.
+    await move('tovo',1);
     await click('[data-action="relay"]');
     await finish();
+    assert.equal(await page.locator('#resultDialog').getAttribute('data-outcome'),'win');
+    assert.equal(await page.locator('#rematch span').textContent(),'Try another');
     assert.match(await page.locator('#resultRecap').innerText(),/Mossum/);
     await click('#rematch');
     assert.deepEqual(await page.evaluate(()=>{const d=Animyth.collection.read();return [d.matches,d.wayHome.step,Object.keys(d.cards).length,d.starterOpened];}),[0,0,0,0]);

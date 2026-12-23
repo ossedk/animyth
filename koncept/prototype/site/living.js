@@ -349,12 +349,24 @@ void main() {
     } else { addEventListener('scroll', place, { passive: true }); addEventListener('resize', place); showing = 0; place(); }
   }
 
-  // One native player for the prologue and the seven chapter films. A link can
+  // Both stories share one native player and keep independent lists. A link can
   // select a chapter, but only a viewer gesture can fetch the movie or play sound.
   const story = $('.story-film');
   if (story) {
     const cinema = story.closest('.cinema'), button = $('.cinema-play', cinema);
-    const reels = $$('.reel[data-reel]'), next = $('.film-next'), cc = $('.film-cc');
+    const lights = $$('.reel[data-reel]'), next = $('.film-next'), cc = $('.film-cc');
+    const shelf = $('#home-reels'), home = shelf ? $$('.reel[data-reel]',shelf.content) : [];
+    const series = $$('[data-film-series]');
+    let reels = lights;
+    function showStory(list) {
+      if (list===reels || !list.length) return;
+      reels = list;
+      cinema.toggleAttribute('data-home',list===home);
+      $('#film-choices').replaceChildren(...list);
+      $('.film-friends').hidden = $('.film-before').hidden = list===home;
+      $('.film-after').hidden = list!==home;
+      for (const b of series) b.setAttribute('aria-pressed',String((b.dataset.filmSeries==='home')===(list===home)));
+    }
     let track = $('track',story);
     const status = $('.film-status');
     const original = { poster: story.poster, captions: track.src };
@@ -375,10 +387,11 @@ void main() {
       }, 16000);
     }
     const name = () => friends.find(b=>b.dataset.filmFriend===friend)?.textContent.trim() || 'Ombi';
-    const filmFile = key => chapters+key+(encounters[key] && friend!=='ombi' ? '-'+friend : '');
+    const filmFile = (key,ext) => chapters+key+(encounters[key] && friend!=='ombi' ? '-'+friend : '')+ext+
+      (key.startsWith('home-')?'?v=home1':'?v=seven2');
     function linkFilm() {
-      const part = current ? '-'+reels[current].dataset.reel : '';
-      const suffix = friend==='ombi' ? '' : '-'+friend;
+      const part = current || reels===home ? '-'+reels[current].dataset.reel : '';
+      const suffix = friend==='ombi' || reels===home ? '' : '-'+friend;
       try { history.replaceState(history.state,'','#film'+part+suffix); } catch {}
     }
     function credit() {
@@ -405,7 +418,7 @@ void main() {
       // Leave space for the sticky header, subtitles switch and chapter title.
       const heading = $('#film .head').getBoundingClientRect();
       const withTitle = area.top - heading.top + 88;
-      const withFriends = area.top - ($('.film-friends') || cinema).getBoundingClientRect().top + 84;
+      const withFriends = reels===home ? Infinity : area.top - ($('.film-friends') || cinema).getBoundingClientRect().top + 84;
       const offset = withTitle+area.height+132<innerHeight ? withTitle :
         withFriends+area.height+120<innerHeight ? withFriends :
         Math.max(82, (innerHeight-area.height-60)/2);
@@ -436,32 +449,33 @@ void main() {
       }
       sound.hold(false);
       const item = reels[i], key = item.dataset.reel;
-      const finale = key==='haven';
+      const finale = i===reels.length-1, prologue = key==='kalyra';
       reels.forEach((card,j)=>card.setAttribute('aria-pressed',String(i===j)));
       $('.reel-label').textContent = item.dataset.label;
       $('#film-name').textContent = $('strong',item).textContent;
       credit();
-      story.poster = i ? item.dataset.still : original.poster;
+      story.poster = prologue ? original.poster : item.dataset.still;
       // A loaded TextTrack can retain its cues when only src changes.
       const fresh = document.createElement('track');
       fresh.kind = 'subtitles';
       fresh.srclang = 'en';
       fresh.label = 'English';
-      fresh.src = i ? filmFile(key)+'.vtt?v=seven2' : original.captions;
+      fresh.src = prologue ? original.captions : filmFile(key,'.vtt');
       track.replaceWith(fresh);
       track = fresh;
       track.onerror = captionError;
-      next.innerHTML = (finale?'Prologue':'Next film')+' <span aria-hidden="true">'+(finale?'↺':'→')+'</span>';
+      next.innerHTML = (finale?(reels===home?'First film':'Prologue'):'Next film')+' <span aria-hidden="true">'+(finale?'↺':'→')+'</span>';
       next.title = $('strong',reels[(i+1)%reels.length]).textContent;
       message('');
-      overlay(finale?'Watch the finale':i?'Play chapter':'Play the film',
+      overlay(finale?'Watch the finale':prologue?'Play the film':'Play chapter',
         $('.reel-time',item).textContent+(finale?' · Reveals the ending':' · Sound on'));
       if (link) linkFilm();
       if (scroll) reveal();
     }
     function failed() {
       clearTimeout(stallTimer);
-      if (!current && fed && story.getAttribute('src') === story.dataset.mp4) {
+      const key = reels[current].dataset.reel;
+      if (fed && (key==='kalyra'||reels===home) && story.getAttribute('src') === (key==='kalyra'?story.dataset.mp4:filmFile(key,'.mp4'))) {
         start(story.currentTime || 0, true);
         return;
       }
@@ -482,7 +496,7 @@ void main() {
       if (!fed || compact) {
         const small = compact || light || innerWidth < 760;
         const prologue = small ? story.dataset.mp4Small : story.dataset.mp4;
-        story.src = current ? filmFile(key)+(small?'-sm':'')+'.mp4?v=seven2' : prologue;
+        story.src = key==='kalyra' ? prologue : filmFile(key,small?'-sm.mp4':'.mp4');
         fed = true;
         credit();
       }
@@ -539,7 +553,13 @@ void main() {
         story.play().catch(()=>message('Press play to continue.'));
       } else start(at);
     });
-    reels.forEach((item,i)=>item.addEventListener('click',()=>choose(i)));
+    for (const b of series) b.addEventListener('click',()=>{
+      const list=b.dataset.filmSeries==='home'?home:lights;
+      if (reels===list) return;
+      showStory(list);
+      select(0,true,true);
+    });
+    for (const list of [lights,home]) list.forEach((item,i)=>item.addEventListener('click',()=>choose(i)));
     button.addEventListener('click',()=>{ reveal(); start(); story.focus({preventScroll:true}); });
     next.addEventListener('click',()=>choose((current+1)%reels.length));
     cc.addEventListener('click',()=>subtitleMode(!captions));
@@ -558,7 +578,7 @@ void main() {
       captions = track.track.mode==='showing';
       cc.setAttribute('aria-pressed',String(captions));
     });
-    $$('[data-watch]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();choose(0);}));
+    $$('[data-watch]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();showStory(lights);choose(0);}));
     story.addEventListener('play',()=>sound.hold(true));
     story.addEventListener('play',watchBuffer);
     story.addEventListener('waiting',watchBuffer);
@@ -578,10 +598,13 @@ void main() {
       if (rect.bottom<=0 || rect.top>=innerHeight) story.pause();
     }).observe(story);
     function fromLink() {
-      const parts = /^#film(?:-(kalyra|ember|grove|bastion|lumen|veil|tide|haven))?(?:-(ombi|mossum|rillik))?$/.exec(location.hash);
+      const parts = /^#film(?:-((?:home-)?(?:ember|grove|bastion|lumen|veil|tide|haven)|kalyra|home))?(?:-(ombi|mossum|rillik))?$/.exec(location.hash);
       if (!parts) return;
-      const index=reels.findIndex(item=>item.dataset.reel===(parts[1]||'kalyra'));
-      friend = parts[2] || 'ombi';
+      const list = parts[1]?.startsWith('home') ? home : lights;
+      const index=parts[1]==='home'?0:list.findIndex(item=>item.dataset.reel===(parts[1]||'kalyra'));
+      if (!list[index]) return;
+      showStory(list);
+      if (list===lights) friend = parts[2] || 'ombi';
       if (index>=0 && location.hash!=='#film') {
         select(index,false,false);
         cinema.closest('.screening').classList.add('seen');

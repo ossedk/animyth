@@ -359,22 +359,32 @@
       </div>
     </section>`;
   }
-  function watchFilm(id) {
-    if (!films[id] || !(id==='haven' ? C.ended() : C.healed(id))) return;
+  function watchFilm(button) {
+    const id = button.dataset.chapterFilm;
+    if (!id || document.querySelector('.ch-player[open]')) return;
+    // Recheck the current save on replay. The Way Home has its own cuts,
+    // independent of which companion opened the first six realms.
+    const home = id.startsWith('home-') && A.homeChapters?.films().find(f=>f.id===id);
+    if (!home && (!Object.hasOwn(films,id) || !(id==='haven' ? C.ended() : C.healed(id)))) return;
+    const [title,time] = home ? [home.title,home.time] : films[id];
+    const chapter = home ? 'The Way Home' : id==='haven' ? 'Finale' : factions[id].name;
+    const back = button.closest('.home-map') ? 'Back to The Way Home' : 'Back to story';
     const pal = hero();
     const cut = ['ember','veil','haven'].includes(id) && pal!=='ombi' ? id+'-'+pal : id;
-    const base = 'assets/film/chapters/'+cut;
+    const source = suffix => 'assets/film/chapters/'+cut+suffix+(home?'?v=home1':'?v=seven2');
+    const media = path => A.portal?.movie?.(path) ?? path;
     const cinema = document.createElement('dialog');
-    cinema.className = 'chronicle ch-player';
+    cinema.className = home ? 'chronicle ch-player home-player' : 'chronicle ch-player';
     cinema.setAttribute('aria-labelledby','ch-film-title');
-    cinema.innerHTML = `<header><button type="button" class="ch-quiet" aria-label="Back to story" data-leave autofocus>
+    cinema.innerHTML = `<header><button type="button" class="ch-quiet" aria-label="${back}" data-leave autofocus>
         <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-      <h2 id="ch-film-title"><small>${id==='haven' ? 'Finale' : factions[id].name} · ${films[id][1]}</small>${films[id][0]}</h2>
+      <h2 id="ch-film-title"><small>${chapter}${time?' · '+time:''}</small>${title}</h2>
       <button type="button" class="ch-quiet" data-cc aria-label="English subtitles" aria-pressed="false">CC</button></header>
       <video playsinline controls preload="none" aria-labelledby="ch-film-title">
-        <track kind="subtitles" srclang="en" label="English" src="${base}.vtt?v=seven2">
+        <track kind="subtitles" srclang="en" label="English" src="${source('.vtt')}">
       </video><div role="status" hidden><span></span> <button type="button" class="ch-quiet" data-retry>Try again</button></div>`;
     const video = cinema.querySelector('video');
+    if (home) video.poster = media(source('.jpg'));
     const status = cinema.querySelector('[role=status]');
     let small = matchMedia('(max-width:760px)').matches || !!navigator.connection?.saveData;
     let timer, attempt=0, retryAt=0;
@@ -391,6 +401,8 @@
       cinema.close();
       cinema.remove();
       A.soundscape?.hush?.(false,'chapter-film');
+      if (home) A.world?.film?.(false);
+      button.focus({preventScroll:true});
     }
     function failed() {
       if (!cinema.open || !status.hidden) return;
@@ -398,7 +410,8 @@
       stopTimer();
       if (!small) { small = true; play(); return; }
       video.pause();
-      status.querySelector('span').textContent = 'The film couldn’t load. You can still read the scenes in Story.';
+      status.querySelector('span').textContent = home ? 'The film couldn’t load. You can continue The Way Home without it.' :
+        'The film couldn’t load. You can still read the scenes in Story.';
       status.hidden = false;
     }
     function waiting() {
@@ -408,8 +421,7 @@
     function play() {
       const current = ++attempt;
       status.hidden = true;
-      const path = base + (small ? '-sm' : '') + '.mp4?v=seven2';
-      video.src = A.portal?.movie?.(path) ?? path;
+      video.src = media(source(small ? '-sm.mp4' : '.mp4'));
       waiting();
       video.play().catch(e=>{
         if (current!==attempt || e.name==='AbortError') return;
@@ -438,6 +450,7 @@
     document.addEventListener('visibilitychange',hide);
     document.body.append(cinema);
     cinema.showModal();
+    if (home) A.world?.film?.(true);
     A.soundscape?.hush?.(true,'chapter-film');
     video.muted = A.soundscape?.on?.() === false || !!A.portal?.muted;
     const cc = cinema.querySelector('[data-cc]');
@@ -510,7 +523,7 @@
         show(chapter('tide',6), () => library('tide-6'), { souvenir:true });
         return;
       }
-      const movie = e.target.closest('[data-chapter-film]')?.dataset.chapterFilm;
+      const movie = e.target.closest('[data-chapter-film]');
       if (movie) { watchFilm(movie); return; }
       const realm = e.target.closest('[data-watch-realm]')?.dataset.watchRealm;
       if (realm) {
@@ -801,5 +814,5 @@
     draw(afterBattle && story.earned ? story.earned : story.worn);
     d.showModal();
   }
-  A.chronicle = { show, library, resume, start, react, result, memoryButton, landmark, crest, life, lifeStory, lifeLink };
+  A.chronicle = { show, library, watchFilm, resume, start, react, result, memoryButton, landmark, crest, life, lifeStory, lifeLink };
 })();

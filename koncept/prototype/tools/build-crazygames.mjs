@@ -51,7 +51,9 @@ try {
     recursive: true, mode: constants.COPYFILE_FICLONE,
     filter(path) {
       const file = relative(media, path).split(sep).join('/');
-      if (/^(?:generated|share|film|gameplay|audio\/tales|awakener\/cache)$/.test(file)) return false;
+      // The old intro stills serve the marketing site. The game uses
+      // film/third-tap, staged below along with both series' local captions.
+      if (/^(?:generated|share|film|intro\/film|gameplay|audio\/tales|awakener\/cache)$/.test(file)) return false;
       const drawing = /^placeholder\/([a-z]+)\.svg$/.exec(file);
       return !drawing || !exists('assets/' + globalThis.AnimythArt[drawing[1]]);
     },

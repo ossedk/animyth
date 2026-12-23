@@ -9,6 +9,14 @@
 #arenaStage .home-print[data-seat="1"] {color:#bceae3;border-color:#94dacc;background:linear-gradient(#2c5256,#101a25)}
 #arenaStage .home-print svg {width:75%;fill:currentColor}
 #arenaStage .take-front b {max-width:100%;text-wrap:balance;white-space:normal}
+#resultDialog[data-crossing] #resultHeading {
+  font-size:clamp(20px,min(6vw,6dvh),32px);line-height:1.1;text-wrap:balance;letter-spacing:.025em
+}
+#resultDialog[data-crossing] .result-actions button {white-space:normal;line-height:1.15;min-height:48px}
+#resultDialog[data-crossing] #resultPath {margin:10px clamp(18px,5vw,32px) 14px;text-wrap:pretty}
+@media(max-width:465px) {
+  #resultDialog[data-crossing] .result-actions {flex-direction:column-reverse;align-items:stretch}
+}
 .ch-activities .home-shelf,.home-map .home-act,.home-map .home-picks button {
   display:flex;align-items:center;text-align:left;gap:12px;min-height:48px;
   border:1px solid #bd965a;border-radius:13px 4px;box-shadow:inset 0 0 0 3px #111922, inset 0 0 0 4px #b3976340;
@@ -100,3 +108,51 @@ dialog.home-map[open]{display:grid;grid-template-columns: minmax(0, .92fr) minma
 .home-chain img {width:44px;height:44px;border-radius:50%;border:1px solid #ffc67a;object-fit:cover}
 .home-chain small {font-size:.92em;color:#d9ece6}
 .home-chain i {font-size:19px;color:#ffcb78;font-style:normal}
+
+/* A finished crossing and the Haven shelf share one optional film link. */
+.ch-shelf .ch-highlights:has(.home-films) {position:static}
+.ch-shelf .ch-activities .home-films {grid-column:1/-1;margin:0;min-width:0;border-color:#97805a}
+.ch-shelf .home-films summary {
+  min-height:48px;padding:12px;gap:8px;
+  background:linear-gradient(110deg,#13303a,#0c1a28);color:#fff0c8;
+  font:700 clamp(14px,3.8vw,17px)/1.2 var(--title);letter-spacing:0;
+}
+.ch-shelf .home-films summary small {color:#b6dfdc;font:600 14px/1.2 var(--reading);white-space:nowrap}
+.chronicle .ch-shelf .ch-activities .home-films button.home-watch,.home-map .home-watch {
+  display:flex;flex-direction:row;align-items:center;gap:10px;width:100%;min-width:0;min-height:60px;
+  padding:0 12px 0 0;overflow:hidden;cursor:pointer;touch-action:manipulation;
+  border:0;border-top:1px solid #a68c6066;background:linear-gradient(100deg,#152837,#0d1b27);
+  border-radius:0;box-shadow:none;text-align:left;color:#fff1cd;
+  font:700 clamp(15px,1.8vw,18px)/1.18 var(--reading);
+}
+.home-map .home-watch {border:1px solid #9a8159;border-radius:10px}
+.ch-shelf .home-films .home-watch img,.home-map .home-watch img {
+  width:29%;max-width:112px;min-height:60px;align-self:stretch;object-fit:cover;
+  border:0;border-radius:0;mask-image:linear-gradient(90deg,black 74%,transparent);
+}
+.home-watch span {flex:1;min-width:0;padding-block:6px}
+.ch-shelf .home-films .home-watch small,.home-map .home-watch small {
+  display:block;margin:0 0 2px;color:#ffda8b;font:600 14px/1.2 var(--reading);
+}
+.ch-shelf .home-films .home-watch svg,.home-map .home-watch svg {flex:none;width:26px;height:26px;color:#ffda8b}
+.ch-shelf .home-films .home-watch:is(:hover,:focus-visible),.home-map .home-watch:is(:hover,:focus-visible) {
+  filter:brightness(1.2);outline:2px solid #ffe4a6;outline-offset:-3px;
+}
+.home-player [role=status] button[data-retry] {width:auto;padding-inline:20px;margin:12px auto 0}
+.home-player:has([role=status]:not([hidden])) video {max-height:calc(96dvh - 200px)}
+@media(max-width:365px) {
+  .ch-shelf .ch-activities:has(.home-films) .home-row .home-shelf {flex-direction:row;text-align:left;padding-block:0}
+  .chronicle .ch-shelf .ch-activities .home-films button.home-watch,.home-map .home-watch {gap:7px;padding-right:8px;font-size:14px}
+  .ch-shelf .home-films .home-watch img,.home-map .home-watch img {width:24%}
+  .home-map:has(.home-watch) .home-leaf {padding:12px 14px;gap:8px}
+  .home-map:has(.home-watch) section {gap:6px}
+  .home-map:has(.home-watch) :is(p,strong,details) {line-height:1.28}
+}
+@media(max-height:480px) and (orientation:landscape) and (min-width:650px) {
+  .home-actions:has(.home-watch + .home-act:last-child) {grid-template-columns:1.2fr 1fr}
+  .home-actions:has(.home-watch + .home-act:last-child) .home-watch img {width:23%}
+  .home-actions:has(.home-watch + .home-act:last-child) .home-watch {padding-inline:10px;font-size:15px}
+}
+@media(max-height:480px) and (orientation:landscape) and (min-width:650px) and (max-width:799px) {
+  .home-actions:has(.home-watch + .home-act:last-child) .home-watch img {display:none}
+}

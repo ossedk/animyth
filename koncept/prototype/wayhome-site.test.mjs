@@ -99,6 +99,16 @@ test('both site builds preserve original URLs and numbers, with the expansion on
     }
     assert.equal(get('site/index.html').includes('legends/?wayhome=1'), enabled);
     const home = get('site/index.html');
+    const shelf = home.match(/<template id="home-reels">([\s\S]*?)<\/template>/)?.[1];
+    assert.equal(Boolean(shelf),enabled);
+    assert.equal((home.replace(shelf??'','').match(/data-reel="/g)??[]).length,8);
+    if (enabled) {
+      assert.deepEqual([...shelf.matchAll(/data-reel="home-([a-z]+)"/g)].map(m=>m[1]),
+        ['bastion','ember','grove','lumen','veil','tide','haven']);
+      assert.equal(shelf.match(/class="reel-time">\d+:\d\d</g)?.length,7);
+      assert.equal(shelf.match(/home-\w+-tile\.jpg/g)?.length,7);
+      assert.doesNotMatch(shelf,/\.mp4/);
+    }
     for (const page of [home, get('site/arena/index.html'), get('site/awakener/index.html'), get('site/legends/index.html')]) {
       assert.match(page, /href="https:\/\/animyth\.gg\/play"/);
       assert.doesNotMatch(page, /\/play\?wayhome=/);

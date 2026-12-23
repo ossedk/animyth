@@ -14,8 +14,8 @@
         'Clapper puts a hoof between the boots. “What if this one already lives somewhere?” A loose end of red thread points towards the forge.'
       ],
       lesson:'A footprint stays for one round when the front falls in a clash and a friend survives behind. Put a new friend on that bridge, then tap Protect. You can still change your mind.',
-      tasks:['Keep Mossum safe in the middle.', 'Protect Mossum and lead the middle.'],
-      tips:['Try Shaleback in the middle. Tap Protect Mossum before you reveal.', 'Let a fresh defender face Pearlback. Save Mossum’s Power for scoring.'],
+      tasks:['Protect Mossum in the middle.', 'Protect Mossum and lead the middle.'],
+      tips:['Place Shaleback in the middle, then tap Protect Mossum before you reveal.', 'Place Clapper in the middle and tap Protect Mossum. You need to lead that bridge too.'],
       deck:'skifer mossum clapper ombi wicket tovo pennykin gatelin rivetusk cairnox aegisaur archonel',
     },
     {
@@ -192,7 +192,8 @@
     const deck=loan?(loans[mix]?.ids.split(' ') ?? homeDeck(i)):C.deck();
     const seed=saved?.seed ?? Math.floor(Math.random()*4294967296);
     const match=deal(index,seed,deck,A.awakener?.call?.() ?? null);
-    const home={index,practice,loan,hint:loans[mix]?.tip ?? (index===0 ? 'Try Shaleback in the middle.' : chapter.tasks[trial] ?? 'Win this crossing.')};
+    const goal=chapter.tasks[trial];
+    const home={index,practice,loan,goal,hint:loans[mix]?.tip ?? (index===0 ? 'Play Shaleback in the middle.' : goal ?? 'Win this crossing.')};
     let current=match.state;
     const mark={index,seed,mix,own:!loan,deck,call:current.sides[0].call,rounds:[]};
     if (saved) {
@@ -205,6 +206,22 @@
     }
     const run={state:current, place:H.realms[i],home,loan:true,
       rival:{training:true,realm:H.realms[i],title:cards[chapter.witness].name,line:chapter.title,warden:chapter.witness},
+      // Reusing run.state would also reuse the bot's last turn and the proof
+      // of the previous attempt. Only the player's choice of crossing carries over.
+      restart(){
+        const fresh=create(index,!loan,practice,mix);
+        fresh.home.invite=home.invite;
+        fresh.start();
+        return fresh;
+      },
+      start(){
+        // A new battle replaces its bookmark immediately, even before turn 1.
+        // Merely opening the map to inspect a saved game must preserve it.
+        if (saved || practice || trial!==2) return;
+        try {
+          if (JSON.parse(store().getItem(key))?.index===index) store().removeItem(key);
+        } catch { /* Storage is optional. */ }
+      },
       async round(){return {bot:match.foe ?? B.chooseBot(current)};},
       adopt(next,plan){
         current=next;
@@ -237,6 +254,8 @@
     home.revisit = !practice && H.count(get(),i)===3 && trial<2 ? i : null;
     if (!home.success) {
       const last=state.history.at(-1);
+      if (i===0 && trial<2 && !last.events.some(e=>e.side===0 && e.protectedId==='mossum'))
+        return 'Mossum had no guard. '+chapters[i].tips[trial];
       const lost=last.lanes.findIndex(l=>l.winner<0);
       return chapters[i].tips[trial] ?? (lost<0 ? 'Hold one more bridge before the final clash.' :
         names[lost]+' slipped away by '+(last.lanes[lost].totals[1]-last.lanes[lost].totals[0])+' Power. Save a Wake or a defender for it.');
@@ -271,10 +290,32 @@
   const get=()=>C.read().wayHome;
   const thumb=id=>`<img alt="" src="assets/thumbs/${id}.webp">`;
   const count=()=>H.earned(get()).length;
+  const endingTitle='A little room';
+  const filmTimes={bastion:'1:58',ember:'2:06',grove:'1:58',lumen:'1:58',veil:'1:53',tide:'2:12',haven:'2:25'};
+  // Read the same rewards as the map, including choices made on older saves.
+  // Reaching the final page alone does not mean the boot has been mended.
+  function films(d=get()) {
+    if (!A.campaign.ended()) return [];
+    const earned=new Set(H.earned(d)), list=[];
+    for (const [i,realm] of H.realms.entries()) {
+      if (d.picks[i].length!==3 || !earned.has(H.fixed[i][2])) return list;
+      list.push({id:'home-'+realm,title:chapters[i].title,time:filmTimes[realm]});
+    }
+    if (d.companion && earned.has('marn')) list.push({id:'home-haven',title:endingTitle,time:filmTimes.haven});
+    return list;
+  }
+  function filmButton({id,title,time}) {
+    return `<button type="button" class="home-watch" data-chapter-film="${id}" aria-haspopup="dialog">
+      <img alt="" loading="lazy" src="assets/film/chapters/${id}-tile.jpg?v=home1">
+      <span><small>${AnimythLocale.t('storyWatch')}${time?' · '+time:''}</small>${title}</span>
+      <svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" stroke="currentColor" fill="none"/><path d="M13 9L24 16L13 23Z" fill="currentColor"/></svg>
+    </button>`;
+  }
   function shelf() {
-    const film = A.campaign.ended() && A.homeArrival;
+    const film = A.campaign.ended() && A.homeArrival, unlocked=films();
     return `<div class="home-row"><button type="button" class="home-shelf" data-way-home>${thumb('tovo')}<span><small>${A.campaign.ended()?'After Haven · '+count()+' / 50':'Try a borrowed deck'}</small>The Way Home</span><b aria-hidden="true">›</b></button>
-      ${film ? `<button type="button" data-home-film aria-haspopup="dialog" aria-label="${AnimythLocale.t('homeWatch')}" title="${AnimythLocale.t('homeWatch')}"><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" stroke="currentColor" fill="none"/><path d="M13 9L24 16L13 23Z" fill="currentColor"/></svg></button>` : ''}</div>`;
+      ${film ? `<button type="button" data-home-film aria-haspopup="dialog" aria-label="${AnimythLocale.t('homeWatch')}" title="${AnimythLocale.t('homeWatch')}"><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" stroke="currentColor" fill="none"/><path d="M13 9L24 16L13 23Z" fill="currentColor"/></svg></button>` : ''}</div>
+      ${unlocked.length ? `<details class="home-films"><summary>The Way Home films<small>${unlocked.length} / 7</small></summary>${unlocked.map(filmButton).join('')}</details>` : ''}`;
   }
   const invited=()=> {
     if (typeof location==='undefined' || A.portal?.active) return false;
@@ -319,14 +360,14 @@
       const i=selected ?? (pending>=0 ? pending : Math.min(5,Math.floor(next/3)));
       const c=chapters[i], realm=H.realms[i];
       const trial=Math.min(2,Math.max(0,next-i*3)), done=H.count(d,i)===3;
-      let id=c.witness, title=c.title, words=c.beats[trial], label=A.factions[realm].name+' · '+(trial+1)+' / 3', controls='', task='', tip='', scene='';
+      let id=c.witness, title=c.title, words=c.beats[trial], label=A.factions[realm].name+' · '+(trial+1)+' / 3', controls='', task='', tip='', scene='', film;
       if (practice) {
         const spark=demo===4;
         id=spark?'pyrrit':'mossum';title=spark?'Pass the spark':'A friend in front';label='Borrow a deck';
         words=spark?'Reefling is coming from the left. A single bite there can help your friends all the way across the river. Who goes first?':
           'Ombi fell on the bridge. Mossum made it through. Can you protect your little friend when Pearlback arrives?';
         const lesson=chapters[spark?1:0];
-        task=lesson.tasks[demo%3];tip=lesson.lesson;
+        task='One turn · '+lesson.tasks[demo%3];tip=lesson.lesson;
         controls=button('Try a crossing','trial-'+demo,'gold')+button(spark?'Protect Mossum':'Pass the spark','demo-'+(spark?0:4))+
           (invite?button('Go to Kalyra','close'):borrow(2));
       } else if (!d.step) {
@@ -341,18 +382,20 @@
         words='Take one friend with you now. The others will wait here. You can earn them all by returning to these bridges.';
         controls=pick(H.options(i).filter(x=>!d.picks[i].includes(x)),'pick');
       } else if (completed && selected==null) {
-        id=d.companion?'tovo':'marn';label='Haven · The last guest';title='A little room';
+        id=d.companion?'tovo':'marn';label='Haven · The last guest';title=endingTitle;
         if (!d.companion) {
           const nextArt=new Image();
           nextArt.src='assets/story/home-'+(knock>=2?'dawn':'mend')+'.webp';
         }
         if (d.companion) {
+          film=films(d)[6];
           scene='dawn';
           words='Three stitches. A small knot. The rain drums against the leather all night. In the morning, the cup is empty.';
           const missing=H.groups.findIndex((_,j)=>d.badges[j]!==3);
           task='“It rained last night. I had to ask.”';
           controls=button(missing<0?'Revisit the bridges':'Return to '+A.factions[H.realms[missing]].name,'visit-'+Math.max(0,missing),'gold');
         } else if (!companion) {
+          film=films(d)[5];
           const first=cards[A.campaign.companion()]?.name ?? 'Kes';
           words=A.chronicle.landmark('tide')+' '+first+' shows Tovo the first step. Who will walk the rest of the way with him?';
           controls=pick(H.fixed.map(group=>group[0]),'walk');
@@ -364,13 +407,15 @@
           controls=button(['Knock once','Knock twice','Mend the boot'][knock],'knock','gold');
         }
       } else if (done) {
+        film=films(d)[i];
         label=A.factions[realm].name+' · '+c.token;
         words=c.beats[2]; task='Return with the borrowed cards. Each challenge earns one remaining friend.';
         controls=H.options(i).filter(id=>!d.picks[i].includes(id)).map((id,j)=>
           button((d.badges[i]&(1<<j)?'✓ Replay':'Earn '+cards[id].name)+' · '+c.tasks[j],'trial-'+(3*i+j))).join('')+
           button('Return to the path','next','gold');
       } else {
-        task=c.tasks[trial] ?? 'Win a six-round battle. Bring your own deck or borrow one from this realm.';
+        if (trial===0 && i>0) film=films(d)[i-1];
+        task=trial<2 ? 'One turn · '+c.tasks[trial] : 'Win a six-round battle. Bring your own deck or borrow one from this realm.';
         tip=i===5 && trial===1 ? 'Wake Moorla to pull a wounded neighbour behind her before scoring. Skifflet can also carry a friend, but only after scoring.' :
           trial<2?c.lesson:'Your own deck keeps its current cards. Borrowed cards stay on this crossing.';
         controls=button(trial===2?'Borrow a deck':'Play the crossing','trial-'+next,'gold')+
@@ -387,13 +432,15 @@
         <section><small>${label}</small><h2 tabindex="-1" id="home-title">${title}</h2><p>${words}</p>
         ${task?`<strong>${task}</strong>`:''}
         ${tip?`<details><summary>How to play</summary><p>${tip}</p></details>`:''}
-        <div class="home-actions">${controls}</div></section>
+        <div class="home-actions">${film?filmButton(film):''}${controls}</div></section>
         ${nav?`<nav aria-label="Crossings">${H.realms.map((r,j)=>`<button type="button" data-go="visit-${j}" aria-label="${A.factions[r].name}" aria-current="${i===j && (selected!=null || !completed)}" style="--ink:${A.factions[r].color}" ${j*3>next?'disabled':''}>${A.ui.icon(A.factions[r].mark)}<small>${H.groups[j].filter(card=>H.earned(d).includes(card)).length}/8</small></button>`).join('')}</nav>`:''}
         </div>`;
       dialog.scrollTop=0;
       if (dialog.open) dialog.querySelector('h2').focus({preventScroll:true});
     }
     dialog.onclick=e=>{
+      const movie=e.target.closest('[data-chapter-film]');
+      if (movie) { A.chronicle.watchFilm(movie); return; }
       const key=e.target.closest('button[data-go]')?.dataset.go;
       if (!key) return;
       const [action,value,mix]=key.split('-');
@@ -411,6 +458,7 @@
       if (action==='pick') { C.homeAction({type:'choose',index:H.groups.findIndex(g=>g.includes(value)),card:value}); selected=null; }
       if (action==='trial' || action==='own' || action==='mix' || action==='resume') {
         const run=action==='resume'?bookmark:create(Number(value),action==='own',practice,mix===undefined?null:Number(mix));
+        run.start();
         run.home.invite=invite;
         dialog.close();
         A.rivalRun=run;
@@ -423,5 +471,5 @@
     };
     draw();dialog.showModal();
   }
-  A.homeChapters={create,resume,exercise,solved,verify,settle,chapters,homeDeck,loans,story,shelf,open,invited};
+  A.homeChapters={create,resume,exercise,solved,verify,settle,chapters,homeDeck,loans,story,shelf,films,open,invited};
 })();

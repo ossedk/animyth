@@ -209,22 +209,48 @@ const chapterFilms = [
   ['tide','Tide','A Place to Land','2:33','Every leaf Bulo loses is a place forgotten. Who is the second bowl of soup for?'],
   ['haven','Finale','The Seventh Light','2:37','Six boats answer the bell. Kes stays on the shore with her lantern.'],
 ];
+// Rounded running times, in story order from Bastion through Haven.
+const homeFilmSeconds = [118,126,118,118,113,132,145];
+const homeFilms = [
+  ['bastion','One boot too many','Gatelin opens a little door. Beside a spoon and a glove sits a very familiar boot.'],
+  ['ember','A coal in the hem','Can the heat of a single coal soften a knot as hard as stone?'],
+  ['grove','Indoor weather','Not a drop of rain has fallen in the forest. Why does Tovo need a cup beside his bed?'],
+  ['lumen','An address in pinholes','Hold the boot up to the light. Can you see what the needle wrote?'],
+  ['veil','A button worth keeping','Revenor has kept a silver button warm for years. Will he let Kes borrow it?'],
+  ['tide','The light at the quay','Someone is waiting at the harbour with a little toolbox.'],
+  ['haven','A little room','Two knocks at a tiny door. Tovo has one question for his visitor.'],
+].map(([key,title,blurb],i)=>{
+  const seconds=homeFilmSeconds[i];
+  const duration=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+  return ['home-'+key, key==='haven'?'Finale':factions[key].name, title, duration, blurb];
+});
 function filmLibrary(root) {
   const film = root+'assets/film/';
   const [,,title,duration,blurb] = chapterFilms[0];
-  const cards = chapterFilms.map(([key,realm,name,length,copy],i)=>{
-    const poster = i ? film+'chapters/'+key+'.jpg?v=seven2' : film+'third-tap/poster.webp';
-    const thumb = i ? film+'chapters/'+key+'-tile.jpg?v=seven2' : poster;
-    const label = i && i<7 ? 'Chapter '+i+' · '+realm : realm;
-    return `<button type="button" class="reel" data-reel="${key}" data-label="${label}" data-copy="${esc(copy)}" data-still="${poster}" aria-pressed="${i===0}" aria-controls="kalyra-screen" style="--tint:${factions[key]?.color||'#efc77d'}">
+  const cards = list => list.map(([key,realm,name,length,copy],i)=>{
+    const home = list===homeFilms, version=home?'home1':'seven2';
+    const poster = key==='kalyra' ? film+'third-tap/poster.webp' : film+'chapters/'+key+'.jpg?v='+version;
+    const thumb = key==='kalyra' ? poster : film+'chapters/'+key+'-tile.jpg?v='+version;
+    const number = home ? i+1 : i;
+    const label = number && number<7 ? 'Chapter '+number+' · '+realm : realm;
+    return `<button type="button" class="reel" data-reel="${key}" data-label="${label}" data-copy="${esc(copy)}" data-still="${poster}" aria-pressed="${i===0}" aria-controls="kalyra-screen" style="--tint:${factions[key.replace(/^home-/,'')]?.color||'#efc77d'}">
         <img alt="" src="${thumb}" width="360" height="180" loading="lazy" decoding="async">
-        <span class="reel-copy"><small>${i && i<7 ? '0'+i+' · ' : ''}${realm}</small><strong>${esc(name)}</strong></span>
+        <span class="reel-copy"><small>${number && number<7 ? '0'+number+' · ' : ''}${realm}</small><strong>${esc(name)}</strong></span>
         <span class="reel-time">${length}</span>
       </button>`;
   }).join('\n      ');
   return `<section class="story seasons" id="film" aria-labelledby="story-title">
   <div class="wrap">
-    <div class="head rise"><p class="eyebrow">The films of Kalyra</p><h2 id="story-title">The Seven Lights</h2><p>Choose who walks beside Kes. Your friend changes the films in Ember, Veil and the finale.</p></div>
+    <div class="head rise">
+      ${wayHomeEnabled ? `<h2 id="story-title">The films of Kalyra</h2>
+      <div class="film-series" role="group" aria-label="Choose a story">
+        <button type="button" data-film-series="lights" aria-pressed="true" aria-controls="film-choices">The Seven Lights</button>
+        <button type="button" data-film-series="home" aria-pressed="false" aria-controls="film-choices">The Way Home</button>
+      </div>
+      <p class="film-after" hidden>Seven more films follow Tovo’s journey after Haven. Watch The Seven Lights first to avoid spoilers.</p>` :
+      '<p class="eyebrow">The films of Kalyra</p><h2 id="story-title">The Seven Lights</h2>'}
+      <p class="film-before">Choose who walks beside Kes. Your friend changes the films in Ember, Veil and the finale.</p>
+    </div>
     <div class="film-friends" role="group" aria-label="Choose your first friend for the films">
       ${['ombi','mossum','rillik'].map(id=>`<button type="button" data-film-friend="${id}" aria-pressed="${id==='ombi'}">
         <img src="${root}assets/${thumb(id)}" alt="" width="56" height="56" loading="lazy" decoding="async">
@@ -245,9 +271,10 @@ function filmLibrary(root) {
         <button type="button" class="friend-cue" hidden><span aria-hidden="true">▶</span> <span></span></button>
         <p class="film-status" role="status" hidden></p>
       </div>
-      <div class="reels" role="group" aria-label="Choose a film">
-      ${cards}
+      <div class="reels" id="film-choices" role="group" aria-label="Choose a film">
+      ${cards(chapterFilms)}
       </div>
+      ${wayHomeEnabled ? `<template id="home-reels">${cards(homeFilms)}</template>` : ''}
     </div>
   </div>
 </section>`;
@@ -365,7 +392,7 @@ function home() {
   const handIds = ['kazrith', 'calderon', 'lunessa'].filter(id => by[id]);
   const castIds = all.filter(item => item.rarity === 'legendary' || item.rarity === 'epic').sort((x, y) => rank[x.rarity] - rank[y.rarity] || x.no - y.no).slice(0, 12).map(item => item.id);
   const sleepers = ['ombi', 'mossum', 'rillik', 'plumm', 'tuffel', 'olumo', 'kazrith', 'lunessa', 'aegisaur', 'bulo', 'cindrel', 'pipple', 'vexara', 'agerly', 'brontik', 'yggrum'].filter(id => by[id]);
-  return `${head({ root, extra:'<link rel="stylesheet" href="./chapter-films.css?v=3">', title: `Animyth · Collect ${all.length} legends, battle in 3D`, about: `A free card battle game in your browser. Collect ${all.length} legends, play a card and watch your legend leap out of it to battle across three bridges. Nothing to install, nothing to buy.`, path: '', share: 'home', ld: [{ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Animyth', url: SITE, image: `${SITE}assets/share/home.jpg`, description: `A free collectible card battle game in the browser: collect ${all.length} legends and watch them leap out of their cards to battle in 3D.`, genre: ['Collectible card game', 'Strategy'], gamePlatform: ['Web browser', 'Phone', 'Tablet', 'Computer'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, publisher: maker, author: maker }, { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Animyth', url: `${SITE}site/` }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'The Third Tap', description: 'The bridge is gone. Can a little iron puppy send a message across the gap? The prologue to The Seven Lights.', thumbnailUrl: `${SITE}assets/film/third-tap/poster.webp`, uploadDate: '2026-12-13', duration: 'PT3M21S', contentUrl: `${SITE}assets/film/third-tap/kalyra.mp4`, inLanguage: 'en', isFamilyFriendly: true, publisher: maker }] })}
+  return `${head({ root, extra:'<link rel="stylesheet" href="./chapter-films.css?v=4">', title: `Animyth · Collect ${all.length} legends, battle in 3D`, about: `A free card battle game in your browser. Collect ${all.length} legends, play a card and watch your legend leap out of it to battle across three bridges. Nothing to install, nothing to buy.`, path: '', share: 'home', ld: [{ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Animyth', url: SITE, image: `${SITE}assets/share/home.jpg`, description: `A free collectible card battle game in the browser: collect ${all.length} legends and watch them leap out of their cards to battle in 3D.`, genre: ['Collectible card game', 'Strategy'], gamePlatform: ['Web browser', 'Phone', 'Tablet', 'Computer'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, publisher: maker, author: maker }, { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Animyth', url: `${SITE}site/` }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'The Third Tap', description: 'The bridge is gone. Can a little iron puppy send a message across the gap? The prologue to The Seven Lights.', thumbnailUrl: `${SITE}assets/film/third-tap/poster.webp`, uploadDate: '2026-12-13', duration: 'PT3M21S', contentUrl: `${SITE}assets/film/third-tap/kalyra.mp4`, inLanguage: 'en', isFamilyFriendly: true, publisher: maker }] })}
 <body class="page-home">${bar(root, 'world')}
 <main id="main">
 <section class="hero">
@@ -472,7 +499,7 @@ ${filmLibrary(root)}
   </div>
 </section>
 </main>
-${foot(root, V + '-arena3', { showTerms: true })}`;
+${foot(root, V + '-arena3-home-films1', { showTerms: true })}`;
 }
 
 // ---- Your Awakener: the hero, the looks, the Call, the Forge and the outfit leagues ------------------------------------
