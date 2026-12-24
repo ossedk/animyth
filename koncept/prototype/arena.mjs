@@ -3749,7 +3749,7 @@ function directDuel(duel) {
         if (style.ranged) beam(worldPoint(piece),spot,style.hue,.13,(plan.lock.until-plan.lock.at)*.9);
         sound?.material?.(materialOf(piece.id) ?? realmMaterial[cards[piece.id].faction],'contact',{ lane:piece.lane, side:piece.side, weight:.35, seed:seedOf(piece.id) });
       }
-      sound?.lock?.({ lane:a.lane, seconds:(plan.lock.until-plan.lock.at)/authored-.1 });
+      sound?.lock?.({ lane:a.lane, seconds:(plan.lock.until-plan.lock.at)/speed-.1 });
       slowMo(.05,.12); jolt(.16,.16);
     });
     const beats = Math.max(1,Math.floor((plan.lock.until-plan.lock.at-.2*authored)/.13));
@@ -3770,7 +3770,7 @@ function directDuel(duel) {
   // A great blow gets a moment of silence in front of it, and brings the music back with it.
   if (plan.stakes === 'big') duelCue(duel,'breath',plan.last-.17*authored,() => sound?.hold?.(.24));
   if (plan.stakes === 'deciding') {
-    duelCue(duel,'tension',plan.walk,() => sound?.tension?.((plan.last-plan.walk)/authored));
+    duelCue(duel,'tension',plan.walk,() => sound?.tension?.((plan.last-plan.walk)/speed));
     // The world stops for a breath before the blow that settles the match.
     duelCue(duel,'breath',plan.last-.20*authored,() => { sound?.hold?.(.34); slowMo(.20,.3); });
   }

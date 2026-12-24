@@ -189,7 +189,6 @@
 @keyframes banner-text { 0% { scale:.5; letter-spacing:.4em; } 22% { scale:1.06; } 30%,100% { scale:1; letter-spacing:.04em; } }
 .hit-pop { position:absolute; z-index:8; left:50%; top:-6px; translate:-50% 0; font:900 26px/1 system-ui,sans-serif; color:#fff; text-shadow:0 0 10px #ff5a3c,0 2px 0 #7a1a0c; pointer-events:none; animation:hit-pop .9s cubic-bezier(.2,1.5,.4,1) forwards; }
 @keyframes hit-pop { 0% { opacity:0; transform:translateY(8px) scale(.4); } 18% { opacity:1; transform:translateY(-14px) scale(1.35); } 70% { opacity:1; transform:translateY(-22px) scale(1); } 100% { opacity:0; transform:translateY(-34px) scale(.9); } }
-#fast[aria-pressed=true] { color:#ffd27a; box-shadow:0 0 0 1px #ffd27a; }
 
 
 /* Pack screen matches the design target: metal title banner, text link under the main button. */

@@ -355,3 +355,12 @@ body.opening:not(.world-open) .topbar {visibility:hidden}
   .card-lesson {overflow-y:auto;grid-template-rows:auto;align-content:start}
   .card-lesson .cl-skip {z-index:2}
 }
+
+/* Battle speed in the open menu: its name, and under it the three choices side by side with the one in use filled with gold. */
+.speed-choice { display:none; }
+html body:is(.battle-live,.world-open) .top-actions[data-open] > #fast { flex-wrap:wrap; row-gap:0; padding:11px 10px 10px!important; }
+html body:is(.battle-live,.world-open) .top-actions[data-open] > #fast > .icon { margin-left:6px; }
+html body:is(.battle-live,.world-open) .top-actions[data-open] > #fast .speed-choice { display:grid; grid-template-columns:repeat(3,1fr); flex:0 0 100%; margin-top:9px; border:1px solid #d5ad8366; border-radius:7px; overflow:hidden; }
+.speed-choice > span { display:grid; place-items:center; min-height:44px; font-size:14px; color:#d9c6ad; }
+.speed-choice > span + span { border-left:1px solid #d5ad8333; }
+.speed-choice > .chosen { background:#e9c48e; color:#1d1712; font-weight:700; }

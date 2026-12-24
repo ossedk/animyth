@@ -7,6 +7,9 @@
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const nameOf = id => cards[id].name;
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  // How fast battles play, as a share of the pace the duels are written in.
+  const speeds = { slow: .7, normal: 1, fast: 1.7 };
+  let battleSpeed = 'normal';
   const resultNames = { 1: 'resultWin', 0: 'resultDraw', '-1': 'resultLoss' };
 
   let matchIndex = 0;
@@ -2050,8 +2053,8 @@
         if (cards && !document.hidden) {
           // Full versus prints show rarity, foil and bond. Solo tags contain
           // only the rival and lane. Keep both readable even with motion off.
-          const quick = reduceMotion.matches || $('fast').getAttribute('aria-pressed') === 'true';
-          cardsUntil = performance.now() + (quick ? 1100 : cards.matches('.play-versus') ? 2300 : 1300);
+          const quick = reduceMotion.matches || battleSpeed === 'fast';
+          cardsUntil = performance.now() + (quick ? 1100 : (cards.matches('.play-versus') ? 2300 : 1300) / speeds[battleSpeed]);
         }
       }
       if (phase.name === 'call') {
@@ -2080,7 +2083,9 @@
         // A tap hurries the duel on screen to its end; a second tap hurries through the rest of the clash.
         document.body.dataset.skippable = '';
         skipShow = () => Animyth.arena?.hurry?.();
-        await Promise.race([Animyth.arena.settled().then(() => wait(120)), wait(pause * 1.5 + 1500)]);
+        // Slowed down in the middle of a clash, the duels get the longer time they now need.
+        const pace = battleSpeed;
+        await Promise.race([Animyth.arena.settled().then(() => wait(120)), wait(pause * 1.5 + 1500).then(() => battleSpeed === pace || document.hidden ? null : wait(pause * 1.5))]);
         skipShow = null; delete document.body.dataset.skippable;
       } else if (phase.name === 'score' && Animyth.arena?.scoreMoment) {
         // The count: each lane's point flies to its score, which counts up as it lands. A tap lands them all.
@@ -2303,19 +2308,39 @@
   const skipNow = () => { if (!skipShow) return; Animyth.arena?.skip?.(); skipShow(); };
   $('arenaStage')?.addEventListener('pointerdown', skipNow);
   document.addEventListener('keydown', event => { if (skipShow && (event.key === ' ' || event.key === 'Escape')) { event.preventDefault(); skipNow(); } });
-  $('fast').addEventListener('click', () => {
-    const fast = $('fast').getAttribute('aria-pressed') !== 'true';
-    $('fast').setAttribute('aria-pressed', String(fast));
-    Animyth.arena?.setSpeed(fast ? 1.7 : 1);
-    try { localStorage.setItem('animyth.fast', fast ? '1' : ''); } catch {}
-  });
-  try { if (localStorage.getItem('animyth.fast')) queueMicrotask(() => $('fast').click()); } catch {}
+  // Battle speed: the menu shows all three speeds with the one in use lit. The arena loads after this
+  // script, so the choice is handed over again when it arrives. The old on/off flag never got that far and is dropped.
+  {
+    const button = $('fast');
+    const words = { slow: t('speedSlow'), normal: t('speedNormal'), fast: t('speedFast') };
+    button.insertAdjacentHTML('beforeend', `<span class="menu-label" aria-hidden="true">${t('speed')}</span><span class="speed-choice" aria-hidden="true">${Object.entries(words).map(([key, word]) => `<span data-speed="${key}">${word}</span>`).join('')}</span>`);
+    const show = () => {
+      button.setAttribute('aria-label', `${t('speed')}: ${words[battleSpeed]}`);
+      button.title = `${t('speed')}: ${words[battleSpeed]}`;
+      for (const choice of button.querySelectorAll('[data-speed]')) choice.classList.toggle('chosen', choice.dataset.speed === battleSpeed);
+      Animyth.arena?.setSpeed(speeds[battleSpeed]);
+    };
+    button.addEventListener('click', event => {
+      const names = Object.keys(speeds);
+      battleSpeed = event.target.closest('[data-speed]')?.dataset.speed ?? names[(names.indexOf(battleSpeed) + 1) % names.length];
+      show();
+      announce(button.title);
+      try { localStorage.setItem('animyth.speed', battleSpeed); } catch {}
+    });
+    try {
+      const saved = localStorage.getItem('animyth.speed');
+      if (Object.hasOwn(speeds, saved ?? '')) battleSpeed = saved;
+      localStorage.removeItem('animyth.fast');
+    } catch {}
+    show();
+    window.addEventListener('animyth:arena', () => Animyth.arena?.setSpeed(speeds[battleSpeed]));
+  }
 
   // On a phone the top buttons fold into one menu (phone.css), so the board keeps the top of the screen.
   // Each button gets its name written beside its icon for the open menu.
   {
     const nav = $('topActions'), menu = $('battleMenu');
-    for (const button of nav.querySelectorAll(':scope > button.quiet:not(.battle-menu,.awk-chip)')) {
+    for (const button of nav.querySelectorAll(':scope > button.quiet:not(.battle-menu,.awk-chip,#fast)')) {
       const label = document.createElement('span');
       label.className = 'menu-label'; label.textContent = button.getAttribute('aria-label') || button.title;
       button.append(label);
