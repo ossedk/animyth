@@ -2446,7 +2446,8 @@
 
   document.addEventListener('pointermove', event => {
     if (reduceMotion.matches || !finePointer.matches || event.pointerType !== 'mouse') return;
-    const card = event.target.closest('.hero-card');
+    // The pointer can leave the page itself, which is no element and has no closest().
+    const card = event.target.closest?.('.hero-card');
     if (!card || card.classList.contains('wake-animation')) return;
     const { left, top, width, height } = card.parentElement.getBoundingClientRect();
     const x = Math.max(-1, Math.min(1, (event.clientX - left) * 2 / width - 1));
@@ -2457,7 +2458,8 @@
     card.style.setProperty('--art-y', `${y * -4}px`);
   });
   document.addEventListener('pointerout', event => {
-    const card = event.target.closest('.hero-card');
+    // The pointer can leave the page itself, which is no element and has no closest().
+    const card = event.target.closest?.('.hero-card');
     if (!card || card.contains(event.relatedTarget)) return;
     for (const property of ['--tilt-x', '--tilt-y', '--art-x', '--art-y']) card.style.removeProperty(property);
   });

@@ -496,6 +496,11 @@ test('diagnostics use the gateway source, filter before limiting, and minimise p
   assert.equal(filtered.trails[0].screen,'');
   assert.deepEqual(filtered.trails[0].last,['crash']);
   assert.equal(filtered.trails[0].browser,'');
+  // The CrazyGames package joins scripts into portal-N-hash.js. The place of a fault must survive, a free name must not.
+  const placed = note => { report({kind:'error',version:'compat-1',trail:[[0,'error',note]]},'portal','placed'); return stats({source:'portal',kind:'error'}).trails[0].last[0]; };
+  assert.equal(placed('TypeError @ portal-2-0a1b2c3d4e5f.js:927'),'error TypeError @ portal-2-0a1b2c3d4e5f.js:927');
+  assert.equal(placed('TypeError @ highlight.js:12'),'error TypeError @ highlight.js:12');
+  assert.equal(placed('TypeError @ portal-secret.js:1'),'error Error');
   assert.equal(stats({form:'tablet'}).reportCounts.lost,0);
   assert.equal(stats({form:'unknown'}).reportCounts.lost,1);
   assert.equal(all.trails[0].browser,'');

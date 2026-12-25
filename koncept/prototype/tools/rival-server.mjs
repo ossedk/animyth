@@ -945,8 +945,10 @@ const diagnosticScripts = new Set([
   'locale.js','lore.js','placement.js','portal.js','replay.js','rival.js',
   'rules.js','save.js','showcase.js','sound.js','stage.js','studio.js',
   'tide.js','trail.js','unbox.js','wayhome.js','wayhome-effects.js','wayhome-cards.js','wayhome-text.js',
-  'wayhome-assets.js','wayhome-combos.js','wayhome-chapters.js',
+  'wayhome-assets.js','wayhome-combos.js','wayhome-chapters.js','compat.js','highlight.js','home-arrival.js',
 ]);
+// The CrazyGames package joins its scripts into files named after their contents. Their names say nothing of a player.
+const knownScript = name => diagnosticScripts.has(name) || /^portal-\d{1,2}-[0-9a-f]{12}\.js$/.test(name);
 const errorClass = /^(?:Type|Syntax|Range|Reference|URI|Eval)?Error$/;
 function fault(kind, steps) {
   if(kind==='crash')return [0,'crash',''];
@@ -957,10 +959,10 @@ function fault(kind, steps) {
   const last=steps.findLast(e=>['load-failed','error','rejected','model-failed'].includes(e?.[1]));
   const note=short(last?.[2],100);
   if(last?.[1]==='model-failed')return [0,'model-failed',''];
-  if(last?.[1]==='load-failed')return [0,'load-failed',diagnosticScripts.has(note)?note:''];
+  if(last?.[1]==='load-failed')return [0,'load-failed',knownScript(note)?note:''];
   if(last?.[1]==='rejected')return [0,'rejected',errorClass.test(note)?note:'Error'];
-  const hit=/^(\w+) @ ([a-z.-]+):(\d{1,6})$/.exec(note);
-  return [0,'error',hit && errorClass.test(hit[1]) && (hit[2]==='page' || diagnosticScripts.has(hit[2]))?note:'Error'];
+  const hit=/^(\w+) @ ([a-z0-9.-]+):(\d{1,6})$/.exec(note);
+  return [0,'error',hit && errorClass.test(hit[1]) && (hit[2]==='page' || knownScript(hit[2]))?note:'Error'];
 }
 export function trail(body, request) {
   if (!['crash','error','lost'].includes(body?.kind) || !Array.isArray(body.trail) || !body.trail.length) return [400,{error:'trail'}];
