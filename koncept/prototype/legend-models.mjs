@@ -101,11 +101,20 @@ async function fetchLegend(id, classic) {
 export function hasModel(id) {
   return Object.hasOwn(fighters,id) && (!Object.hasOwn(homeMoves,id) || Boolean(globalThis.AnimythHomeAssets?.[id]?.model));
 }
+// A dropped connection would cost a creature its body, so a failed fetch is tried twice more before it counts as a
+// fault. The pause also keeps a page that is closing, which aborts all its requests at once, from reporting them.
+async function fetchSteadily(id,classic) {
+  for (const wait of [400,1600]) {
+    try { return await fetchLegend(id,classic); }
+    catch { await new Promise(done => setTimeout(done,wait)); }
+  }
+  return fetchLegend(id,classic);
+}
 function loadLegend(id, classic = false) {
   if (!hasModel(id)) return Promise.resolve();
   if (classic ? legends.has(id) : legendReady(id)) return Promise.resolve();
   if (pending.has(id)) return classic ? pending.get(id).then(()=>loadLegend(id,true)) : pending.get(id);
-  pending.set(id,fetchLegend(id,classic).finally(()=>pending.delete(id)));
+  pending.set(id,fetchSteadily(id,classic).finally(()=>pending.delete(id)));
   return pending.get(id);
 }
 
